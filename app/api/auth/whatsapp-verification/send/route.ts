@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Generate the OTP with a cryptographically secure random number generator.
+    // 6-digit OTP - for yrel_otp_auth template
     const otp = String(randomInt(100000, 1000000));
     const tokenHash = createHash("sha256").update(otp).digest("hex");
     const expiresAt = new Date(Date.now() + TOKEN_TTL_MINUTES * 60 * 1000).toISOString();
@@ -70,9 +70,9 @@ export async function POST(request: NextRequest) {
     });
     if (storeError) throw storeError;
 
-    // MSG91's documented WhatsApp OTP API uses the bulk template endpoint
-    // and maps template variables as body_1 / button_1.
-    const upstream = await fetch("https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/", {
+    // MSG91 REFERENCE - Exact format from MSG91 Sample for yrel_otp_auth
+    // Bulk endpoint + body_1 + button_1 + namespace + deterministic policy
+    const upstream = await fetch("https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/", {
       method: "POST",
       headers: {
         accept: "application/json",
@@ -112,23 +112,10 @@ export async function POST(request: NextRequest) {
     });
     const result = await upstream.json().catch(() => ({}));
 
-    // Log MSG91's response metadata for troubleshooting without exposing
-    // the recipient phone number, OTP, or MSG91 auth key.
-    const responseSummary = {
-      httpStatus: upstream.status,
-      apiStatus: result?.status ?? null,
-      hasError: result?.hasError ?? null,
-      requestId: result?.request_id ?? null,
-      message: String(result?.data || result?.message || "").replace(/\\b\\d{6,15}\\b/g, "[redacted]").slice(0, 240) || null,
-      errors: result?.errors ? JSON.stringify(result.errors).replace(/\\b\\d{6,15}\\b/g, "[redacted]").slice(0, 240) : null
-    };
-    console.info("YREL MSG91 WhatsApp OTP response", responseSummary);
-
     if (!upstream.ok || result?.status !== "success" || result?.hasError === true) {
       await admin.from("yrel_whatsapp_verification_tokens").delete().eq("token_hash", tokenHash);
       const rawDetail = String(result?.message || result?.data || result?.errors || "");
       const detail = rawDetail.replace(/\b\d{10,15}\b/g, "[number]").slice(0, 220);
-      console.error("YREL MSG91 WhatsApp OTP send rejected", { status: upstream.status, detail: detail || null });
       return NextResponse.json({
         error: detail
           ? `MSG91 WhatsApp error: ${detail}`
