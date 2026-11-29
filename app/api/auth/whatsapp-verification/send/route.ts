@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
           ).filter(Boolean).join("; ")
         : String(result?.message || result?.data || "");
       const providerDetail = rawProviderDetail
-        .replace(/\\b\\d{10,15}\\b/g, "[number]")
+        .replace(/\b\d{10,15}\b/g, "[number]")
         .slice(0, 240);
       console.error("MSG91 WhatsApp template send failed", {
         status: upstream.status,
