@@ -6,8 +6,8 @@ export const preferredRegion = "bom1";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const digits = String(body.phone || "").replace(/\\D/g, "").slice(-10);
-    if (!/^[6-9]\\d{9}$/.test(digits)) {
+    const digits = String(body.phone || "").replace(/\D/g, "").slice(-10);
+    if (!/^[6-9]\d{9}$/.test(digits)) {
       return NextResponse.json({ error: "Enter a valid 10-digit Indian mobile number." }, { status: 400 });
     }
 
