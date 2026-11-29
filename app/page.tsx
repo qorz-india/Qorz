@@ -2747,28 +2747,9 @@ export default function Home() {
                 <span className="yrel-mobile-prompt">Mobile Number</span>
                 <div className="location-input"><span>+91</span><input className="phone-number-input" style={{ display: "block", width: "100%", minWidth: 0, minHeight: 62, boxSizing: "border-box", padding: "16px 18px", border: "1px solid #dfc5b1", borderRadius: 18, background: "#fffdfb", fontSize: 18, lineHeight: 1.3 }} type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone} readOnly={customerOtpSent} onChange={e => { setPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setCustomerOtpSent(false); setCustomerOtpReqId(""); setCustomerOtp(""); }} placeholder="Enter mobile number" /></div>
               </label>
-              {!customerOtpSent ? (
-                <>
-                  <button className="book-button full" onClick={checkCustomerPhone} disabled={busy}>
-                    {busy && <Loader2 className="spin" />}<span>Continue with SMS OTP</span><ArrowRight size={18} />
-                  </button>
-                  <button className="yrel-secondary-action" type="button" onClick={sendCustomerWhatsAppVerification} disabled={busy}>
-                    {busy && <Loader2 className="spin" size={16} />}Continue with WhatsApp Link
-                  </button>
-                </>
-              ) : (
-                <>
-                  <label className="wide-field" style={{ display: "block", width: "100%", marginBottom: 18 }}>
-                    <span className="yrel-mobile-prompt">Enter 6-digit OTP</span>
-                    <input className="email-input" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={customerOtp} onChange={e => setCustomerOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit OTP" />
-                  </label>
-                  <button className="book-button full" onClick={verifyCustomerOtp} disabled={busy || customerOtp.length !== 6}>
-                    {busy && <Loader2 className="spin" />}<span>Verify</span><ArrowRight size={18} />
-                  </button>
-                  <button className="yrel-secondary-action" type="button" onClick={() => { setCustomerOtpSent(false); setCustomerOtpReqId(""); setCustomerOtp(""); setNotice(""); setPhone(""); localStorage.removeItem(PHONE_STORAGE_KEY); }}>Change mobile number</button>
-                  <button className="pill" type="button" onClick={sendCustomerOtp} disabled={busy}>Resend SMS OTP</button>
-                </>
-              )}
+              <button className="book-button full" onClick={sendCustomerWhatsAppVerification} disabled={busy}>
+                {busy && <Loader2 className="spin" />}<span>Continue</span><ArrowRight size={18} />
+              </button>
               <p className="yrel-terms-note">By continuing you agree to <a href="#terms">Terms</a></p>
               {notice && <div className="notice">{notice}</div>}
             </div>
