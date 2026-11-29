@@ -338,6 +338,7 @@ export default function Home() {
 
   const [distance, setDistance] = useState<number | null>(null);
   const [eta, setEta] = useState<number | null>(null);
+  const [routeGeometry, setRouteGeometry] = useState<[number, number][]>([]);
   const [routeLoading, setRouteLoading] = useState(false);
   const [locating, setLocating] = useState(false);
   const [searchCenter, setSearchCenter] = useState<{
@@ -402,7 +403,7 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuSection, setMenuSection] = useState<"list" | "how" | "services" | "privacy" | "terms" | "cancellation" | "saved">("list");
   const [bottomPanel, setBottomPanel] = useState<"support" | "notifications" | "bookings" | "profile" | null>(null);
-  const [pinMapTarget, setPinMapTarget] = useState<"pickup" | "drop" | "save" | null>(null);
+  const [pinMapTarget, setPinMapTarget] = useState<"pickup" | "drop" | null>(null);
   const [pinMapCoords, setPinMapCoords] = useState<[number, number]>([12.9716, 77.5946]);
   const [savedLocationTarget, setSavedLocationTarget] = useState<"pickup" | "drop" | null>(null);
   const [mapLocationQuery, setMapLocationQuery] = useState("");
@@ -790,7 +791,7 @@ export default function Home() {
     return () => { cancelled = true; try { (window as any).__yrelPinMap?.remove(); } catch {} };
   }, [pinMapTarget]);
 
-  async function saveSelectedMapPin() {
+  async function saveSelectedMapPin(saveForLater = false) {
     if (!pinMapTarget) return;
     try {
       let place: Place;
@@ -818,13 +819,11 @@ export default function Home() {
         const state = p.state || "";
         place = { name, city, state, lat, lon, label: [name, city, state].filter(Boolean).join(", ") };
       }
-      if (pinMapTarget === "save") {
-        persistSavedLocation(place);
-        return;
-      }
       if (pinMapTarget === "pickup") { setPickup(place.label); setPickupPoint(place); }
       else { setDrop(place.label); setDropPoint(place); }
-      setDistance(null); setEta(null); setPinMapTarget(null); setActiveSearch(null); setMapLocationQuery("");
+      setDistance(null); setEta(null); setRouteGeometry([]);
+      setPinMapTarget(null); setActiveSearch(null); setMapLocationQuery("");
+      if (saveForLater) persistSavedLocation(place);
     } catch { setNotice("Could not identify this location. Please move the pin or try another search."); }
   }
 
@@ -1055,6 +1054,7 @@ export default function Home() {
     if (!pickupPoint || !dropPoint) {
       setDistance(null);
       setEta(null);
+      setRouteGeometry([]);
       return;
     }
 
@@ -1063,7 +1063,7 @@ export default function Home() {
     setRouteLoading(true);
 
     fetch(
-      `https://router.project-osrm.org/route/v1/driving/${pickupPoint.lon},${pickupPoint.lat};${dropPoint.lon},${dropPoint.lat}?overview=false`
+      `https://router.project-osrm.org/route/v1/driving/${pickupPoint.lon},${pickupPoint.lat};${dropPoint.lon},${dropPoint.lat}?overview=full&geometries=geojson`
     )
       .then((r) => r.json())
       .then((json) => {
@@ -1074,15 +1074,18 @@ export default function Home() {
         if (route && route.distance > 0) {
           setDistance(route.distance / 1000);
           setEta(Math.round(route.duration / 60));
+          setRouteGeometry((route.geometry?.coordinates || []).map((point: [number, number]) => [point[1], point[0]]));
         } else {
           setDistance(null);
           setEta(null);
+          setRouteGeometry([]);
         }
       })
       .catch(() => {
         if (!cancelled) {
           setDistance(null);
           setEta(null);
+          setRouteGeometry([]);
         }
       })
       .finally(() => {
@@ -1093,6 +1096,65 @@ export default function Home() {
       cancelled = true;
     };
   }, [pickupPoint, dropPoint, area, service]);
+
+  // Render real OpenStreetMap street tiles in both dashboard map areas.
+  useEffect(() => {
+    let cancelled = false;
+    let maps: any[] = [];
+    const mountMaps = () => {
+      if (cancelled) return;
+      const L = (window as any).L;
+      if (!L) return;
+      const createMap = (id: string, showRoute: boolean) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const map = L.map(el, { zoomControl: false, scrollWheelZoom: false, attributionControl: true });
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap contributors",
+          maxZoom: 19
+        }).addTo(map);
+        const hasRoute = Boolean(pickupPoint && dropPoint);
+        if (showRoute && hasRoute && routeGeometry.length > 1) {
+          const line = L.polyline(routeGeometry, { color: "#4285F4", weight: 6, opacity: 0.95 }).addTo(map);
+          L.marker([pickupPoint!.lat, pickupPoint!.lon]).addTo(map);
+          L.marker([dropPoint!.lat, dropPoint!.lon]).addTo(map);
+          map.fitBounds(line.getBounds(), { padding: [24, 24] });
+        } else if (showRoute && hasRoute) {
+          const points = [[pickupPoint!.lat, pickupPoint!.lon], [dropPoint!.lat, dropPoint!.lon]];
+          L.polyline(points, { color: "#4285F4", weight: 5 }).addTo(map);
+          L.marker(points[0]).addTo(map); L.marker(points[1]).addTo(map);
+          map.fitBounds(points, { padding: [24, 24] });
+        } else {
+          const center = pickupPoint ? [pickupPoint.lat, pickupPoint.lon] : [12.9716, 77.5946];
+          map.setView(center, 13);
+        }
+        maps.push(map);
+        window.setTimeout(() => map.invalidateSize(), 100);
+      };
+      createMap("yrel-route-map", true);
+      createMap("yrel-hero-map", true);
+    };
+    if ((window as any).L) mountMaps();
+    else {
+      if (!document.querySelector('link[data-yrel-leaflet]')) {
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+        link.dataset.yrelLeaflet = "1";
+        document.head.appendChild(link);
+      }
+      let script = document.querySelector('script[data-yrel-leaflet]') as HTMLScriptElement | null;
+      if (!script) {
+        script = document.createElement("script");
+        script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+        script.dataset.yrelLeaflet = "1";
+        document.body.appendChild(script);
+      }
+      if ((window as any).L) mountMaps();
+      else script.addEventListener("load", mountMaps, { once: true });
+    }
+    return () => { cancelled = true; maps.forEach((map) => { try { map.remove(); } catch {} }); };
+  }, [pickupPoint, dropPoint, routeGeometry]);
 
   const fare = useMemo(() => {
     const travelDate =
@@ -1913,10 +1975,13 @@ export default function Home() {
       {pinMapTarget && (
         <div className="pin-map-backdrop" onClick={() => setPinMapTarget(null)}>
           <section className="pin-map-panel" onClick={(e) => e.stopPropagation()}>
-            <div className="pin-map-heading"><strong>{pinMapTarget === "save" ? "Save a location" : pinMapTarget === "pickup" ? "Choose pickup location" : "Choose destination"}</strong><button type="button" onClick={() => { setPinMapTarget(null); setMapLocationQuery(""); }} aria-label="Close map"><X size={21}/></button></div>
+            <div className="pin-map-heading"><strong>{pinMapTarget === "pickup" ? "Choose pickup location" : "Choose destination"}</strong><button type="button" onClick={() => { setPinMapTarget(null); setMapLocationQuery(""); }} aria-label="Close map"><X size={21}/></button></div>
             <p>Drag the pin on the map or tap your preferred location.</p>
             <div id="yrel-pin-map" className="yrel-pin-map" />
-            {pinMapTarget === "save" ? <div className="save-location-map-footer"><input value={mapLocationQuery} onChange={(e) => setMapLocationQuery(e.target.value)} placeholder="Enter Location (optional)" aria-label="Enter location to save" /><button type="button" className="pin-map-confirm" onClick={saveSelectedMapPin}>Save Location</button></div> : <button type="button" className="pin-map-confirm" onClick={saveSelectedMapPin}>Use this location</button>}
+            <div className="pin-map-actions">
+              <button type="button" className="pin-map-confirm" onClick={() => saveSelectedMapPin(false)}>Select Location</button>
+              <button type="button" className="pin-map-confirm" onClick={() => saveSelectedMapPin(true)}>Save Location</button>
+            </div>
           </section>
         </div>
       )}
@@ -2057,7 +2122,6 @@ export default function Home() {
               <div className="location-shortcuts">
                 <button type="button" className="pin-location-link" onClick={() => { setPinMapCoords(pickupPoint ? [pickupPoint.lat, pickupPoint.lon] : [12.9716,77.5946]); setPinMapTarget("pickup"); }}><img className="pin-location-gif" src="/yrel-assets/location_pin.gif" alt="" /> Pin location</button>
                 <button type="button" className="pin-location-link saved-location-link" onClick={() => setSavedLocationTarget(savedLocationTarget === "pickup" ? null : "pickup")}>Saved Locations</button>
-                <button type="button" className="pin-location-link save-location-link" onClick={() => { setMapLocationQuery(""); setPinMapCoords(pickupPoint ? [pickupPoint.lat,pickupPoint.lon] : [12.9716,77.5946]); setPinMapTarget("save"); }}>＋ Save Location</button>
               </div>
               {savedLocationTarget === "pickup" && <div className="field-saved-locations">{savedLocations.length ? savedLocations.map((place,index)=><button type="button" key={place.label+index} onClick={()=>{useSavedLocation(place,"pickup");setSavedLocationTarget(null);}}><MapPin size={14}/>{place.label}</button>) : <small>No saved locations yet. Use “Save Location” to add one.</small>}</div>}
 
@@ -2110,7 +2174,6 @@ export default function Home() {
               <div className="location-shortcuts">
                 <button type="button" className="pin-location-link" onClick={() => { setPinMapCoords(dropPoint ? [dropPoint.lat,dropPoint.lon] : pickupPoint ? [pickupPoint.lat,pickupPoint.lon] : [12.9716,77.5946]); setPinMapTarget("drop"); }}><img className="pin-location-gif" src="/yrel-assets/location_pin.gif" alt="" /> Pin location</button>
                 <button type="button" className="pin-location-link saved-location-link" onClick={() => setSavedLocationTarget(savedLocationTarget === "drop" ? null : "drop")}>Saved Locations</button>
-                <button type="button" className="pin-location-link save-location-link" onClick={() => { setMapLocationQuery(""); setPinMapCoords(dropPoint ? [dropPoint.lat,dropPoint.lon] : pickupPoint ? [pickupPoint.lat,pickupPoint.lon] : [12.9716,77.5946]); setPinMapTarget("save"); }}>＋ Save Location</button>
               </div>
               {savedLocationTarget === "drop" && <div className="field-saved-locations">{savedLocations.length ? savedLocations.map((place,index)=><button type="button" key={place.label+index} onClick={()=>{useSavedLocation(place,"drop");setSavedLocationTarget(null);}}><MapPin size={14}/>{place.label}</button>) : <small>No saved locations yet. Use “Save Location” to add one.</small>}</div>}
 
@@ -2158,16 +2221,7 @@ export default function Home() {
           {service === "cab" && pickupPoint && dropPoint && distance !== null && !routeLoading && (
             <>
 <section className="route-summary-card" aria-label="Selected journey route">
-                  <div className="route-map-art">
-                    <svg viewBox="0 0 640 220" role="img" aria-label="Route from pickup to destination" preserveAspectRatio="xMidYMid slice">
-                      <rect width="640" height="220" fill="#EEF2F6"/>
-                      <path d="M-20 42 C110 12 130 108 245 90 S420 8 660 70 M-10 175 C110 125 180 190 310 155 S470 120 660 180" fill="none" stroke="#D7E0E9" strokeWidth="18"/>
-                      <path d="M80 210 C150 170 185 150 240 128 S360 110 430 74 S520 48 570 16" fill="none" stroke="#fff" strokeWidth="15" strokeLinecap="round"/>
-                      <path d="M80 210 C150 170 185 150 240 128 S360 110 430 74 S520 48 570 16" fill="none" stroke="#FF6B00" strokeWidth="7" strokeLinecap="round" strokeDasharray="12 8"/>
-                      <circle cx="80" cy="210" r="17" fill="#16A34A" stroke="#fff" strokeWidth="6"/><circle cx="570" cy="16" r="17" fill="#DC2626" stroke="#fff" strokeWidth="6"/>
-                      <g fill="#D4DDE6"><rect x="125" y="28" width="64" height="20" rx="6"/><rect x="300" y="22" width="85" height="24" rx="6"/><rect x="465" y="145" width="78" height="25" rx="6"/><rect x="220" y="185" width="65" height="18" rx="6"/></g>
-                    </svg>
-                  </div>
+                  <div id="yrel-route-map" className="yrel-real-map" role="img" aria-label="Real street map and route from pickup to destination" />
                   <div className="route-summary-details">
                     <div className="route-distance">{distance.toFixed(1)} km</div>
                     <div className="route-time">{eta ? eta + " min approx." : "Time estimate unavailable"}</div>
@@ -2648,7 +2702,7 @@ export default function Home() {
             <h1>Every journey,<br /><em>better connected.</em></h1>
             <p>City rides, outstation journeys and trusted drivers — all in one place.</p>
           </div>
-          <img src="/illustrations/yrel-route-illustration.svg" alt="YREL route and journey illustration" />
+          <div id="yrel-hero-map" className="yrel-hero-real-map" role="img" aria-label="Real street map showing YREL journeys" />
         </section>
 
         <div className="service-tabs yrel-service-tiles" aria-label="Choose a YREL service">
