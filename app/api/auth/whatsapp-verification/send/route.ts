@@ -16,16 +16,18 @@ export async function POST(request: NextRequest) {
       ? suppliedPhone.slice(2)
       : suppliedPhone;
     if (!/^[6-9]\d{9}$/.test(digits)) {
-      return NextResponse.json({ error: "ಮಾನ್ಯವಾದ 10 ಅಂಕಿಯ ಭಾರತೀಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ." }, { status: 400 });
+      return NextResponse.json({ error: "Please enter a valid 10-digit Indian mobile number." }, { status: 400 });
     }
 
     const authKey = process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY;
     const integratedNumber = String(process.env.MSG91_WHATSAPP_NUMBER || "918147004744").replace(/\D/g, "");
-    const templateName = (process.env.MSG91_WHATSAPP_TEMPLATE_NAME || "yrel_phone_verification").trim();
+    const templateName = (process.env.MSG91_WHATSAPP_TEMPLATE_NAME || "yrel_otp_verification").trim();
     const configuredLanguage = (process.env.MSG91_WHATSAPP_TEMPLATE_LANGUAGE || "en_US").trim();
-    // MSG91 template is registered as English (United States); map legacy "en" to its exact locale.
-    const languageCode = configuredLanguage.toLowerCase() === "en" ? "en_US" : configuredLanguage;
-    const namespace = process.env.MSG91_WHATSAPP_NAMESPACE;
+
+    // LANGUAGE FIX - en, En_US, EN_US, en_US -> all become en_US
+    const lowerLang = configuredLanguage.toLowerCase();
+    const languageCode = lowerLang === "en" || lowerLang === "en_us" ? "en_US" : configuredLanguage;
+
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
@@ -52,7 +54,7 @@ export async function POST(request: NextRequest) {
       const elapsed = (Date.now() - new Date(previous.created_at).getTime()) / 1000;
       if (elapsed < RESEND_COOLDOWN_SECONDS) {
         return NextResponse.json({
-          error: `ಮತ್ತೆ ಲಿಂಕ್ ಕೇಳುವ ಮೊದಲು ${Math.ceil(RESEND_COOLDOWN_SECONDS - elapsed)} ಸೆಕೆಂಡ್ ಕಾಯಿರಿ.`
+          error: `Please wait ${Math.ceil(RESEND_COOLDOWN_SECONDS - elapsed)} seconds before requesting the link again.`
         }, { status: 429 });
       }
     }
@@ -68,6 +70,7 @@ export async function POST(request: NextRequest) {
     });
     if (storeError) throw storeError;
 
+    // SINGLE ENDPOINT - Not bulk. Trailing slash is required.
     const upstream = await fetch("https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/", {
       method: "POST",
       headers: {
@@ -76,28 +79,28 @@ export async function POST(request: NextRequest) {
         "content-type": "application/json"
       },
       body: JSON.stringify({
-  integrated_number: integratedNumber,
-  content_type: "template",
-  payload: {
-    messaging_product: "whatsapp",
-    to: `91${digits}`,
-    type: "template",
-    template: {
-      name: templateName,
-      language: { code: languageCode },
-      components: [
-        {
-          type: "button",
-          sub_type: "url",
-          index: 0,
-          parameters: [
-            { type: "text", text: token }
-          ]
+        integrated_number: integratedNumber,
+        content_type: "template",
+        payload: {
+          messaging_product: "whatsapp",
+          to: `91${digits}`,
+          type: "template",
+          template: {
+            name: templateName,
+            language: { code: languageCode },
+            components: [
+              {
+                type: "button",
+                sub_type: "url",
+                index: 0,
+                parameters: [
+                  { type: "text", text: token }
+                ]
+              }
+            ]
+          }
         }
-      ]
-    }
-  }
-}),
+      }),
       cache: "no-store"
     });
     const result = await upstream.json().catch(() => ({}));
@@ -127,11 +130,11 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({
-      message: "WhatsApp verification link ಕಳುಹಿಸಲಾಗಿದೆ.",
+      message: "WhatsApp verification link sent.",
       expiresInSeconds: TOKEN_TTL_MINUTES * 60
     });
   } catch (error) {
     console.error("YREL WhatsApp verification send error", error instanceof Error ? error.message : "Unknown error");
-    return NextResponse.json({ error: "ಈಗ WhatsApp verification link ಕಳುಹಿಸಲು ಸಾಧ್ಯವಾಗುತ್ತಿಲ್ಲ." }, { status: 500 });
+    return NextResponse.json({ error: "Unable to send WhatsApp verification link right now." }, { status: 500 });
   }
 }
