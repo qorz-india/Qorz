@@ -8,9 +8,14 @@ export const preferredRegion = "bom1";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const token = String(body.token || "").trim();
-    if (!/^[a-f0-9]{64}$/i.test(token)) {
-      return NextResponse.json({ error: "Verification link ಅಮಾನ್ಯವಾಗಿದೆ ಅಥವಾ ಪೂರ್ಣವಾಗಿಲ್ಲ." }, { status: 400 });
+    const suppliedPhone = String(body.phone || "").replace(/\D/g, "");
+    const digits = suppliedPhone.length === 12 && suppliedPhone.startsWith("91")
+      ? suppliedPhone.slice(2)
+      : suppliedPhone;
+    const otp = String(body.otp || body.code || "").replace(/\D/g, "");
+
+    if (!/^[6-9]\d{9}$/.test(digits) || !/^\d{6}$/.test(otp)) {
+      return NextResponse.json({ error: "Please enter a valid phone number and 6-digit OTP." }, { status: 400 });
     }
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -23,24 +28,45 @@ export async function POST(request: NextRequest) {
     const admin = createClient(supabaseUrl, serviceKey, {
       auth: { autoRefreshToken: false, persistSession: false }
     });
-    const tokenHash = createHash("sha256").update(token).digest("hex");
-    const { data: phone, error: consumeError } = await admin.rpc(
-      "consume_yrel_whatsapp_verification_token",
-      { p_token_hash: tokenHash }
-    );
+    const phone = `+91${digits}`;
+    const tokenHash = createHash("sha256").update(otp).digest("hex");
+
+    const { data: tokenRow, error: lookupError } = await admin
+      .from("yrel_whatsapp_verification_tokens")
+      .select("id, expires_at")
+      .eq("phone", phone)
+      .eq("token_hash", tokenHash)
+      .is("consumed_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (lookupError) throw lookupError;
+    if (!tokenRow) {
+      return NextResponse.json({ error: "Invalid or expired OTP." }, { status: 400 });
+    }
+    if (new Date(tokenRow.expires_at).getTime() < Date.now()) {
+      return NextResponse.json({ error: "OTP expired. Please request a new one." }, { status: 400 });
+    }
+
+    // Consume atomically so the same OTP cannot create multiple sessions.
+    const { data: consumed, error: consumeError } = await admin
+      .from("yrel_whatsapp_verification_tokens")
+      .update({ consumed_at: new Date().toISOString() })
+      .eq("id", tokenRow.id)
+      .is("consumed_at", null)
+      .select("id")
+      .maybeSingle();
     if (consumeError) throw consumeError;
-    if (typeof phone !== "string" || !/^\+91[6-9]\d{9}$/.test(phone)) {
-      return NextResponse.json({
-        error: "ಈ verification link ಅವಧಿ ಮುಗಿದಿದೆ ಅಥವಾ ಈಗಾಗಲೇ ಬಳಸಲಾಗಿದೆ. ಹೊಸ ಲಿಂಕ್ ಪಡೆಯಿರಿ."
-      }, { status: 400 });
+    if (!consumed) {
+      return NextResponse.json({ error: "This OTP has already been used. Please request a new one." }, { status: 400 });
     }
 
     const anon = createClient(supabaseUrl, anonKey, {
       auth: { autoRefreshToken: false, persistSession: false }
     });
-    const digits = phone.replace(/\D/g, "").slice(-10);
-    let user: any = null;
 
+    let user: any = null;
     for (let page = 1; page <= 10; page++) {
       const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
       if (error) throw error;
@@ -49,15 +75,21 @@ export async function POST(request: NextRequest) {
     }
 
     if (user?.user_metadata?.account_type && user.user_metadata.account_type !== "customer") {
-      return NextResponse.json({ error: "ಈ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಬೇರೆ YREL account type ಗೆ ಸೇರಿದೆ." }, { status: 403 });
+      return NextResponse.json({ error: "This mobile number belongs to a different YREL account type." }, { status: 403 });
     }
 
+    // Supabase password sign-in is used only to establish the verified phone session.
     const temporaryPassword = randomBytes(32).toString("hex");
     if (user) {
       const { data, error } = await admin.auth.admin.updateUserById(user.id, {
         password: temporaryPassword,
         phone_confirm: true,
-        user_metadata: { ...user.user_metadata, account_type: "customer", phone, phone_verified: true }
+        user_metadata: {
+          ...user.user_metadata,
+          account_type: "customer",
+          phone,
+          phone_verified: true
+        }
       });
       if (error) throw error;
       user = data.user;
@@ -66,7 +98,11 @@ export async function POST(request: NextRequest) {
         phone,
         phone_confirm: true,
         password: temporaryPassword,
-        user_metadata: { account_type: "customer", phone, phone_verified: true }
+        user_metadata: {
+          account_type: "customer",
+          phone,
+          phone_verified: true
+        }
       });
       if (error) throw error;
       user = data.user;
@@ -76,11 +112,18 @@ export async function POST(request: NextRequest) {
       phone,
       password: temporaryPassword
     });
-    if (signInError || !signedIn.session) throw signInError || new Error("Could not create customer session.");
+    if (signInError || !signedIn.session) {
+      throw signInError || new Error("Could not create customer session.");
+    }
 
-    return NextResponse.json({ session: signedIn.session, userId: user.id });
+    return NextResponse.json({
+      message: "Phone verified.",
+      phone,
+      session: signedIn.session,
+      userId: user.id
+    });
   } catch (error) {
-    console.error("YREL WhatsApp verification error", error instanceof Error ? error.message : "Unknown error");
-    return NextResponse.json({ error: "Verification ಪೂರ್ಣಗೊಳಿಸಲಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ." }, { status: 500 });
+    console.error("YREL WhatsApp OTP verification/session error", error instanceof Error ? error.message : "Unknown error");
+    return NextResponse.json({ error: "Unable to verify OTP or sign in right now. Please try again." }, { status: 500 });
   }
 }
