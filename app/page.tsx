@@ -1924,16 +1924,16 @@ export default function Home() {
         : [];
 
   const vehicleAsset: Record<string, string> = {
-    Auto: "/yrel-assets/autorikshaw_right_side_cutout.png",
-    Hatchback: "/yrel-assets/hatchback_car_cutout.png",
-    Sedan: "/yrel-assets/sedan_car_cutout.png",
-    Ertiga: "/yrel-assets/ertiga_car_cutout.png",
-    Crysta: "/yrel-assets/crysta_car_cutout.png",
+    Auto: "/yrel-assets/auto.svg",
+    Hatchback: "/yrel-assets/hatchback.svg",
+    Sedan: "/yrel-assets/sedan.svg",
+    Ertiga: "/yrel-assets/suv.svg",
+    Crysta: "/yrel-assets/suv.svg",
   };
   const defaultProfileIcon = customer?.gender === "male"
-    ? "/yrel-assets/man_rounded.png"
+    ? "/yrel-assets/profile.svg"
     : customer?.gender === "female"
-      ? "/yrel-assets/woman_rounded.png"
+      ? "/yrel-assets/profile.svg"
       : null;
 
   const needsDate =
@@ -1970,7 +1970,7 @@ export default function Home() {
         .yrel-bottom-nav-redesign>button.active .yrel-bottom-profile-photo{border:2px solid #f36b0b}
         .yrel-profile-initial{background:#fff1e7;color:#f36b0b;font-weight:900;font-size:16px}
         @media(max-width:420px){.yrel-service-tiles{gap:6px!important}.yrel-service-art{height:82px;font-size:58px}.yrel-service-tile>span:last-child{font-size:12px!important}}
-        .site-shell{background:linear-gradient(rgba(255,244,236,.84),rgba(255,244,236,.88)),url('/yrel-assets/yrel-background.jpg') center top/cover fixed no-repeat!important}
+        .site-shell{background:linear-gradient(rgba(255,244,236,.84),rgba(255,244,236,.88)),url('/images/yrel-background.webp') center top/cover fixed no-repeat!important}
         .yrel-service-art{width:90px!important;height:90px!important;flex:none;border-radius:50%;background:#FFE8D6!important;color:#FF6B00!important;display:flex;align-items:center;justify-content:center}
         .yrel-service-art svg{color:#FF6B00!important}
         .yrel-header-notifications{background:transparent!important;color:#FF6B00!important;box-shadow:none!important}
@@ -2035,7 +2035,7 @@ export default function Home() {
             <div className="yrel-header-identity"><strong>{customer?.full_name || "Welcome to YREL"}</strong><small>{customer?.customer_code || "Your ride, your fun"}</small></div>
           </div>
           <button className="yrel-header-notifications" type="button" aria-label="Open notifications" onClick={() => { setMenuOpen(false); setBottomPanel("notifications"); }}>
-            <img className="yrel-bell-gif" src="/yrel-assets/notification_bell_fast.gif" alt="" />
+            <img className="yrel-bell-gif" src="/yrel-assets/bell.svg" alt="" />
             {bookings.length > 0 && <span className="yrel-notification-count">{Math.min(bookings.length,99)}</span>}
           </button>
         </header>
@@ -2312,7 +2312,7 @@ export default function Home() {
                     setNotice("");
                   }}
                 >
-                  <img src="/yrel-assets/seat_sharing_icon_cutout.png" alt="" />
+                  <img src="/yrel-assets/seat-sharing.svg" alt="" />
                   <span>Seat Sharing</span>
                 </button>
               )}
@@ -2764,13 +2764,13 @@ export default function Home() {
         </div>
         <div className="service-tabs yrel-service-tiles yrel-fixed-service-actions" aria-label="Choose a YREL service">
           <button type="button" className={service === "cab" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"} onClick={() => changeService("cab")} aria-label="Book a Cab">
-            <img className="yrel-service-image" src="/yrel-assets/hatchback_car_cutout.png" alt="Hatchback car" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} /><span>Book a Cab</span>
+            <img className="yrel-service-image" src="/yrel-assets/hatchback.svg" alt="Hatchback car" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} /><span>Book a Cab</span>
           </button>
           <button type="button" className={service === "driver" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"} onClick={() => changeService("driver")} aria-label="Book a Driver">
-            <img className="yrel-service-image" src="/yrel-assets/indian_car_driver_cutout.png" alt="Driver holding car keys" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} /><span>Book a Driver</span>
+            <img className="yrel-service-image" src="/yrel-assets/driver.svg" alt="Driver holding car keys" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} /><span>Book a Driver</span>
           </button>
           <button type="button" className={service === "rental" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"} onClick={() => changeService("rental")} aria-label="Cab Rentals">
-            <img className="yrel-service-image" src="/yrel-assets/crysta_car_cutout.png" alt="Crysta SUV" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} /><span>Cab Rentals</span>
+            <img className="yrel-service-image" src="/yrel-assets/suv.svg" alt="Crysta SUV" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} /><span>Cab Rentals</span>
           </button>
         </div>
 <section className="yrel-welcome-hero" aria-label="YREL ride booking">
