@@ -70,9 +70,9 @@ export async function POST(request: NextRequest) {
     });
     if (storeError) throw storeError;
 
-    // Authentication templates with a Copy Code button receive the code in
-    // both the body and the button parameter.
-    const upstream = await fetch("https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/", {
+    // MSG91's documented WhatsApp OTP API uses the bulk template endpoint
+    // and maps template variables as body_1 / button_1.
+    const upstream = await fetch("https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/", {
       method: "POST",
       headers: {
         accept: "application/json",
@@ -84,21 +84,24 @@ export async function POST(request: NextRequest) {
         content_type: "template",
         payload: {
           messaging_product: "whatsapp",
-          to: `91${digits}`,
           type: "template",
           template: {
             name: templateName,
-            language: { code: languageCode },
-            components: [
+            language: { code: languageCode, policy: "deterministic" },
+            to_and_components: [
               {
-                type: "body",
-                parameters: [{ type: "text", text: otp }]
-              },
-              {
-                type: "button",
-                sub_type: "url",
-                index: "0",
-                parameters: [{ type: "text", text: otp }]
+                to: [`91${digits}`],
+                components: {
+                  body_1: {
+                    type: "text",
+                    value: otp
+                  },
+                  button_1: {
+                    subtype: "url",
+                    type: "text",
+                    value: otp
+                  }
+                }
               }
             ]
           }
