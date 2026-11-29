@@ -118,12 +118,6 @@ export async function POST(request: NextRequest) {
               language: {
                 code: languageCode,
                 policy: "deterministic"
-              },
-              components: {
-                body_1: {
-                  type: "text",
-                  value: otp
-                }
               }
             }
           }
