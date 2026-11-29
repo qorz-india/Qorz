@@ -2680,8 +2680,9 @@ export default function Home() {
               />
             </label>
           )}
-          {service === "driver" && !seatShareMode && pickupPoint && dropPoint && distance !== null && !routeLoading && (
+          {!seatShareMode && pickupPoint && dropPoint && distance !== null && !routeLoading && (
             <>
+              {service === "driver" && (
               <div className="fare-panel">
                 <div className="fare-info">
                   <span className="step-label">ESTIMATED FARE</span>
@@ -2711,6 +2712,7 @@ export default function Home() {
                 </button>
                 <span className="secure-note fare-secure-note"><ShieldCheck size={15} /> Secure booking</span>
               </div>
+              )}
               {service === "cab" &&
                 bookingArea === "outstation" && (
                   <p className="hint fare-disclaimer">
