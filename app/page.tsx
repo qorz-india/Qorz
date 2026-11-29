@@ -628,7 +628,7 @@ export default function Home() {
         setCustomer(created as Customer);
         setFullName(created.full_name || "");
         setProfileGender(""); setProfileDob(""); setProfileEmail(created.email || "");
-        setPhone(authPhone.replace(/^\\+91/, "").replace(/\\D/g, "").slice(-10));
+        setPhone(authPhone.replace(/^\\+91/, "").replace(/\D/g, "").slice(-10));
         setProfileSetupOpen(true);
         setNotice(`Welcome to YREL. Your Customer ID is ${created.customer_code}.`);
       }
@@ -1280,7 +1280,7 @@ export default function Home() {
   }
 
   async function sendCustomerWhatsAppVerification() {
-    const digits = phone.replace(/\\D/g, "");
+    const digits = phone.replace(/\D/g, "");
     if (!/^[6-9][0-9]{9}$/.test(digits)) { setNotice("Please enter a valid 10-digit Indian mobile number."); return; }
     setBusy(true); setNotice("");
     try {
@@ -1304,9 +1304,9 @@ export default function Home() {
   }
 
   async function verifyCustomerOtp() {
-    const digits = phone.replace(/\\D/g, "");
+    const digits = phone.replace(/\D/g, "");
     if (!customerOtpReqId) { setNotice("Please request a new WhatsApp OTP."); return; }
-    if (!/^\\d{6}$/.test(customerOtp)) { setNotice("Enter the 6-digit WhatsApp OTP."); return; }
+    if (!/^\d{6}$/.test(customerOtp)) { setNotice("Enter the 6-digit WhatsApp OTP."); return; }
     setBusy(true); setNotice("");
     try {
       const response = await fetch("/api/auth/whatsapp-otp/verify", {
@@ -2782,7 +2782,7 @@ export default function Home() {
                     autoComplete="one-time-code"
                     maxLength={6}
                     value={customerOtp}
-                    onChange={e => setCustomerOtp(e.target.value.replace(/\\D/g, "").slice(0, 6))}
+                    onChange={e => setCustomerOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
                     placeholder="Enter 6-digit OTP"
                   />
                 </label>
