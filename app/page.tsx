@@ -16,9 +16,7 @@ type Ride =
   | "Hatchback"
   | "Sedan"
   | "Ertiga"
-  | "Innova"
   | "Crysta"
-  | "Innova Crysta"
   | "MPV"
   | "SUV";
 
@@ -93,14 +91,14 @@ const CITY_CAB: Record<string, { min: number; nonAc: number; ac: number }> = {
   Hatchback: { min: 105, nonAc: 18, ac: 22 },
   Sedan: { min: 119, nonAc: 20, ac: 24 },
   Ertiga: { min: 159, nonAc: 22, ac: 25 },
-  "Innova Crysta": { min: 179, nonAc: 26, ac: 28 },
+  Crysta: { min: 179, nonAc: 26, ac: 28 },
 };
 
 const OUTSTATION: Record<string, { round: number; one: number; bata: number }> = {
   Hatchback: { round: 12, one: 15, bata: 300 },
   Sedan: { round: 13, one: 16, bata: 350 },
   Ertiga: { round: 16, one: 18, bata: 400 },
-  "Innova Crysta": { round: 20, one: 25, bata: 500 },
+  Crysta: { round: 20, one: 25, bata: 500 },
 };
 
 const RENTAL_CITY: Record<
@@ -264,7 +262,7 @@ const formatDeparture = (value: string) =>
 const VehicleIcon = ({ vehicle }: { vehicle: string }) => {
   const photoPosition =
     vehicle === "Sedan" ? "50% 0%" :
-    vehicle === "SUV" || vehicle === "Ertiga" || vehicle === "MPV" || vehicle === "Innova Crysta" ? "0% 100%" :
+    vehicle === "SUV" || vehicle === "Ertiga" || vehicle === "MPV" ? "0% 100%" :
     vehicle === "Driver" ? "100% 100%" : "0% 0%";
   return (
     <span
@@ -1663,8 +1661,8 @@ export default function Home() {
     const hour = travelDate.getHours();
     const autoNight = hour >= 22 || hour < 5;
     const cabNight = hour >= 23 || hour < 5;
-    const cabRateKey = vehicle === "Crysta" || vehicle === "Innova" ? "Innova Crysta" : vehicle;
-    const rentalRateKey = vehicle === "Ertiga" ? "MPV" : vehicle === "Innova" || vehicle === "Crysta" ? "SUV" : vehicle;
+    const cabRateKey = vehicle;
+    const rentalRateKey = vehicle === "Ertiga" ? "MPV" : vehicle === "Crysta" ? "SUV" : vehicle;
 
     if (service === "cab" && bookingArea === "city") {
       if (vehicle === "Auto") {
@@ -1819,11 +1817,11 @@ export default function Home() {
           : null,
       rental_extra_hour_charge:
         service === "rental" && rentalBookingArea === "city"
-          ? RENTAL_CITY[bookingRide === "Ertiga" ? "MPV" : bookingRide === "Innova" || bookingRide === "Crysta" ? "SUV" : bookingRide]?.extraHour ?? null
+          ? RENTAL_CITY[bookingRide === "Ertiga" ? "MPV" : bookingRide === "Crysta" ? "SUV" : bookingRide]?.extraHour ?? null
           : null,
       rental_extra_km_charge:
         service === "rental" && rentalBookingArea === "city"
-          ? RENTAL_CITY[bookingRide === "Ertiga" ? "MPV" : bookingRide === "Innova" || bookingRide === "Crysta" ? "SUV" : bookingRide]?.extraKm ?? null
+          ? RENTAL_CITY[bookingRide === "Ertiga" ? "MPV" : bookingRide === "Crysta" ? "SUV" : bookingRide]?.extraKm ?? null
           : null,
       gear: service === "driver" ? gear : null,
       customer_vehicle_class:
@@ -1916,7 +1914,7 @@ export default function Home() {
         ? ["Auto", "Hatchback", "Sedan", "Ertiga", "Crysta"]
         : ["Hatchback", "Sedan", "Ertiga", "Crysta"]
       : service === "rental"
-        ? ["Hatchback", "Sedan", "Ertiga", "Innova", "Crysta"]
+        ? ["Hatchback", "Sedan", "Ertiga", "Crysta"]
         : [];
 
   const vehicleAsset: Record<string, string> = {
@@ -1924,7 +1922,6 @@ export default function Home() {
     Hatchback: "/yrel-assets/hatchback_car_cutout.png",
     Sedan: "/yrel-assets/sedan_car_cutout.png",
     Ertiga: "/yrel-assets/ertiga_car_cutout.png",
-    Innova: "/yrel-assets/crysta_car_cutout.png",
     Crysta: "/yrel-assets/crysta_car_cutout.png",
   };
   const defaultProfileIcon = customer?.gender === "male"
@@ -2328,7 +2325,7 @@ export default function Home() {
                         onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); void book(v as Ride); } }}
                         aria-label={`Book ${vehicleName} for ${vehicleFare ? money(vehicleFare) : "fare unavailable"}`}
                       >
-                        <img className="vehicle-row-image" src={vehicleAsset[v]} alt="" />
+                        <img className="vehicle-row-image" src={vehicleAsset[v]} alt={`${vehicleName} vehicle`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} />
                         <div className="vehicle-row-middle">
                           <strong>{vehicleName}</strong>
                           <div className="vehicle-row-ac" role="group" aria-label={`${vehicleName} AC preference`}>
@@ -2566,7 +2563,7 @@ export default function Home() {
                 {vehicleOptions.map((v) => {
                   const vehicleName = v === "Ertiga" ? "Ertiga (MUV)" : v === "Crysta" ? "Crysta (SUV)" : v;
                   const vehicleFare = getVehicleFare(v as Ride);
-                  const rentalRateKey = v === "Ertiga" ? "MPV" : v === "Innova" || v === "Crysta" ? "SUV" : v;
+                  const rentalRateKey = v === "Ertiga" ? "MPV" : v === "Crysta" ? "SUV" : v;
                   const rentalRate = RENTAL_CITY[rentalRateKey] || RENTAL_CITY.Hatchback;
                   return (
                     <div
@@ -2578,7 +2575,7 @@ export default function Home() {
                       onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); void book(v as Ride); } }}
                       aria-label={`Book ${vehicleName} rental for ${vehicleFare ? money(vehicleFare) : "fare unavailable"}`}
                     >
-                      <img className="vehicle-row-image" src={vehicleAsset[v]} alt="" />
+                      <img className="vehicle-row-image" src={vehicleAsset[v]} alt={`${vehicleName} vehicle`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} />
                       <div className="vehicle-row-middle">
                         <strong>{vehicleName}</strong>
                         <div className="vehicle-row-ac" role="group" aria-label={`${vehicleName} AC preference`}>
@@ -2591,7 +2588,7 @@ export default function Home() {
                   );
                 })}
               </div>
-              {rentalBookingArea === "city" && <p className="hint">Package: {RENTAL_CITY_PACKAGES[packageIndex].hours} hours / {RENTAL_CITY_PACKAGES[packageIndex].km} km. Extra time: {money(RENTAL_CITY[(ride === "Ertiga" ? "MPV" : ride === "Innova" || ride === "Crysta" ? "SUV" : ride)]?.extraHour || 0)} per hour. Extra distance is charged by the selected vehicle rate card.</p>}
+              {rentalBookingArea === "city" && <p className="hint">Package: {RENTAL_CITY_PACKAGES[packageIndex].hours} hours / {RENTAL_CITY_PACKAGES[packageIndex].km} km. Extra time: {money(RENTAL_CITY[(ride === "Ertiga" ? "MPV" : ride === "Crysta" ? "SUV" : ride)]?.extraHour || 0)} per hour. Extra distance is charged by the selected vehicle rate card.</p>}
             </div>
           )}
 
@@ -2761,13 +2758,13 @@ export default function Home() {
         </div>
         <div className="service-tabs yrel-service-tiles yrel-fixed-service-actions" aria-label="Choose a YREL service">
           <button type="button" className={service === "cab" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"} onClick={() => changeService("cab")} aria-label="Book a Cab">
-            <img className="yrel-service-image" src="/yrel-assets/sedan_car_cutout.png" alt="" /><span>Book a Cab</span>
+            <img className="yrel-service-image" src="/yrel-assets/hatchback_car_cutout.png" alt="Hatchback car" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} /><span>Book a Cab</span>
           </button>
           <button type="button" className={service === "driver" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"} onClick={() => changeService("driver")} aria-label="Book a Driver">
-            <img className="yrel-service-image" src="/yrel-assets/indian_car_driver_cutout.png" alt="" /><span>Book a Driver</span>
+            <img className="yrel-service-image" src="/yrel-assets/indian_car_driver_cutout.png" alt="Driver holding car keys" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} /><span>Book a Driver</span>
           </button>
           <button type="button" className={service === "rental" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"} onClick={() => changeService("rental")} aria-label="Cab Rentals">
-            <img className="yrel-service-image" src="/yrel-assets/crysta_car_cutout.png" alt="" /><span>Cab Rentals</span>
+            <img className="yrel-service-image" src="/yrel-assets/crysta_car_cutout.png" alt="Crysta SUV" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} /><span>Cab Rentals</span>
           </button>
         </div>
 <section className="yrel-welcome-hero" aria-label="YREL ride booking">
