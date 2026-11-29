@@ -112,6 +112,18 @@ export async function POST(request: NextRequest) {
     });
     const result = await upstream.json().catch(() => ({}));
 
+    // Log MSG91's response metadata for troubleshooting without exposing
+    // the recipient phone number, OTP, or MSG91 auth key.
+    const responseSummary = {
+      httpStatus: upstream.status,
+      apiStatus: result?.status ?? null,
+      hasError: result?.hasError ?? null,
+      requestId: result?.request_id ?? null,
+      message: String(result?.data || result?.message || "").replace(/\\b\\d{6,15}\\b/g, "[redacted]").slice(0, 240) || null,
+      errors: result?.errors ? JSON.stringify(result.errors).replace(/\\b\\d{6,15}\\b/g, "[redacted]").slice(0, 240) : null
+    };
+    console.info("YREL MSG91 WhatsApp OTP response", responseSummary);
+
     if (!upstream.ok || result?.status !== "success" || result?.hasError === true) {
       await admin.from("yrel_whatsapp_verification_tokens").delete().eq("token_hash", tokenHash);
       const rawDetail = String(result?.message || result?.data || result?.errors || "");
