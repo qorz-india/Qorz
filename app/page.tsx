@@ -1924,7 +1924,7 @@ export default function Home() {
     Hatchback: "/yrel-assets/hatchback_car_cutout.png",
     Sedan: "/yrel-assets/sedan_car_cutout.png",
     Ertiga: "/yrel-assets/ertiga_car_cutout.png",
-    Innova: "/yrel-assets/innova_car_cutout.png",
+    Innova: "/yrel-assets/crysta_car_cutout.png",
     Crysta: "/yrel-assets/crysta_car_cutout.png",
   };
   const defaultProfileIcon = customer?.gender === "male"
