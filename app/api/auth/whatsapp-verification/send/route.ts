@@ -81,6 +81,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // 6-digit OTP - for yrel_otp_auth template
     const otp = String(randomInt(100000, 1000000));
     const tokenHash = createHash("sha256").update(otp).digest("hex");
     const expiresAt = new Date(
@@ -110,6 +111,7 @@ export async function POST(request: NextRequest) {
           content_type: "template",
           payload: {
             messaging_product: "whatsapp",
+            to: `91${digits}`,
             type: "template",
             template: {
               name: templateName,
@@ -117,17 +119,12 @@ export async function POST(request: NextRequest) {
                 code: languageCode,
                 policy: "deterministic"
               },
-              to_and_components: [
-                {
-                  to: [`91${digits}`],
-                  components: {
-                    body_1: {
-                      type: "text",
-                      value: otp
-                    }
-                  }
+              components: {
+                body_1: {
+                  type: "text",
+                  value: otp
                 }
-              ]
+              }
             }
           }
         }),
