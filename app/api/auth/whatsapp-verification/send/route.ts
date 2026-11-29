@@ -11,21 +11,24 @@ const RESEND_COOLDOWN_SECONDS = 60;
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const digits = String(body.phone || "").replace(/\D/g, "").slice(-10);
+    const suppliedPhone = String(body.phone || "").replace(/\D/g, "");
+    const digits = suppliedPhone.length === 12 && suppliedPhone.startsWith("91")
+      ? suppliedPhone.slice(2)
+      : suppliedPhone;
     if (!/^[6-9]\d{9}$/.test(digits)) {
       return NextResponse.json({ error: "ಮಾನ್ಯವಾದ 10 ಅಂಕಿಯ ಭಾರತೀಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ." }, { status: 400 });
     }
 
     const authKey = process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY;
-    const integratedNumber = process.env.MSG91_WHATSAPP_NUMBER || "918147004744";
-    const templateName = process.env.MSG91_WHATSAPP_TEMPLATE_NAME || "yrel_phone_verification";
-    const languageCode = process.env.MSG91_WHATSAPP_TEMPLATE_LANGUAGE || "en";
+    const integratedNumber = String(process.env.MSG91_WHATSAPP_NUMBER || "918147004744").replace(/\D/g, "");
+    const templateName = (process.env.MSG91_WHATSAPP_TEMPLATE_NAME || "yrel_phone_verification").trim();
+    const languageCode = (process.env.MSG91_WHATSAPP_TEMPLATE_LANGUAGE || "en").trim().toLowerCase();
     const namespace = process.env.MSG91_WHATSAPP_NAMESPACE;
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-    if (!authKey || !supabaseUrl || !serviceKey) {
-      return NextResponse.json({ error: "WhatsApp verification service is not configured." }, { status: 503 });
+    if (!authKey || !integratedNumber || !templateName || !supabaseUrl || !serviceKey) {
+      return NextResponse.json({ error: "WhatsApp verification service is not configured. Check MSG91 and Supabase environment variables." }, { status: 503 });
     }
 
     const admin = createClient(supabaseUrl, serviceKey, {
@@ -81,7 +84,7 @@ export async function POST(request: NextRequest) {
             language: { code: languageCode, policy: "deterministic" },
             ...(namespace ? { namespace } : {}),
             to_and_components: [{
-              to: [digits.startsWith("91") ? digits : `91${digits}`],
+              to: [`91${digits}`],
               components: {
                 button_1: { subtype: "url", type: "text", value: token }
               }
