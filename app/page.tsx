@@ -1967,7 +1967,7 @@ export default function Home() {
         .yrel-bottom-nav-redesign>button.active .yrel-bottom-profile-photo{border:2px solid #f36b0b}
         .yrel-profile-initial{background:#fff1e7;color:#f36b0b;font-weight:900;font-size:16px}
         @media(max-width:420px){.yrel-service-tiles{gap:6px!important}.yrel-service-art{height:82px;font-size:58px}.yrel-service-tile>span:last-child{font-size:12px!important}}
-        .site-shell{background:#FFF4EC!important}
+        .site-shell{background:linear-gradient(rgba(255,244,236,.84),rgba(255,244,236,.88)),url('/yrel-assets/yrel-background.jpg') center top/cover fixed no-repeat!important}
         .yrel-service-art{width:90px!important;height:90px!important;flex:none;border-radius:50%;background:#FFE8D6!important;color:#FF6B00!important;display:flex;align-items:center;justify-content:center}
         .yrel-service-art svg{color:#FF6B00!important}
         .yrel-header-notifications{background:transparent!important;color:#FF6B00!important;box-shadow:none!important}
