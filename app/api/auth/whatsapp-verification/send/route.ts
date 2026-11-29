@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHash, randomBytes } from "crypto";
+import { createHash, randomInt } from "crypto";
 import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
@@ -15,22 +15,21 @@ export async function POST(request: NextRequest) {
     const digits = suppliedPhone.length === 12 && suppliedPhone.startsWith("91")
       ? suppliedPhone.slice(2)
       : suppliedPhone;
+
     if (!/^[6-9]\d{9}$/.test(digits)) {
       return NextResponse.json({ error: "Please enter a valid 10-digit Indian mobile number." }, { status: 400 });
     }
 
-    const authKey = process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY;
+    const authKey = (process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY)?.trim();
     const integratedNumber = String(process.env.MSG91_WHATSAPP_NUMBER || "918147004744").replace(/\D/g, "");
-    const templateName = (process.env.MSG91_WHATSAPP_TEMPLATE_NAME || "yrel_otp_verification").trim();
+    const templateName = (process.env.MSG91_WHATSAPP_TEMPLATE_NAME || "yrel_otp_auth").trim();
     const configuredLanguage = (process.env.MSG91_WHATSAPP_TEMPLATE_LANGUAGE || "en_US").trim();
-
-    // LANGUAGE FIX - en, En_US, EN_US, en_US -> all become en_US
-    const lowerLang = configuredLanguage.toLowerCase();
-    const languageCode = lowerLang === "en" || lowerLang === "en_us" ? "en_US" : configuredLanguage;
+    const languageCode = configuredLanguage.toLowerCase() === "en" || configuredLanguage.toLowerCase() === "en_us"
+      ? "en_US"
+      : configuredLanguage;
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
     if (!authKey || !integratedNumber || !templateName || !supabaseUrl || !serviceKey) {
       return NextResponse.json({ error: "WhatsApp verification service is not configured. Check MSG91 and Supabase environment variables." }, { status: 503 });
     }
@@ -54,13 +53,14 @@ export async function POST(request: NextRequest) {
       const elapsed = (Date.now() - new Date(previous.created_at).getTime()) / 1000;
       if (elapsed < RESEND_COOLDOWN_SECONDS) {
         return NextResponse.json({
-          error: `Please wait ${Math.ceil(RESEND_COOLDOWN_SECONDS - elapsed)} seconds before requesting the link again.`
+          error: `Please wait ${Math.ceil(RESEND_COOLDOWN_SECONDS - elapsed)} seconds before requesting again.`
         }, { status: 429 });
       }
     }
 
-    const token = randomBytes(32).toString("hex");
-    const tokenHash = createHash("sha256").update(token).digest("hex");
+    // Generate the OTP with a cryptographically secure random number generator.
+    const otp = String(randomInt(100000, 1000000));
+    const tokenHash = createHash("sha256").update(otp).digest("hex");
     const expiresAt = new Date(Date.now() + TOKEN_TTL_MINUTES * 60 * 1000).toISOString();
 
     const { error: storeError } = await admin.from("yrel_whatsapp_verification_tokens").insert({
@@ -70,7 +70,8 @@ export async function POST(request: NextRequest) {
     });
     if (storeError) throw storeError;
 
-    // SINGLE ENDPOINT - Not bulk. Trailing slash is required.
+    // Authentication templates with a Copy Code button receive the code in
+    // both the body and the button parameter.
     const upstream = await fetch("https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/", {
       method: "POST",
       headers: {
@@ -90,12 +91,14 @@ export async function POST(request: NextRequest) {
             language: { code: languageCode },
             components: [
               {
+                type: "body",
+                parameters: [{ type: "text", text: otp }]
+              },
+              {
                 type: "button",
                 sub_type: "url",
-                index: 0,
-                parameters: [
-                  { type: "text", text: token }
-                ]
+                index: "0",
+                parameters: [{ type: "text", text: otp }]
               }
             ]
           }
@@ -107,34 +110,22 @@ export async function POST(request: NextRequest) {
 
     if (!upstream.ok || result?.status !== "success" || result?.hasError === true) {
       await admin.from("yrel_whatsapp_verification_tokens").delete().eq("token_hash", tokenHash);
-      const rawProviderDetail = Array.isArray(result?.errors)
-        ? result.errors.map((item: any) =>
-            typeof item === "string" ? item :
-            String(item?.message || item?.description || item?.details || "")
-          ).filter(Boolean).join("; ")
-        : String(result?.message || result?.data || "");
-      const providerDetail = rawProviderDetail
-        .replace(/\b\d{10,15}\b/g, "[number]")
-        .slice(0, 240);
-      console.error("MSG91 WhatsApp template send failed", {
-        status: upstream.status,
-        providerStatus: result?.status,
-        hasError: result?.hasError,
-        providerDetail: providerDetail || null
-      });
+      const rawDetail = String(result?.message || result?.data || result?.errors || "");
+      const detail = rawDetail.replace(/\b\d{10,15}\b/g, "[number]").slice(0, 220);
+      console.error("YREL MSG91 WhatsApp OTP send rejected", { status: upstream.status, detail: detail || null });
       return NextResponse.json({
-        error: providerDetail
-          ? `MSG91 WhatsApp error: ${providerDetail}`
-          : `MSG91 WhatsApp request failed (HTTP ${upstream.status}). Check the approved template name, language, URL button and integrated number.`
+        error: detail
+          ? `MSG91 WhatsApp error: ${detail}`
+          : "MSG91 could not send the WhatsApp OTP. Check the approved template name, language and integrated number."
       }, { status: 502 });
     }
 
     return NextResponse.json({
-      message: "WhatsApp verification link sent.",
+      message: "WhatsApp OTP sent.",
       expiresInSeconds: TOKEN_TTL_MINUTES * 60
     });
   } catch (error) {
-    console.error("YREL WhatsApp verification send error", error instanceof Error ? error.message : "Unknown error");
-    return NextResponse.json({ error: "Unable to send WhatsApp verification link right now." }, { status: 500 });
+    console.error("YREL WhatsApp OTP send error", error instanceof Error ? error.message : "Unknown error");
+    return NextResponse.json({ error: "Unable to send WhatsApp OTP right now." }, { status: 500 });
   }
 }
