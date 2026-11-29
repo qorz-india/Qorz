@@ -1279,6 +1279,26 @@ export default function Home() {
     finally { setBusy(false); }
   }
 
+  async function sendCustomerWhatsAppVerification() {
+    const digits = phone.replace(/\D/g, "");
+    if (!/^[6-9][0-9]{9}$/.test(digits)) { setNotice("Please enter a valid 10-digit Indian mobile number."); return; }
+    setBusy(true); setNotice("");
+    try {
+      const response = await fetch("/api/auth/whatsapp-verification/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: digits })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not send WhatsApp verification link.");
+      localStorage.setItem(PHONE_STORAGE_KEY, digits);
+      setNotice("WhatsApp verification link sent. Open WhatsApp and tap VERIFY to continue.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not send WhatsApp verification link.");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function verifyCustomerOtp() {
     const digits = phone.replace(/\D/g, "");
     if (!/^\d{6}$/.test(customerOtp)) { setNotice("Enter the 6-digit SMS OTP."); return; }
@@ -2728,9 +2748,14 @@ export default function Home() {
                 <div className="location-input"><span>+91</span><input className="phone-number-input" style={{ display: "block", width: "100%", minWidth: 0, minHeight: 62, boxSizing: "border-box", padding: "16px 18px", border: "1px solid #dfc5b1", borderRadius: 18, background: "#fffdfb", fontSize: 18, lineHeight: 1.3 }} type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone} readOnly={customerOtpSent} onChange={e => { setPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setCustomerOtpSent(false); setCustomerOtpReqId(""); setCustomerOtp(""); }} placeholder="Enter mobile number" /></div>
               </label>
               {!customerOtpSent ? (
-                <button className="book-button full" onClick={checkCustomerPhone} disabled={busy}>
-                  {busy && <Loader2 className="spin" />}<span>Continue</span><ArrowRight size={18} />
-                </button>
+                <>
+                  <button className="book-button full" onClick={checkCustomerPhone} disabled={busy}>
+                    {busy && <Loader2 className="spin" />}<span>Continue with SMS OTP</span><ArrowRight size={18} />
+                  </button>
+                  <button className="yrel-secondary-action" type="button" onClick={sendCustomerWhatsAppVerification} disabled={busy}>
+                    {busy && <Loader2 className="spin" size={16} />}Continue with WhatsApp Link
+                  </button>
+                </>
               ) : (
                 <>
                   <label className="wide-field" style={{ display: "block", width: "100%", marginBottom: 18 }}>
