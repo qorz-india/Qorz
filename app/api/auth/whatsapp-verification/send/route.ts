@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
     });
     if (storeError) throw storeError;
 
-    const upstream = await fetch("https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk", {
+    const upstream = await fetch("https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/", {
       method: "POST",
       headers: {
         accept: "application/json",
