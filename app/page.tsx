@@ -1076,7 +1076,7 @@ export default function Home() {
         if (route && route.distance > 0) {
           setDistance(route.distance / 1000);
           setEta(Math.round(route.duration / 60));
-          setRouteGeometry((route.geometry?.coordinates || []).map((point: [number, number]) => [point[1], point[0]]));
+          setRouteGeometry((route.geometry?.coordinates || []).map((point: [number, number]) => [point[1], point[0]] as [number, number]));
         } else {
           setDistance(null);
           setEta(null);
