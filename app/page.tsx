@@ -16,6 +16,8 @@ type Ride =
   | "Hatchback"
   | "Sedan"
   | "Ertiga"
+  | "Innova"
+  | "Crysta"
   | "Innova Crysta"
   | "MPV"
   | "SUV";
@@ -1653,7 +1655,48 @@ export default function Home() {
     await loadSeatShareBookings(session.user.id);
   }
 
-  async function book() {
+  function getVehicleFare(vehicle: Ride) {
+    const travelDate = date && time ? new Date(`${date}T${time}`) : new Date();
+    const hour = travelDate.getHours();
+    const autoNight = hour >= 22 || hour < 5;
+    const cabNight = hour >= 23 || hour < 5;
+    const cabRateKey = vehicle === "Crysta" || vehicle === "Innova" ? "Innova Crysta" : vehicle;
+    const rentalRateKey = vehicle === "Ertiga" ? "MPV" : vehicle === "Innova" || vehicle === "Crysta" ? "SUV" : vehicle;
+
+    if (service === "cab" && bookingArea === "city") {
+      if (vehicle === "Auto") {
+        const base = distance ? Math.max(36, 36 + Math.max(0, distance - 2) * 18) : 0;
+        return base ? (autoNight ? base * 1.5 : base) : 0;
+      }
+      const rate = CITY_CAB[cabRateKey];
+      const base = rate && distance
+        ? Math.max(rate.min, rate.min + Math.max(0, distance - 4) * (ac === "AC" ? rate.ac : rate.nonAc))
+        : 0;
+      return base ? base + (cabNight ? 50 : 0) : 0;
+    }
+
+    if (service === "cab" && bookingArea === "outstation") {
+      const rate = OUTSTATION[cabRateKey];
+      return rate && distance ? distance * rate.one + rate.bata : 0;
+    }
+
+    if (service === "rental" && rentalBookingArea === "city") {
+      return RENTAL_CITY[rentalRateKey]?.fares[packageIndex] || 0;
+    }
+
+    if (service === "rental" && rentalBookingArea === "outstation") {
+      const rate = OUTSTATION[cabRateKey];
+      const totalKm = distance ? distance * 2 : 0;
+      return rate ? Math.max(totalKm, days * 300) * rate.round + rate.bata * days : 0;
+    }
+
+    return 0;
+  }
+
+  async function book(overrideRide?: Ride) {
+    const bookingRide = overrideRide || ride;
+    const bookingFare = overrideRide ? getVehicleFare(bookingRide) : fare;
+    if (overrideRide) setRide(overrideRide);
     setNotice("");
 
     if (seatShareMode) {
@@ -1719,7 +1762,7 @@ export default function Home() {
       return;
     }
 
-    if (!fare) {
+    if (!bookingFare) {
       setNotice(
         "Fare could not be calculated. Please check your locations."
       );
@@ -1773,11 +1816,11 @@ export default function Home() {
           : null,
       rental_extra_hour_charge:
         service === "rental" && rentalBookingArea === "city"
-          ? RENTAL_CITY[ride]?.extraHour ?? null
+          ? RENTAL_CITY[bookingRide === "Ertiga" ? "MPV" : bookingRide === "Innova" || bookingRide === "Crysta" ? "SUV" : bookingRide]?.extraHour ?? null
           : null,
       rental_extra_km_charge:
         service === "rental" && rentalBookingArea === "city"
-          ? RENTAL_CITY[ride]?.extraKm ?? null
+          ? RENTAL_CITY[bookingRide === "Ertiga" ? "MPV" : bookingRide === "Innova" || bookingRide === "Crysta" ? "SUV" : bookingRide]?.extraKm ?? null
           : null,
       gear: service === "driver" ? gear : null,
       customer_vehicle_class:
@@ -1803,11 +1846,11 @@ export default function Home() {
         vehicle_type:
           service === "driver"
             ? `Driver (${driverVehicle})`
-            : ride,
+            : bookingRide,
         pickup,
         dropoff: drop,
         scheduled_at: scheduledAt,
-        estimated_fare: fare,
+        estimated_fare: bookingFare,
         status: "requested",
         booking_details: details,
       })
@@ -1867,8 +1910,8 @@ export default function Home() {
   const vehicleOptions =
     service === "cab"
       ? bookingArea === "city"
-        ? ["Auto", "Hatchback", "Sedan", "Innova", "Crysta"]
-        : ["Hatchback", "Sedan", "Innova", "Crysta"]
+        ? ["Auto", "Hatchback", "Sedan", "Ertiga", "Crysta"]
+        : ["Hatchback", "Sedan", "Ertiga", "Crysta"]
       : service === "rental"
         ? ["Hatchback", "Sedan", "Ertiga", "Innova", "Crysta"]
         : [];
@@ -1878,7 +1921,7 @@ export default function Home() {
     Hatchback: "/yrel-assets/hatchback_car_cutout.png",
     Sedan: "/yrel-assets/sedan_car_cutout.png",
     Ertiga: "/yrel-assets/ertiga_car_cutout.png",
-    Innova: "/yrel-assets/ertiga_car_cutout.png",
+    Innova: "/yrel-assets/innova_car_cutout.png",
     Crysta: "/yrel-assets/crysta_car_cutout.png",
   };
   const defaultProfileIcon = customer?.gender === "male"
@@ -2233,55 +2276,51 @@ export default function Home() {
                 </section>
               <div className="field-label">Choose vehicle</div>
 
-              <div className="vehicle-grid">
-                {seatShareEligible && (
-                  <button
-                    className={
-                      seatShareMode
-                        ? "vehicle-option selected"
-                        : "vehicle-option"
-                    }
-                    onClick={() => {
-                      setSeatShareMode(true);
-                      setSeatTrips([]);
-                      setSelectedSeatTrip(null);
-                      setSeatSearchDone(false);
-                      setNotice("");
-                    }}
-                  >
-                    <img className="vehicle-photo" src="/yrel-assets/seat_sharing_icon_cutout.png" alt="Seat Sharing" loading="lazy" />
-                    <span>Seat Sharing</span>
-                    {seatShareMode && (
-                      <Check className="vehicle-check" size={15} />
-                    )}
-                  </button>
-                )}
-
-                {vehicleOptions.map((v) => (
-                  <button
-                    key={v}
-                    className={
-                      !seatShareMode && ride === v
-                        ? "vehicle-option selected"
-                        : "vehicle-option"
-                    }
-                    onClick={() => {
-                      setSeatShareMode(false);
-                      setRide(v as Ride);
-                      setSeatTrips([]);
-                      setSelectedSeatTrip(null);
-                      setSeatSearchDone(false);
-                      setNotice("");
-                    }}
-                  >
-                    <img className="vehicle-photo" src={vehicleAsset[v] || "/yrel-assets/ertiga_car_cutout.png"} alt={v + " vehicle"} loading="lazy" />
-                    <span>{v}</span>
-                    {!seatShareMode && ride === v && (
-                      <Check className="vehicle-check" size={15} />
-                    )}
-                  </button>
-                ))}
-              </div>
+              {seatShareEligible && (
+                <button
+                  type="button"
+                  className={seatShareMode ? "seat-share-inline selected" : "seat-share-inline"}
+                  onClick={() => {
+                    setSeatShareMode(true);
+                    setSeatTrips([]);
+                    setSelectedSeatTrip(null);
+                    setSeatSearchDone(false);
+                    setNotice("");
+                  }}
+                >
+                  <img src="/yrel-assets/seat_sharing_icon_cutout.png" alt="" />
+                  <span>Seat Sharing</span>
+                </button>
+              )}
+              {!seatShareMode && (
+                <div className="vehicle-list" aria-label="Available cab vehicles">
+                  {vehicleOptions.map((v) => {
+                    const vehicleName = v === "Ertiga" ? "Ertiga (MUV)" : v === "Crysta" ? "Crysta (SUV)" : v;
+                    const vehicleFare = getVehicleFare(v as Ride);
+                    return (
+                      <div
+                        key={v}
+                        className="vehicle-row"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => { void book(v as Ride); }}
+                        onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); void book(v as Ride); } }}
+                        aria-label={`Book ${vehicleName} for ${vehicleFare ? money(vehicleFare) : "fare unavailable"}`}
+                      >
+                        <img className="vehicle-row-image" src={vehicleAsset[v]} alt="" />
+                        <div className="vehicle-row-middle">
+                          <strong>{vehicleName}</strong>
+                          <div className="vehicle-row-ac" role="group" aria-label={`${vehicleName} AC preference`}>
+                            <button type="button" className={ac === "AC" ? "active" : ""} onClick={(event) => { event.stopPropagation(); setAc("AC"); }}>AC</button>
+                            <button type="button" className={ac === "Non-AC" ? "active" : ""} onClick={(event) => { event.stopPropagation(); setAc("Non-AC"); }}>Non-AC</button>
+                          </div>
+                        </div>
+                        <strong className="vehicle-row-fare">{vehicleFare ? money(vehicleFare) : "—"}</strong>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </>
           )}
 
@@ -2499,39 +2538,40 @@ export default function Home() {
             </div>
           )}
 
-          {service === "rental" && rentalBookingArea === "city" && (
-            <>
-              <div className="field-label">
-                Select rental package
-              </div>
-
-              <div className="package-grid">
-                {(RENTAL_CITY[ride] || RENTAL_CITY.Hatchback).fares.map(
-                  (f, i) => (
-                    <button
-                      key={i}
-                      className={
-                        packageIndex === i
-                          ? "package-option selected"
-                          : "package-option"
-                      }
-                      onClick={() => setPackageIndex(i)}
+          {service === "rental" && (
+            <div className="rental-vehicle-list" aria-label="Cab rental vehicles">
+              <div className="field-label">Choose rental vehicle</div>
+              <div className="vehicle-list">
+                {vehicleOptions.map((v) => {
+                  const vehicleName = v === "Ertiga" ? "Ertiga (MUV)" : v === "Crysta" ? "Crysta (SUV)" : v;
+                  const vehicleFare = getVehicleFare(v as Ride);
+                  const rentalRateKey = v === "Ertiga" ? "MPV" : v === "Innova" || v === "Crysta" ? "SUV" : v;
+                  const rentalRate = RENTAL_CITY[rentalRateKey] || RENTAL_CITY.Hatchback;
+                  return (
+                    <div
+                      key={v}
+                      className="vehicle-row"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => { void book(v as Ride); }}
+                      onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); void book(v as Ride); } }}
+                      aria-label={`Book ${vehicleName} rental for ${vehicleFare ? money(vehicleFare) : "fare unavailable"}`}
                     >
-                      <b>{RENTAL_CITY_PACKAGES[i].hours} Hours</b>
-                      <small>{RENTAL_CITY_PACKAGES[i].km} KM included</small>
-                      <strong>{money(f)}</strong>
-                    </button>
-                  )
-                )}
+                      <img className="vehicle-row-image" src={vehicleAsset[v]} alt="" />
+                      <div className="vehicle-row-middle">
+                        <strong>{vehicleName}</strong>
+                        <div className="vehicle-row-ac" role="group" aria-label={`${vehicleName} AC preference`}>
+                          <button type="button" className={ac === "AC" ? "active" : ""} onClick={(event) => { event.stopPropagation(); setAc("AC"); }}>AC</button>
+                          <button type="button" className={ac === "Non-AC" ? "active" : ""} onClick={(event) => { event.stopPropagation(); setAc("Non-AC"); }}>Non-AC</button>
+                        </div>
+                      </div>
+                      <strong className="vehicle-row-fare">{vehicleFare ? money(vehicleFare) : "—"}</strong>
+                    </div>
+                  );
+                })}
               </div>
-
-              <p className="hint">
-                Extra time: {money((RENTAL_CITY[ride] || RENTAL_CITY.Hatchback).extraHour)} per hour.
-                Extra distance: {money((RENTAL_CITY[ride] || RENTAL_CITY.Hatchback).extraKm)} per KM.
-                AC / Non-AC has the same fare. Extra charges are calculated after the trip
-                from the actual additional time and kilometres.
-              </p>
-            </>
+              {rentalBookingArea === "city" && <p className="hint">Package: {RENTAL_CITY_PACKAGES[packageIndex].hours} hours / {RENTAL_CITY_PACKAGES[packageIndex].km} km. Extra time: {money(RENTAL_CITY[(ride === "Ertiga" ? "MPV" : ride === "Innova" || ride === "Crysta" ? "SUV" : ride)]?.extraHour || 0)} per hour. Extra distance is charged by the selected vehicle rate card.</p>}
+            </div>
           )}
 
           {service === "driver" && (
@@ -2619,7 +2659,7 @@ export default function Home() {
               />
             </label>
           )}
-          {!seatShareMode && pickupPoint && dropPoint && distance !== null && !routeLoading && (
+          {service === "driver" && !seatShareMode && pickupPoint && dropPoint && distance !== null && !routeLoading && (
             <>
               <div className="fare-panel">
                 <div className="fare-info">
