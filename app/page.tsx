@@ -1256,6 +1256,9 @@ export default function Home() {
     }
 
     setActiveSearch(null);
+    setDistance(null);
+    setEta(null);
+    setRouteGeometry([]);
     setSeatTrips([]);
     setSelectedSeatTrip(null);
     setSeatSearchDone(false);
@@ -1785,7 +1788,7 @@ export default function Home() {
           ? area === "city"
             ? "driver_city"
             : "driver_outstation"
-          : area === "city"
+          : rentalBookingArea === "city"
             ? "rental_city"
             : "rental_outstation";
 
@@ -1995,6 +1998,7 @@ export default function Home() {
         .yrel-hero-real-map{width:42%;min-width:120px;height:150px;border-radius:12px;overflow:hidden;background:#eee}
         .pin-map-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
         .pin-map-actions .pin-map-confirm{width:100%}
+        @media(max-width:390px){.vehicle-row{grid-template-columns:84px minmax(0,1fr) auto;gap:7px;min-height:86px}.vehicle-row-image{width:82px;height:64px}.vehicle-row-fare{font-size:12px}.vehicle-row-ac button{padding:4px 7px;font-size:10px}.yrel-fixed-service-actions .yrel-service-image{height:72px}}
         .pin-location-link .pin-location-gif{width:20px;height:20px;object-fit:contain;vertical-align:middle;background:transparent}
         .yrel-profile-default-icon{width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid #929aa5;display:block}
         .yrel-bottom-nav-redesign>button.active .yrel-profile-default-icon{border-color:#f36b0b}
@@ -2107,10 +2111,8 @@ export default function Home() {
                   <h3>If no driver accepts</h3><p>No cancellation fee applies if no driver accepts an instant cab request within one minute.</p>
                 </>}
                 {menuSection === "saved" && <div className="saved-locations-panel">
-                  <p>Save your pickup locations and use them again as Pickup or Destination next time.</p>
-                  <p>You can save up to 5 locations. Drop a pin on the map or enter a location below.</p>
-                  <button type="button" className="saved-location-save" disabled={savedLocations.length >= 5} onClick={() => { setMapLocationQuery(""); setPinMapCoords([12.9716,77.5946]); setPinMapTarget("save"); }}>＋ Save a new location</button>
-                  {savedLocations.length === 0 ? <p className="saved-location-empty">You have not saved any locations yet.</p> : savedLocations.map((place, index) => <div className="saved-location-row" key={`${place.label}-${index}`}><span><MapPin size={17}/><b>{place.label}</b></span><div><button onClick={() => useSavedLocation(place,"pickup")}>Use Pickup</button><button onClick={() => useSavedLocation(place,"drop")}>Use Drop</button><button onClick={() => { const next=savedLocations.filter((_,i)=>i!==index); localStorage.setItem(`${SAVED_LOCATIONS_KEY}_${session?.user?.id || "guest"}`,JSON.stringify(next)); setSavedLocations(next); }}>Remove</button></div></div>)}
+                  <p>Saved pickup and destination locations. Choose one to reuse it in your booking.</p>
+                  {savedLocations.length === 0 ? <p className="saved-location-empty">You have not saved any locations yet. Use Pin location below Pickup or Destination and choose Save Location on the map.</p> : savedLocations.map((place, index) => <div className="saved-location-row" key={`${place.label}-${index}`}><span><MapPin size={17}/><b>{place.label}</b></span><div><button onClick={() => useSavedLocation(place,"pickup")}>Use Pickup</button><button onClick={() => useSavedLocation(place,"drop")}>Use Drop</button><button onClick={() => { const next=savedLocations.filter((_,i)=>i!==index); localStorage.setItem(`${SAVED_LOCATIONS_KEY}_${session?.user?.id || "guest"}`,JSON.stringify(next)); setSavedLocations(next); }}>Remove</button></div></div>)}
                 </div>}
               </div>
             )}
@@ -2209,7 +2211,7 @@ export default function Home() {
                 setPickup(drop); setDrop(pickup);
                 setPickupPoint(dropPoint); setDropPoint(pickupPoint);
                 setPickupOptions([]); setDropOptions([]); setActiveSearch(null);
-                setDistance(null); setEta(null); setSeatTrips([]); setSelectedSeatTrip(null);
+                setDistance(null); setEta(null); setRouteGeometry([]); setSeatTrips([]); setSelectedSeatTrip(null);
                 setSeatSearchDone(false); setSeatShareMode(false);
               }}
               aria-label="Swap pickup and destination" title="Swap pickup and destination">
