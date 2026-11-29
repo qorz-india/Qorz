@@ -124,7 +124,7 @@ const money = (n: number) =>
 
 const displayVehicleName = (value?: string | null) => {
   if (!value) return value;
-  const normalized = value.trim().toLowerCase().replace(/\\s+/g, " ");
+  const normalized = value.trim().toLowerCase();
   return normalized === "innova" || normalized === "innova crysta" ? "Crysta (SUV)" : value;
 };
 
