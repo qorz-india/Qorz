@@ -1976,6 +1976,25 @@ export default function Home() {
         .vehicle-grid .vehicle-option.selected{outline:0!important}
         .vehicle-grid .vehicle-option.selected .vehicle-photo{transform:scale(1.04)}
         .vehicle-grid .vehicle-option.seat-share-option .vehicle-photo{max-width:100px!important}
+        .yrel-fixed-service-actions{margin:16px 0 20px!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
+        .yrel-fixed-service-actions .yrel-service-tile{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important}
+        .yrel-fixed-service-actions .yrel-service-image{width:100px;height:84px;max-width:100%;object-fit:contain;display:block;background:transparent;border:0;box-shadow:none;filter:none}
+        .yrel-fixed-service-actions .yrel-service-tile>span:last-child{font-size:13px!important;font-weight:800!important;white-space:nowrap}
+        .vehicle-list{display:flex;flex-direction:column;gap:10px;width:100%;margin:12px 0 18px}
+        .vehicle-row{width:100%;min-height:96px;display:grid;grid-template-columns:112px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 0;background:transparent;border:0;border-bottom:1px solid rgba(120,100,85,.16);box-shadow:none;border-radius:0;cursor:pointer;text-align:left}
+        .vehicle-row-image{width:108px;height:76px;object-fit:contain;background:transparent;border:0;box-shadow:none;display:block}
+        .vehicle-row-middle{min-width:0;display:flex;flex-direction:column;gap:9px}
+        .vehicle-row-middle>strong{font-size:14px;font-weight:800}
+        .vehicle-row-ac{display:flex;gap:5px;align-items:center}
+        .vehicle-row-ac button{padding:5px 9px;border:1px solid rgba(120,100,85,.24);border-radius:20px;background:transparent;color:inherit;font-size:11px;font-weight:700}
+        .vehicle-row-ac button.active{border-color:#f36b0b;color:#f36b0b}
+        .vehicle-row-fare{font-size:14px;font-weight:900;white-space:nowrap}
+        .seat-share-inline{display:flex;align-items:center;gap:12px;margin:12px 0;padding:0;border:0;background:transparent;box-shadow:none;font-weight:800}
+        .seat-share-inline img{width:64px;height:56px;object-fit:contain;background:transparent}
+        .yrel-real-map{width:100%;height:190px;border-radius:12px;overflow:hidden;background:#eee}
+        .yrel-hero-real-map{width:42%;min-width:120px;height:150px;border-radius:12px;overflow:hidden;background:#eee}
+        .pin-map-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+        .pin-map-actions .pin-map-confirm{width:100%}
         .pin-location-link .pin-location-gif{width:20px;height:20px;object-fit:contain;vertical-align:middle;background:transparent}
         .yrel-profile-default-icon{width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid #929aa5;display:block}
         .yrel-bottom-nav-redesign>button.active .yrel-profile-default-icon{border-color:#f36b0b}
@@ -2538,7 +2557,7 @@ export default function Home() {
             </div>
           )}
 
-          {service === "rental" && (
+          {service === "rental" && pickupPoint && dropPoint && (rentalBookingArea === "city" || distance !== null) && !routeLoading && (
             <div className="rental-vehicle-list" aria-label="Cab rental vehicles">
               <div className="field-label">Choose rental vehicle</div>
               <div className="vehicle-list">
@@ -2736,6 +2755,17 @@ export default function Home() {
               </div>
             )}
         </div>
+        <div className="service-tabs yrel-service-tiles yrel-fixed-service-actions" aria-label="Choose a YREL service">
+          <button type="button" className={service === "cab" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"} onClick={() => changeService("cab")} aria-label="Book a Cab">
+            <img className="yrel-service-image" src="/yrel-assets/sedan_car_cutout.png" alt="" /><span>Book a Cab</span>
+          </button>
+          <button type="button" className={service === "driver" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"} onClick={() => changeService("driver")} aria-label="Book a Driver">
+            <img className="yrel-service-image" src="/yrel-assets/indian_car_driver_cutout.png" alt="" /><span>Book a Driver</span>
+          </button>
+          <button type="button" className={service === "rental" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"} onClick={() => changeService("rental")} aria-label="Cab Rentals">
+            <img className="yrel-service-image" src="/yrel-assets/crysta_car_cutout.png" alt="" /><span>Cab Rentals</span>
+          </button>
+        </div>
 <section className="yrel-welcome-hero" aria-label="YREL ride booking">
           <div className="yrel-welcome-copy">
             <span className="eyebrow">YOUR CITY. YOUR RIDE. YOUR TIME.</span>
@@ -2745,17 +2775,7 @@ export default function Home() {
           <div id="yrel-hero-map" className="yrel-hero-real-map" role="img" aria-label="Real street map showing YREL journeys" />
         </section>
 
-        <div className="service-tabs yrel-service-tiles" aria-label="Choose a YREL service">
-          <button type="button" className={service === "cab" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"} onClick={() => changeService("cab")} aria-label="Book a Cab">
-            <span className="yrel-service-art yrel-cab-art" aria-hidden="true"><CarFront size={66} strokeWidth={1.5} /></span><span>Book a Cab</span>
-          </button>
-          <button type="button" className={service === "driver" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"} onClick={() => changeService("driver")} aria-label="Book a Driver">
-            <span className="yrel-service-art yrel-driver-art" aria-hidden="true"><UserRound size={66} strokeWidth={1.5} /></span><span>Book a Driver</span>
-          </button>
-          <button type="button" className={service === "rental" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"} onClick={() => changeService("rental")} aria-label="Cab Rentals">
-            <span className="yrel-service-art yrel-rental-art" aria-hidden="true"><Car size={66} strokeWidth={1.5} /></span><span>Cab Rentals</span>
-          </button>
-        </div>
+
 
         
       </section>
