@@ -8,11 +8,11 @@ export const preferredRegion = "bom1";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const digits = String(body.phone || "").replace(/\\D/g, "").slice(-10);
+    const digits = String(body.phone || "").replace(/\D/g, "").slice(-10);
     const otp = String(body.otp || "").trim();
     const reqId = String(body.reqId || "").trim();
 
-    if (!/^[6-9]\\d{9}$/.test(digits) || !/^\\d{6}$/.test(otp) || !reqId) {
+    if (!/^[6-9]\d{9}$/.test(digits) || !/^\d{6}$/.test(otp) || !reqId) {
       return NextResponse.json({ error: "Enter your mobile number and the 6-digit WhatsApp OTP." }, { status: 400 });
     }
 
@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
       cache: "no-store"
     });
     const accessResult = await accessResponse.json().catch(() => ({}));
-    const verifiedDigits = String(accessResult?.message || "").replace(/\\D/g, "").slice(-10);
+    const verifiedDigits = String(accessResult?.message || "").replace(/\D/g, "").slice(-10);
     if (!accessResponse.ok || accessResult?.type !== "success" || verifiedDigits !== digits) {
       console.error("YREL MSG91 access-token validation failed", {
         status: accessResponse.status,
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
     for (let page = 1; page <= 10; page++) {
       const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
       if (error) throw error;
-      user = data.users.find((item) => String(item.phone || "").replace(/\\D/g, "").slice(-10) === digits) || null;
+      user = data.users.find((item) => String(item.phone || "").replace(/\D/g, "").slice(-10) === digits) || null;
       if (user || data.users.length < 1000) break;
     }
 
