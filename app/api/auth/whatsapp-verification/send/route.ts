@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
     if (storeError) throw storeError;
 
     const upstream = await fetch(
-      "https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/",
+      "https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/",
       {
         method: "POST",
         headers: {
@@ -111,14 +111,25 @@ export async function POST(request: NextRequest) {
           content_type: "template",
           payload: {
             messaging_product: "whatsapp",
-            to: `91${digits}`,
             type: "template",
             template: {
               name: templateName,
               language: {
                 code: languageCode,
                 policy: "deterministic"
-              }
+              },
+              namespace: "f898de91_17cd_423e_b0eb_f516cf30ac35",
+              to_and_components: [
+                {
+                  to: [`91${digits}`],
+                  components: {
+                    body_1: {
+                      type: "text",
+                      value: otp
+                    }
+                  }
+                }
+              ]
             }
           }
         }),
