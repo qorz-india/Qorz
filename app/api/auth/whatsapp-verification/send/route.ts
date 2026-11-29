@@ -16,10 +16,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "ಮಾನ್ಯವಾದ 10 ಅಂಕಿಯ ಭಾರತೀಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ." }, { status: 400 });
     }
 
-    const authKey = process.env.MSG91_AUTHKEY;
+    const authKey = process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY;
     const integratedNumber = process.env.MSG91_WHATSAPP_NUMBER || "918147004744";
     const templateName = process.env.MSG91_WHATSAPP_TEMPLATE_NAME || "yrel_phone_verification";
     const languageCode = process.env.MSG91_WHATSAPP_TEMPLATE_LANGUAGE || "en";
+    const namespace = process.env.MSG91_WHATSAPP_NAMESPACE;
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
@@ -73,10 +74,12 @@ export async function POST(request: NextRequest) {
         integrated_number: integratedNumber,
         content_type: "template",
         payload: {
+          messaging_product: "whatsapp",
           type: "template",
           template: {
             name: templateName,
             language: { code: languageCode, policy: "deterministic" },
+            ...(namespace ? { namespace } : {}),
             to_and_components: [{
               to: [digits.startsWith("91") ? digits : `91${digits}`],
               components: {
@@ -92,14 +95,25 @@ export async function POST(request: NextRequest) {
 
     if (!upstream.ok || result?.status !== "success" || result?.hasError === true) {
       await admin.from("yrel_whatsapp_verification_tokens").delete().eq("token_hash", tokenHash);
+      const rawProviderDetail = Array.isArray(result?.errors)
+        ? result.errors.map((item: any) =>
+            typeof item === "string" ? item :
+            String(item?.message || item?.description || item?.details || "")
+          ).filter(Boolean).join("; ")
+        : String(result?.message || result?.data || "");
+      const providerDetail = rawProviderDetail
+        .replace(/\\b\\d{10,15}\\b/g, "[number]")
+        .slice(0, 240);
       console.error("MSG91 WhatsApp template send failed", {
         status: upstream.status,
         providerStatus: result?.status,
         hasError: result?.hasError,
-        errors: result?.errors || null
+        providerDetail: providerDetail || null
       });
       return NextResponse.json({
-        error: "WhatsApp verification link ಕಳುಹಿಸಲಾಗಲಿಲ್ಲ. MSG91 template approval ಮತ್ತು API settings ಪರಿಶೀಲಿಸಿ."
+        error: providerDetail
+          ? `MSG91 WhatsApp error: ${providerDetail}`
+          : `MSG91 WhatsApp request failed (HTTP ${upstream.status}). Check the approved template name, language, URL button and integrated number.`
       }, { status: 502 });
     }
 
