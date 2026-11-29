@@ -1933,7 +1933,7 @@ export default function Home() {
   const defaultProfileIcon = customer?.gender === "male"
     ? "/yrel-assets/man_rounded.png"
     : customer?.gender === "female"
-      ? "/yrel-assets/man_rounded.png"
+      ? "/yrel-assets/woman_rounded.png"
       : null;
 
   const needsDate =
