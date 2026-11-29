@@ -1280,39 +1280,78 @@ export default function Home() {
   }
 
   async function sendCustomerWhatsAppVerification() {
-    const digits = phone.replace(/\D/g, "");
+    const digits = phone.replace(/\\D/g, "");
     if (!/^[6-9][0-9]{9}$/.test(digits)) { setNotice("Please enter a valid 10-digit Indian mobile number."); return; }
     setBusy(true); setNotice("");
     try {
-      const response = await fetch("/api/auth/whatsapp-verification/send", {
+      const response = await fetch("/api/auth/whatsapp-otp/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: digits })
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not send WhatsApp verification link.");
+      if (!response.ok) throw new Error(result.error || "Could not send WhatsApp OTP.");
+      setCustomerOtpReqId(String(result.reqId || ""));
+      setCustomerOtp("");
+      setCustomerOtpSent(true);
       localStorage.setItem(PHONE_STORAGE_KEY, digits);
-      setNotice("WhatsApp verification link sent. Open WhatsApp and tap VERIFY to continue.");
+      setNotice("6-digit OTP sent to your WhatsApp. Please check your messages.");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not send WhatsApp verification link.");
+      setNotice(error instanceof Error ? error.message : "Could not send WhatsApp OTP.");
     } finally {
       setBusy(false);
     }
   }
+
   async function verifyCustomerOtp() {
-    const digits = phone.replace(/\D/g, "");
-    if (!/^\d{6}$/.test(customerOtp)) { setNotice("Enter the 6-digit SMS OTP."); return; }
+    const digits = phone.replace(/\\D/g, "");
+    if (!customerOtpReqId) { setNotice("Please request a new WhatsApp OTP."); return; }
+    if (!/^\\d{6}$/.test(customerOtp)) { setNotice("Enter the 6-digit WhatsApp OTP."); return; }
     setBusy(true); setNotice("");
     try {
-      const response = await fetch("/api/auth/sms-otp/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: digits, otp: customerOtp }) });
+      const response = await fetch("/api/auth/whatsapp-otp/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: digits, otp: customerOtp, reqId: customerOtpReqId })
+      });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "OTP verification failed.");
-      const { error } = await supabase.auth.setSession({ access_token: result.session.access_token, refresh_token: result.session.refresh_token });
+      const { error } = await supabase.auth.setSession({
+        access_token: result.session.access_token,
+        refresh_token: result.session.refresh_token
+      });
       if (error) throw error;
-      setCustomerOtpSent(false); setCustomerOtp(""); setCustomerOtpReqId(""); setAuthOpen(false);
+      setCustomerOtpSent(false);
+      setCustomerOtp("");
+      setCustomerOtpReqId("");
+      setAuthOpen(false);
       setNotice("Mobile number verified successfully.");
-    } catch (error) { setNotice(error instanceof Error ? error.message : "OTP verification failed."); }
-    finally { setBusy(false); }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "OTP verification failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resendCustomerWhatsAppOtp() {
+    if (!customerOtpReqId) { setNotice("Please request a new WhatsApp OTP."); return; }
+    setBusy(true); setNotice("");
+    try {
+      const response = await fetch("/api/auth/whatsapp-otp/retry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reqId: customerOtpReqId })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not resend WhatsApp OTP.");
+      if (result.reqId) setCustomerOtpReqId(String(result.reqId));
+      setCustomerOtp("");
+      setNotice("A new WhatsApp OTP has been requested.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not resend WhatsApp OTP.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function createCustomerProfile() {
@@ -2732,9 +2771,32 @@ export default function Home() {
                   <input className="phone-number-input" style={{ display: "block", flex: 1, width: "100%", minWidth: 0, minHeight: 60, boxSizing: "border-box", padding: "12px 0", border: 0, borderRadius: 0, outline: "none", boxShadow: "none", background: "transparent", fontSize: 18, lineHeight: 1.3 }} type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone} readOnly={customerOtpSent} onChange={e => { setPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setCustomerOtpSent(false); setCustomerOtpReqId(""); setCustomerOtp(""); }} placeholder="Enter mobile number" />
                 </div>
               </label>
-              <button className="book-button full" onClick={sendCustomerWhatsAppVerification} disabled={busy}>
-                {busy && <Loader2 className="spin" />}<span>Continue</span><ArrowRight size={18} />
+              {customerOtpSent && (
+                <label className="wide-field" style={{ display: "block", width: "100%", marginBottom: 16 }}>
+                  <span className="yrel-mobile-prompt">WhatsApp OTP</span>
+                  <input
+                    className="phone-number-input"
+                    style={{ display: "block", width: "100%", minHeight: 62, boxSizing: "border-box", padding: "16px 18px", border: "1px solid #dfc5b1", borderRadius: 18, background: "#fffdfb", fontSize: 20, letterSpacing: 8, textAlign: "center" }}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={customerOtp}
+                    onChange={e => setCustomerOtp(e.target.value.replace(/\\D/g, "").slice(0, 6))}
+                    placeholder="Enter 6-digit OTP"
+                  />
+                </label>
+              )}
+              <button className="book-button full" onClick={customerOtpSent ? verifyCustomerOtp : sendCustomerWhatsAppVerification} disabled={busy}>
+                {busy && <Loader2 className="spin" />}
+                <span>{customerOtpSent ? "Verify OTP" : "Continue"}</span>
+                {!customerOtpSent && <ArrowRight size={18} />}
               </button>
+              {customerOtpSent && (
+                <button type="button" onClick={resendCustomerWhatsAppOtp} disabled={busy} style={{ display: "block", margin: "14px auto 0", border: 0, background: "transparent", color: "#E87532", fontWeight: 700, cursor: busy ? "not-allowed" : "pointer" }}>
+                  Resend OTP on WhatsApp
+                </button>
+              )}
               <p className="yrel-terms-note">By continuing you agree to <a href="#terms">Terms</a></p>
               {notice && <div className="notice">{notice}</div>}
             </div>
