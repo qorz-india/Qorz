@@ -2702,7 +2702,7 @@ export default function Home() {
 
                 <button
                   className="book-button"
-                  onClick={book}
+                  onClick={() => book()}
                   disabled={busy || routeLoading || profileLoading}
                 >
                   {busy && <Loader2 className="spin" />}
