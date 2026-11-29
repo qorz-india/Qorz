@@ -22,7 +22,9 @@ export async function POST(request: NextRequest) {
     const authKey = process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY;
     const integratedNumber = String(process.env.MSG91_WHATSAPP_NUMBER || "918147004744").replace(/\D/g, "");
     const templateName = (process.env.MSG91_WHATSAPP_TEMPLATE_NAME || "yrel_phone_verification").trim();
-    const languageCode = (process.env.MSG91_WHATSAPP_TEMPLATE_LANGUAGE || "en").trim().toLowerCase();
+    const configuredLanguage = (process.env.MSG91_WHATSAPP_TEMPLATE_LANGUAGE || "en_US").trim();
+    // MSG91 template is registered as English (United States); map legacy "en" to its exact locale.
+    const languageCode = configuredLanguage.toLowerCase() === "en" ? "en_US" : configuredLanguage;
     const namespace = process.env.MSG91_WHATSAPP_NAMESPACE;
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
