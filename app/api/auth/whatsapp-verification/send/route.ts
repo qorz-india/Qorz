@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
 
     // MSG91's documented WhatsApp OTP API uses the bulk template endpoint
     // and maps template variables as body_1 / button_1.
-    const upstream = await fetch("https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/", {
+    const upstream = await fetch("https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/", {
       method: "POST",
       headers: {
         accept: "application/json",
@@ -88,6 +88,7 @@ export async function POST(request: NextRequest) {
           template: {
             name: templateName,
             language: { code: languageCode, policy: "deterministic" },
+            namespace: "f898de91_17cd_423e_b0eb_f516cf30ac35",
             to_and_components: [
               {
                 to: [`91${digits}`],
