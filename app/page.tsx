@@ -1805,13 +1805,25 @@ export default function Home() {
   const vehicleOptions =
     service === "cab"
       ? bookingArea === "city"
-        ? ["Auto", "Hatchback", "Sedan", "Ertiga", "Innova Crysta"]
-        : ["Hatchback", "Sedan", "Ertiga", "Innova Crysta"]
+        ? ["Auto", "Hatchback", "Sedan", "Innova", "Crysta"]
+        : ["Hatchback", "Sedan", "Innova", "Crysta"]
       : service === "rental"
-        ? rentalBookingArea === "city"
-          ? ["Hatchback", "Sedan", "MPV", "SUV"]
-          : ["Hatchback", "Sedan", "Ertiga", "Innova Crysta"]
+        ? ["Hatchback", "Sedan", "Ertiga", "Innova", "Crysta"]
         : [];
+
+  const vehicleAsset: Record<string, string> = {
+    Auto: "/yrel-assets/autorikshaw_right_side_cutout.png",
+    Hatchback: "/yrel-assets/hatchback_car_cutout.png",
+    Sedan: "/yrel-assets/sedan_car_cutout.png",
+    Ertiga: "/yrel-assets/ertiga_car_cutout.png",
+    Innova: "/yrel-assets/ertiga_car_cutout.png",
+    Crysta: "/yrel-assets/crysta_car_cutout.png",
+  };
+  const defaultProfileIcon = customer?.gender === "male"
+    ? "/yrel-assets/man_rounded.png"
+    : customer?.gender === "female"
+      ? "/yrel-assets/woman_rounded.png"
+      : null;
 
   const needsDate =
     seatShareMode ||
@@ -1850,8 +1862,27 @@ export default function Home() {
         .site-shell{background:#FFF4EC!important}
         .yrel-service-art{width:90px!important;height:90px!important;flex:none;border-radius:50%;background:#FFE8D6!important;color:#FF6B00!important;display:flex;align-items:center;justify-content:center}
         .yrel-service-art svg{color:#FF6B00!important}
-        .yrel-header-notifications{background:#FFE8D6!important;color:#FF6B00!important;box-shadow:none!important}
+        .yrel-header-notifications{background:transparent!important;color:#FF6B00!important;box-shadow:none!important}
+        .yrel-header-notifications .yrel-bell-gif{width:42px;height:42px;object-fit:contain;display:block;background:transparent}
+        .vehicle-grid .vehicle-option{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:8px 4px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:8px!important;min-width:0}
+        .vehicle-grid .vehicle-option .vehicle-photo{width:100%!important;max-width:132px!important;height:78px!important;object-fit:contain!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;cursor:pointer}
+        .vehicle-grid .vehicle-option span{font-weight:700}
+        .vehicle-grid .vehicle-option .vehicle-check{display:none!important}
+        .vehicle-grid .vehicle-option.selected{outline:0!important}
+        .vehicle-grid .vehicle-option.selected .vehicle-photo{transform:scale(1.04)}
+        .vehicle-grid .vehicle-option.seat-share-option .vehicle-photo{max-width:100px!important}
+        .pin-location-link .pin-location-gif{width:20px;height:20px;object-fit:contain;vertical-align:middle;background:transparent}
+        .yrel-profile-default-icon{width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid #929aa5;display:block}
+        .yrel-bottom-nav-redesign>button.active .yrel-profile-default-icon{border-color:#f36b0b}
         .booking-card .location-input{background:#fff!important;border:1px solid #FFD9B3!important}
+        .instant-search-radar{position:relative;width:150px;height:150px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(255,107,0,.12) 0 16%,transparent 17% 100%);overflow:hidden}
+        .instant-search-radar:before,.instant-search-radar:after{content:"";position:absolute;border:2px solid rgba(255,107,0,.35);border-radius:50%;inset:12px;animation:yrel-radar-pulse 2s ease-out infinite}
+        .instant-search-radar:after{animation-delay:1s}
+        .instant-search-radar-sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 72%,rgba(255,107,0,.38) 100%);animation:yrel-radar-spin 1.6s linear infinite}
+        .instant-search-radar-pin{position:relative;z-index:2;width:54px;height:54px;object-fit:contain;animation:yrel-pin-pulse 1s ease-in-out infinite}
+        @keyframes yrel-radar-spin{to{transform:rotate(360deg)}}
+        @keyframes yrel-radar-pulse{0%{transform:scale(.65);opacity:.8}100%{transform:scale(1.35);opacity:0}}
+        @keyframes yrel-pin-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
         .booking-card .location-input input{background:transparent!important}
         .instant-search-screen h2.instant-search-title{color:#00A651!important;font-size:18px!important;font-weight:800!important;text-align:center;background:transparent!important;box-shadow:none!important;border:0!important}
         .instant-search-screen h2.instant-search-title::after{content:"";display:inline-block;width:1.25em;text-align:left;animation:yrel-search-dots 1s steps(4,end) infinite}
@@ -1873,7 +1904,7 @@ export default function Home() {
             <div className="yrel-header-identity"><strong>{customer?.full_name || "Welcome to YREL"}</strong><small>{customer?.customer_code || "Your ride, your fun"}</small></div>
           </div>
           <button className="yrel-header-notifications" type="button" aria-label="Open notifications" onClick={() => { setMenuOpen(false); setBottomPanel("notifications"); }}>
-            <Bell size={22} />
+            <img className="yrel-bell-gif" src="/yrel-assets/notification_bell_fast.gif" alt="" />
             {bookings.length > 0 && <span className="yrel-notification-count">{Math.min(bookings.length,99)}</span>}
           </button>
         </header>
@@ -2024,7 +2055,7 @@ export default function Home() {
                 </button>
                 </div>
               <div className="location-shortcuts">
-                <button type="button" className="pin-location-link" onClick={() => { setPinMapCoords(pickupPoint ? [pickupPoint.lat, pickupPoint.lon] : [12.9716,77.5946]); setPinMapTarget("pickup"); }}>Pin location</button>
+                <button type="button" className="pin-location-link" onClick={() => { setPinMapCoords(pickupPoint ? [pickupPoint.lat, pickupPoint.lon] : [12.9716,77.5946]); setPinMapTarget("pickup"); }}><img className="pin-location-gif" src="/yrel-assets/location_pin.gif" alt="" /> Pin location</button>
                 <button type="button" className="pin-location-link saved-location-link" onClick={() => setSavedLocationTarget(savedLocationTarget === "pickup" ? null : "pickup")}>Saved Locations</button>
                 <button type="button" className="pin-location-link save-location-link" onClick={() => { setMapLocationQuery(""); setPinMapCoords(pickupPoint ? [pickupPoint.lat,pickupPoint.lon] : [12.9716,77.5946]); setPinMapTarget("save"); }}>＋ Save Location</button>
               </div>
@@ -2077,7 +2108,7 @@ export default function Home() {
                 />
                 </div>
               <div className="location-shortcuts">
-                <button type="button" className="pin-location-link" onClick={() => { setPinMapCoords(dropPoint ? [dropPoint.lat,dropPoint.lon] : pickupPoint ? [pickupPoint.lat,pickupPoint.lon] : [12.9716,77.5946]); setPinMapTarget("drop"); }}>Pin location</button>
+                <button type="button" className="pin-location-link" onClick={() => { setPinMapCoords(dropPoint ? [dropPoint.lat,dropPoint.lon] : pickupPoint ? [pickupPoint.lat,pickupPoint.lon] : [12.9716,77.5946]); setPinMapTarget("drop"); }}><img className="pin-location-gif" src="/yrel-assets/location_pin.gif" alt="" /> Pin location</button>
                 <button type="button" className="pin-location-link saved-location-link" onClick={() => setSavedLocationTarget(savedLocationTarget === "drop" ? null : "drop")}>Saved Locations</button>
                 <button type="button" className="pin-location-link save-location-link" onClick={() => { setMapLocationQuery(""); setPinMapCoords(dropPoint ? [dropPoint.lat,dropPoint.lon] : pickupPoint ? [pickupPoint.lat,pickupPoint.lon] : [12.9716,77.5946]); setPinMapTarget("save"); }}>＋ Save Location</button>
               </div>
@@ -2164,7 +2195,7 @@ export default function Home() {
                       setNotice("");
                     }}
                   >
-                    <img className="vehicle-photo" src="https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=900&q=88" alt="Passengers travelling together in a car" loading="lazy" />
+                    <img className="vehicle-photo" src="/yrel-assets/seat_sharing_icon_cutout.png" alt="Seat Sharing" loading="lazy" />
                     <span>Seat Sharing</span>
                     {seatShareMode && (
                       <Check className="vehicle-check" size={15} />
@@ -2189,7 +2220,7 @@ export default function Home() {
                       setNotice("");
                     }}
                   >
-                    <img className="vehicle-photo" src={v === "Auto" ? "https://images.unsplash.com/photo-1591768793355-74d04bb6608f?auto=format&fit=crop&w=500&q=82" : v === "SUV" || v === "Innova Crysta" ? "https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?auto=format&fit=crop&w=500&q=82" : v === "Sedan" ? "https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=500&q=82" : "https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=500&q=82"} alt={v + " vehicle"} loading="lazy" />
+                    <img className="vehicle-photo" src={vehicleAsset[v] || "/yrel-assets/ertiga_car_cutout.png"} alt={v + " vehicle"} loading="lazy" />
                     <span>{v}</span>
                     {!seatShareMode && ride === v && (
                       <Check className="vehicle-check" size={15} />
@@ -2668,14 +2699,11 @@ export default function Home() {
 
       {instantSearchBooking && (
         <section className="instant-search-screen" role="dialog" aria-live="polite" aria-label="Searching for an available YREL partner">
-          <div className="instant-search-orbit" role="img" aria-label="YREL search progress">
-            <svg className="instant-search-progress" viewBox="0 0 120 120" aria-hidden="true">
-              <circle className="instant-search-progress-track" cx="60" cy="60" r="54" />
-              <circle className="instant-search-progress-value" cx="60" cy="60" r="54" strokeDasharray={339.3} strokeDashoffset={339.3 * (instantSearchSeconds / 60)} />
-            </svg>
-            <img src="https://raw.githubusercontent.com/samratsihimoge-eng/YREL/main/Yrel_logo_png.png" alt="YREL logo" />
+          <div className="instant-search-radar" role="img" aria-label="Searching for nearby drivers">
+            <span className="instant-search-radar-sweep" />
+            <img className="instant-search-radar-pin" src="/yrel-assets/location_pin.gif" alt="" />
           </div>
-          <h2 className="instant-search-title">Searching for Available Viral Partner</h2>
+          <h2 className="instant-search-title">Searching for drivers</h2>
           <small className="instant-search-elapsed">{String(Math.floor(instantSearchElapsed / 60)).padStart(2,"0")}:{String(instantSearchElapsed % 60).padStart(2,"0")}</small>
           <p>We are checking for an available YREL partner near your pickup location.</p>
           <small>Booking ID: {instantSearchBooking.booking_code}</small>
@@ -2688,7 +2716,7 @@ export default function Home() {
         <button className={bottomPanel === "bookings" ? "active" : ""} aria-label="Bookings" title="Bookings" onClick={() => { if (!session) setAuthOpen(true); else { setMenuOpen(false); setMenuSection("list"); setBookingFilter("active"); setBottomPanel(bottomPanel === "bookings" ? null : "bookings"); } }}><ClipboardList size={24} /><span>Bookings</span></button>
         <button className={bottomPanel === "support" ? "active" : ""} aria-label="Support" title="Support" onClick={() => { setMenuOpen(false); setMenuSection("list"); setBottomPanel(bottomPanel === "support" ? null : "support"); }}><Headphones size={24} /><span>Support</span></button>
         <button className={bottomPanel === "profile" ? "active" : ""} aria-label="Profile" title="Profile" onClick={() => { if (session && customer) { setProfileNameDraft(customer.full_name); setProfilePhoneDraft((customer.phone || "").replace(/^\\+91/, "")); setProfileEditMode(false); setNotice(""); setMenuOpen(false); setMenuSection("list"); setBottomPanel(bottomPanel === "profile" ? null : "profile"); } else { setNotice(""); setAuthOpen(true); } }}>
-          {session?.user?.user_metadata?.picture || session?.user?.user_metadata?.avatar_url ? <img className="yrel-bottom-profile-photo" src={String(session.user.user_metadata.picture || session.user.user_metadata.avatar_url)} alt="" /> : <span className="yrel-profile-initial">S</span>}<span>Profile</span>
+          {session?.user?.user_metadata?.picture || session?.user?.user_metadata?.avatar_url ? <img className="yrel-bottom-profile-photo" src={String(session.user.user_metadata.picture || session.user.user_metadata.avatar_url)} alt="" /> : defaultProfileIcon ? <img className="yrel-profile-default-icon" src={defaultProfileIcon} alt="" /> : <span className="yrel-profile-initial">S</span>}<span>Profile</span>
         </button>
       </nav>
 
