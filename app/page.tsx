@@ -1281,17 +1281,21 @@ export default function Home() {
 
   async function sendCustomerWhatsAppVerification() {
     const digits = phone.replace(/\D/g, "");
-    if (!/^[6-9][0-9]{9}$/.test(digits)) { setNotice("Please enter a valid 10-digit Indian mobile number."); return; }
-    setBusy(true); setNotice("");
+    if (!/^[6-9][0-9]{9}$/.test(digits)) {
+      setNotice("Please enter a valid 10-digit Indian mobile number.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
     try {
-      const response = await fetch("/api/auth/whatsapp-otp/send", {
+      const response = await fetch("/api/auth/whatsapp-verification/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: digits })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not send WhatsApp OTP.");
-      setCustomerOtpReqId(String(result.reqId || ""));
+      setCustomerOtpReqId("");
       setCustomerOtp("");
       setCustomerOtpSent(true);
       localStorage.setItem(PHONE_STORAGE_KEY, digits);
@@ -1305,14 +1309,21 @@ export default function Home() {
 
   async function verifyCustomerOtp() {
     const digits = phone.replace(/\D/g, "");
-    if (!customerOtpReqId) { setNotice("Please request a new WhatsApp OTP."); return; }
-    if (!/^\d{6}$/.test(customerOtp)) { setNotice("Enter the 6-digit WhatsApp OTP."); return; }
-    setBusy(true); setNotice("");
+    if (!/^[6-9][0-9]{9}$/.test(digits)) {
+      setNotice("Please enter a valid 10-digit Indian mobile number.");
+      return;
+    }
+    if (!/^\d{6}$/.test(customerOtp)) {
+      setNotice("Enter the 6-digit WhatsApp OTP.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
     try {
-      const response = await fetch("/api/auth/whatsapp-otp/verify", {
+      const response = await fetch("/api/auth/whatsapp-verification/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: digits, otp: customerOtp, reqId: customerOtpReqId })
+        body: JSON.stringify({ phone: digits, otp: customerOtp })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "OTP verification failed.");
@@ -1334,24 +1345,8 @@ export default function Home() {
   }
 
   async function resendCustomerWhatsAppOtp() {
-    if (!customerOtpReqId) { setNotice("Please request a new WhatsApp OTP."); return; }
-    setBusy(true); setNotice("");
-    try {
-      const response = await fetch("/api/auth/whatsapp-otp/retry", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reqId: customerOtpReqId })
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not resend WhatsApp OTP.");
-      if (result.reqId) setCustomerOtpReqId(String(result.reqId));
-      setCustomerOtp("");
-      setNotice("A new WhatsApp OTP has been requested.");
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not resend WhatsApp OTP.");
-    } finally {
-      setBusy(false);
-    }
+    // The server enforces the 60-second resend cooldown.
+    await sendCustomerWhatsAppVerification();
   }
 
   async function createCustomerProfile() {
