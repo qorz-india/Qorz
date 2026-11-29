@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
     });
     if (storeError) throw storeError;
 
-    const upstream = await fetch("https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/", {
+    const upstream = await fetch("https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/", {
       method: "POST",
       headers: {
         accept: "application/json",
@@ -76,24 +76,28 @@ export async function POST(request: NextRequest) {
         "content-type": "application/json"
       },
       body: JSON.stringify({
-        integrated_number: integratedNumber,
-        content_type: "template",
-        payload: {
-          messaging_product: "whatsapp",
-          type: "template",
-          template: {
-            name: templateName,
-            language: { code: languageCode, policy: "deterministic" },
-            ...(namespace ? { namespace } : {}),
-            to_and_components: [{
-              to: [`91${digits}`],
-              components: {
-                button_1: { subtype: "url", type: "text", value: token }
-              }
-            }]
-          }
+  integrated_number: integratedNumber,
+  content_type: "template",
+  payload: {
+    messaging_product: "whatsapp",
+    to: `91${digits}`,
+    type: "template",
+    template: {
+      name: templateName,
+      language: { code: languageCode },
+      components: [
+        {
+          type: "button",
+          sub_type: "url",
+          index: 0,
+          parameters: [
+            { type: "text", text: token }
+          ]
         }
-      }),
+      ]
+    }
+  }
+}),
       cache: "no-store"
     });
     const result = await upstream.json().catch(() => ({}));
