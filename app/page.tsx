@@ -6,6 +6,7 @@ import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 import { supabase } from "@/lib/supabase";
 import PlatformInstallOptions from "./components/PlatformInstallOptions";
+import Msg91WidgetButton from "./components/Msg91WidgetButton";
 import {
   ArrowRight, ArrowDownUp, CarFront, CarTaxiFront, Car, BusFront, Check, Clock3, MapPin, Menu, ShieldCheck,
   UserRound, X, Navigation, CalendarDays, LogOut, Loader2, Users,
@@ -1394,7 +1395,7 @@ export default function Home() {
     finally { setBusy(false); }
   }
 
-  async function sendCustomerWhatsAppVerification() {
+  async function completeCustomerMsg91Login(accessToken: string) {
     const digits = phone.replace(/\D/g, "");
     if (!/^[6-9][0-9]{9}$/.test(digits)) {
       setNotice("Please enter a valid 10-digit Indian mobile number.");
@@ -1403,65 +1404,29 @@ export default function Home() {
     setBusy(true);
     setNotice("");
     try {
-      const response = await fetch("/api/auth/whatsapp-verification/send", {
+      const response = await fetch("/api/auth/msg91-widget/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: digits })
+        body: JSON.stringify({ phone: digits, accessToken, accountType: "customer" })
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not send WhatsApp OTP.");
-      setCustomerOtpReqId("");
-      setCustomerOtp("");
-      setCustomerOtpSent(true);
-      localStorage.setItem(PHONE_STORAGE_KEY, digits);
-      setNotice("6-digit OTP sent to your WhatsApp. Please check your messages.");
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not send WhatsApp OTP.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function verifyCustomerOtp() {
-    const digits = phone.replace(/\D/g, "");
-    if (!/^[6-9][0-9]{9}$/.test(digits)) {
-      setNotice("Please enter a valid 10-digit Indian mobile number.");
-      return;
-    }
-    if (!/^\d{6}$/.test(customerOtp)) {
-      setNotice("Enter the 6-digit WhatsApp OTP.");
-      return;
-    }
-    setBusy(true);
-    setNotice("");
-    try {
-      const response = await fetch("/api/auth/whatsapp-verification/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: digits, otp: customerOtp })
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "OTP verification failed.");
+      if (!response.ok) throw new Error(result.error || "MSG91 verification failed.");
       const { error } = await supabase.auth.setSession({
         access_token: result.session.access_token,
         refresh_token: result.session.refresh_token
       });
       if (error) throw error;
+      localStorage.setItem(PHONE_STORAGE_KEY, digits);
       setCustomerOtpSent(false);
       setCustomerOtp("");
       setCustomerOtpReqId("");
       setAuthOpen(false);
       setNotice("Mobile number verified successfully.");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "OTP verification failed.");
+      setNotice(error instanceof Error ? error.message : "MSG91 verification failed.");
     } finally {
       setBusy(false);
     }
-  }
-
-  async function resendCustomerWhatsAppOtp() {
-    // The server enforces the 60-second resend cooldown.
-    await sendCustomerWhatsAppVerification();
   }
 
   async function createCustomerProfile() {
@@ -2989,32 +2954,15 @@ export default function Home() {
                   <input className="phone-number-input" style={{ display: "block", flex: 1, width: "100%", minWidth: 0, minHeight: 60, boxSizing: "border-box", padding: "12px 0", border: 0, borderRadius: 0, outline: "none", boxShadow: "none", background: "transparent", fontSize: 18, lineHeight: 1.3 }} type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone} readOnly={customerOtpSent} onChange={e => { setPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setCustomerOtpSent(false); setCustomerOtpReqId(""); setCustomerOtp(""); }} placeholder="Enter mobile number" />
                 </div>
               </label>
-              {customerOtpSent && (
-                <label className="wide-field" style={{ display: "block", width: "100%", marginBottom: 16 }}>
-                  <span className="yrel-mobile-prompt">WhatsApp OTP</span>
-                  <input
-                    className="phone-number-input"
-                    style={{ display: "block", width: "100%", minHeight: 62, boxSizing: "border-box", padding: "16px 18px", border: "1px solid #dfc5b1", borderRadius: 18, background: "#fffdfb", fontSize: 20, letterSpacing: 8, textAlign: "center" }}
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    value={customerOtp}
-                    onChange={e => setCustomerOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    placeholder="Enter 6-digit OTP"
-                  />
-                </label>
-              )}
-              <button className="book-button full" onClick={customerOtpSent ? verifyCustomerOtp : sendCustomerWhatsAppVerification} disabled={busy}>
-                {busy && <Loader2 className="spin" />}
-                <span>{customerOtpSent ? "Verify OTP" : "Continue"}</span>
-                {!customerOtpSent && <ArrowRight size={18} />}
-              </button>
-              {customerOtpSent && (
-                <button type="button" onClick={resendCustomerWhatsAppOtp} disabled={busy} style={{ display: "block", margin: "14px auto 0", border: 0, background: "transparent", color: "#E87532", fontWeight: 700, cursor: busy ? "not-allowed" : "pointer" }}>
-                  Resend OTP on WhatsApp
-                </button>
-              )}
+              <Msg91WidgetButton
+                identifier={`91${phone.replace(/\D/g, "")}`}
+                disabled={busy || !/^[6-9][0-9]{9}$/.test(phone.replace(/\D/g, ""))}
+                label="Verify on WhatsApp"
+                className="book-button full"
+                onVerified={completeCustomerMsg91Login}
+                onError={setNotice}
+              />
+              {busy && <p className="yrel-mobile-prompt" style={{ marginTop: 10 }}>Verifying your YREL account…</p>}
               <p className="yrel-terms-note">By continuing you agree to <a href="#terms">Terms</a></p>
               {notice && <div className="notice">{notice}</div>}
             </div>
