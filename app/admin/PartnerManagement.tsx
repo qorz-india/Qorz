@@ -49,7 +49,21 @@ export default function PartnerManagement() {
       const entered = window.prompt("Reason for rejecting this application (optional):", "");
       if (entered === null) return;
       reason = entered.trim() || null;
-    } else if (!window.confirm("Approve this partner? They will be allowed to go online and receive eligible trips.")) return;
+    } else {
+      const { data: kyc, error: kycError } = await supabase.from("driver_profiles")
+        .select("driver_type,profile_photo_path,license_front_path,license_back_path,rc_document_path,bank_proof_path,document_review")
+        .eq("user_id", driver.user_id).maybeSingle();
+      if (kycError || !kyc) { setMessage(kycError?.message || "Partner KYC record not found."); return; }
+      const fields = (kyc.document_review as any)?.fields || {};
+      const required = ["profilePhoto", "licenseFront", "licenseBack"];
+      if (kyc.driver_type === "cab_driver") required.push("rcDocument", "bankProof");
+      const missing = required.filter(key => {
+        const path = key === "profilePhoto" ? kyc.profile_photo_path : key === "licenseFront" ? kyc.license_front_path : key === "licenseBack" ? kyc.license_back_path : key === "rcDocument" ? kyc.rc_document_path : kyc.bank_proof_path;
+        return !path || fields[key] !== "verified";
+      });
+      if (missing.length) { setMessage("Cannot approve yet. Upload and verify all mandatory KYC documents first: " + missing.join(", ")); return; }
+      if (!window.confirm("All mandatory documents are verified. Approve this partner and allow online trips?")) return;
+    }
     setSaving(driver.user_id);
     const { error } = await supabase.from("driver_profiles").update({ approval_status: status }).eq("user_id", driver.user_id);
     if (error) setMessage(error.message);
