@@ -2000,6 +2000,7 @@ export default function Home() {
         .yrel-bottom-nav-redesign>button.active .yrel-bottom-profile-photo{border:2px solid #f36b0b}
         .yrel-profile-initial{background:#fff1e7;color:#f36b0b;font-weight:900;font-size:16px}
         .yrel-profile-generic-icon{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#fff1e7;color:#f36b0b;border:2px solid #f36b0b}
+        .app-panel-profile-avatar{width:42px;height:42px;min-width:42px;border-radius:50%;overflow:hidden;background:#fff1e7;border:2px solid #f36b0b;display:grid;place-items:center}.app-panel-profile-avatar img{width:100%;height:100%;object-fit:cover}.app-panel-profile-avatar .yrel-profile-generic-icon{width:100%;height:100%;border:0}
         @media(max-width:420px){.yrel-service-tiles{gap:6px!important}.yrel-service-art{height:82px;font-size:58px}.yrel-service-tile>span:last-child{font-size:12px!important}}
         .site-shell{background:linear-gradient(rgba(255,255,255,.65),rgba(255,255,255,.65)),url('/yrel-assets/yrel-background.jpg') center top/cover fixed no-repeat!important}
         .yrel-fixed-header{background:rgba(255,255,255,.5)!important;backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important}
@@ -2902,7 +2903,7 @@ export default function Home() {
         <div className="app-panel-backdrop bottom-panel-backdrop" onClick={() => setBottomPanel(null)}>
           <section className={`app-menu-panel bottom-info-panel bottom-info-panel-${bottomPanel}`} onClick={(e) => e.stopPropagation()}>
             <div className="app-panel-heading">
-              <span className="app-panel-mark">{bottomPanel === "support" ? <Headphones size={19} /> : bottomPanel === "bookings" ? <ClipboardList size={19} /> : bottomPanel === "profile" ? <UserRound size={19} /> : <Bell size={19} />}</span>
+              <span className={`app-panel-mark${bottomPanel === "profile" ? " app-panel-profile-avatar" : ""}`}>{bottomPanel === "support" ? <Headphones size={19} /> : bottomPanel === "bookings" ? <ClipboardList size={19} /> : bottomPanel === "profile" ? (defaultProfileIcon ? <img src={defaultProfileIcon} alt="" /> : <span className="yrel-profile-generic-icon"><UserRound size={23} strokeWidth={2.2} /></span>) : <Bell size={19} />}</span>
               <h2>{bottomPanel === "support" ? "Support" : bottomPanel === "bookings" ? "My Bookings" : bottomPanel === "profile" ? "Customer Profile" : "Notifications"}</h2>
               {bottomPanel === "notifications" && <button className="app-panel-close" onClick={() => setBottomPanel(null)} aria-label="Close notifications"><X size={20} /></button>}
             </div>
