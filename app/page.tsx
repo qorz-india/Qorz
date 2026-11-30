@@ -2,6 +2,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Capacitor } from "@capacitor/core";
+import { Geolocation } from "@capacitor/geolocation";
 import { supabase } from "@/lib/supabase";
 import PlatformInstallOptions from "./components/PlatformInstallOptions";
 import {
@@ -1049,74 +1051,52 @@ export default function Home() {
   }, [drop, activeSearch, searchCenter]);
 
   async function useCurrentLocation() {
-    if (!navigator.geolocation) {
-      setNotice("GPS is not supported on this device.");
-      return;
-    }
-
     setLocating(true);
-
-    navigator.geolocation.getCurrentPosition(
-      async ({ coords }) => {
-        const { latitude: lat, longitude: lon } = coords;
-
-        if (!isIndia(lat, lon)) {
-          setNotice("YREL currently supports locations within India only.");
-          setLocating(false);
+    try {
+      let lat: number;
+      let lon: number;
+      if (Capacitor.isNativePlatform()) {
+        let permission = await Geolocation.checkPermissions();
+        if (permission.location !== "granted" && permission.coarseLocation !== "granted") {
+          permission = await Geolocation.requestPermissions();
+        }
+        if (permission.location !== "granted" && permission.coarseLocation !== "granted") {
+          setNotice("Location permission is required. Allow YREL location access in Android Settings.");
           return;
         }
-
-        setSearchCenter({ lat, lon });
-
-        try {
-          const res = await fetch(
-            `https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=en`
-          );
-          const json = await res.json();
-          const p = json.features?.[0]?.properties || {};
-
-          const name = p.name || p.street || "Current location";
-          const city =
-  p.city ||
-  p.town ||
-  p.village ||
-  p.municipality ||
-  p.locality ||
-  p.district ||
-  p.county ||
-  "";
-          const state = p.state || "";
-
-          const place: Place = {
-            name,
-            city,
-            state,
-            lat,
-            lon,
-            label: [name, city, state].filter(Boolean).join(", "),
-          };
-
-          setPickup(place.label);
-          setPickupPoint(place);
-          setActiveSearch(null);
-        } catch {
-          setPickup("Current location");
-          setPickupPoint({
-            name: "Current location",
-            label: "Current location",
-            lat,
-            lon,
-          });
-        }
-
-        setLocating(false);
-      },
-      () => {
-        setNotice("Please allow location permission and try again.");
-        setLocating(false);
-      },
-      { enableHighAccuracy: true, timeout: 12000 }
-    );
+        const position = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 20000 });
+        lat = position.coords.latitude;
+        lon = position.coords.longitude;
+      } else {
+        if (!navigator.geolocation) { setNotice("GPS is not supported on this device."); return; }
+        const position = await new Promise<GeolocationPosition>((resolve, reject) =>
+          navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 20000 })
+        );
+        lat = position.coords.latitude;
+        lon = position.coords.longitude;
+      }
+      if (!isIndia(lat, lon)) { setNotice("YREL currently supports locations within India only."); return; }
+      setSearchCenter({ lat, lon });
+      try {
+        const res = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=en`);
+        const json = await res.json();
+        const p = json.features?.[0]?.properties || {};
+        const name = p.name || p.street || "Current location";
+        const city = p.city || p.town || p.village || p.municipality || p.locality || p.district || p.county || "";
+        const state = p.state || "";
+        const place: Place = { name, city, state, lat, lon, label: [name, city, state].filter(Boolean).join(", ") };
+        setPickup(place.label); setPickupPoint(place); setActiveSearch(null);
+      } catch {
+        setPickup("Current location");
+        setPickupPoint({ name: "Current location", label: "Current location", lat, lon });
+      }
+    } catch (error: any) {
+      console.error("YREL location error:", error);
+      const message = error?.message || "";
+      setNotice(message.toLowerCase().includes("permission")
+        ? "Location permission is required. Allow YREL location access in Android Settings."
+        : "Could not get your current location. Turn on device Location and try again.");
+    } finally { setLocating(false); }
   }
 
   useEffect(() => {
