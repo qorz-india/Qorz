@@ -2189,6 +2189,7 @@ export default function Home() {
         .pin-location-link .pin-location-gif{width:20px;height:20px;object-fit:contain;vertical-align:middle;background:transparent}
         .yrel-profile-default-icon{width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid #929aa5;display:block}
         .yrel-bottom-nav-redesign>button.active .yrel-profile-default-icon{border-color:#f36b0b}
+        .booking-card{background:rgba(128,128,128,.4)!important;border:2px solid #000!important}
         .booking-card .location-input{background:#fff!important;border:1px solid #FFD9B3!important}
         .instant-search-radar{position:relative;width:150px;height:150px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(255,107,0,.12) 0 16%,transparent 17% 100%);overflow:hidden}
         .instant-search-radar:before,.instant-search-radar:after{content:"";position:absolute;border:2px solid rgba(255,107,0,.35);border-radius:50%;inset:12px;animation:yrel-radar-pulse 2s ease-out infinite}
