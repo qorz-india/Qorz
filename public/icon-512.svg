@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#FF6B00"/>
+  <path d="M96 310h320l-27-86c-9-27-33-46-62-46H185c-29 0-53 19-62 46l-27 86Z" fill="#fff"/>
+  <path d="M134 243h244" stroke="#FF6B00" stroke-width="22" stroke-linecap="round"/>
+  <circle cx="166" cy="318" r="34" fill="#263238"/><circle cx="346" cy="318" r="34" fill="#263238"/>
+  <text x="256" y="422" text-anchor="middle" font-family="Arial,sans-serif" font-size="72" font-weight="800" fill="#fff">YREL</text>
+</svg>
