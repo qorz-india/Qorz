@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { partnerSupabase as supabase } from "@/lib/supabase-partner";
 import { CarFront, ClipboardList, Clock3, LogOut, MapPin, Phone, ShieldCheck, UserRound, Wallet, RefreshCw, CheckCircle2, Power, Navigation, LocateFixed, RadioTower, Bell, ChevronRight, House, Trophy } from "lucide-react";
 import "./partner.css";
 
 type DriverProfile = {
   user_id: string; driver_type: "cab_driver" | "spare_driver"; approval_status: string;
   full_name: string | null; phone: string | null; vehicle_type: string | null;
-  vehicle_number: string | null; gear_type: string | null; license_number: string | null; is_online: boolean; current_lat: number | null; current_lng: number | null; location_updated_at: string | null;
+  vehicle_number: string | null; gear_type: string | null; license_number: string | null; is_blocked: boolean; is_online: boolean; current_lat: number | null; current_lng: number | null; location_updated_at: string | null;
 };
 type Booking = {
   id: string; booking_code: string; service_type: string; vehicle_type: string | null;
@@ -60,14 +60,17 @@ export default function PartnerPage() {
   const loadPartner = useCallback(async () => {
     if (!session?.user) return;
     setLoading(true); setError("");
-    const { data: p, error: pe } = await supabase.from("driver_profiles").select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_online,current_lat,current_lng,location_updated_at").eq("user_id", session.user.id).maybeSingle();
+    const { data: p, error: pe } = await supabase.from("driver_profiles").select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,current_lat,current_lng,location_updated_at").eq("user_id", session.user.id).maybeSingle();
     if (pe) setError(pe.message);
     setProfile(p as DriverProfile | null);
     if (p?.current_lat != null && p?.current_lng != null) setDriverLocation({lat:Number(p.current_lat),lng:Number(p.current_lng)});
     const { data: b, error: be } = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at").eq("assigned_driver_id", session.user.id).order("created_at", { ascending: false }).limit(200);
     if (be) setError(be.message);
     setBookings((b || []) as Booking[]);
-    const { data: openJobs, error: openError } = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").is("assigned_driver_id", null).in("status", ["requested","searching"]).is("scheduled_at", null).order("created_at", {ascending:false}).limit(30);
+    const allowedServices = p?.driver_type === "spare_driver"
+      ? ["driver_city", "driver_outstation"]
+      : ["cab_city", "cab_outstation", "rental_city", "rental_outstation"];
+    const { data: openJobs, error: openError } = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").is("assigned_driver_id", null).in("status", ["requested","searching"]).in("service_type", allowedServices).is("scheduled_at", null).order("created_at", {ascending:false}).limit(30);
     if (openError) setError(openError.message);
     setNearbyBookings((openJobs || []) as Booking[]);
     const { data: w, error: we } = await supabase.from("driver_wallets").select("balance,is_online_blocked").eq("driver_user_id", session.user.id).maybeSingle();
@@ -203,9 +206,22 @@ export default function PartnerPage() {
     setBusy(false);
   }
   async function updateStatus(b: Booking, status: string) {
+    const allowedNext: Record<string, string[]> = {
+      assigned: ["accepted"],
+      accepted: ["in_progress"],
+      in_progress: ["completed"],
+    };
+    if (!allowedNext[b.status]?.includes(status)) {
+      setError("This trip status cannot be changed from the current step.");
+      return;
+    }
     setBusy(true); setError("");
-    const { error: e } = await supabase.from("bookings").update({ status }).eq("id", b.id).eq("assigned_driver_id", session.user.id);
-    if (e) setError(e.message); else setBookings(rows => rows.map(row => row.id === b.id ? { ...row, status } : row));
+    const { data, error: e } = await supabase.from("bookings").update({ status })
+      .eq("id", b.id).eq("assigned_driver_id", session.user.id).eq("status", b.status)
+      .select("id").maybeSingle();
+    if (e) setError(e.message);
+    else if (!data) setError("This trip was updated elsewhere. Refresh your trips.");
+    else setBookings(rows => rows.map(row => row.id === b.id ? { ...row, status } : row));
     setBusy(false);
   }
 
@@ -220,6 +236,10 @@ export default function PartnerPage() {
   }, [nearbyBookings,driverLocation]);
   async function toggleOnline() {
     if (!profile || !session?.user) return;
+    if (profile.is_blocked || profile.approval_status !== "approved") {
+      setError("Your Partner account is not currently approved for online bookings. Please contact YREL Admin.");
+      return;
+    }
     if (profile.is_online) { setPresenceBusy(true); const {error:e}=await supabase.from("driver_profiles").update({is_online:false,last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id); if(e) setError(e.message); else setProfile({...profile,is_online:false}); setPresenceBusy(false); return; }
     if (wallet?.is_online_blocked || Number(wallet?.balance ?? 0)<-200) {setError("Wallet limit reached. Recharge before going online.");return;}
     if (!navigator.geolocation) {setError("This device does not support GPS location.");return;}
@@ -252,6 +272,8 @@ export default function PartnerPage() {
 
   if (!profile) return <main className="partner-auth"><section className="partner-card partner-form"><div className="partner-logo">Y</div><span className="partner-eyebrow">PARTNER REGISTRATION</span><h1>Complete your profile</h1><p>Your account will be reviewed by YREL Admin before you can accept trips.</p><label>Partner type</label><div className="partner-choice"><button className={driverType === "cab_driver" ? "active" : ""} onClick={() => setDriverType("cab_driver")}>🚕 Cab Driver</button><button className={driverType === "spare_driver" ? "active" : ""} onClick={() => setDriverType("spare_driver")}>🧑‍✈️ Spare Driver</button></div><label>Full name</label><input value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Your full name"/>{driverType === "cab_driver" && <><label>Vehicle type</label><select value={vehicleType} onChange={e => setVehicleType(e.target.value)}><option>Hatchback</option><option>Sedan</option><option>SUV</option></select><label>Vehicle registration number</label><input value={vehicleNumber} onChange={e => setVehicleNumber(e.target.value)} placeholder="KA 01 AB 1234"/></>}{driverType === "spare_driver" && <><label>Gear type</label><select value={gearType} onChange={e => setGearType(e.target.value)}><option>Manual</option><option>Automatic</option></select></>}<label>Driving licence number</label><input value={licenseNumber} onChange={e => setLicenseNumber(e.target.value)} placeholder="Driving licence number"/><button className="partner-primary" disabled={busy} onClick={() => void registerProfile()}>{busy ? "Submitting…" : "Submit for approval"}</button>{error && <p className="partner-error">{error}</p>}<button className="partner-link" onClick={() => void supabase.auth.signOut()}>Sign out</button></section></main>;
 
+  if (profile.is_blocked) return <main className="partner-auth"><section className="partner-card"><div className="partner-logo"><ShieldCheck/></div><span className="partner-eyebrow">YREL PARTNER ACCOUNT</span><h1>Account temporarily blocked</h1><p>Your Partner account is currently blocked. Please contact YREL Admin for assistance.</p><button className="partner-primary" onClick={() => void supabase.auth.signOut()}>Sign out</button></section></main>;
+
   if (profile.approval_status !== "approved") return <main className="partner-auth"><section className="partner-card"><div className="partner-logo"><ShieldCheck/></div><span className="partner-eyebrow">YREL PARTNER VERIFICATION</span><h1>Approval pending</h1><p>Your {profile.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"} profile has been submitted. You can start receiving trips after YREL Admin approves your account.</p><div className="partner-pending">Status: {profile.approval_status}</div><button className="partner-primary" onClick={() => void loadPartner()}><RefreshCw size={17}/> Check approval</button><button className="partner-link" onClick={() => void supabase.auth.signOut()}>Sign out</button>{error && <p className="partner-error">{error}</p>}</section></main>;
 
   const active = bookings.filter(b => !["completed","cancelled"].includes(b.status));
@@ -268,7 +290,7 @@ export default function PartnerPage() {
     <div className="partner-route"><p><MapPin/><span><small>PICKUP</small>{b.pickup}</span></p><p><MapPin/><span><small>DROP</small>{b.dropoff||"—"}</span></p></div>
     <div className="partner-trip-meta"><span>{b.vehicle_type||b.service_type}</span><b>₹{Number(b.estimated_fare||0).toLocaleString("en-IN")}</b></div>
     {b.scheduled_at&&<small className="partner-date">Scheduled · {new Date(b.scheduled_at).toLocaleString("en-IN")}</small>}
-    {actions&&<div className="partner-actions">{b.status==="assigned"&&<button onClick={()=>void updateStatus(b,"accepted")} disabled={busy}>Accept</button>}{["assigned","accepted"].includes(b.status)&&<button onClick={()=>void updateStatus(b,"in_progress")} disabled={busy}>Start trip</button>}{b.status==="in_progress"&&<button onClick={()=>void updateStatus(b,"completed")} disabled={busy}>Complete trip</button>}</div>}
+    {actions&&<div className="partner-actions">{b.status==="assigned"&&<button onClick={()=>void updateStatus(b,"accepted")} disabled={busy}>Accept trip</button>}{b.status==="accepted"&&<button onClick={()=>void updateStatus(b,"in_progress")} disabled={busy}>Start trip</button>}{b.status==="in_progress"&&<button onClick={()=>void updateStatus(b,"completed")} disabled={busy}>Complete trip</button>}</div>}
   </article>;
   return <main className="partner-app">
     <header className="partner-header"><div className="partner-logo small">Y</div><div><b>YREL PARTNER</b><small>{profile.driver_type==="cab_driver"?"CAB DRIVER":"SPARE DRIVER"} · PARTNER HUB</small></div><button onClick={()=>{setTab("account");setAccountPage("notifications");}} aria-label="Notifications"><Bell/><i>2</i></button></header>
@@ -279,7 +301,7 @@ export default function PartnerPage() {
         <section className="partner-map-card"><div className="partner-map-top"><div><span className="partner-kicker">LIVE DRIVER MAP</span><h2>Your location</h2></div><button onClick={()=>void toggleOnline()}><LocateFixed size={17}/> Locate me</button></div><iframe title="YREL driver map" src={mapSrc} loading="lazy"/><div className="partner-map-caption"><span className={profile.is_online?"map-live-dot":""}/>{driverLocation?"GPS active · "+driverLocation.lat.toFixed(4)+", "+driverLocation.lng.toFixed(4):"Allow location access to share your live position"}<a href="https://www.openstreetmap.org/" target="_blank" rel="noreferrer">Open map ↗</a></div></section>
         {walletAmount<0&&<button className="partner-wallet-alert" onClick={()=>setTab("earnings")}><Wallet/><span><b>Wallet balance ₹{walletAmount.toFixed(2)}</b><small>{walletAmount< -200?"Recharge required to go online":"Within your credit limit"}</small></span><ChevronRight/></button>}
         <section className="partner-quick-stats"><article><span>Today’s trips</span><b>{completed.filter(b=>new Date(b.created_at).toDateString()===today.toDateString()).length}</b><small>Completed</small></article><article><span>This month</span><b>₹{monthFare.toLocaleString("en-IN")}</b><small>Trip estimate*</small></article><article><span>Active trips</span><b>{active.length}</b><small>In progress</small></article></section>
-        <section className="partner-panel partner-nearby"><div className="partner-panel-head"><div><span className="partner-kicker">NEW OPPORTUNITIES</span><h2><RadioTower/> Nearby requests</h2><p>Instant bookings within 15 km</p></div><span className="partner-count">{nearby.length}</span></div>{!profile.is_online?<div className="partner-empty"><Power/><b>You’re offline</b><span>Go online to see nearby bookings.</span></div>:nearby.length===0?<div className="partner-empty"><CarFront/><b>No requests nearby</b><span>New eligible bookings will appear here.</span></div>:nearby.map(b=><article className="partner-trip" key={b.id}><div className="partner-trip-top"><b>{b.booking_code}</b><span className="partner-status">{b.distance_km.toFixed(1)} km away</span></div><div className="partner-route"><p><MapPin/><span><small>PICKUP</small>{b.pickup}</span></p><p><MapPin/><span><small>DROP</small>{b.dropoff||"—"}</span></p></div><div className="partner-trip-meta"><span>{b.vehicle_type||b.service_type}</span><b>₹{Number(b.estimated_fare||0).toLocaleString("en-IN")}</b></div><div className="partner-actions"><button onClick={()=>void acceptNearbyBooking(b)} disabled={busy}><CheckCircle2/> Accept trip</button></div></article>)}</section>
+        <section className="partner-panel partner-nearby"><div className="partner-panel-head"><div><span className="partner-kicker">NEW OPPORTUNITIES</span><h2><RadioTower/> {profile.driver_type === "cab_driver" ? "Cab & rental requests" : "Driver service requests"}</h2><p>Instant eligible bookings within 15 km</p></div><span className="partner-count">{nearby.length}</span></div>{!profile.is_online?<div className="partner-empty"><Power/><b>You’re offline</b><span>Go online to see nearby bookings.</span></div>:nearby.length===0?<div className="partner-empty"><CarFront/><b>No requests nearby</b><span>New eligible bookings will appear here.</span></div>:nearby.map(b=><article className="partner-trip" key={b.id}><div className="partner-trip-top"><b>{b.booking_code}</b><span className="partner-status">{b.distance_km.toFixed(1)} km away</span></div><div className="partner-route"><p><MapPin/><span><small>PICKUP</small>{b.pickup}</span></p><p><MapPin/><span><small>DROP</small>{b.dropoff||"—"}</span></p></div><div className="partner-trip-meta"><span>{b.vehicle_type||b.service_type}</span><b>₹{Number(b.estimated_fare||0).toLocaleString("en-IN")}</b></div><div className="partner-actions"><button onClick={()=>void acceptNearbyBooking(b)} disabled={busy}><CheckCircle2/> Accept trip</button></div></article>)}</section>
         <section className="partner-panel"><div className="partner-panel-head"><div><span className="partner-kicker">YOUR SCHEDULE</span><h2>Active trips</h2></div><button onClick={()=>setTab("trips")}>View all <ChevronRight size={16}/></button></div>{active.length?active.slice(0,2).map(b=>renderTrip(b)): <div className="partner-empty"><CarFront/><b>No active trips</b><span>Your accepted rides appear here.</span></div>}</section>
       </>}
       {tab==="earnings"&&<><section className="partner-page-title"><span className="partner-kicker">MONEY & PAYOUTS</span><h1>Earnings & Wallet</h1><p>Track trip earnings and wallet activity.</p></section><section className="partner-earning-hero"><span>COMPLETED TRIP ESTIMATE*</span><strong>₹{completedFare.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</strong><div><span>This month</span><b>₹{monthFare.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</b></div></section><section className="partner-panel"><div className="partner-panel-head"><div><span className="partner-kicker">DRIVER WALLET</span><h2><Wallet/> Available balance</h2></div><button onClick={()=>void loadPartner()}><RefreshCw size={17}/></button></div><div className="partner-wallet-balance"><span>AVAILABLE BALANCE</span><strong>₹{walletAmount.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</strong><small>{wallet?.is_online_blocked||walletAmount< -200?"Online access blocked · Recharge required":walletAmount<0?"Within the ₹200 negative limit":"Wallet active"}</small></div><div className="partner-recharge-row"><div><b>Wallet recharge</b><small>Minimum recharge ₹100</small></div><button disabled title="Payment gateway details will be connected later">Recharge wallet</button></div><div className="partner-wallet-rule">Negative balance is allowed up to ₹200. Below −₹200, online access is paused. A successful recharge restores access automatically.</div><h3 className="partner-wallet-title">Wallet history & deductions</h3>{walletTransactions.length===0?<div className="partner-empty"><Wallet/><b>No wallet activity yet</b><span>Recharges and commission deductions appear here.</span></div>:walletTransactions.map(t=><article className="partner-wallet-row" key={t.id}><div><b>{t.transaction_type.replaceAll("_"," ")}</b><small>{new Date(t.created_at).toLocaleString("en-IN")} · {t.description||"Wallet transaction"}</small></div><div><strong className={["recharge","refund","credit"].includes(t.transaction_type)?"credit":"debit"}>{["recharge","refund","credit"].includes(t.transaction_type)?"+":"−"}₹{Number(t.amount).toFixed(2)}</strong><small>Balance ₹{Number(t.balance_after).toFixed(2)}</small></div></article>)}</section><p className="partner-footnote">*Trip estimates are not confirmed driver payouts.</p></>}
