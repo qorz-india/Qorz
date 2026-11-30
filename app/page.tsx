@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import PwaInstall from "./components/PwaInstall";
 import {
   ArrowRight, ArrowDownUp, CarFront, CarTaxiFront, Car, BusFront, Check, Clock3, MapPin, Menu, ShieldCheck,
   UserRound, X, Navigation, CalendarDays, LogOut, Loader2, Users,
@@ -1976,6 +1977,7 @@ export default function Home() {
 
   return (
     <main className="site-shell">
+      <PwaInstall visible={!splashVisible && !authOpen && !profileSetupOpen} />
       <style jsx global>{`
         .yrel-fixed-header{display:flex;align-items:center;gap:16px}
         .yrel-header-customer-clean{flex:1;min-width:0;margin-left:0}
