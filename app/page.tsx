@@ -510,7 +510,7 @@ export default function Home() {
   }, []);
 
   function openLocationSettings() {
-    window.location.href = "app-settings:";
+    window.location.href = "intent://settings#Intent;action=android.settings.APPLICATION_DETAILS_SETTINGS;data=package:com.yrel.app;end";
   }
 
   async function loadSavedLocations(userId?: string) {
