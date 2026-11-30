@@ -14,10 +14,8 @@ export default function PwaInstall({ visible = true }: { visible?: boolean }) {
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/sw.js").catch((error) => {
-          console.error("YREL service worker registration failed:", error);
-        });
+      navigator.serviceWorker.register("/sw.js").catch((error) => {
+        console.error("YREL service worker registration failed:", error);
       });
     }
 
