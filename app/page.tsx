@@ -1999,6 +1999,7 @@ export default function Home() {
         .yrel-bottom-profile-photo,.yrel-profile-initial{width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid #929aa5;display:grid;place-items:center}
         .yrel-bottom-nav-redesign>button.active .yrel-bottom-profile-photo{border:2px solid #f36b0b}
         .yrel-profile-initial{background:#fff1e7;color:#f36b0b;font-weight:900;font-size:16px}
+        .yrel-profile-generic-icon{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#fff1e7;color:#f36b0b;border:2px solid #f36b0b}
         @media(max-width:420px){.yrel-service-tiles{gap:6px!important}.yrel-service-art{height:82px;font-size:58px}.yrel-service-tile>span:last-child{font-size:12px!important}}
         .site-shell{background:linear-gradient(rgba(255,255,255,.65),rgba(255,255,255,.65)),url('/yrel-assets/yrel-background.jpg') center top/cover fixed no-repeat!important}
         .yrel-fixed-header{background:rgba(255,255,255,.5)!important;backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important}
@@ -2893,7 +2894,7 @@ export default function Home() {
         <button className={bottomPanel === "bookings" ? "active" : ""} aria-label="Bookings" title="Bookings" onClick={() => { if (!session) setAuthOpen(true); else { setMenuOpen(false); setMenuSection("list"); setBookingFilter("active"); setBottomPanel(bottomPanel === "bookings" ? null : "bookings"); } }}><ClipboardList size={24} /><span>Bookings</span></button>
         <button className={bottomPanel === "support" ? "active" : ""} aria-label="Support" title="Support" onClick={() => { setMenuOpen(false); setMenuSection("list"); setBottomPanel(bottomPanel === "support" ? null : "support"); }}><Headphones size={24} /><span>Support</span></button>
         <button className={bottomPanel === "profile" ? "active" : ""} aria-label="Profile" title="Profile" onClick={() => { if (session && customer) { setProfileNameDraft(customer.full_name); setProfilePhoneDraft((customer.phone || "").replace(/^\\+91/, "")); setProfileEditMode(false); setNotice(""); setMenuOpen(false); setMenuSection("list"); setBottomPanel(bottomPanel === "profile" ? null : "profile"); } else { setNotice(""); setAuthOpen(true); } }}>
-          {defaultProfileIcon ? <img className="yrel-profile-default-icon" src={defaultProfileIcon} alt="" /> : session?.user?.user_metadata?.picture || session?.user?.user_metadata?.avatar_url ? <img className="yrel-bottom-profile-photo" src={String(session.user.user_metadata.picture || session.user.user_metadata.avatar_url)} alt="" /> : <span className="yrel-profile-initial">S</span>}<span>Profile</span>
+          {defaultProfileIcon ? <img className="yrel-profile-default-icon" src={defaultProfileIcon} alt="" /> : <span className="yrel-profile-generic-icon"><UserRound size={23} strokeWidth={2.2} /></span>}<span>Profile</span>
         </button>
       </nav>
 
