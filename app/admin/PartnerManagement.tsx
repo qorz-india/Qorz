@@ -70,6 +70,41 @@ export default function PartnerManagement() {
     setSaving("");
   }
 
+  async function editDriver(driver: Driver) {
+    const full_name = window.prompt("Driver full name", driver.full_name || "");
+    if (full_name === null) return;
+    const phone = window.prompt("Phone number", driver.phone || "");
+    if (phone === null) return;
+    const vehicle_type = window.prompt("Vehicle type", driver.vehicle_type || "");
+    if (vehicle_type === null) return;
+    const vehicle_number = window.prompt("Vehicle number", driver.vehicle_number || "");
+    if (vehicle_number === null) return;
+    const gear_type = window.prompt("Gear type (Manual / Automatic)", driver.gear_type || "");
+    if (gear_type === null) return;
+    const license_number = window.prompt("Driving licence number", driver.license_number || "");
+    if (license_number === null) return;
+    setSaving(driver.user_id);
+    const patch = { full_name: full_name.trim() || null, phone: phone.trim() || null, vehicle_type: vehicle_type.trim() || null, vehicle_number: vehicle_number.trim() || null, gear_type: gear_type.trim() || null, license_number: license_number.trim() || null };
+    const { error } = await supabase.from("driver_profiles").update(patch).eq("user_id", driver.user_id);
+    if (error) setMessage(error.message);
+    else { setMessage("Driver profile saved to Supabase."); await refresh(); }
+    setSaving("");
+  }
+
+  async function deletePartnerAccount(userId: string, displayName: string) {
+    const confirmation = window.prompt(`This permanently deletes the partner login, application, driver profile, wallet, and seat-share records. Type DELETE to confirm deleting ${displayName}:`, "");
+    if (confirmation !== "DELETE") { if (confirmation !== null) setMessage("Deletion cancelled. Type DELETE exactly to confirm."); return; }
+    setSaving(userId);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const response = await fetch("/api/admin/accounts", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session?.access_token || ""}` }, body: JSON.stringify({ userId, accountType: "partner" }) });
+      const result = await response.json();
+      if (!response.ok) setMessage(result.error || "Partner account deletion failed.");
+      else { setMessage(result.message || "Partner account deleted."); await refresh(); }
+    } catch { setMessage("Could not contact the account deletion service. No success was reported."); }
+    setSaving("");
+  }
+
   const pending = applications.filter(x => x.approval_status === "pending");
   const visibleDrivers = drivers.filter(d => view === "approved" ? d.approval_status === "approved" && !d.is_blocked : view === "rejected" ? d.approval_status === "rejected" : d.is_blocked);
   const tabs: { id: View; label: string; count: number }[] = [
@@ -99,7 +134,7 @@ export default function PartnerManagement() {
           <td>{app.partner_type === "cab_driver" ? "Cab Driver" : app.partner_type === "spare_driver" ? "Spare Driver" : "Not selected yet"}</td>
           <td>{new Date(app.created_at).toLocaleDateString("en-IN")}</td>
           <td><span className={ "admin-status " + (app.application_status === "profile_submitted" ? "status-approved" : "status-pending")}>{app.application_status === "profile_submitted" ? "Profile submitted" : "Account created · Profile pending"}</span></td>
-          <td>{driver ? <div className="admin-actions"><button className="admin-primary" disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved")}><Check size={15}/> Approve</button><button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "rejected")}>Reject</button></div> : <small className="admin-subcell">Waiting for partner to submit profile and licence details.</small>}</td>
+          <td><div className="admin-actions">{driver ? <><button className="admin-primary" disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved")}><Check size={15}/> Approve</button><button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "rejected")}>Reject</button></> : <small className="admin-subcell">Waiting for partner to submit profile and licence details.</small>}<button className="admin-outline" disabled={saving === app.user_id} onClick={() => void deletePartnerAccount(app.user_id, app.full_name || app.phone || "this applicant")}>Delete account</button></div></td>
         </tr>;
       })}</tbody>
     </table>{pending.length === 0 && <div className="admin-empty">No pending partner signups.</div>}</div> :
@@ -113,13 +148,15 @@ export default function PartnerManagement() {
         <td><span className={"admin-status " + (driver.is_online ? "status-approved" : "status-pending")}>{driver.is_online ? "Online" : "Offline"}</span></td>
         <td><div className="admin-actions">
           {driver.approval_status !== "approved" && <button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved")}>Approve</button>}
+          <button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void editDriver(driver)}>Edit</button>
           <button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void toggleBlock(driver)}>{driver.is_blocked ? "Unblock" : "Block"}</button>
+          <button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void deletePartnerAccount(driver.user_id, driver.full_name || driver.phone || "this partner")}>Delete account</button>
         </div></td>
       </tr>)}</tbody>
     </table>{visibleDrivers.length === 0 && <div className="admin-empty">No partners in this list yet.</div>}</div>}
     <div className="admin-panel-head" style={{ padding: "24px 22px 12px" }}><div><h3>All submitted driver profiles</h3><p>Full partner roster with approval status.</p></div><span className="admin-count">{drivers.length} profiles</span></div>
-    <div className="admin-table-wrap"><table><thead><tr><th>Driver</th><th>Type</th><th>Vehicle</th><th>Licence</th><th>Approval</th><th>Profile status</th></tr></thead><tbody>
-      {drivers.map(d => <tr key={d.user_id}><td><b>{d.full_name || "Driver"}</b><small className="admin-subcell">{d.phone || d.user_id.slice(0, 12) + "…"}</small></td><td>{d.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"}</td><td>{d.vehicle_type || d.gear_type || "—"} {d.vehicle_number || ""}</td><td>{d.license_number || "Not supplied"}</td><td><span className="admin-status">{d.approval_status}</span></td><td>{d.is_blocked ? "Blocked" : "Active"}</td></tr>)}
+    <div className="admin-table-wrap"><table><thead><tr><th>Driver</th><th>Type</th><th>Vehicle</th><th>Licence</th><th>Approval</th><th>Profile status</th><th>Account controls</th></tr></thead><tbody>
+      {drivers.map(d => <tr key={d.user_id}><td><b>{d.full_name || "Driver"}</b><small className="admin-subcell">{d.phone || d.user_id.slice(0, 12) + "…"}</small></td><td>{d.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"}</td><td>{d.vehicle_type || d.gear_type || "—"} {d.vehicle_number || ""}</td><td>{d.license_number || "Not supplied"}</td><td><span className="admin-status">{d.approval_status}</span></td><td>{d.is_blocked ? "Blocked" : "Active"}</td><td><div className="admin-actions"><button className="admin-outline" disabled={saving === d.user_id} onClick={() => void editDriver(d)}>Edit</button><button className="admin-outline" disabled={saving === d.user_id} onClick={() => void deletePartnerAccount(d.user_id, d.full_name || d.phone || "this partner")}>Delete account</button></div></td></tr>)}
     </tbody></table>{drivers.length === 0 && <div className="admin-empty">No driver profiles submitted. Partner account signups still appear above until they complete their profile.</div>}</div>
   </div>;
 }
