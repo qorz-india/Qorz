@@ -99,7 +99,7 @@ export default function PartnerPage() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not check mobile number.");
       setAuthStep(result.registered ? "login" : "register");
-      setError(result.registered ? "Welcome back. Send an SMS OTP to verify your Partner login." : "This number is not registered. Create your YREL Partner account.");
+      setError(result.registered ? "Welcome back. Enter your 4-digit Partner passcode." : "This number is not registered. Create your YREL Partner account.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not check mobile number."); }
     finally { setBusy(false); }
   }
@@ -116,8 +116,12 @@ export default function PartnerPage() {
       const response = await fetch("/api/auth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fullName: fullName.trim(), phone: mobile, email: email.trim(), password, accountType: "partner" }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not create partner account.");
-      setRegistrationUserId(result.userId); setRegistrationPending(true);
-      setError("Account created. Verify your mobile number to continue.");
+      const loginResponse = await fetch("/api/partner/passcode-login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: mobile, passcode: password }) });
+      const loginResult = await loginResponse.json();
+      if (!loginResponse.ok || !loginResult.session) throw new Error(loginResult.error || "Account created. Please log in with your passcode.");
+      const { error: authError } = await supabase.auth.setSession({ access_token: loginResult.session.access_token, refresh_token: loginResult.session.refresh_token });
+      if (authError) throw authError;
+      setError("Account created. Complete your Partner profile for Admin approval.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not create account."); }
     finally { setBusy(false); }
   }
@@ -136,19 +140,25 @@ export default function PartnerPage() {
   async function loginPartner() {
     const mobile = normalizedPhone(phone);
     if (!mobile) { setError("Enter a valid 10-digit Indian mobile number."); return; }
+    if (!/^\\d{4}$/.test(password)) { setError("Enter your 4-digit Partner passcode."); return; }
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/partner/sms-otp/send", {
+      const response = await fetch("/api/partner/passcode-login", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: mobile })
+        body: JSON.stringify({ phone: mobile, passcode: password })
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not send Partner SMS OTP.");
-      setOtp(""); setOtpReqId(""); setOtpSent(true);
-      setError("6-digit SMS OTP sent. Please check your messages.");
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not send Partner SMS OTP."); }
+      if (!response.ok || !result.session) throw new Error(result.error || "Partner login failed.");
+      const { error: authError } = await supabase.auth.setSession({
+        access_token: result.session.access_token,
+        refresh_token: result.session.refresh_token
+      });
+      if (authError) throw authError;
+      setError("");
+    } catch (e) { setError(e instanceof Error ? e.message : "Partner login failed."); }
     finally { setBusy(false); }
   }
+
   async function authenticatePartner() {
     const mobile = normalizedPhone(phone);
     if (!mobile) { setError("Enter a valid 10-digit Indian mobile number."); return; }
@@ -250,24 +260,18 @@ export default function PartnerPage() {
   async function acceptNearbyBooking(b:Booking){if(!profile?.is_online||!driverLocation){setError("Go online and enable GPS before accepting.");return;}setBusy(true);setError("");const {data,error:e}=await supabase.from("bookings").update({assigned_driver_id:session.user.id,assigned_at:new Date().toISOString(),status:"accepted"}).eq("id",b.id).eq("service_type",b.service_type).is("assigned_driver_id",null).in("status",["requested","searching"]).select("id").maybeSingle();if(e)setError(e.message);else if(!data)setError("This booking was just accepted by another driver.");else{setNearbyBookings(rows=>rows.filter(row=>row.id!==b.id));await loadPartner();}setBusy(false);}
   if (!authReady) return <main className="partner-auth"><p>Loading YREL Partner…</p></main>;
   if (!session) return <main className="partner-auth"><section className="partner-card"><div className="partner-logo">Y</div><span className="partner-eyebrow">YREL DRIVER & PARTNER APP</span>
-      {registrationPending ? <>
-        <h1>Verify Mobile Number</h1><p>Your Partner account has been created. Verify that this mobile number belongs to you to continue.</p>
-        <button className="partner-primary" disabled={busy} onClick={() => void sendPartnerVerificationLink()}>{busy ? "Please wait…" : "Send Verification Link by SMS"}</button>
-        <p className="partner-hint">After phone verification, return here. Your Partner account still requires YREL Admin approval before trips.</p>
-      </> : <>
-        <h1>{authStep === "phone" ? "Partner Login" : authStep === "login" ? "Verify SMS OTP" : "Create Partner Account"}</h1>
-        <label>Mobile number</label><div className="partner-phone-row"><span>+91</span><input value={phone} onChange={e => { setPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setAuthStep("phone"); setPassword(""); setError(""); }} placeholder="10-digit mobile number" inputMode="numeric" autoComplete="tel-national" maxLength={10}/></div>
-        {authStep === "phone" && <button className="partner-primary" disabled={busy} onClick={() => void checkPartnerPhone()}>{busy ? "Please wait…" : "Next"}</button>}
-        {authStep === "login" && <>{!otpSent ? <><p>Verify your registered Partner mobile number with a one-time SMS code.</p><button className="partner-primary" disabled={busy} onClick={() => void loginPartner()}>{busy ? "Sending OTP…" : "Send SMS OTP"}</button></> : <><label>6-digit SMS OTP</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:20,borderRadius:16,letterSpacing:5}} inputMode="numeric" maxLength={6} value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="Enter SMS OTP" autoComplete="one-time-code"/><button className="partner-primary" disabled={busy} onClick={() => void verifyPartnerOtp()}>{busy ? "Verifying…" : "Verify & Login"}</button><button className="partner-link" disabled={busy} onClick={() => void resendPartnerOtp()}>Resend SMS OTP</button></>}</>}
-        {authStep === "register" && <>
-          <label>Full name</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Your full name" autoComplete="name"/>
-          <label>Email ID</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="Email address" autoComplete="email"/>
-          <label>Create 4-digit Passcode</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} type="password" inputMode="numeric" maxLength={4} value={password} onChange={e => setPassword(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="Create 4-digit passcode" autoComplete="new-password"/>
-          <label>Confirm Passcode</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} type="password" inputMode="numeric" maxLength={4} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="Re-enter 4-digit passcode" autoComplete="new-password"/>
-          <button className="partner-primary" disabled={busy} onClick={() => void registerPartnerAccount()}>{busy ? "Please wait…" : "Create Account"}</button>
-        </>}
-        {authStep !== "phone" && <button className="partner-link" onClick={() => { setAuthStep("phone"); setPassword(""); setConfirmPassword(""); setError(""); }}>Change mobile number</button>}
+      <h1>{authStep === "phone" ? "Partner Login" : authStep === "login" ? "Enter Passcode" : "Create Partner Account"}</h1>
+      <label>Mobile number</label><div className="partner-phone-row"><span>+91</span><input value={phone} onChange={e => { setPhone(e.target.value.replace(/\\D/g, "").slice(0, 10)); setAuthStep("phone"); setPassword(""); setError(""); }} placeholder="10-digit mobile number" inputMode="numeric" autoComplete="tel-national" maxLength={10}/></div>
+      {authStep === "phone" && <button className="partner-primary" disabled={busy} onClick={() => void checkPartnerPhone()}>{busy ? "Please wait…" : "Next"}</button>}
+      {authStep === "login" && <><p>Enter your 4-digit passcode to open your Partner account. No SMS verification is required.</p><label>4-digit Passcode</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:20,borderRadius:16,letterSpacing:5}} type="password" inputMode="numeric" maxLength={4} value={password} onChange={e => setPassword(e.target.value.replace(/\\D/g, "").slice(0, 4))} placeholder="Enter passcode" autoComplete="current-password"/><button className="partner-primary" disabled={busy} onClick={() => void loginPartner()}>{busy ? "Signing in…" : "Login"}</button></>}
+      {authStep === "register" && <>
+        <label>Full name</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Your full name" autoComplete="name"/>
+        <label>Email ID</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="Email address" autoComplete="email"/>
+        <label>Create 4-digit Passcode</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} type="password" inputMode="numeric" maxLength={4} value={password} onChange={e => setPassword(e.target.value.replace(/\\D/g, "").slice(0, 4))} placeholder="Create 4-digit passcode" autoComplete="new-password"/>
+        <label>Confirm Passcode</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} type="password" inputMode="numeric" maxLength={4} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value.replace(/\\D/g, "").slice(0, 4))} placeholder="Re-enter 4-digit passcode" autoComplete="new-password"/>
+        <button className="partner-primary" disabled={busy} onClick={() => void registerPartnerAccount()}>{busy ? "Please wait…" : "Create Account"}</button>
       </>}
+      {authStep !== "phone" && <button className="partner-link" onClick={() => { setAuthStep("phone"); setPassword(""); setConfirmPassword(""); setError(""); }}>Change mobile number</button>}
       {error && <p className="partner-error">{error}</p>}</section></main>;
 
   if (!profile) return <main className="partner-auth"><section className="partner-card partner-form"><div className="partner-logo">Y</div><span className="partner-eyebrow">PARTNER REGISTRATION</span><h1>Complete your profile</h1><p>Your account will be reviewed by YREL Admin before you can accept trips.</p><label>Partner type</label><div className="partner-choice"><button className={driverType === "cab_driver" ? "active" : ""} onClick={() => setDriverType("cab_driver")}>🚕 Cab Driver</button><button className={driverType === "spare_driver" ? "active" : ""} onClick={() => setDriverType("spare_driver")}>🧑‍✈️ Spare Driver</button></div><label>Full name</label><input value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Your full name"/>{driverType === "cab_driver" && <><label>Vehicle type</label><select value={vehicleType} onChange={e => setVehicleType(e.target.value)}><option>Hatchback</option><option>Sedan</option><option>SUV</option></select><label>Vehicle registration number</label><input value={vehicleNumber} onChange={e => setVehicleNumber(e.target.value)} placeholder="KA 01 AB 1234"/></>}{driverType === "spare_driver" && <><label>Gear type</label><select value={gearType} onChange={e => setGearType(e.target.value)}><option>Manual</option><option>Automatic</option></select></>}<label>Driving licence number</label><input value={licenseNumber} onChange={e => setLicenseNumber(e.target.value)} placeholder="Driving licence number"/><button className="partner-primary" disabled={busy} onClick={() => void registerProfile()}>{busy ? "Submitting…" : "Submit for approval"}</button>{error && <p className="partner-error">{error}</p>}<button className="partner-link" onClick={() => void supabase.auth.signOut()}>Sign out</button></section></main>;
