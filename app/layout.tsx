@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   },
   description: "Book city rides, outstation journeys, professional drivers and cab rentals with YREL.",
   applicationName: "YREL",
+  manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     title: "YREL",
@@ -36,7 +37,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
-  themeColor: "#F6F7F9"
+  themeColor: "#FF6B00"
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
