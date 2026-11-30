@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
+import { PushNotifications } from "@capacitor/push-notifications";
 import { supabase } from "@/lib/supabase";
 import PlatformInstallOptions from "./components/PlatformInstallOptions";
 import Msg91WidgetButton from "./components/Msg91WidgetButton";
@@ -355,6 +356,8 @@ export default function Home() {
     lat: number;
     lon: number;
   } | null>(null);
+  const [currentPosition, setCurrentPosition] = useState<{ lat: number; lon: number } | null>(null);
+  const [locationPermissionDenied, setLocationPermissionDenied] = useState(false);
 
   const [schedule, setSchedule] = useState<"now" | "later">("now");
   const [date, setDate] = useState("");
@@ -471,6 +474,44 @@ export default function Home() {
       history: "आपकी बुकिंग",
     },
   }[language];
+
+  // Native Android permission prompts and GPS capture on customer app startup.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let cancelled = false;
+    const requestNativePermissions = async () => {
+      try {
+        const permission = await Geolocation.requestPermissions();
+        const granted = permission.location === "granted" || permission.coarseLocation === "granted";
+        if (!granted) {
+          if (!cancelled) setLocationPermissionDenied(true);
+        } else {
+          const position = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 20000 });
+          const coords = { lat: position.coords.latitude, lon: position.coords.longitude };
+          if (!cancelled && isIndia(coords.lat, coords.lon)) {
+            setCurrentPosition(coords);
+            setSearchCenter(coords);
+            setLocationPermissionDenied(false);
+          }
+        }
+      } catch (error) {
+        console.error("YREL startup location permission:", error);
+        if (!cancelled) setLocationPermissionDenied(true);
+      }
+      try {
+        const permission = await PushNotifications.requestPermissions();
+        console.info("YREL notification permission:", permission.receive);
+      } catch (error) {
+        console.warn("YREL notification permission request:", error);
+      }
+    };
+    void requestNativePermissions();
+    return () => { cancelled = true; };
+  }, []);
+
+  function openLocationSettings() {
+    window.location.href = "app-settings:";
+  }
 
   async function loadSavedLocations(userId?: string) {
     const key = `${SAVED_LOCATIONS_KEY}_${userId || "guest"}`;
@@ -1165,6 +1206,11 @@ export default function Home() {
           maxZoom: 19
         }).addTo(map);
         const hasRoute = Boolean(pickupPoint && dropPoint);
+        if (currentPosition) {
+          L.circleMarker([currentPosition.lat, currentPosition.lon], {
+            radius: 8, color: "#ffffff", weight: 3, fillColor: "#4285F4", fillOpacity: 1
+          }).addTo(map).bindTooltip("Your current location");
+        }
         if (showRoute && hasRoute && routeGeometry.length > 1) {
           const line = L.polyline(routeGeometry, { color: "#4285F4", weight: 6, opacity: 0.95 }).addTo(map);
           L.marker([pickupPoint!.lat, pickupPoint!.lon]).addTo(map);
@@ -1176,7 +1222,7 @@ export default function Home() {
           L.marker(points[0]).addTo(map); L.marker(points[1]).addTo(map);
           map.fitBounds(points, { padding: [24, 24] });
         } else {
-          const center = pickupPoint ? [pickupPoint.lat, pickupPoint.lon] : [12.9716, 77.5946];
+          const center = pickupPoint ? [pickupPoint.lat, pickupPoint.lon] : currentPosition ? [currentPosition.lat, currentPosition.lon] : [12.9716, 77.5946];
           map.setView(center, 13);
         }
         maps.push(map);
@@ -1205,7 +1251,7 @@ export default function Home() {
       else script.addEventListener("load", mountMaps, { once: true });
     }
     return () => { cancelled = true; maps.forEach((map) => { try { map.remove(); } catch {} }); };
-  }, [pickupPoint, dropPoint, routeGeometry]);
+  }, [pickupPoint, dropPoint, routeGeometry, currentPosition]);
 
   const fare = useMemo(() => {
     const travelDate =
@@ -2929,6 +2975,13 @@ export default function Home() {
               </div>
             )}
           </section>
+        </div>
+      )}
+
+      {locationPermissionDenied && (
+        <div role="alert" className="notice" style={{ position: "fixed", left: 16, right: 16, bottom: 88, zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <span>Please allow location to book cab</span>
+          <button type="button" onClick={openLocationSettings} style={{ border: 0, borderRadius: 10, padding: "9px 14px", fontWeight: 700, background: "#f36a22", color: "#fff" }}>Settings</button>
         </div>
       )}
 
