@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import PwaInstall from "./components/PwaInstall";
+import PlatformInstallOptions from "./components/PlatformInstallOptions";
 import {
   ArrowRight, ArrowDownUp, CarFront, CarTaxiFront, Car, BusFront, Check, Clock3, MapPin, Menu, ShieldCheck,
   UserRound, X, Navigation, CalendarDays, LogOut, Loader2, Users,
@@ -1977,7 +1977,7 @@ export default function Home() {
 
   return (
     <main className="site-shell">
-      <PwaInstall visible={!splashVisible && !authOpen && !profileSetupOpen} />
+
       <style jsx global>{`
         .yrel-fixed-header{display:flex;align-items:center;gap:16px}
         .yrel-header-customer-clean{flex:1;min-width:0;margin-left:0}
@@ -2837,6 +2837,8 @@ export default function Home() {
         
       </section>
 
+      <PlatformInstallOptions className="yrel-home-install-options" />
+
       <section className="trust-strip" id="how">
         <div><img src="/images/home/reliable-bookings.jpg" alt="Driver handing car keys to a happy customer beside a white cab" loading="lazy" /><span><b>Reliable bookings</b><small>Clear booking updates from YREL</small></span></div>
         <div><img src="/images/home/india-wide-locations.jpg" alt="Indian street with a yellow auto, white cabs and palm trees" loading="lazy" /><span><b>India-wide locations</b><small>Search cities, towns and villages</small></span></div>
@@ -2994,6 +2996,7 @@ export default function Home() {
               <p className="yrel-terms-note">By continuing you agree to <a href="#terms">Terms</a></p>
               {notice && <div className="notice">{notice}</div>}
             </div>
+            <PlatformInstallOptions className="yrel-login-install-options" />
           </div>
         </div>
       )}
