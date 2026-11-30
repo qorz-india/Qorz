@@ -2054,7 +2054,7 @@ export default function Home() {
         .instant-search-screen h2.instant-search-title::after{content:"";display:inline-block;width:1.25em;text-align:left;animation:yrel-search-dots 1s steps(4,end) infinite}
         .instant-search-elapsed{display:block;margin:8px 0 12px;color:#858b94;font-size:13px;font-weight:500;text-align:center}
         @keyframes yrel-search-dots{0%{content:""}25%{content:"."}50%{content:".."}75%,100%{content:"..."}}
-      `}        /* Shared white service panel with a defined right/bottom edge shadow. */
+        /* Shared white service panel with a defined right/bottom edge shadow. */
         .yrel-fixed-service-actions{width:100%!important;box-sizing:border-box!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:center!important;gap:8px!important;margin:12px 0 18px!important;padding:10px 8px!important;border:1px solid rgba(255,255,255,.98)!important;border-radius:18px!important;background:#fff!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;box-shadow:5px 6px 0 rgba(15,27,45,.10),7px 9px 16px rgba(15,27,45,.10)!important}
         .yrel-fixed-service-actions .yrel-service-tile,.yrel-fixed-service-actions .yrel-service-tile.active{position:relative!important;min-width:0!important;min-height:108px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:6px!important;padding:6px 3px 10px!important;border:0!important;border-radius:10px!important;background:transparent!important;box-shadow:none!important}
         .yrel-fixed-service-actions .yrel-service-tile.active{background:rgba(255,244,236,.42)!important}
@@ -2066,7 +2066,7 @@ export default function Home() {
         .yrel-real-map .leaflet-container,.yrel-pin-map .leaflet-container,.yrel-hero-real-map .leaflet-container{position:relative!important;z-index:0!important}
         .yrel-real-map .leaflet-pane,.yrel-pin-map .leaflet-pane,.yrel-hero-real-map .leaflet-pane{z-index:1!important}
         .yrel-real-map .leaflet-top,.yrel-real-map .leaflet-bottom,.yrel-pin-map .leaflet-top,.yrel-pin-map .leaflet-bottom{z-index:2!important}
-</style>
+      `}</style>
 
       {splashVisible && (
         <div className="yrel-splash-screen" role="status" aria-label="YREL loading">
