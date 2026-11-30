@@ -52,3 +52,30 @@ create policy "Authenticated users see active driver options" on public.drivers 
 
 create index if not exists bookings_user_created_idx on public.bookings(user_id, created_at desc);
 create index if not exists bookings_status_idx on public.bookings(status);
+
+
+-- YREL Partner account activation controls (admin-managed).
+alter table public.driver_profiles
+  add column if not exists is_active boolean not null default true;
+alter table public.driver_profiles
+  add column if not exists deactivation_reason text;
+
+create or replace function public.enforce_driver_active_status()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.is_active = false then
+    new.is_online := false;
+  end if;
+  if new.is_online = true and new.is_active = false then
+    raise exception 'Your YREL partner account is inactive. Contact YREL support.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_enforce_driver_active_status on public.driver_profiles;
+create trigger trg_enforce_driver_active_status
+before insert or update of is_active, is_online on public.driver_profiles
+for each row execute function public.enforce_driver_active_status();
