@@ -70,6 +70,28 @@ export default function PartnerManagement() {
     setSaving("");
   }
 
+  async function editApplication(app: Application) {
+    const full_name = window.prompt("Applicant full name", app.full_name || "");
+    if (full_name === null) return;
+    const phone = window.prompt("Mobile number", app.phone || "");
+    if (phone === null) return;
+    const email = window.prompt("Email address", app.email || "");
+    if (email === null) return;
+    const type = window.prompt("Partner type (cab_driver / spare_driver)", app.partner_type || "cab_driver");
+    if (type === null) return;
+    const partner_type = type.trim().toLowerCase();
+    if (partner_type && !["cab_driver", "spare_driver"].includes(partner_type)) { setMessage("Partner type must be cab_driver or spare_driver."); return; }
+    setSaving(app.user_id);
+    const { error } = await supabase.from("partner_applications").update({
+      full_name: full_name.trim() || null, phone: phone.trim() || null,
+      email: email.trim().toLowerCase() || null, partner_type: partner_type || null,
+      updated_at: new Date().toISOString()
+    }).eq("user_id", app.user_id);
+    if (error) setMessage(error.message);
+    else { setMessage("Partner application updated in Supabase."); await refresh(); }
+    setSaving("");
+  }
+
   async function editDriver(driver: Driver) {
     const full_name = window.prompt("Driver full name", driver.full_name || "");
     if (full_name === null) return;
@@ -134,7 +156,7 @@ export default function PartnerManagement() {
           <td>{app.partner_type === "cab_driver" ? "Cab Driver" : app.partner_type === "spare_driver" ? "Spare Driver" : "Not selected yet"}</td>
           <td>{new Date(app.created_at).toLocaleDateString("en-IN")}</td>
           <td><span className={ "admin-status " + (app.application_status === "profile_submitted" ? "status-approved" : "status-pending")}>{app.application_status === "profile_submitted" ? "Profile submitted" : "Account created · Profile pending"}</span></td>
-          <td><div className="admin-actions">{driver ? <><button className="admin-primary" disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved")}><Check size={15}/> Approve</button><button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "rejected")}>Reject</button></> : <small className="admin-subcell">Waiting for partner to submit profile and licence details.</small>}<button className="admin-outline" disabled={saving === app.user_id} onClick={() => void deletePartnerAccount(app.user_id, app.full_name || app.phone || "this applicant")}>Delete account</button></div></td>
+          <td><div className="admin-actions"><button className="admin-outline" disabled={saving === app.user_id} onClick={() => void editApplication(app)}>Edit application</button>{driver ? <><button className="admin-primary" disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved")}><Check size={15}/> Approve</button><button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "rejected")}>Reject</button></> : <small className="admin-subcell">Waiting for partner to submit profile and licence details.</small>}<button className="admin-outline" disabled={saving === app.user_id} onClick={() => void deletePartnerAccount(app.user_id, app.full_name || app.phone || "this applicant")}>Delete account</button></div></td>
         </tr>;
       })}</tbody>
     </table>{pending.length === 0 && <div className="admin-empty">No pending partner signups.</div>}</div> :
