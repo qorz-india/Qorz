@@ -8,7 +8,7 @@ import "./partner.css";
 type DriverProfile = {
   user_id: string; driver_type: "cab_driver" | "spare_driver"; approval_status: string;
   full_name: string | null; phone: string | null; vehicle_type: string | null;
-  vehicle_number: string | null; gear_type: string | null; license_number: string | null; is_blocked: boolean; is_online: boolean; current_lat: number | null; current_lng: number | null; location_updated_at: string | null;
+  vehicle_number: string | null; gear_type: string | null; license_number: string | null; profile_photo_path?: string | null; is_blocked: boolean; is_online: boolean; current_lat: number | null; current_lng: number | null; location_updated_at: string | null;
 };
 type Booking = {
   id: string; booking_code: string; service_type: string; vehicle_type: string | null;
@@ -40,6 +40,8 @@ export default function PartnerPage() {
   const [vehicleNumber, setVehicleNumber] = useState("");
   const [gearType, setGearType] = useState("Manual");
   const [licenseNumber, setLicenseNumber] = useState("");
+  const [profilePhoto, setProfilePhoto] = useState<File | null>(null);
+  const [profilePhotoPreview, setProfilePhotoPreview] = useState("");
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [nearbyBookings, setNearbyBookings] = useState<Booking[]>([]);
   const [driverLocation, setDriverLocation] = useState<{lat:number; lng:number} | null>(null);
@@ -203,17 +205,27 @@ export default function PartnerPage() {
 
   async function registerProfile() {
     if (!session?.user || !fullName.trim() || !licenseNumber.trim()) { setError("Please enter your name and driving licence number."); return; }
+    if (!profilePhoto) { setError("Please upload a clear profile photo."); return; }
+    if (!["image/jpeg","image/png","image/webp"].includes(profilePhoto.type) || profilePhoto.size > 5 * 1024 * 1024) { setError("Use JPG, PNG or WEBP photo under 5 MB."); return; }
+    if (driverType === "cab_driver" && !vehicleNumber.trim()) { setError("Enter your vehicle registration number."); return; }
     setBusy(true); setError("");
-    const { data, error: e } = await supabase.from("driver_profiles").insert({
-      user_id: session.user.id, driver_type: driverType, approval_status: "pending",
-      full_name: fullName.trim(), phone: session.user.phone || normalizedPhone(phone),
-      vehicle_type: driverType === "cab_driver" ? vehicleType : null,
-      vehicle_number: driverType === "cab_driver" ? vehicleNumber.trim() : null,
-      gear_type: driverType === "spare_driver" ? gearType : null,
-      license_number: licenseNumber.trim()
-    }).select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number").single();
-    if (e) setError(e.message); else setProfile(data as DriverProfile);
-    setBusy(false);
+    try {
+      const photoPath = `${session.user.id}/profile-${Date.now()}.${profilePhoto.type === "image/png" ? "png" : profilePhoto.type === "image/webp" ? "webp" : "jpg"}`;
+      const { error: uploadError } = await supabase.storage.from("partner-photos").upload(photoPath, profilePhoto, { upsert: true, contentType: profilePhoto.type });
+      if (uploadError) throw uploadError;
+      const { data, error: insertError } = await supabase.from("driver_profiles").upsert({
+        user_id: session.user.id, driver_type: driverType, approval_status: "pending",
+        full_name: fullName.trim(), phone: session.user.phone || normalizedPhone(phone),
+        vehicle_type: driverType === "cab_driver" ? vehicleType : null,
+        vehicle_number: driverType === "cab_driver" ? vehicleNumber.trim().toUpperCase() : null,
+        gear_type: driverType === "spare_driver" ? gearType : null,
+        license_number: licenseNumber.trim().toUpperCase(),
+        profile_photo_path: photoPath
+      }, { onConflict: "user_id" }).select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,profile_photo_path,is_blocked,is_online,current_lat,current_lng,location_updated_at").single();
+      if (insertError) throw insertError;
+      setProfile(data as DriverProfile);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save your profile. Please try again."); }
+    finally { setBusy(false); }
   }
   async function updateStatus(b: Booking, status: string) {
     const allowedNext: Record<string, string[]> = {
@@ -274,7 +286,7 @@ export default function PartnerPage() {
       {authStep !== "phone" && <button className="partner-link" onClick={() => { setAuthStep("phone"); setPassword(""); setConfirmPassword(""); setError(""); }}>Change mobile number</button>}
       {error && <p className="partner-error">{error}</p>}</section></main>;
 
-  if (!profile) return <main className="partner-auth"><section className="partner-card partner-form"><div className="partner-logo">Y</div><span className="partner-eyebrow">PARTNER REGISTRATION</span><h1>Complete your profile</h1><p>Your account will be reviewed by YREL Admin before you can accept trips.</p><label>Partner type</label><div className="partner-choice"><button className={driverType === "cab_driver" ? "active" : ""} onClick={() => setDriverType("cab_driver")}>🚕 Cab Driver</button><button className={driverType === "spare_driver" ? "active" : ""} onClick={() => setDriverType("spare_driver")}>🧑‍✈️ Spare Driver</button></div><label>Full name</label><input value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Your full name"/>{driverType === "cab_driver" && <><label>Vehicle type</label><select value={vehicleType} onChange={e => setVehicleType(e.target.value)}><option>Hatchback</option><option>Sedan</option><option>SUV</option></select><label>Vehicle registration number</label><input value={vehicleNumber} onChange={e => setVehicleNumber(e.target.value)} placeholder="KA 01 AB 1234"/></>}{driverType === "spare_driver" && <><label>Gear type</label><select value={gearType} onChange={e => setGearType(e.target.value)}><option>Manual</option><option>Automatic</option></select></>}<label>Driving licence number</label><input value={licenseNumber} onChange={e => setLicenseNumber(e.target.value)} placeholder="Driving licence number"/><button className="partner-primary" disabled={busy} onClick={() => void registerProfile()}>{busy ? "Submitting…" : "Submit for approval"}</button>{error && <p className="partner-error">{error}</p>}<button className="partner-link" onClick={() => void supabase.auth.signOut()}>Sign out</button></section></main>;
+  if (!profile) return <main className="partner-auth"><section className="partner-card partner-form"><div className="partner-logo">Y</div><span className="partner-eyebrow">PARTNER REGISTRATION</span><h1>Complete your profile</h1><p>Your account will be reviewed by YREL Admin before you can accept trips.</p><label>Partner type</label><div className="partner-choice"><button className={driverType === "cab_driver" ? "active" : ""} onClick={() => setDriverType("cab_driver")}>🚕 Cab Driver</button><button className={driverType === "spare_driver" ? "active" : ""} onClick={() => setDriverType("spare_driver")}>🧑‍✈️ Spare Driver</button></div><label>Profile photo</label><p className="partner-muted">Upload a clear face photo. Customers will see it only after a booking is assigned.</p><input type="file" accept="image/jpeg,image/png,image/webp" capture="user" onChange={e => { const file=e.target.files?.[0] || null; setProfilePhoto(file); setProfilePhotoPreview(file ? URL.createObjectURL(file) : ""); }}/>{profilePhotoPreview && <img src={profilePhotoPreview} alt="Partner photo preview" style={{width:112,height:112,objectFit:"cover",borderRadius:"50%",margin:"8px 0 16px"}}/>}<label>Full name</label><input value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Your full name"/>{driverType === "cab_driver" && <><label>Vehicle type</label><select value={vehicleType} onChange={e => setVehicleType(e.target.value)}><option>Hatchback</option><option>Sedan</option><option>SUV</option></select><label>Vehicle registration number</label><input value={vehicleNumber} onChange={e => setVehicleNumber(e.target.value)} placeholder="KA 01 AB 1234"/></>}{driverType === "spare_driver" && <><label>Gear type</label><select value={gearType} onChange={e => setGearType(e.target.value)}><option>Manual</option><option>Automatic</option></select></>}<label>Driving licence number</label><input value={licenseNumber} onChange={e => setLicenseNumber(e.target.value)} placeholder="Driving licence number"/><button className="partner-primary" disabled={busy} onClick={() => void registerProfile()}>{busy ? "Submitting…" : "Submit for approval"}</button>{error && <p className="partner-error">{error}</p>}<button className="partner-link" onClick={() => void supabase.auth.signOut()}>Sign out</button></section></main>;
 
   if (profile.is_blocked) return <main className="partner-auth"><section className="partner-card"><div className="partner-logo"><ShieldCheck/></div><span className="partner-eyebrow">YREL PARTNER ACCOUNT</span><h1>Account temporarily blocked</h1><p>Your Partner account is currently blocked. Please contact YREL Admin for assistance.</p><button className="partner-primary" onClick={() => void supabase.auth.signOut()}>Sign out</button></section></main>;
 
