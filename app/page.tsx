@@ -693,7 +693,7 @@ export default function Home() {
         const localStart = (() => {
           try { return localStorage.getItem("yrel_search_started_" + activeSearch.id); } catch { return null; }
         })();
-        const startValue = storedStart || localStart || activeSearch.created_at;
+        const startValue = String(storedStart || localStart || activeSearch.created_at || "");
         const startMs = new Date(startValue).getTime();
         const safeStart = Number.isFinite(startMs) ? new Date(startMs).toISOString() : activeSearch.created_at;
         try { localStorage.setItem("yrel_search_started_" + activeSearch.id, safeStart); } catch {}
