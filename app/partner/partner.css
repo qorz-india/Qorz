@@ -92,3 +92,79 @@
 .partner-footer{padding:15px 0 4px;color:#9aa2aa;font-size:9px}.partner-toast{z-index:30;display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff2e9;color:#a8472d;border:1px solid #f5d3bf}.partner-toast button{border:0;background:transparent;color:inherit;font-size:18px}
 @media(min-width:760px){.partner-shell{padding:0 24px}.partner-greeting{padding-top:32px}.partner-map-card iframe{height:310px}.partner-bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(760px,100%);border-radius:18px 18px 0 0}}
 @media(max-width:380px){.partner-presence small{max-width:150px}.partner-presence button{padding:9px;font-size:10px}.partner-quick-stats b{font-size:16px}.partner-bottom-nav button span{font-size:8px}}
+
+
+/* YREL Partner visual system: match the Customer App without sharing or changing its CSS. */
+.partner-auth,.partner-app{font-family:'Plus Jakarta Sans','Manrope',system-ui,sans-serif;color:#0F1B2D}
+.partner-auth{background:linear-gradient(180deg,#FFFCF8 0%,#F6F7F9 100%);padding:24px 16px}
+.partner-card{background:rgba(255,255,255,.96);border:1px solid #E7EAF0;border-radius:26px;box-shadow:0 12px 34px rgba(15,27,45,.08);color:#0F1B2D}
+.partner-logo{background:#FFF1E6;color:#FF6B00;border:1px solid #FFE0C8;font-style:normal}
+.partner-eyebrow,.partner-kicker,.partner-greeting span,.partner-welcome>span{color:#E85B00}
+.partner-card h1,.partner-panel h2,.partner-page-title h1,.partner-greeting h1{color:#0F1B2D;letter-spacing:-.045em}
+.partner-card p,.partner-greeting p,.partner-page-title p{color:#697586}
+.partner-card label{color:#344054}
+.partner-card input,.partner-card select,.partner-phone-row{border:1px solid #E7EAF0;border-radius:15px;background:#FFFCF8;color:#0F1B2D}
+.partner-card input:focus,.partner-card select:focus,.partner-phone-row:focus-within{outline:0;border-color:#FFB27F;box-shadow:0 0 0 4px rgba(255,107,26,.08)}
+.partner-primary,.partner-actions button,.partner-actions button:first-child{background:#FF6B00;color:#fff;border:0;border-radius:15px;box-shadow:0 7px 18px rgba(255,107,0,.18);font-family:inherit}
+.partner-primary:hover,.partner-actions button:hover{background:#E85B00}
+.partner-card a,.partner-link,.partner-back{color:#E85B00}
+.partner-choice button{border:1px solid #E7EAF0;border-radius:15px;color:#0F1B2D}
+.partner-choice button.active{border-color:#FF6B00;background:#FFF1E6;color:#C84E00}
+.partner-pending{background:#FFF4D8;color:#946018}
+.partner-app{background:linear-gradient(180deg,#FFFCF8 0%,#F6F7F9 100%);color:#0F1B2D;padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+.partner-header{height:78px;padding:0 clamp(18px,4vw,48px);background:rgba(255,255,255,.72);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:#0F1B2D;border-bottom:1px solid rgba(231,234,240,.8);box-shadow:0 3px 14px rgba(15,27,45,.04)}
+.partner-header .partner-logo{background:#FFF1E6;color:#FF6B00;border:1px solid #FFE0C8;box-shadow:none}
+.partner-header b{color:#0F1B2D;font-family:'Plus Jakarta Sans','Manrope',sans-serif}
+.partner-header small{color:#697586;opacity:1}
+.partner-header>button{background:rgba(255,255,255,.7)!important;color:#E85B00!important;border:1px solid #E7EAF0!important}
+.partner-shell{max-width:1120px;padding:0 clamp(16px,3vw,28px)}
+.partner-greeting{padding:24px 4px 18px}
+.partner-greeting h1{font-family:'Plus Jakarta Sans','Manrope',sans-serif}
+.partner-avatar{background:#FFF1E6;color:#E85B00;border:2px solid #fff;box-shadow:0 5px 16px rgba(15,27,45,.08)}
+.partner-presence,.partner-map-card,.partner-panel,.partner-quick-stats article,.partner-trip{background:rgba(255,255,255,.96);border:1px solid #E7EAF0;box-shadow:0 8px 24px rgba(15,27,45,.045);border-radius:20px}
+.partner-presence b{color:#0F1B2D}
+.partner-map-top button,.partner-panel-head>button,.partner-count,.partner-back{background:#FFF1E6;color:#E85B00;border:1px solid #FFE0C8}
+.partner-quick-stats article{border-radius:18px}
+.partner-quick-stats span,.partner-quick-stats small,.partner-presence small{color:#697586}
+.partner-quick-stats b{color:#0F1B2D}
+.partner-panel h2 svg,.partner-route p svg,.partner-empty svg{color:#FF6B00}
+.partner-trip{background:#fff;border-radius:18px}
+.partner-route{border-color:#FFC49B}
+.partner-route p small{color:#697586}
+.partner-trip-meta{background:#FFF4EC;border-radius:14px;color:#0F1B2D}
+.partner-trip-meta b{color:#E85B00}
+.partner-status{background:#FFF1E6;color:#A64F28}
+.status-accepted{background:#E8F5E9;color:#28743B}
+.status-in_progress{background:#FFF1E6;color:#A64F28}
+.status-completed{background:#E8F5E9;color:#28743B}
+.status-cancelled{background:#FCE9E7;color:#A23A32}
+.partner-earning-hero{background:linear-gradient(120deg,#FF6B00,#E8302A);border-radius:22px;box-shadow:0 10px 24px rgba(255,107,0,.18)}
+.partner-wallet-balance{background:linear-gradient(120deg,#FFF1E6,#FFFCF8);border:1px solid #FFE0C8;border-radius:18px}
+.partner-wallet-balance span{color:#A64F28}
+.partner-wallet-balance strong{color:#0F1B2D}
+.partner-wallet-rule{background:#F6F7F9;color:#697586}
+.partner-filter{background:#F0F2F5;border:1px solid #E7EAF0}
+.partner-filter button.active{color:#E85B00}
+.partner-reward-hero{background:linear-gradient(120deg,#FFF1E6,#FFFCF8);border:1px solid #FFE0C8;color:#0F1B2D;border-radius:22px}
+.partner-reward-hero>span{color:#E85B00}
+.partner-reward-hero small{color:#697586}
+.partner-reward-medal{background:#FFC400;color:#7A4B00}
+.partner-account-menu{background:#fff}
+.partner-account-menu>button{color:#0F1B2D;border-color:#E7EAF0}
+.partner-account-menu>button>svg{color:#E85B00}
+.partner-account-menu .partner-logout b{color:#E8302A}
+.partner-detail-row{border-color:#E7EAF0}
+.partner-detail-row small,.partner-account-head small,.partner-account-head p{color:#697586}
+.partner-account-head p span{color:#16824c}
+.partner-bottom-nav{background:rgba(255,255,255,.72);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid rgba(231,234,240,.85);box-shadow:0 -5px 22px rgba(15,27,45,.055);padding-bottom:calc(9px + env(safe-area-inset-bottom))}
+.partner-bottom-nav button{color:#87909C}
+.partner-bottom-nav button.active{color:#FF6B00}
+.partner-toast{background:#FFF1E6;color:#A64F28;border:1px solid #FFE0C8;box-shadow:0 10px 30px rgba(15,27,45,.12)}
+.partner-footer{color:#87909C}
+@media(max-width:650px){
+ .partner-app{padding-left:0;padding-right:0}
+ .partner-header{margin:0;padding:0 18px}
+ .partner-shell{padding:0 16px}
+ .partner-panel{padding:17px;border-radius:20px}
+ .partner-bottom-nav{left:0;right:0;width:100%;border-radius:18px 18px 0 0}
+}
