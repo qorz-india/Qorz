@@ -474,7 +474,23 @@ export default function Home() {
     if (userId) {
       const { data, error } = await supabase.from("customer_saved_locations").select("label, place").eq("user_id", userId).order("created_at", { ascending: true });
       if (!error && data) {
-        const places = data.map(row => row.place as Place);
+        let places = data.map(row => row.place as Place);
+        if (data.length === 0) {
+          try {
+            const legacy = JSON.parse(localStorage.getItem(key) || "[]");
+            if (Array.isArray(legacy) && legacy.length) {
+              const migrated = legacy.slice(0, 5).filter((place): place is Place =>
+                place && typeof place.label === "string" && Number.isFinite(place.lat) && Number.isFinite(place.lon)
+              );
+              if (migrated.length) {
+                const { error: migrationError } = await supabase.from("customer_saved_locations").insert(
+                  migrated.map(place => ({ user_id: userId, label: place.label, place }))
+                );
+                if (!migrationError) places = migrated;
+              }
+            }
+          } catch {}
+        }
         setSavedLocations(places);
         try { localStorage.setItem(key, JSON.stringify(places)); } catch {}
         return;
