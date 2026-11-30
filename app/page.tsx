@@ -1971,6 +1971,8 @@ export default function Home() {
         .yrel-profile-initial{background:#fff1e7;color:#f36b0b;font-weight:900;font-size:16px}
         @media(max-width:420px){.yrel-service-tiles{gap:6px!important}.yrel-service-art{height:82px;font-size:58px}.yrel-service-tile>span:last-child{font-size:12px!important}}
         .site-shell{background:url('/yrel-assets/yrel-background.jpg') center top/cover fixed no-repeat!important}
+        .yrel-fixed-header{background:rgba(255,255,255,.5)!important;backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important}
+        .yrel-bottom-nav-redesign{background:rgba(255,255,255,.5)!important;backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important}
         .yrel-service-art{width:90px!important;height:90px!important;flex:none;border-radius:50%;background:#FFE8D6!important;color:#FF6B00!important;display:flex;align-items:center;justify-content:center}
         .yrel-service-art svg{color:#FF6B00!important}
         .yrel-header-notifications{background:transparent!important;color:#FF6B00!important;box-shadow:none!important}
