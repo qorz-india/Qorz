@@ -560,9 +560,13 @@ export default function Home() {
         const { error } = await supabase.from("customer_saved_locations").insert({ user_id: userId, label: place.label, place });
         if (error) {
           console.error("YREL saved location Supabase insert failed:", error);
-          setSavedLocations(savedLocations);
-          localStorage.setItem(key, JSON.stringify(savedLocations));
-          setNotice(error.code === "23505" ? "This location is already in Saved Locations." : "Could not sync this location. Please try again.");
+          // Keep the location on this device if cloud sync is temporarily unavailable.
+          // Never silently discard a location the customer just saved.
+          setNotice(error.code === "23505"
+            ? "This location is already saved in your account."
+            : "Location saved on this phone. Cloud sync is unavailable; please retry later.");
+          setPinMapTarget(null);
+          setMapLocationQuery("");
           return;
         }
       }
@@ -937,7 +941,7 @@ export default function Home() {
       else { setDrop(place.label); setDropPoint(place); }
       setDistance(null); setEta(null); setRouteGeometry([]);
       setPinMapTarget(null); setActiveSearch(null); setMapLocationQuery("");
-      if (saveForLater) persistSavedLocation(place);
+      if (saveForLater) await persistSavedLocation(place);
     } catch { setNotice("Could not identify this location. Please move the pin or try another search."); }
   }
 
