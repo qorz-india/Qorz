@@ -32,6 +32,7 @@ type Place = {
 
 type Booking = {
   id: string;
+  assigned_driver_id?: string | null;
   booking_code: string;
   service_type: string;
   vehicle_type: string | null;
@@ -400,6 +401,7 @@ export default function Home() {
   const [readNotificationKeys, setReadNotificationKeys] = useState<string[]>([]);
   const [bookingFilter, setBookingFilter] = useState<"all" | "active" | "completed" | "cancelled">("active");
   const [trackingBookingId, setTrackingBookingId] = useState<string | null>(null);
+  const [trackingDriver, setTrackingDriver] = useState<{full_name:string|null;phone:string|null;vehicle_number:string|null;vehicle_type:string|null;current_lat:number|null;current_lng:number|null;location_updated_at:string|null;profile_photo_path:string|null;photo_url:string|null} | null>(null);
   const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [instantSearchBooking, setInstantSearchBooking] = useState<Booking | null>(null);
@@ -539,6 +541,32 @@ export default function Home() {
       setBookings(data as Booking[]);
     }
   }
+
+  useEffect(() => {
+    const booking = bookings.find(item => item.id === trackingBookingId);
+    const driverId = booking?.assigned_driver_id;
+    if (!trackingBookingId || !driverId || !session?.user?.id) { setTrackingDriver(null); return; }
+    let active = true;
+    const loadDriver = async () => {
+      const { data, error } = await supabase.from("driver_profiles")
+        .select("full_name,phone,vehicle_number,vehicle_type,current_lat,current_lng,location_updated_at,profile_photo_path")
+        .eq("user_id", driverId).maybeSingle();
+      if (error || !data || !active) return;
+      let photoUrl: string | null = null;
+      if (data.profile_photo_path) {
+        const { data: signed } = await supabase.storage.from("partner-photos").createSignedUrl(data.profile_photo_path, 900);
+        photoUrl = signed?.signedUrl || null;
+      }
+      if (active) setTrackingDriver({ ...data, photo_url: photoUrl });
+    };
+    void loadDriver();
+    const channel = supabase.channel("customer-driver-location-" + driverId)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "driver_profiles", filter: "user_id=eq." + driverId }, payload => {
+        const next = payload.new as any;
+        if (active) setTrackingDriver(current => current ? { ...current, current_lat: next.current_lat, current_lng: next.current_lng, location_updated_at: next.location_updated_at } : current);
+      }).subscribe();
+    return () => { active = false; void supabase.removeChannel(channel); };
+  }, [trackingBookingId, bookings, session?.user?.id]);
 
   async function cancelCustomerBooking(booking: Booking) {
     const status = booking.status.toLowerCase();
@@ -2914,7 +2942,7 @@ export default function Home() {
                     {(["active","completed","cancelled"] as const).map((filter) => <button key={filter} role="tab" aria-selected={bookingFilter===filter} className={bookingFilter===filter ? "active" : ""} onClick={() => setBookingFilter(filter)}>{filter === "active" ? "Upcoming" : filter === "completed" ? "Completed" : "Cancelled"}</button>)}
                   </div>
                   <div className="history-list">
-                    {bookings.filter((b) => { const s=b.status.toLowerCase(); return bookingFilter==="all" || (bookingFilter==="completed" && s==="completed") || (bookingFilter==="cancelled" && s==="cancelled") || (bookingFilter==="active" && !["completed","cancelled"].includes(s)); }).map((b) => <article className="history-item" key={b.id}><div className="history-icon"><CarFront size={18} /></div><div className="history-main"><b>{b.booking_code}</b><span>{b.service_type.replaceAll("_"," ")} · {displayVehicleName(b.vehicle_type) || "YREL service"}</span><small>{b.pickup} → {b.dropoff || "—"}</small><small>{new Date(b.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</small><div className="history-actions">{["requested","accepted","assigned","driver_assigned","driver_arrived"].includes(b.status.toLowerCase()) && <button type="button" className="history-action-cancel" disabled={cancellingBookingId===b.id} onClick={() => cancelCustomerBooking(b)}><Ban size={15}/>{cancellingBookingId===b.id ? "Cancelling…" : "Cancel Booking"}</button>}{["requested","accepted","assigned","driver_assigned","driver_arrived","ongoing"].includes(b.status.toLowerCase()) && <button type="button" className="history-action-track history-action-live" onClick={() => { if (isAdvanceBooking(b)) { openAdvanceBookingConfirmation(b); } else if (b.status.toLowerCase() === "requested") { const elapsed=Math.floor((Date.now()-new Date(b.created_at).getTime())/1000); setInstantSearchSeconds(Math.max(1,60-elapsed)); setInstantSearchBooking(b); setBottomPanel(null); setMenuOpen(false); } else { setTrackingBookingId(trackingBookingId===b.id ? null : b.id); } }}><MapPin size={15}/>{isAdvanceBooking(b) ? "Live Track" : b.status.toLowerCase() === "requested" ? "Live Track" : trackingBookingId===b.id ? "Hide Tracking" : "Track Driver"}</button>}</div>{trackingBookingId===b.id && <div className="driver-tracking-panel"><b>Driver & trip status</b><span>Status: {b.status.replaceAll("_"," ")}</span>{typeof b.booking_details?.driver_name === "string" && <span>Driver: {b.booking_details.driver_name}</span>}{typeof b.booking_details?.driver_phone === "string" && <a href={"tel:"+b.booking_details.driver_phone}>Call driver: {b.booking_details.driver_phone}</a>}{typeof b.booking_details?.vehicle_number === "string" && <span>Vehicle: {b.booking_details.vehicle_number}</span>}{typeof b.booking_details?.driver_latitude === "number" && typeof b.booking_details?.driver_longitude === "number" ? <a href={"https://www.google.com/maps?q="+b.booking_details.driver_latitude+","+b.booking_details.driver_longitude} target="_blank" rel="noreferrer">Open driver location in Maps</a> : <small>Live driver location will appear here when the assigned driver app shares GPS coordinates.</small>}<button type="button" className="yrel-emergency-sos" onClick={() => { if (window.confirm("Call India emergency services (112) now? Use this only for an immediate safety emergency.")) window.location.href = "tel:112"; }}><ShieldCheck size={17} /> Emergency SOS · Call 112</button></div>}</div><div className="history-right"><b>{money(Number(b.estimated_fare))}</b><span className={"status status-"+b.status.toLowerCase()}>{b.status.replaceAll("_"," ")}</span></div></article>)}
+                    {bookings.filter((b) => { const s=b.status.toLowerCase(); return bookingFilter==="all" || (bookingFilter==="completed" && s==="completed") || (bookingFilter==="cancelled" && s==="cancelled") || (bookingFilter==="active" && !["completed","cancelled"].includes(s)); }).map((b) => <article className="history-item" key={b.id}><div className="history-icon"><CarFront size={18} /></div><div className="history-main"><b>{b.booking_code}</b><span>{b.service_type.replaceAll("_"," ")} · {displayVehicleName(b.vehicle_type) || "YREL service"}</span><small>{b.pickup} → {b.dropoff || "—"}</small><small>{new Date(b.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</small><div className="history-actions">{["requested","accepted","assigned","driver_assigned","driver_arrived"].includes(b.status.toLowerCase()) && <button type="button" className="history-action-cancel" disabled={cancellingBookingId===b.id} onClick={() => cancelCustomerBooking(b)}><Ban size={15}/>{cancellingBookingId===b.id ? "Cancelling…" : "Cancel Booking"}</button>}{["requested","accepted","assigned","driver_assigned","driver_arrived","ongoing"].includes(b.status.toLowerCase()) && <button type="button" className="history-action-track history-action-live" onClick={() => { if (isAdvanceBooking(b)) { openAdvanceBookingConfirmation(b); } else if (b.status.toLowerCase() === "requested") { const elapsed=Math.floor((Date.now()-new Date(b.created_at).getTime())/1000); setInstantSearchSeconds(Math.max(1,60-elapsed)); setInstantSearchBooking(b); setBottomPanel(null); setMenuOpen(false); } else { setTrackingBookingId(trackingBookingId===b.id ? null : b.id); } }}><MapPin size={15}/>{isAdvanceBooking(b) ? "Live Track" : b.status.toLowerCase() === "requested" ? "Live Track" : trackingBookingId===b.id ? "Hide Tracking" : "Track Driver"}</button>}</div>{trackingBookingId===b.id && <div className="driver-tracking-panel"><b>Driver & trip status</b><span>Status: {b.status.replaceAll("_"," ")}</span>{trackingDriver?.photo_url && <img src={trackingDriver.photo_url} alt="Assigned driver" style={{width:76,height:76,borderRadius:"50%",objectFit:"cover"}}/>}<span>Driver: {trackingDriver?.full_name || (typeof b.booking_details?.driver_name === "string" ? b.booking_details.driver_name : "Driver details loading…")}</span>{(trackingDriver?.phone || b.booking_details?.driver_phone) && <a href={"tel:"+(trackingDriver?.phone || b.booking_details?.driver_phone)}>Call driver: {trackingDriver?.phone || b.booking_details?.driver_phone}</a>}<span>Vehicle: {trackingDriver?.vehicle_type || b.vehicle_type || "—"} {trackingDriver?.vehicle_number || b.booking_details?.vehicle_number || ""}</span>{trackingDriver?.current_lat != null && trackingDriver?.current_lng != null ? <><small>Live location updated: {trackingDriver.location_updated_at ? new Date(trackingDriver.location_updated_at).toLocaleTimeString("en-IN") : "just now"}</small><a href={"https://www.google.com/maps?q="+trackingDriver.current_lat+","+trackingDriver.current_lng} target="_blank" rel="noreferrer">Open live driver location in Maps</a></> : <small>Live GPS location will appear when the driver is online and shares location.</small>}<button type="button" className="yrel-emergency-sos" onClick={() => { if (window.confirm("Call India emergency services (112) now? Use this only for an immediate safety emergency.")) window.location.href = "tel:112"; }}><ShieldCheck size={17} /> Emergency SOS · Call 112</button></div>}</div><div className="history-right"><b>{money(Number(b.estimated_fare))}</b><span className={"status status-"+b.status.toLowerCase()}>{b.status.replaceAll("_"," ")}</span></div></article>)}
                     {seatBookings.filter((b) => { const s=b.status.toLowerCase(); return bookingFilter==="all" || (bookingFilter==="completed" && s==="completed") || (bookingFilter==="cancelled" && s==="cancelled") || (bookingFilter==="active" && !["completed","cancelled"].includes(s)); }).map((b) => <article className="history-item" key={b.id}><div className="history-icon"><Users size={18} /></div><div className="history-main"><b>{b.booking_code}</b><span>Seat Sharing · {b.seats_booked} seat(s)</span><small>{b.seat_share_trips?.pickup || "Pickup"} → {b.seat_share_trips?.dropoff || "Destination"}</small><small>{new Date(b.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</small></div><div className="history-right"><b>{money(Number(b.total_fare))}</b><span className={"status status-"+b.status.toLowerCase()}>{b.status.replaceAll("_"," ")}</span></div></article>)}
                   </div>
                 </>}
