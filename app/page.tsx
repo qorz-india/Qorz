@@ -469,16 +469,26 @@ export default function Home() {
     },
   }[language];
 
-  function loadSavedLocations(userId?: string) {
+  async function loadSavedLocations(userId?: string) {
+    const key = `${SAVED_LOCATIONS_KEY}_${userId || "guest"}`;
+    if (userId) {
+      const { data, error } = await supabase.from("customer_saved_locations").select("label, place").eq("user_id", userId).order("created_at", { ascending: true });
+      if (!error && data) {
+        const places = data.map(row => row.place as Place);
+        setSavedLocations(places);
+        try { localStorage.setItem(key, JSON.stringify(places)); } catch {}
+        return;
+      }
+    }
     try {
-      const key = `${SAVED_LOCATIONS_KEY}_${userId || "guest"}`;
       const items = JSON.parse(localStorage.getItem(key) || "[]");
       setSavedLocations(Array.isArray(items) ? items : []);
     } catch { setSavedLocations([]); }
   }
 
-  function persistSavedLocation(place: Place) {
-    const key = `${SAVED_LOCATIONS_KEY}_${session?.user?.id || "guest"}`;
+  async function persistSavedLocation(place: Place) {
+    const userId = session?.user?.id;
+    const key = `${SAVED_LOCATIONS_KEY}_${userId || "guest"}`;
     const alreadySaved = savedLocations.some(p => p.label.toLowerCase() === place.label.toLowerCase());
     if (alreadySaved) { setNotice("This location is already in Saved Locations."); return; }
     if (savedLocations.length >= 5) { setNotice("You can save up to 5 locations. Remove one before adding another."); return; }
@@ -486,6 +496,15 @@ export default function Home() {
     try {
       localStorage.setItem(key, JSON.stringify(next));
       setSavedLocations(next);
+      if (userId) {
+        const { error } = await supabase.from("customer_saved_locations").insert({ user_id: userId, label: place.label, place });
+        if (error) {
+          setSavedLocations(savedLocations);
+          localStorage.setItem(key, JSON.stringify(savedLocations));
+          setNotice(error.code === "23505" ? "This location is already in Saved Locations." : "Could not sync this location. Please try again.");
+          return;
+        }
+      }
       setPinMapTarget(null);
       setMapLocationQuery("");
       setNotice("Location Saved successfully.");
@@ -2166,7 +2185,7 @@ export default function Home() {
                 </>}
                 {menuSection === "saved" && <div className="saved-locations-panel">
                   <p>Saved pickup and destination locations. Choose one to reuse it in your booking.</p>
-                  {savedLocations.length === 0 ? <p className="saved-location-empty">You have not saved any locations yet. Use Pin location below Pickup or Destination and choose Save Location on the map.</p> : savedLocations.map((place, index) => <div className="saved-location-row" key={`${place.label}-${index}`}><span><MapPin size={17}/><b>{place.label}</b></span><div><button onClick={() => useSavedLocation(place,"pickup")}>Use Pickup</button><button onClick={() => useSavedLocation(place,"drop")}>Use Drop</button><button onClick={() => { const next=savedLocations.filter((_,i)=>i!==index); localStorage.setItem(`${SAVED_LOCATIONS_KEY}_${session?.user?.id || "guest"}`,JSON.stringify(next)); setSavedLocations(next); }}>Remove</button></div></div>)}
+                  {savedLocations.length === 0 ? <p className="saved-location-empty">You have not saved any locations yet. Use Pin location below Pickup or Destination and choose Save Location on the map.</p> : savedLocations.map((place, index) => <div className="saved-location-row" key={`${place.label}-${index}`}><span><MapPin size={17}/><b>{place.label}</b></span><div><button onClick={() => useSavedLocation(place,"pickup")}>Use Pickup</button><button onClick={() => useSavedLocation(place,"drop")}>Use Drop</button><button onClick={async () => { const next=savedLocations.filter((_,i)=>i!==index); const userId=session?.user?.id; if(userId){ const {error}=await supabase.from("customer_saved_locations").delete().eq("user_id",userId).eq("label",place.label); if(error){setNotice("Could not remove this saved location. Please try again.");return;} } localStorage.setItem(`${SAVED_LOCATIONS_KEY}_${userId || "guest"}`,JSON.stringify(next)); setSavedLocations(next); }}>Remove</button></div></div>)}
                 </div>}
               </div>
             )}
