@@ -13,7 +13,7 @@ type Driver = {
   user_id: string; driver_type: string; approval_status: string; created_at: string;
   full_name: string | null; phone: string | null; vehicle_type: string | null;
   vehicle_number: string | null; gear_type: string | null; license_number: string | null;
-  is_blocked: boolean; is_online: boolean;
+  is_blocked: boolean; is_online: boolean; is_active: boolean;
 };
 type View = "applications" | "approved" | "rejected" | "blocked";
 
@@ -29,7 +29,7 @@ export default function PartnerManagement() {
     setLoading(true);
     const [a, d] = await Promise.all([
       supabase.from("partner_applications").select("user_id,full_name,phone,email,partner_type,application_status,approval_status,profile_details,rejection_reason,created_at").order("created_at", { ascending: false }).limit(500),
-      supabase.from("driver_profiles").select("user_id,driver_type,approval_status,created_at,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online").order("created_at", { ascending: false }).limit(500)
+      supabase.from("driver_profiles").select("user_id,driver_type,approval_status,created_at,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active").order("created_at", { ascending: false }).limit(500)
     ]);
     if (a.error || d.error) setMessage(a.error?.message || d.error?.message || "Could not load partner records.");
     setApplications((a.data || []) as Application[]);
@@ -57,6 +57,25 @@ export default function PartnerManagement() {
         await refresh();
       }
     }
+    setSaving("");
+  }
+
+  async function toggleActive(driver: Driver) {
+    const next = !driver.is_active;
+    const reason = next ? null : (window.prompt("Reason for making this partner inactive (for example: licence missing/expired, vehicle details incomplete):", "Documents incomplete") ?? null);
+    if (!next && reason === null) return;
+    if (!window.confirm(next
+      ? "Activate this partner account? They can go online if approved and wallet rules allow."
+      : "Make this partner INACTIVE? They will be forced offline and cannot go online until reactivated.")) return;
+    setSaving(driver.user_id);
+    const { error } = await supabase.from("driver_profiles").update({
+      is_active: next,
+      deactivation_reason: reason,
+      is_online: next ? driver.is_online : false,
+      last_seen_at: new Date().toISOString()
+    }).eq("user_id", driver.user_id);
+    if (error) setMessage(error.message);
+    else { setMessage(next ? "Partner account activated in Supabase." : "Partner account made inactive and forced offline."); await refresh(); }
     setSaving("");
   }
 
@@ -171,14 +190,15 @@ export default function PartnerManagement() {
         <td><div className="admin-actions">
           {driver.approval_status !== "approved" && <button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved")}>Approve</button>}
           <button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void editDriver(driver)}>Edit</button>
+          <button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void toggleActive(driver)}>{driver.is_active ? "Set inactive" : "Activate account"}</button>
           <button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void toggleBlock(driver)}>{driver.is_blocked ? "Unblock" : "Block"}</button>
           <button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void deletePartnerAccount(driver.user_id, driver.full_name || driver.phone || "this partner")}>Delete account</button>
         </div></td>
       </tr>)}</tbody>
     </table>{visibleDrivers.length === 0 && <div className="admin-empty">No partners in this list yet.</div>}</div>}
     <div className="admin-panel-head" style={{ padding: "24px 22px 12px" }}><div><h3>All submitted driver profiles</h3><p>Full partner roster with approval status.</p></div><span className="admin-count">{drivers.length} profiles</span></div>
-    <div className="admin-table-wrap"><table><thead><tr><th>Driver</th><th>Type</th><th>Vehicle</th><th>Licence</th><th>Approval</th><th>Profile status</th><th>Account controls</th></tr></thead><tbody>
-      {drivers.map(d => <tr key={d.user_id}><td><b>{d.full_name || "Driver"}</b><small className="admin-subcell">{d.phone || d.user_id.slice(0, 12) + "…"}</small></td><td>{d.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"}</td><td>{d.vehicle_type || d.gear_type || "—"} {d.vehicle_number || ""}</td><td>{d.license_number || "Not supplied"}</td><td><span className="admin-status">{d.approval_status}</span></td><td>{d.is_blocked ? "Blocked" : "Active"}</td><td><div className="admin-actions"><button className="admin-outline" disabled={saving === d.user_id} onClick={() => void editDriver(d)}>Edit</button><button className="admin-outline" disabled={saving === d.user_id} onClick={() => void deletePartnerAccount(d.user_id, d.full_name || d.phone || "this partner")}>Delete account</button></div></td></tr>)}
+    <div className="admin-table-wrap"><table><thead><tr><th>Driver</th><th>Type</th><th>Vehicle</th><th>Licence</th><th>Approval</th><th>Documents</th><th>Account status</th><th>Account controls</th></tr></thead><tbody>
+      {drivers.map(d => <tr key={d.user_id}><td><b>{d.full_name || "Driver"}</b><small className="admin-subcell">{d.phone || d.user_id.slice(0, 12) + "…"}</small></td><td>{d.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"}</td><td>{d.vehicle_type || d.gear_type || "—"} {d.vehicle_number || ""}</td><td>{d.license_number || "Not supplied"}</td><td><span className="admin-status">{d.approval_status}</span></td><td>{!d.license_number ? "Licence missing" : d.driver_type === "cab_driver" && (!d.vehicle_type || !d.vehicle_number) ? "Vehicle details incomplete" : "Documents entered"}</td><td><span className={"admin-status " + (d.is_active ? "status-approved" : "status-blocked")}>{d.is_active ? "Active" : "Inactive"}</span>{d.is_blocked ? <small className="admin-subcell">Blocked</small> : null}</td><td><div className="admin-actions"><button className="admin-outline" disabled={saving === d.user_id} onClick={() => void editDriver(d)}>Edit</button><button className="admin-outline" disabled={saving === d.user_id} onClick={() => void toggleActive(d)}>{d.is_active ? "Set inactive" : "Activate"}</button><button className="admin-outline" disabled={saving === d.user_id} onClick={() => void deletePartnerAccount(d.user_id, d.full_name || d.phone || "this partner")}>Delete account</button></div></td></tr>)}
     </tbody></table>{drivers.length === 0 && <div className="admin-empty">No driver profiles submitted. Partner account signups still appear above until they complete their profile.</div>}</div>
   </div>;
 }
