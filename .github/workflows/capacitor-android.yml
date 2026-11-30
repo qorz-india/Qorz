@@ -6,6 +6,9 @@ on:
     paths:
       - 'package.json'
       - 'app/page.tsx'
+      - 'public/icon.svg'
+      - 'public/icon-192.svg'
+      - 'public/icon-512.svg'
       - 'capacitor.config.ts'
       - 'www/**'
       - 'firebase/**'
@@ -110,6 +113,31 @@ public class MainActivity extends BridgeActivity {
     }
 }
 """)
+          PY
+
+      - name: Apply YREL car icon and cream splash to native Android resources
+        run: |
+          python3 -m pip install --quiet cairosvg pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          import io
+          import cairosvg
+          from PIL import Image
+          svg = Path("public/icon-512.svg").read_bytes()
+          res = Path("android/app/src/main/res")
+          for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
+              folder = res / ("mipmap-" + density)
+              folder.mkdir(parents=True, exist_ok=True)
+              image = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg, output_width=size, output_height=size))).convert("RGBA")
+              for name in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
+                  image.save(folder / name)
+          # Capacitor Android's launch splash uses this drawable; retain its existing layout.
+          splash = res / "drawable" / "splash.png"
+          splash.parent.mkdir(parents=True, exist_ok=True)
+          image = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg, output_width=512, output_height=512))).convert("RGBA")
+          canvas = Image.new("RGBA", (1080, 1920), "#FFF4EC")
+          canvas.alpha_composite(image, ((1080 - 512)//2, (1920 - 512)//2))
+          canvas.convert("RGB").save(splash)
           PY
 
       - name: Sync Capacitor
