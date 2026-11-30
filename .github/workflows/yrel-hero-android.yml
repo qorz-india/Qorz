@@ -1,0 +1,81 @@
+name: Build YREL Hero Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'app/admin/**'
+      - 'public/yrel-admin-icon.png'
+      - 'capacitor.admin.config.ts'
+      - 'package.json'
+      - '.github/workflows/yrel-hero-android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout YREL
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Add dedicated Hero Android project
+        run: npx cap add android --config capacitor.admin.config.ts
+      - name: Configure Firebase Cloud Messaging
+        run: |
+          cp firebase/google-services.json android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/build.gradle")
+          s = p.read_text()
+          if "com.google.gms:google-services" not in s:
+              s = s.replace("dependencies {", "dependencies {\n        classpath 'com.google.gms:google-services:4.4.2'")
+          p.write_text(s)
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          if "com.google.gms.google-services" not in s:
+              s += "\napply plugin: 'com.google.gms.google-services'\n"
+          p.write_text(s)
+          PY
+      - name: Apply Hero launcher icon
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          src = Image.open("public/yrel-admin-icon.png").convert("RGBA")
+          res = Path("android/app/src/main/res")
+          for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
+              d = res / ("mipmap-" + density)
+              d.mkdir(parents=True, exist_ok=True)
+              icon = src.resize((size,size), Image.Resampling.LANCZOS)
+              for name in ("ic_launcher.png","ic_launcher_round.png","ic_launcher_foreground.png"):
+                  icon.save(d / name)
+          PY
+      - name: Sync Capacitor Hero app
+        run: npx cap sync android --config capacitor.admin.config.ts
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Build Hero APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Upload Hero APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: YREL-Hero-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
