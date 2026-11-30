@@ -61,6 +61,24 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: message }, { status: 409 });
     }
 
+    if (accountType === "partner") {
+      const { error: applicationError } = await admin.from("partner_applications").upsert({
+        user_id: data.user.id,
+        full_name: fullName,
+        phone,
+        email,
+        partner_type: null,
+        application_status: "account_created",
+        approval_status: "pending",
+        profile_details: {}
+      }, { onConflict: "user_id" });
+      if (applicationError) {
+        await admin.auth.admin.deleteUser(data.user.id);
+        console.error("YREL partner application record error", applicationError.message);
+        return NextResponse.json({ error: "Your partner application could not be saved. Please try again." }, { status: 500 });
+      }
+    }
+
     return NextResponse.json({
       userId: data.user.id,
       phone,
