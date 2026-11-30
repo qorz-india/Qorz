@@ -295,3 +295,17 @@ html,body,.site-shell{background:#F6F7F9;color:#0F1B2D}body{font-family:'Plus Ja
 .app-menu-options button{min-height:54px;border-radius:12px}
 .app-menu-options button:focus-visible,.support-icon-actions a:focus-visible{outline:3px solid rgba(255,107,0,.25);outline-offset:2px}
 @media(max-width:380px){.support-icon-actions{gap:8px}.support-icon-actions a{min-height:60px}}
+
+/* YREL Home top feature card typography only; preserve image and card layout. */
+.trust-strip .yrel-top-feature-copy{display:grid;gap:6px;min-width:0}
+.trust-strip .yrel-top-feature-heading{display:grid;gap:2px;font-size:15px;line-height:1.2;font-weight:900;letter-spacing:.01em}
+.trust-strip .yrel-top-feature-heading>span{color:#F36B0B}
+.trust-strip .yrel-top-feature-heading>em{font-style:normal;color:#D93632}
+.trust-strip .yrel-top-feature-subtitle{font-size:14px;line-height:1.35;font-weight:700;color:#454B54}
+.trust-strip .yrel-top-feature-description{font-size:11px;line-height:1.45;font-weight:500;color:#697586}
+@media(max-width:640px){
+  .trust-strip .yrel-top-feature-copy{gap:5px;text-align:left}
+  .trust-strip .yrel-top-feature-heading{font-size:14px}
+  .trust-strip .yrel-top-feature-subtitle{font-size:13px}
+  .trust-strip .yrel-top-feature-description{font-size:10.5px}
+}
