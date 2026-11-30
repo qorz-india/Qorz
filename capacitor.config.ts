@@ -9,13 +9,13 @@ const config: CapacitorConfig = {
     androidScheme: 'https',
     cleartext: false,
   },
-  backgroundColor: '#FF6B00',
+  backgroundColor: '#FFF4EC',
   plugins: {
     SplashScreen: {
       launchShowDuration: 2000,
       launchAutoHide: true,
       launchFadeOutDuration: 300,
-      backgroundColor: '#FF6B00',
+      backgroundColor: '#FFF4EC',
       showSpinner: false,
     },
   },
