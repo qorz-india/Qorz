@@ -1120,6 +1120,8 @@ export default function Home() {
       }
       if (!isIndia(lat, lon)) { setNotice("YREL currently supports locations within India only."); return; }
       setSearchCenter({ lat, lon });
+      setCurrentPosition({ lat, lon });
+      setLocationPermissionDenied(false);
       try {
         const res = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=en`);
         const json = await res.json();
