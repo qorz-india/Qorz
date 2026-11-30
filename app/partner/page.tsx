@@ -184,7 +184,7 @@ export default function PartnerPage() {
         const address = [properties.name, properties.street, properties.district, properties.city, properties.state].filter(Boolean).join(", ");
         if (!address) throw new Error("No readable address found for this GPS location.");
         setPresentAddress(address);
-        if (properties.postcode) setAddressPincode(String(properties.postcode).replace(/\\D/g, "").slice(0, 6));
+        if (properties.postcode) setAddressPincode(String(properties.postcode).replace(/\D/g, "").slice(0, 6));
       } catch (e) { setError(e instanceof Error ? e.message : "Could not read GPS address."); }
       finally { setGpsAddressLoading(false); }
     }, error => {
@@ -195,11 +195,11 @@ export default function PartnerPage() {
 
   async function registerProfile() {
     if (!session?.user) return;
-    if (!fullName.trim() || !licenseNumber.trim() || !dateOfBirth || !licenseName.trim() || !presentAddress.trim() || !/^\\d{6}$/.test(addressPincode)) { 
+    if (!fullName.trim() || !licenseNumber.trim() || !dateOfBirth || !licenseName.trim() || !presentAddress.trim() || !/^\d{6}$/.test(addressPincode)) { 
       
       setError("Complete your name, DOB, DL name/number, present address and 6-digit PIN code."); return;
     }
-    const normalizePersonName = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const normalizePersonName = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
     if (normalizePersonName(fullName) !== normalizePersonName(licenseName)) { setError("Partner name must exactly match the name printed on the driving licence."); return; }
     if (!familyOne.trim() || !familyTwo.trim()) { setError("Enter two family emergency contact numbers."); return; }
     if (!profilePhoto || !licenseFront || !licenseBack) { setError("Profile photo and both sides of your driving licence are required."); return; }
@@ -225,10 +225,10 @@ export default function PartnerPage() {
       const rcPath = rcDocument ? await upload(rcDocument, "rc") : null;
       const bankPath = bankProof ? await upload(bankProof, "bank-proof") : null;
       const familyContacts = [
-        { label: "Family contact 1", phone: familyOne.replace(/\\D/g, "").slice(-10) },
-        { label: "Family contact 2", phone: familyTwo.replace(/\\D/g, "").slice(-10) }
+        { label: "Family contact 1", phone: familyOne.replace(/\D/g, "").slice(-10) },
+        { label: "Family contact 2", phone: familyTwo.replace(/\D/g, "").slice(-10) }
       ];
-      if (familyContacts.some(item => !/^[6-9]\\d{9}$/.test(item.phone))) throw new Error("Enter valid 10-digit Indian family contact numbers.");
+      if (familyContacts.some(item => !/^[6-9]\d{9}$/.test(item.phone))) throw new Error("Enter valid 10-digit Indian family contact numbers.");
       const { data, error: saveError } = await supabase.from("driver_profiles").upsert({
         user_id: session.user.id, driver_type: driverType, approval_status: "pending",
         full_name: fullName.trim(), phone: session.user.phone || normalizedPhone(phone),
@@ -308,7 +308,7 @@ export default function PartnerPage() {
     <label>Driving licence front (photo/PDF)</label><input type="file" accept="image/*,application/pdf" capture="environment" onChange={e => setLicenseFront(e.target.files?.[0] || null)}/>
     <label>Driving licence back (photo/PDF)</label><input type="file" accept="image/*,application/pdf" capture="environment" onChange={e => setLicenseBack(e.target.files?.[0] || null)}/>
     <label>Present address</label><button type="button" className="partner-link" disabled={gpsAddressLoading} onClick={() => void fillAddressFromGps()}>{gpsAddressLoading ? "Reading GPS…" : "Use current GPS location"}</button><textarea value={presentAddress} onChange={e => setPresentAddress(e.target.value)} placeholder="House, street, area, city"/>
-    <label>PIN code</label><input inputMode="numeric" maxLength={6} value={addressPincode} onChange={e => setAddressPincode(e.target.value.replace(/\\D/g, "").slice(0,6))} placeholder="6-digit PIN code"/>
+    <label>PIN code</label><input inputMode="numeric" maxLength={6} value={addressPincode} onChange={e => setAddressPincode(e.target.value.replace(/\D/g, "").slice(0,6))} placeholder="6-digit PIN code"/>
     <label>Family emergency contact 1</label><input inputMode="tel" value={familyOne} onChange={e => setFamilyOne(e.target.value)} placeholder="10-digit mobile number"/>
     <label>Family emergency contact 2</label><input inputMode="tel" value={familyTwo} onChange={e => setFamilyTwo(e.target.value)} placeholder="10-digit mobile number"/>
     {driverType === "cab_driver" && <><label>Vehicle type</label><select value={vehicleType} onChange={e => setVehicleType(e.target.value)}><option>Hatchback</option><option>Sedan</option><option>MPV</option><option>SUV</option></select><label>Vehicle registration number</label><input value={vehicleNumber} onChange={e => setVehicleNumber(e.target.value.toUpperCase())} placeholder="KA 01 AB 1234"/><label>RC / mParivahan proof</label><input type="file" accept="image/*,application/pdf" capture="environment" onChange={e => setRcDocument(e.target.files?.[0] || null)}/><label>Bank passbook / cancelled cheque</label><input type="file" accept="image/*,application/pdf" capture="environment" onChange={e => setBankProof(e.target.files?.[0] || null)}/></>}
