@@ -2,12 +2,12 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    id: "/partner/",
+    id: "/partner",
     name: "YREL Partner App",
     short_name: "YREL Partner",
     description: "Driver and chauffeur partner app for YREL.",
-    start_url: "/partner/",
-    scope: "/partner/",
+    start_url: "/partner",
+    scope: "/partner",
     display: "standalone",
     background_color: "#FFFCF8",
     theme_color: "#FF6B00",
