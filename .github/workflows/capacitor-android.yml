@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'package.json'
+      - 'app/page.tsx'
       - 'capacitor.config.ts'
       - 'www/**'
       - 'firebase/**'
