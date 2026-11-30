@@ -414,6 +414,7 @@ export default function Home() {
   const [instantSearchSeconds, setInstantSearchSeconds] = useState(60);
   const [instantSearchElapsed, setInstantSearchElapsed] = useState(0);
   const [notice, setNotice] = useState("");
+  const [pushBanner, setPushBanner] = useState<{ title: string; body: string } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuSection, setMenuSection] = useState<"list" | "how" | "services" | "privacy" | "terms" | "cancellation" | "saved">("list");
   const [bottomPanel, setBottomPanel] = useState<"support" | "notifications" | "bookings" | "profile" | null>(null);
@@ -498,16 +499,66 @@ export default function Home() {
         console.error("YREL startup location permission:", error);
         if (!cancelled) setLocationPermissionDenied(true);
       }
-      try {
-        const permission = await PushNotifications.requestPermissions();
-        console.info("YREL notification permission:", permission.receive);
-      } catch (error) {
-        console.warn("YREL notification permission request:", error);
-      }
+      // Push permission and FCM registration are handled after customer sign-in below.
     };
     void requestNativePermissions();
     return () => { cancelled = true; };
   }, []);
+
+  // Register this signed-in customer device with Firebase Cloud Messaging.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || !session?.user?.id) return;
+    let active = true;
+    const handles: Array<{ remove: () => Promise<void> }> = [];
+    void (async () => {
+      try {
+        const permission = await PushNotifications.requestPermissions();
+        if (!active || permission.receive !== "granted") return;
+        const registrationHandle = await PushNotifications.addListener("registration", async (token) => {
+          if (!active || !token.value) return;
+          const { error } = await supabase.from("customer_push_tokens").upsert({
+            user_id: session.user.id,
+            fcm_token: token.value,
+            platform: "android",
+            updated_at: new Date().toISOString(),
+          }, { onConflict: "fcm_token" });
+          if (error) console.error("YREL FCM token save failed:", error);
+        });
+        handles.push(registrationHandle);
+        const errorHandle = await PushNotifications.addListener("registrationError", (error) => {
+          console.error("YREL FCM registration failed:", error);
+        });
+        handles.push(errorHandle);
+        const receivedHandle = await PushNotifications.addListener("pushNotificationReceived", (notification) => {
+          setPushBanner({
+            title: notification.title || "YREL Update",
+            body: notification.body || "You have a new booking update.",
+          });
+          if (session?.user?.id) void loadBookings(session.user.id);
+        });
+        handles.push(receivedHandle);
+        const actionHandle = await PushNotifications.addListener("pushNotificationActionPerformed", () => {
+          setPushBanner(null);
+          setBottomPanel("notifications");
+          if (session?.user?.id) void loadBookings(session.user.id);
+        });
+        handles.push(actionHandle);
+        await PushNotifications.register();
+      } catch (error) {
+        console.warn("YREL FCM setup:", error);
+      }
+    })();
+    return () => {
+      active = false;
+      handles.forEach((handle) => { void handle.remove(); });
+    };
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    if (!pushBanner) return;
+    const timer = window.setTimeout(() => setPushBanner(null), 6500);
+    return () => window.clearTimeout(timer);
+  }, [pushBanner]);
 
   function openLocationSettings() {
     window.location.href = "intent://settings#Intent;action=android.settings.APPLICATION_DETAILS_SETTINGS;data=package:com.yrel.app;end";
@@ -2950,6 +3001,12 @@ export default function Home() {
             <button type="button" className="advance-confirmation-gotit" onClick={() => setAdvanceConfirmationBooking(null)}>Got it</button>
           </section>
         </div>
+      )}
+
+      {pushBanner && (
+        <button type="button" onClick={() => { setPushBanner(null); setBottomPanel("notifications"); }} style={{position:"fixed",top:"max(12px,env(safe-area-inset-top))",left:14,right:14,zIndex:12000,textAlign:"left",background:"#fff",border:"1px solid #f2d3bd",borderRadius:14,padding:"14px 16px",boxShadow:"0 8px 28px rgba(0,0,0,.18)",color:"#1d2430"}}>
+          <strong style={{display:"block",marginBottom:4}}>{pushBanner.title}</strong><span>{pushBanner.body}</span>
+        </button>
       )}
 
       {instantSearchBooking && (
