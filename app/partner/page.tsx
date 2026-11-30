@@ -201,7 +201,7 @@ export default function PartnerPage() {
         <p className="partner-hint">After phone verification, return here. Your Partner account still requires YREL Admin approval before trips.</p>
       </> : <>
         <h1>{authStep === "phone" ? "Partner Login" : authStep === "login" ? "Verify SMS OTP" : "Create Partner Account"}</h1>
-        <label>Mobile number</label><div className="partner-phone-row"><span>+91</span><input value={phone} onChange={e => { setPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setAuthStep("login"); setPassword(""); setError(""); }} placeholder="10-digit mobile number" inputMode="numeric" autoComplete="tel-national" maxLength={10}/></div>
+        <label>Mobile number</label><div className="partner-phone-row"><span>+91</span><input value={phone} onChange={e => { setPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setError(""); }} placeholder="10-digit mobile number" inputMode="numeric" autoComplete="tel-national" maxLength={10}/></div>
         
         {authStep === "login" && <><p>Verify your registered Partner mobile number with MSG91 WhatsApp OTP.</p><Msg91WidgetButton identifier={`91${normalizedPhone(phone)}`} disabled={busy || !normalizedPhone(phone)} label="Verify on WhatsApp" className="partner-primary" onVerified={completePartnerMsg91Login} onError={setError}/>{busy && <p className="partner-hint">Verifying your Partner account…</p>}</>}
         {authStep === "register" && <>
