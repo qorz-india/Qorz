@@ -1,6 +1,6 @@
 {
   "id": "/",
-  "name": "YREL",
+  "name": "YREL — Your Ride, Your Fun",
   "short_name": "YREL",
   "description": "Book your ride with YREL.",
   "start_url": "/",
@@ -8,7 +8,7 @@
   "display": "standalone",
   "orientation": "portrait",
   "theme_color": "#FF6B00",
-  "background_color": "#FFFFFF",
+  "background_color": "#FFF8F0",
   "icons": [
     {
       "src": "/icon-192.svg",
