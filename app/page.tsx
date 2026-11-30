@@ -621,8 +621,56 @@ export default function Home() {
       .limit(20);
 
     if (!error && data) {
-      setBookings(data as Booking[]);
+      const rows = data as Booking[];
+      setBookings(rows);
+      const activeSearch = rows.find((booking) => {
+        const status = String(booking.status || "").toLowerCase();
+        return status === "requested" && !isAdvanceBooking(booking);
+      });
+      if (activeSearch) {
+        const storedStart = activeSearch.booking_details?.search_started_at;
+        const localStart = (() => {
+          try { return localStorage.getItem("yrel_search_started_" + activeSearch.id); } catch { return null; }
+        })();
+        const startValue = storedStart || localStart || activeSearch.created_at;
+        const startMs = new Date(startValue).getTime();
+        const safeStart = Number.isFinite(startMs) ? new Date(startMs).toISOString() : activeSearch.created_at;
+        try { localStorage.setItem("yrel_search_started_" + activeSearch.id, safeStart); } catch {}
+        setInstantSearchBooking({ ...activeSearch, booking_details: { ...(activeSearch.booking_details || {}), search_started_at: safeStart } });
+        setInstantSearchElapsed(Math.max(0, Math.floor((Date.now() - new Date(safeStart).getTime()) / 1000)));
+      }
     }
+  }
+
+  async function retryCustomerSearch(booking: Booking) {
+    if (!session?.user?.id || cancellingBookingId) return;
+    setCancellingBookingId(booking.id);
+    const startedAt = new Date().toISOString();
+    const details = { ...(booking.booking_details || {}), search_started_at: startedAt, search_retry_count: Number(booking.booking_details?.search_retry_count || 0) + 1 };
+    const { data, error } = await supabase.from("bookings").update({ status: "requested", booking_details: details }).eq("id", booking.id).eq("user_id", session.user.id).select("*").single();
+    setCancellingBookingId(null);
+    if (error || !data) { setNotice("Could not restart driver search. Please try again."); return; }
+    try { localStorage.setItem("yrel_search_started_" + booking.id, startedAt); } catch {}
+    setInstantSearchBooking(data as Booking);
+    setInstantSearchElapsed(0);
+    setNotice("");
+  }
+
+  async function cancelSearchAndGoHome(booking: Booking) {
+    if (!session?.user?.id || cancellingBookingId) return;
+    setCancellingBookingId(booking.id);
+    const details = { ...(booking.booking_details || {}), cancellation_reason: "Cancelled by customer from driver search", cancellation_fee: 0, cancelled_at: new Date().toISOString() };
+    const { error } = await supabase.from("bookings").update({ status: "cancelled", booking_details: details }).eq("id", booking.id).eq("user_id", session.user.id).eq("status", "requested");
+    setCancellingBookingId(null);
+    if (error) { setNotice("Booking cancellation failed. Please try again."); return; }
+    try { localStorage.removeItem("yrel_search_started_" + booking.id); } catch {}
+    await loadBookings(session.user.id);
+    setInstantSearchBooking(null);
+    setBottomPanel(null);
+    setMenuOpen(false);
+    setMenuSection("list");
+    setNotice("Booking cancelled successfully.");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function cancelCustomerBooking(booking: Booking) {
@@ -830,26 +878,18 @@ export default function Home() {
 
   useEffect(() => {
     if (!instantSearchBooking) { setInstantSearchElapsed(0); return; }
-    setInstantSearchElapsed(0);
-    const timer = window.setInterval(() => setInstantSearchElapsed((seconds) => seconds + 1), 1000);
+    const getStartedAt = () => {
+      const stored = instantSearchBooking.booking_details?.search_started_at;
+      const local = (() => { try { return localStorage.getItem("yrel_search_started_" + instantSearchBooking.id); } catch { return null; } })();
+      const value = stored || local || instantSearchBooking.created_at;
+      const parsed = new Date(value).getTime();
+      return Number.isFinite(parsed) ? parsed : Date.now();
+    };
+    const updateElapsed = () => setInstantSearchElapsed(Math.max(0, Math.floor((Date.now() - getStartedAt()) / 1000)));
+    updateElapsed();
+    const timer = window.setInterval(updateElapsed, 1000);
     return () => window.clearInterval(timer);
-  }, [instantSearchBooking?.id]);
-
-  useEffect(() => {
-    if (!instantSearchBooking) return;
-    if (instantSearchSeconds <= 0) {
-      const expiredBooking = instantSearchBooking;
-      setInstantSearchBooking(null);
-      void (async () => {
-        await supabase.from("bookings").update({ status: "cancelled", booking_details: { ...(expiredBooking.booking_details || {}), cancellation_reason: "No driver accepted within 1 minute", cancellation_fee: 0, cancelled_at: new Date().toISOString() } }).eq("id", expiredBooking.id).eq("status", "requested");
-        if (session?.user?.id) await loadBookings(session.user.id);
-        setNotice("Sorry, no driver accepted within 1 minute. Your request was closed with no cancellation fee.");
-      })();
-      return;
-    }
-    const timer = window.setTimeout(() => setInstantSearchSeconds((seconds) => seconds - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [instantSearchBooking, instantSearchSeconds, session]);
+  }, [instantSearchBooking?.id, instantSearchBooking?.booking_details?.search_started_at, instantSearchBooking?.created_at]);
 
   useEffect(() => {
     if (!instantSearchBooking?.id) return;
@@ -1920,7 +1960,7 @@ export default function Home() {
         scheduled_at: scheduledAt,
         estimated_fare: bookingFare,
         status: "requested",
-        booking_details: details,
+        booking_details: schedule === "now" ? { ...details, search_started_at: new Date().toISOString() } : details,
       })
       .select("*")
       .single();
@@ -1933,8 +1973,11 @@ export default function Home() {
     }
 
     if (schedule === "now") {
-      setInstantSearchBooking(data as Booking);
-      setInstantSearchSeconds(60);
+      const startedAt = new Date().toISOString();
+      const searchingBooking = { ...(data as Booking), booking_details: { ...((data as Booking).booking_details || {}), search_started_at: startedAt } };
+      try { localStorage.setItem("yrel_search_started_" + searchingBooking.id, startedAt); } catch {}
+      setInstantSearchBooking(searchingBooking);
+      setInstantSearchElapsed(0);
       setNotice("");
     } else {
       setAdvanceConfirmationBooking(data as Booking);
@@ -2919,7 +2962,14 @@ export default function Home() {
           <small className="instant-search-elapsed">{String(Math.floor(instantSearchElapsed / 60)).padStart(2,"0")}:{String(instantSearchElapsed % 60).padStart(2,"0")}</small>
           <p>We are checking for an available YREL partner near your pickup location.</p>
           <small>Booking ID: {instantSearchBooking.booking_code}</small>
-          <button className="instant-search-cancel" onClick={() => cancelCustomerBooking(instantSearchBooking)} disabled={cancellingBookingId===instantSearchBooking.id}>{cancellingBookingId===instantSearchBooking.id ? "Cancelling…" : "Cancel Booking"}</button>
+          {instantSearchElapsed < 60 ? (
+            <button className="instant-search-cancel" onClick={() => cancelSearchAndGoHome(instantSearchBooking)} disabled={cancellingBookingId===instantSearchBooking.id}>{cancellingBookingId===instantSearchBooking.id ? "Cancelling…" : "Cancel"}</button>
+          ) : (
+            <div className="instant-search-actions" style={{display:"flex",gap:12,justifyContent:"center",width:"100%",marginTop:18}}>
+              <button type="button" className="instant-search-cancel" onClick={() => retryCustomerSearch(instantSearchBooking)} disabled={cancellingBookingId===instantSearchBooking.id}>Retry</button>
+              <button type="button" className="instant-search-cancel" onClick={() => cancelSearchAndGoHome(instantSearchBooking)} disabled={cancellingBookingId===instantSearchBooking.id}>{cancellingBookingId===instantSearchBooking.id ? "Cancelling…" : "Cancel"}</button>
+            </div>
+          )}
         </section>
       )}
 
