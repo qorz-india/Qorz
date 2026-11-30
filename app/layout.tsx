@@ -19,13 +19,9 @@ export const metadata: Metadata = {
     telephone: false
   },
   icons: {
-    icon: [
-      { url: "/icon.svg", type: "image/svg+xml" },
-      { url: "/icon-192.svg", sizes: "192x192", type: "image/svg+xml" },
-      { url: "/icon-512.svg", sizes: "512x512", type: "image/svg+xml" }
-    ],
-    shortcut: ["/icon.svg"],
-    apple: [{ url: "/icon-512.svg", sizes: "512x512", type: "image/svg+xml" }]
+    icon: [{ url: "/yrel-favicon.png", type: "image/png", sizes: "512x512" }],
+    shortcut: ["/yrel-favicon.png"],
+    apple: [{ url: "/yrel-favicon.png", type: "image/png", sizes: "512x512" }]
   },
   openGraph: {
     title: "YREL — Your Ride, Your Fun",
