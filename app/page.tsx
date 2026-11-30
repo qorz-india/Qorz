@@ -410,6 +410,7 @@ export default function Home() {
   const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [instantSearchBooking, setInstantSearchBooking] = useState<Booking | null>(null);
+  const [searchScreenMinimized, setSearchScreenMinimized] = useState(false);
   const [advanceConfirmationBooking, setAdvanceConfirmationBooking] = useState<Booking | null>(null);
   const [instantSearchSeconds, setInstantSearchSeconds] = useState(60);
   const [instantSearchElapsed, setInstantSearchElapsed] = useState(0);
@@ -425,6 +426,15 @@ export default function Home() {
   const [draftRestored, setDraftRestored] = useState(false);
   const [savedLocations, setSavedLocations] = useState<Place[]>([]);
   const [language] = useState<"en" | "kn" | "hi">("en");
+
+  const activeServiceBookings = useMemo(() => {
+    const active = bookings.filter((b) => !["completed", "cancelled", "rejected", "expired"].includes(String(b.status || "").toLowerCase()));
+    return {
+      cab: active.some((b) => String(b.service_type || "").toLowerCase().startsWith("cab_")),
+      driver: active.some((b) => String(b.service_type || "").toLowerCase().startsWith("driver_")),
+      rental: active.some((b) => String(b.service_type || "").toLowerCase().startsWith("rental_")),
+    };
+  }, [bookings]);
 
   const autoCabArea = getAutoCabArea(pickupPoint, dropPoint);
   const airportRoute =
@@ -688,6 +698,7 @@ export default function Home() {
         const safeStart = Number.isFinite(startMs) ? new Date(startMs).toISOString() : activeSearch.created_at;
         try { localStorage.setItem("yrel_search_started_" + activeSearch.id, safeStart); } catch {}
         setInstantSearchBooking({ ...activeSearch, booking_details: { ...(activeSearch.booking_details || {}), search_started_at: safeStart } });
+        setSearchScreenMinimized(false);
         setInstantSearchElapsed(Math.max(0, Math.floor((Date.now() - new Date(safeStart).getTime()) / 1000)));
       }
     }
@@ -703,6 +714,7 @@ export default function Home() {
     if (error || !data) { setNotice("Could not restart driver search. Please try again."); return; }
     try { localStorage.setItem("yrel_search_started_" + booking.id, startedAt); } catch {}
     setInstantSearchBooking(data as Booking);
+    setSearchScreenMinimized(false);
     setInstantSearchElapsed(0);
     setNotice("");
   }
@@ -1873,6 +1885,12 @@ export default function Home() {
       return;
     }
 
+    if (activeServiceBookings[service]) {
+      const label = service === "cab" ? "Cab" : service === "driver" ? "Driver" : "Cab Rental";
+      setNotice(`You already have an active ${label} booking. Complete or cancel it before booking another ${label}.`);
+      return;
+    }
+
     if (!pickup.trim()) {
       setNotice("Please select a pickup location.");
       return;
@@ -2441,13 +2459,13 @@ export default function Home() {
           </div>
 
         <div className="service-tabs yrel-service-tiles yrel-fixed-service-actions" aria-label="Choose a YREL service">
-          <button type="button" className={service === "cab" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"} onClick={() => changeService("cab")} aria-label="Book a Cab">
+          <button type="button" disabled={activeServiceBookings.cab && service !== "cab"} className={`${service === "cab" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"}${activeServiceBookings.cab && service !== "cab" ? " service-booking-locked" : ""}`} onClick={() => changeService("cab")} aria-label={activeServiceBookings.cab ? "Cab booking already active" : "Book a Cab"}>
             <img className="yrel-service-image" src="/yrel-assets/hatchback_car_cutout.png" alt="Hatchback car" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} /><span>Book a Cab</span>
           </button>
-          <button type="button" className={service === "driver" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"} onClick={() => changeService("driver")} aria-label="Book a Driver">
+          <button type="button" disabled={activeServiceBookings.driver && service !== "driver"} className={`${service === "driver" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"}${activeServiceBookings.driver && service !== "driver" ? " service-booking-locked" : ""}`} onClick={() => changeService("driver")} aria-label={activeServiceBookings.driver ? "Driver booking already active" : "Book a Driver"}>
             <img className="yrel-service-image" src="/yrel-assets/indian_car_driver_cutout.png" alt="Driver holding car keys" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} /><span>Book a Driver</span>
           </button>
-          <button type="button" className={service === "rental" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"} onClick={() => changeService("rental")} aria-label="Cab Rentals">
+          <button type="button" disabled={activeServiceBookings.rental && service !== "rental"} className={`${service === "rental" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"}${activeServiceBookings.rental && service !== "rental" ? " service-booking-locked" : ""}`} onClick={() => changeService("rental")} aria-label={activeServiceBookings.rental ? "Cab Rental booking already active" : "Cab Rentals"}>
             <img className="yrel-service-image" src="/yrel-assets/crysta_car_cutout.png" alt="Crysta SUV" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} /><span>Cab Rentals</span>
           </button>
         </div>
@@ -3009,7 +3027,7 @@ export default function Home() {
         </button>
       )}
 
-      {instantSearchBooking && (
+      {instantSearchBooking && !searchScreenMinimized && (
         <section className="instant-search-screen" role="dialog" aria-live="polite" aria-label="Searching for an available YREL partner">
           <div className="instant-search-radar" role="img" aria-label="Searching for nearby drivers">
             <span className="instant-search-radar-sweep" />
@@ -3031,7 +3049,7 @@ export default function Home() {
       )}
 
       <nav className={`yrel-bottom-nav yrel-bottom-nav-redesign${instantSearchBooking ? " search-mode" : ""}${splashVisible || authOpen ? " yrel-chrome-hidden" : ""}`} aria-label="Main navigation">
-        <button className={bottomPanel === null ? "active" : ""} aria-label="Home" title="Home" onClick={() => { setInstantSearchBooking(null); setBottomPanel(null); setMenuOpen(false); setMenuSection("list"); window.scrollTo({ top: 0, behavior: "smooth" }); }}><HomeIcon size={24} /><span>Home</span></button>
+        <button className={bottomPanel === null ? "active" : ""} aria-label="Home" title="Home" onClick={() => { setSearchScreenMinimized(Boolean(instantSearchBooking)); setBottomPanel(null); setMenuOpen(false); setMenuSection("list"); window.scrollTo({ top: 0, behavior: "smooth" }); }}><HomeIcon size={24} /><span>Home</span></button>
         <button className={bottomPanel === "bookings" ? "active" : ""} aria-label="Bookings" title="Bookings" onClick={() => { if (!session) setAuthOpen(true); else { setMenuOpen(false); setMenuSection("list"); setBookingFilter("active"); setBottomPanel(bottomPanel === "bookings" ? null : "bookings"); } }}><ClipboardList size={24} /><span>Bookings</span></button>
         <button className={bottomPanel === "support" ? "active" : ""} aria-label="Support" title="Support" onClick={() => { setMenuOpen(false); setMenuSection("list"); setBottomPanel(bottomPanel === "support" ? null : "support"); }}><Headphones size={24} /><span>Support</span></button>
         <button className={bottomPanel === "profile" ? "active" : ""} aria-label="Profile" title="Profile" onClick={() => { if (session && customer) { setProfileNameDraft(customer.full_name); setProfilePhoneDraft((customer.phone || "").replace(/^\\+91/, "")); setProfileEditMode(false); setNotice(""); setMenuOpen(false); setMenuSection("list"); setBottomPanel(bottomPanel === "profile" ? null : "profile"); } else { setNotice(""); setAuthOpen(true); } }}>
@@ -3064,7 +3082,7 @@ export default function Home() {
                     {(["active","completed","cancelled"] as const).map((filter) => <button key={filter} role="tab" aria-selected={bookingFilter===filter} className={bookingFilter===filter ? "active" : ""} onClick={() => setBookingFilter(filter)}>{filter === "active" ? "Upcoming" : filter === "completed" ? "Completed" : "Cancelled"}</button>)}
                   </div>
                   <div className="history-list">
-                    {bookings.filter((b) => { const s=b.status.toLowerCase(); return bookingFilter==="all" || (bookingFilter==="completed" && s==="completed") || (bookingFilter==="cancelled" && s==="cancelled") || (bookingFilter==="active" && !["completed","cancelled"].includes(s)); }).map((b) => <article className="history-item" key={b.id}><div className="history-icon"><CarFront size={18} /></div><div className="history-main"><b>{b.booking_code}</b><span>{b.service_type.replaceAll("_"," ")} · {displayVehicleName(b.vehicle_type) || "YREL service"}</span><small>{b.pickup} → {b.dropoff || "—"}</small><small>{new Date(b.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</small><div className="history-actions">{["requested","accepted","assigned","driver_assigned","driver_arrived"].includes(b.status.toLowerCase()) && <button type="button" className="history-action-cancel" disabled={cancellingBookingId===b.id} onClick={() => cancelCustomerBooking(b)}><Ban size={15}/>{cancellingBookingId===b.id ? "Cancelling…" : "Cancel Booking"}</button>}{["requested","accepted","assigned","driver_assigned","driver_arrived","ongoing"].includes(b.status.toLowerCase()) && <button type="button" className="history-action-track history-action-live" onClick={() => { if (isAdvanceBooking(b)) { openAdvanceBookingConfirmation(b); } else if (b.status.toLowerCase() === "requested") { const elapsed=Math.floor((Date.now()-new Date(b.created_at).getTime())/1000); setInstantSearchSeconds(Math.max(1,60-elapsed)); setInstantSearchBooking(b); setBottomPanel(null); setMenuOpen(false); } else { setTrackingBookingId(trackingBookingId===b.id ? null : b.id); } }}><MapPin size={15}/>{isAdvanceBooking(b) ? "Live Track" : b.status.toLowerCase() === "requested" ? "Live Track" : trackingBookingId===b.id ? "Hide Tracking" : "Track Driver"}</button>}</div>{trackingBookingId===b.id && <div className="driver-tracking-panel"><b>Driver & trip status</b><span>Status: {b.status.replaceAll("_"," ")}</span>{typeof b.booking_details?.driver_name === "string" && <span>Driver: {b.booking_details.driver_name}</span>}{typeof b.booking_details?.driver_phone === "string" && <a href={"tel:"+b.booking_details.driver_phone}>Call driver: {b.booking_details.driver_phone}</a>}{typeof b.booking_details?.vehicle_number === "string" && <span>Vehicle: {b.booking_details.vehicle_number}</span>}{typeof b.booking_details?.driver_latitude === "number" && typeof b.booking_details?.driver_longitude === "number" ? <a href={"https://www.google.com/maps?q="+b.booking_details.driver_latitude+","+b.booking_details.driver_longitude} target="_blank" rel="noreferrer">Open driver location in Maps</a> : <small>Live driver location will appear here when the assigned driver app shares GPS coordinates.</small>}<button type="button" className="yrel-emergency-sos" onClick={() => { if (window.confirm("Call India emergency services (112) now? Use this only for an immediate safety emergency.")) window.location.href = "tel:112"; }}><ShieldCheck size={17} /> Emergency SOS · Call 112</button></div>}</div><div className="history-right"><b>{money(Number(b.estimated_fare))}</b><span className={"status status-"+b.status.toLowerCase()}>{b.status.replaceAll("_"," ")}</span></div></article>)}
+                    {bookings.filter((b) => { const s=b.status.toLowerCase(); return bookingFilter==="all" || (bookingFilter==="completed" && s==="completed") || (bookingFilter==="cancelled" && s==="cancelled") || (bookingFilter==="active" && !["completed","cancelled"].includes(s)); }).map((b) => <article className="history-item" key={b.id}><div className="history-icon"><CarFront size={18} /></div><div className="history-main"><b>{b.booking_code}</b><span>{b.service_type.replaceAll("_"," ")} · {displayVehicleName(b.vehicle_type) || "YREL service"}</span><small>{b.pickup} → {b.dropoff || "—"}</small><small>{new Date(b.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</small><div className="history-actions">{["requested","accepted","assigned","driver_assigned","driver_arrived"].includes(b.status.toLowerCase()) && <button type="button" className="history-action-cancel" disabled={cancellingBookingId===b.id} onClick={() => cancelCustomerBooking(b)}><Ban size={15}/>{cancellingBookingId===b.id ? "Cancelling…" : "Cancel Booking"}</button>}{["requested","accepted","assigned","driver_assigned","driver_arrived","ongoing"].includes(b.status.toLowerCase()) && <button type="button" className="history-action-track history-action-live" onClick={() => { if (isAdvanceBooking(b)) { openAdvanceBookingConfirmation(b); } else if (b.status.toLowerCase() === "requested") { const elapsed=Math.floor((Date.now()-new Date(b.created_at).getTime())/1000); setInstantSearchSeconds(Math.max(1,60-elapsed)); setInstantSearchBooking(b); setSearchScreenMinimized(false); setBottomPanel(null); setMenuOpen(false); } else { setTrackingBookingId(trackingBookingId===b.id ? null : b.id); } }}><MapPin size={15}/>{isAdvanceBooking(b) ? "Live Track" : b.status.toLowerCase() === "requested" ? "Live Track" : trackingBookingId===b.id ? "Hide Tracking" : "Track Driver"}</button>}</div>{trackingBookingId===b.id && <div className="driver-tracking-panel"><b>Driver & trip status</b><span>Status: {b.status.replaceAll("_"," ")}</span>{typeof b.booking_details?.driver_name === "string" && <span>Driver: {b.booking_details.driver_name}</span>}{typeof b.booking_details?.driver_phone === "string" && <a href={"tel:"+b.booking_details.driver_phone}>Call driver: {b.booking_details.driver_phone}</a>}{typeof b.booking_details?.vehicle_number === "string" && <span>Vehicle: {b.booking_details.vehicle_number}</span>}{typeof b.booking_details?.driver_latitude === "number" && typeof b.booking_details?.driver_longitude === "number" ? <a href={"https://www.google.com/maps?q="+b.booking_details.driver_latitude+","+b.booking_details.driver_longitude} target="_blank" rel="noreferrer">Open driver location in Maps</a> : <small>Live driver location will appear here when the assigned driver app shares GPS coordinates.</small>}<button type="button" className="yrel-emergency-sos" onClick={() => { if (window.confirm("Call India emergency services (112) now? Use this only for an immediate safety emergency.")) window.location.href = "tel:112"; }}><ShieldCheck size={17} /> Emergency SOS · Call 112</button></div>}</div><div className="history-right"><b>{money(Number(b.estimated_fare))}</b><span className={"status status-"+b.status.toLowerCase()}>{b.status.replaceAll("_"," ")}</span></div></article>)}
                     {seatBookings.filter((b) => { const s=b.status.toLowerCase(); return bookingFilter==="all" || (bookingFilter==="completed" && s==="completed") || (bookingFilter==="cancelled" && s==="cancelled") || (bookingFilter==="active" && !["completed","cancelled"].includes(s)); }).map((b) => <article className="history-item" key={b.id}><div className="history-icon"><Users size={18} /></div><div className="history-main"><b>{b.booking_code}</b><span>Seat Sharing · {b.seats_booked} seat(s)</span><small>{b.seat_share_trips?.pickup || "Pickup"} → {b.seat_share_trips?.dropoff || "Destination"}</small><small>{new Date(b.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</small></div><div className="history-right"><b>{money(Number(b.total_fare))}</b><span className={"status status-"+b.status.toLowerCase()}>{b.status.replaceAll("_"," ")}</span></div></article>)}
                   </div>
                 </>}
