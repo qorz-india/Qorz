@@ -1970,7 +1970,7 @@ export default function Home() {
         .yrel-bottom-nav-redesign>button.active .yrel-bottom-profile-photo{border:2px solid #f36b0b}
         .yrel-profile-initial{background:#fff1e7;color:#f36b0b;font-weight:900;font-size:16px}
         @media(max-width:420px){.yrel-service-tiles{gap:6px!important}.yrel-service-art{height:82px;font-size:58px}.yrel-service-tile>span:last-child{font-size:12px!important}}
-        .site-shell{background:url('/yrel-assets/yrel-background.jpg') center top/cover fixed no-repeat!important}
+        .site-shell{background:linear-gradient(rgba(255,255,255,.25),rgba(255,255,255,.25)),url('/yrel-assets/yrel-background.jpg') center top/cover fixed no-repeat!important}
         .yrel-fixed-header{background:rgba(255,255,255,.5)!important;backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important}
         .yrel-bottom-nav-redesign{background:rgba(255,255,255,.5)!important;backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important}
         .yrel-service-art{width:90px!important;height:90px!important;flex:none;border-radius:50%;background:#FFE8D6!important;color:#FF6B00!important;display:flex;align-items:center;justify-content:center}
