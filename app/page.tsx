@@ -1404,7 +1404,7 @@ export default function Home() {
     setBusy(true);
     setNotice("");
     try {
-      const response = await fetch("/api/auth/msg91-widget/verify", {
+      const response = await fetch("/api/auth/widget-verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: digits, accessToken, accountType: "customer" })
