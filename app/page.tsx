@@ -397,6 +397,7 @@ export default function Home() {
   const [profileNameDraft, setProfileNameDraft] = useState("");
   const [profilePhoneDraft, setProfilePhoneDraft] = useState("");
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [readNotificationKeys, setReadNotificationKeys] = useState<string[]>([]);
   const [bookingFilter, setBookingFilter] = useState<"all" | "active" | "completed" | "cancelled">("active");
   const [trackingBookingId, setTrackingBookingId] = useState<string | null>(null);
   const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(null);
@@ -509,6 +510,21 @@ export default function Home() {
     if (kind === "pickup") { setPickup(place.label); setPickupPoint(place); }
     else { setDrop(place.label); setDropPoint(place); }
     setDistance(null); setEta(null); setActiveSearch(null); setMenuSection("list");
+  }
+
+  function notificationKey(booking: Booking) {
+    return booking.id + ":" + String(booking.status).toLowerCase();
+  }
+
+  function markCurrentNotificationsAsRead() {
+    if (!session?.user?.id) return;
+    const storageKey = "yrel_read_notifications_" + session.user.id;
+    const currentKeys = bookings.map(notificationKey);
+    setReadNotificationKeys((previous) => {
+      const next = Array.from(new Set([...previous, ...currentKeys]));
+      try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch {}
+      return next;
+    });
   }
 
   async function loadBookings(userId: string) {
@@ -684,6 +700,17 @@ export default function Home() {
       listener.subscription.unsubscribe();
     };
   }, []);
+
+  // Keep notification read/unread state per signed-in customer on this device.
+  useEffect(() => {
+    setReadNotificationKeys([]);
+    if (!session?.user?.id) return;
+    try {
+      const stored = localStorage.getItem("yrel_read_notifications_" + session.user.id);
+      const parsed = stored ? JSON.parse(stored) : [];
+      setReadNotificationKeys(Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === "string") : []);
+    } catch { setReadNotificationKeys([]); }
+  }, [session?.user?.id]);
 
   // Load saved places and show one consistent 2.6-second branded splash on a fresh visit.
   useEffect(() => { loadSavedLocations(session?.user?.id); }, [session?.user?.id]);
@@ -1945,6 +1972,7 @@ export default function Home() {
   const selectedSeatFare = selectedSeatTrip
     ? Number(selectedSeatTrip.fare_per_seat) * seatCount
     : 0;
+  const unreadNotificationCount = bookings.filter((booking) => !readNotificationKeys.includes(notificationKey(booking))).length;
 
   return (
     <main className="site-shell">
@@ -2053,9 +2081,9 @@ export default function Home() {
           <div className="yrel-header-customer yrel-header-customer-clean">
             <div className="yrel-header-identity"><strong>{customer?.full_name || "Welcome to YREL"}</strong><small>{customer?.customer_code || "Your ride, your fun"}</small></div>
           </div>
-          <button className="yrel-header-notifications" type="button" aria-label="Open notifications" onClick={() => { setMenuOpen(false); setBottomPanel("notifications"); }}>
+          <button className="yrel-header-notifications" type="button" aria-label="Open notifications" onClick={() => { setMenuOpen(false); markCurrentNotificationsAsRead(); setBottomPanel("notifications"); }}>
             <img className="yrel-bell-gif" src="/yrel-assets/notification_bell_fast.gif" alt="" />
-            {bookings.length > 0 && <span className="yrel-notification-count">{Math.min(bookings.length,99)}</span>}
+            {unreadNotificationCount > 0 && <span className="yrel-notification-count">{Math.min(unreadNotificationCount,99)}</span>}
           </button>
         </header>
       )}
