@@ -8,7 +8,7 @@ import "./partner.css";
 type DriverProfile = {
   user_id: string; driver_type: "cab_driver" | "spare_driver"; approval_status: string;
   full_name: string | null; phone: string | null; vehicle_type: string | null;
-  vehicle_number: string | null; gear_type: string | null; license_number: string | null; is_online: boolean; current_lat: number | null; current_lng: number | null; location_updated_at: string | null;
+  vehicle_number: string | null; gear_type: string | null; license_number: string | null; is_online: boolean; is_active: boolean; deactivation_reason: string | null; current_lat: number | null; current_lng: number | null; location_updated_at: string | null;
 };
 type Booking = {
   id: string; booking_code: string; service_type: string; vehicle_type: string | null;
@@ -60,7 +60,7 @@ export default function PartnerPage() {
   const loadPartner = useCallback(async () => {
     if (!session?.user) return;
     setLoading(true); setError("");
-    const { data: p, error: pe } = await supabase.from("driver_profiles").select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_online,current_lat,current_lng,location_updated_at").eq("user_id", session.user.id).maybeSingle();
+    const { data: p, error: pe } = await supabase.from("driver_profiles").select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_online,is_active,deactivation_reason,current_lat,current_lng,location_updated_at").eq("user_id", session.user.id).maybeSingle();
     if (pe) setError(pe.message);
     setProfile(p as DriverProfile | null);
     if (p?.current_lat != null && p?.current_lng != null) setDriverLocation({lat:Number(p.current_lat),lng:Number(p.current_lng)});
@@ -220,6 +220,7 @@ export default function PartnerPage() {
   }, [nearbyBookings,driverLocation]);
   async function toggleOnline() {
     if (!profile || !session?.user) return;
+    if (!profile.is_active) { setError(profile.deactivation_reason ? `Your YREL account is inactive: ${profile.deactivation_reason}. Contact YREL support.` : "Your YREL account is inactive. Contact YREL support."); return; }
     if (profile.is_online) { setPresenceBusy(true); const {error:e}=await supabase.from("driver_profiles").update({is_online:false,last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id); if(e) setError(e.message); else setProfile({...profile,is_online:false}); setPresenceBusy(false); return; }
     if (wallet?.is_online_blocked || Number(wallet?.balance ?? 0)<-200) {setError("Wallet limit reached. Recharge before going online.");return;}
     if (!navigator.geolocation) {setError("This device does not support GPS location.");return;}
