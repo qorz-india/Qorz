@@ -309,3 +309,17 @@ html,body,.site-shell{background:#F6F7F9;color:#0F1B2D}body{font-family:'Plus Ja
   .trust-strip .yrel-top-feature-subtitle{font-size:13px}
   .trust-strip .yrel-top-feature-description{font-size:10.5px}
 }
+
+/* Main YREL Home hero tagline: content replaces text only; background photo remains unchanged. */
+.yrel-home-message{display:grid;gap:10px;max-width:560px}
+.yrel-home-message-heading{display:grid;gap:3px;margin:0;font-size:clamp(25px,3.6vw,40px);line-height:1.08;font-weight:900;letter-spacing:-.035em}
+.yrel-home-message-heading span{color:#F36B0B}
+.yrel-home-message-heading em{font-style:normal;color:#D93632}
+.yrel-home-message-subtitle{font-size:clamp(17px,2vw,21px);line-height:1.35;color:#454B54;font-weight:700}
+.yrel-home-message p{max-width:470px;margin:0;color:#697586;font-size:clamp(13px,1.5vw,16px);line-height:1.5}
+@media(max-width:640px){
+  .yrel-home-message{gap:7px;max-width:100%}
+  .yrel-home-message-heading{font-size:clamp(19px,5vw,26px);line-height:1.1}
+  .yrel-home-message-subtitle{font-size:14px;line-height:1.3}
+  .yrel-home-message p{font-size:11px;line-height:1.45}
+}
