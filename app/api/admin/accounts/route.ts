@@ -31,10 +31,14 @@ export async function POST(request: NextRequest) {
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
 
     if (accountType === "customer") {
-      const { error } = await admin.from("customers").delete().eq("id", userId);
-      if (error) throw new Error("Could not delete customer profile: " + error.message);
+      const { error: bookingsError } = await admin.from("bookings").delete().eq("user_id", userId);
+      if (bookingsError) throw new Error("Could not delete customer's bookings: " + bookingsError.message);
       const { error: seatError } = await admin.from("seat_share_bookings").delete().eq("customer_user_id", userId);
       if (seatError) throw new Error("Could not delete customer's seat-share bookings: " + seatError.message);
+      const { error: locationsError } = await admin.from("customer_saved_locations").delete().eq("user_id", userId);
+      if (locationsError) throw new Error("Could not delete customer's saved locations: " + locationsError.message);
+      const { error: profileError } = await admin.from("customers").delete().eq("id", userId);
+      if (profileError) throw new Error("Could not delete customer profile: " + profileError.message);
     } else {
       const { data: trips, error: tripReadError } = await admin.from("seat_share_trips").select("id").eq("driver_user_id", userId);
       if (tripReadError) throw new Error("Could not load driver's seat-share trips: " + tripReadError.message);
@@ -47,6 +51,8 @@ export async function POST(request: NextRequest) {
       }
       const { error: assignedError } = await admin.from("bookings").update({ assigned_driver_id: null, assigned_at: null }).eq("assigned_driver_id", userId);
       if (assignedError) throw new Error("Could not clear driver assignments: " + assignedError.message);
+      const { error: ledgerError } = await admin.from("wallet_transactions").delete().eq("driver_user_id", userId);
+      if (ledgerError) throw new Error("Could not delete driver's wallet transactions: " + ledgerError.message);
       const { error: walletError } = await admin.from("driver_wallets").delete().eq("driver_user_id", userId);
       if (walletError) throw new Error("Could not delete driver's wallet: " + walletError.message);
       const { error: profileError } = await admin.from("driver_profiles").delete().eq("user_id", userId);
@@ -54,6 +60,11 @@ export async function POST(request: NextRequest) {
       const { error: applicationError } = await admin.from("partner_applications").delete().eq("user_id", userId);
       if (applicationError) throw new Error("Could not delete partner application: " + applicationError.message);
     }
+
+    const { error: otpError } = await admin.from("phone_verification_tokens").delete().eq("user_id", userId);
+    if (otpError) throw new Error("Could not clear account verification records: " + otpError.message);
+    const { error: phoneIndexError } = await admin.from("account_phone_index").delete().eq("user_id", userId);
+    if (phoneIndexError) throw new Error("Could not clear account phone index: " + phoneIndexError.message);
 
     const { error: deleteAuthError } = await admin.auth.admin.deleteUser(userId);
     if (deleteAuthError && !/not found|user not found/i.test(deleteAuthError.message)) {
