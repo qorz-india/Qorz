@@ -23,7 +23,7 @@ export default function PartnerPage() {
   const [session, setSession] = useState<any>(null);
   const [authReady, setAuthReady] = useState(false);
   const [phone, setPhone] = useState("");
-  const [authStep, setAuthStep] = useState<"phone" | "login" | "register">("phone");
+  const [authStep, setAuthStep] = useState<"phone" | "login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -201,8 +201,8 @@ export default function PartnerPage() {
         <p className="partner-hint">After phone verification, return here. Your Partner account still requires YREL Admin approval before trips.</p>
       </> : <>
         <h1>{authStep === "phone" ? "Partner Login" : authStep === "login" ? "Verify SMS OTP" : "Create Partner Account"}</h1>
-        <label>Mobile number</label><div className="partner-phone-row"><span>+91</span><input value={phone} onChange={e => { setPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setAuthStep("phone"); setPassword(""); setError(""); }} placeholder="10-digit mobile number" inputMode="numeric" autoComplete="tel-national" maxLength={10}/></div>
-        {authStep === "phone" && <button className="partner-primary" disabled={busy} onClick={() => void checkPartnerPhone()}>{busy ? "Please wait…" : "Next"}</button>}
+        <label>Mobile number</label><div className="partner-phone-row"><span>+91</span><input value={phone} onChange={e => { setPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setAuthStep("login"); setPassword(""); setError(""); }} placeholder="10-digit mobile number" inputMode="numeric" autoComplete="tel-national" maxLength={10}/></div>
+        
         {authStep === "login" && <><p>Verify your registered Partner mobile number with MSG91 WhatsApp OTP.</p><Msg91WidgetButton identifier={`91${normalizedPhone(phone)}`} disabled={busy || !normalizedPhone(phone)} label="Verify on WhatsApp" className="partner-primary" onVerified={completePartnerMsg91Login} onError={setError}/>{busy && <p className="partner-hint">Verifying your Partner account…</p>}</>}
         {authStep === "register" && <>
           <label>Full name</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Your full name" autoComplete="name"/>
@@ -211,7 +211,7 @@ export default function PartnerPage() {
           <label>Confirm Passcode</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} type="password" inputMode="numeric" maxLength={4} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="Re-enter 4-digit passcode" autoComplete="new-password"/>
           <button className="partner-primary" disabled={busy} onClick={() => void registerPartnerAccount()}>{busy ? "Please wait…" : "Create Account"}</button>
         </>}
-        {authStep !== "phone" && <button className="partner-link" onClick={() => { setAuthStep("phone"); setPassword(""); setConfirmPassword(""); setError(""); }}>Change mobile number</button>}
+        {authStep === "login" && <button className="partner-link" type="button" onClick={() => { setAuthStep("register"); setError(""); }}>New partner? Create an account</button>}{authStep === "register" && <button className="partner-link" onClick={() => { setAuthStep("login"); setPassword(""); setConfirmPassword(""); setError(""); }}>Back to login</button>}
       </>}
       {error && <p className="partner-error">{error}</p>}</section></main>;
 
