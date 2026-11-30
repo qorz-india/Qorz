@@ -6,6 +6,7 @@ on:
     paths:
       - 'package.json'
       - 'app/page.tsx'
+      - 'app/partner/page.tsx'
       - 'public/icon.svg'
       - 'public/icon-192.svg'
       - 'public/icon-512.svg'
