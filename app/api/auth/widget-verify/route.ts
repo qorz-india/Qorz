@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 export const preferredRegion = "bom1";
 
 const normalizeDigits = (value: unknown) =>
-  String(value || "").replace(/\\D/g, "").slice(-10);
+  String(value || "").replace(/\D/g, "").slice(-10);
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
     const accessToken = String(body.accessToken || body["access-token"] || "").trim();
     const accountType = String(body.accountType || "");
 
-    if (!/^[6-9]\\d{9}$/.test(digits) || accessToken.length < 20 ||
+    if (!/^[6-9]\d{9}$/.test(digits) || accessToken.length < 20 ||
         !["customer", "partner"].includes(accountType)) {
       return NextResponse.json(
         { error: "A valid Indian mobile number, MSG91 access token and account type are required." },
