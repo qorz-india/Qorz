@@ -2332,7 +2332,7 @@ export default function Home() {
                   <button type="button" className={schedule === "now" ? "pill active" : "pill"} aria-pressed={schedule === "now"} onClick={() => { setSchedule("now"); setDate(""); setTime(""); }}>Instant</button>
                   <button type="button" className={schedule === "later" ? "pill active" : "pill"} aria-pressed={schedule === "later"} onClick={() => setSchedule("later")}>Advance</button>
                 </div>
-                {(service === "cab" || service === "rental") && !seatShareMode && ride !== "Auto" && (
+                {(service === "cab" || service === "rental") && !seatShareMode && String(ride).trim().toLowerCase() !== "auto" && (
                   <div className="choice-row compact-choice" aria-label="AC preference">
                     <button type="button" className={ac === "AC" ? "choice active" : "choice"} onClick={() => setAc("AC")}>AC</button>
                     <button type="button" className={ac === "Non-AC" ? "choice active" : "choice"} onClick={() => setAc("Non-AC")}>Non-AC</button>
@@ -2397,7 +2397,7 @@ export default function Home() {
                         <img className="vehicle-row-image" src={vehicleAsset[v]} alt={`${vehicleName} vehicle`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} />
                         <div className="vehicle-row-middle">
                           <strong>{vehicleName}</strong>
-                          {v !== "Auto" && (
+                          {String(v).trim().toLowerCase() !== "auto" && (
                             <div className="vehicle-row-ac" role="group" aria-label={`${vehicleName} AC preference`}>
                               <button type="button" className={ac === "AC" ? "active" : ""} onClick={(event) => { event.stopPropagation(); setAc("AC"); }}>AC</button>
                               <button type="button" className={ac === "Non-AC" ? "active" : ""} onClick={(event) => { event.stopPropagation(); setAc("Non-AC"); }}>Non-AC</button>
@@ -2649,7 +2649,7 @@ export default function Home() {
                       <img className="vehicle-row-image" src={vehicleAsset[v]} alt={`${vehicleName} vehicle`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} />
                       <div className="vehicle-row-middle">
                         <strong>{vehicleName}</strong>
-                        {v !== "Auto" && (
+                        {String(v).trim().toLowerCase() !== "auto" && (
                           <div className="vehicle-row-ac" role="group" aria-label={`${vehicleName} AC preference`}>
                             <button type="button" className={ac === "AC" ? "active" : ""} onClick={(event) => { event.stopPropagation(); setAc("AC"); }}>AC</button>
                             <button type="button" className={ac === "Non-AC" ? "active" : ""} onClick={(event) => { event.stopPropagation(); setAc("Non-AC"); }}>Non-AC</button>
