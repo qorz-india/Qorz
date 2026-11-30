@@ -7,6 +7,7 @@ on:
       - 'package.json'
       - 'capacitor.config.ts'
       - 'www/**'
+      - 'firebase/**'
       - '.github/workflows/capacitor-android.yml'
 
 permissions:
@@ -29,6 +30,32 @@ jobs:
 
       - name: Add Android platform
         run: npx cap add android
+
+      - name: Configure Firebase Cloud Messaging
+        run: |
+          cp firebase/google-services.json android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/build.gradle")
+          s = p.read_text()
+          if "com.google.gms:google-services" not in s:
+              s = s.replace("dependencies {", "dependencies {\\n        classpath 'com.google.gms:google-services:4.4.2'")
+          p.write_text(s)
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          if "com.google.gms.google-services" not in s:
+              s += "\\napply plugin: 'com.google.gms.google-services'\\n"
+          p.write_text(s)
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          permissions = """    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+          """
+          if "android.permission.ACCESS_FINE_LOCATION" not in s:
+              s = s.replace("<application", permissions + "\\n    <application", 1)
+          p.write_text(s)
+          PY
 
       - name: Sync Capacitor
         run: npx cap sync android
