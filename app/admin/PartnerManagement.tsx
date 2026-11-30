@@ -1,0 +1,125 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { Check, RefreshCw, ShieldCheck } from "lucide-react";
+
+type Application = {
+  user_id: string; full_name: string | null; phone: string | null; email: string | null;
+  partner_type: string | null; application_status: string; approval_status: string;
+  profile_details: Record<string, any> | null; rejection_reason: string | null; created_at: string;
+};
+type Driver = {
+  user_id: string; driver_type: string; approval_status: string; created_at: string;
+  full_name: string | null; phone: string | null; vehicle_type: string | null;
+  vehicle_number: string | null; gear_type: string | null; license_number: string | null;
+  is_blocked: boolean; is_online: boolean;
+};
+type View = "applications" | "approved" | "rejected" | "blocked";
+
+export default function PartnerManagement() {
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [view, setView] = useState<View>("applications");
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState("");
+  const [message, setMessage] = useState("");
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    const [a, d] = await Promise.all([
+      supabase.from("partner_applications").select("user_id,full_name,phone,email,partner_type,application_status,approval_status,profile_details,rejection_reason,created_at").order("created_at", { ascending: false }).limit(500),
+      supabase.from("driver_profiles").select("user_id,driver_type,approval_status,created_at,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online").order("created_at", { ascending: false }).limit(500)
+    ]);
+    if (a.error || d.error) setMessage(a.error?.message || d.error?.message || "Could not load partner records.");
+    setApplications((a.data || []) as Application[]);
+    setDrivers((d.data || []) as Driver[]);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  async function decide(driver: Driver, status: "approved" | "rejected") {
+    let reason: string | null = null;
+    if (status === "rejected") {
+      const entered = window.prompt("Reason for rejecting this application (optional):", "");
+      if (entered === null) return;
+      reason = entered.trim() || null;
+    } else if (!window.confirm("Approve this partner? They will be allowed to go online and receive eligible trips.")) return;
+    setSaving(driver.user_id);
+    const { error } = await supabase.from("driver_profiles").update({ approval_status: status }).eq("user_id", driver.user_id);
+    if (error) setMessage(error.message);
+    else {
+      const { error: appError } = await supabase.from("partner_applications").update({ approval_status: status, rejection_reason: reason, updated_at: new Date().toISOString() }).eq("user_id", driver.user_id);
+      if (appError) setMessage(appError.message);
+      else {
+        setMessage(status === "approved" ? "Partner approved successfully." : "Application rejected.");
+        await refresh();
+      }
+    }
+    setSaving("");
+  }
+
+  async function toggleBlock(driver: Driver) {
+    const next = !driver.is_blocked;
+    if (!window.confirm(next ? "Temporarily block this partner?" : "Unblock this partner?")) return;
+    setSaving(driver.user_id);
+    const { error } = await supabase.from("driver_profiles").update({ is_blocked: next, blocked_at: next ? new Date().toISOString() : null }).eq("user_id", driver.user_id);
+    if (error) setMessage(error.message);
+    else { setMessage(next ? "Partner blocked." : "Partner unblocked."); await refresh(); }
+    setSaving("");
+  }
+
+  const pending = applications.filter(x => x.approval_status === "pending");
+  const visibleDrivers = drivers.filter(d => view === "approved" ? d.approval_status === "approved" && !d.is_blocked : view === "rejected" ? d.approval_status === "rejected" : d.is_blocked);
+  const tabs: { id: View; label: string; count: number }[] = [
+    { id: "applications", label: "Pending applications", count: pending.length },
+    { id: "approved", label: "Approved drivers", count: drivers.filter(d => d.approval_status === "approved" && !d.is_blocked).length },
+    { id: "rejected", label: "Rejected", count: drivers.filter(d => d.approval_status === "rejected").length },
+    { id: "blocked", label: "Blocked", count: drivers.filter(d => d.is_blocked).length }
+  ];
+
+  return <div className="admin-panel admin-full-panel">
+    <div className="admin-panel-head">
+      <div><h3>Drivers & partners</h3><p>Review every partner signup, approve completed applications and manage active drivers.</p></div>
+      <span className="admin-count">{applications.length} signups</span>
+    </div>
+    {message && <p className="admin-message">{message}</p>}
+    <div className="admin-actions" style={{ padding: "0 22px 18px", flexWrap: "wrap" }}>
+      {tabs.map(tab => <button key={tab.id} className={view === tab.id ? "admin-primary" : "admin-outline"} onClick={() => setView(tab.id)}>{tab.label} · {tab.count}</button>)}
+      <button className="admin-outline" onClick={() => void refresh()} disabled={loading}><RefreshCw size={16}/> Refresh</button>
+    </div>
+    {view === "applications" ? <div className="admin-table-wrap"><table>
+      <thead><tr><th>Applicant</th><th>Contact</th><th>Partner type</th><th>Signup date</th><th>Application progress</th><th>Decision</th></tr></thead>
+      <tbody>{pending.map(app => {
+        const driver = drivers.find(d => d.user_id === app.user_id);
+        return <tr key={app.user_id}>
+          <td><b>{app.full_name || "Partner applicant"}</b><small className="admin-subcell">{app.user_id.slice(0, 12)}…</small></td>
+          <td>{app.phone || "—"}<small className="admin-subcell">{app.email || "Email unavailable"}</small></td>
+          <td>{app.partner_type === "cab_driver" ? "Cab Driver" : app.partner_type === "spare_driver" ? "Spare Driver" : "Not selected yet"}</td>
+          <td>{new Date(app.created_at).toLocaleDateString("en-IN")}</td>
+          <td><span className={ "admin-status " + (app.application_status === "profile_submitted" ? "status-approved" : "status-pending")}>{app.application_status === "profile_submitted" ? "Profile submitted" : "Account created · Profile pending"}</span></td>
+          <td>{driver ? <div className="admin-actions"><button className="admin-primary" disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved")}><Check size={15}/> Approve</button><button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "rejected")}>Reject</button></div> : <small className="admin-subcell">Waiting for partner to submit profile and licence details.</small>}</td>
+        </tr>;
+      })}</tbody>
+    </table>{pending.length === 0 && <div className="admin-empty">No pending partner signups.</div>}</div> :
+    <div className="admin-table-wrap"><table>
+      <thead><tr><th>Driver</th><th>Mobile</th><th>Partner type</th><th>Vehicle / Gear</th><th>Joined</th><th>Availability</th><th>Controls</th></tr></thead>
+      <tbody>{visibleDrivers.map(driver => <tr key={driver.user_id}>
+        <td><b>{driver.full_name || "YREL Partner"}</b><small className="admin-subcell">{driver.user_id.slice(0, 12)}…</small></td>
+        <td>{driver.phone || "—"}</td><td>{driver.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"}</td>
+        <td>{driver.vehicle_type || driver.gear_type || "—"} {driver.vehicle_number || ""}</td>
+        <td>{new Date(driver.created_at).toLocaleDateString("en-IN")}</td>
+        <td><span className={"admin-status " + (driver.is_online ? "status-approved" : "status-pending")}>{driver.is_online ? "Online" : "Offline"}</span></td>
+        <td><div className="admin-actions">
+          {driver.approval_status !== "approved" && <button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved")}>Approve</button>}
+          <button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void toggleBlock(driver)}>{driver.is_blocked ? "Unblock" : "Block"}</button>
+        </div></td>
+      </tr>)}</tbody>
+    </table>{visibleDrivers.length === 0 && <div className="admin-empty">No partners in this list yet.</div>}</div>}
+    <div className="admin-panel-head" style={{ padding: "24px 22px 12px" }}><div><h3>All submitted driver profiles</h3><p>Full partner roster with approval status.</p></div><span className="admin-count">{drivers.length} profiles</span></div>
+    <div className="admin-table-wrap"><table><thead><tr><th>Driver</th><th>Type</th><th>Vehicle</th><th>Licence</th><th>Approval</th><th>Profile status</th></tr></thead><tbody>
+      {drivers.map(d => <tr key={d.user_id}><td><b>{d.full_name || "Driver"}</b><small className="admin-subcell">{d.phone || d.user_id.slice(0, 12) + "…"}</small></td><td>{d.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"}</td><td>{d.vehicle_type || d.gear_type || "—"} {d.vehicle_number || ""}</td><td>{d.license_number || "Not supplied"}</td><td><span className="admin-status">{d.approval_status}</span></td><td>{d.is_blocked ? "Blocked" : "Active"}</td></tr>)}
+    </tbody></table>{drivers.length === 0 && <div className="admin-empty">No driver profiles submitted. Partner account signups still appear above until they complete their profile.</div>}</div>
+  </div>;
+}
