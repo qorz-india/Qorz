@@ -1,6 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-<rect width="64" height="64" rx="14" fill="#FFF4EC"/>
-<rect x="3" y="3" width="58" height="58" rx="12" fill="none" stroke="#FF6B1A" stroke-width="3"/>
-<path d="M12 15h11l10 16 10-16h11L37 40v11H27V40L12 15Z" fill="#FF6B1A"/>
-<path d="M16 53h32" stroke="#E8302A" stroke-width="3" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 512 512">
+<defs><linearGradient id="o" x2="0" y2="1"><stop stop-color="#FF7900"/><stop offset="1" stop-color="#F04A00"/></linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="url(#o)"/>
+<path d="M112 86h112l66 106 69-106h112L324 284v56H210v-56L112 86Z" fill="#FFF"/>
+<path d="M128 390h256" stroke="#FFF" stroke-width="13" stroke-linecap="round"/>
+<text x="256" y="458" text-anchor="middle" font-family="Arial,sans-serif" font-size="86" font-style="italic" font-weight="900" letter-spacing="-5" fill="#FFF">YREL</text>
 </svg>
