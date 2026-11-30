@@ -43,14 +43,14 @@ export async function POST(request: NextRequest) {
     const phone = `+91${mobile}`;
     const { data, error } = await admin.auth.admin.createUser({
       phone,
-      phone_confirm: false,
+      phone_confirm: accountType === "partner",
       email, email_confirm: true,
       password: createHmac("sha256", serviceKey).update(phone + ":" + password).digest("hex"),
       user_metadata: {
         full_name: fullName,
         account_type: accountType,
         phone,
-        phone_verified: false
+        phone_verified: accountType === "partner"
       }
     });
 
