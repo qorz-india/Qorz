@@ -46,6 +46,7 @@ export default function PartnerPage() {
   const [licenseClasses, setLicenseClasses] = useState("LMV");
   const [presentAddress, setPresentAddress] = useState("");
   const [addressPincode, setAddressPincode] = useState("");
+  const [gpsAddressLoading, setGpsAddressLoading] = useState(false);
   const [familyOne, setFamilyOne] = useState("");
   const [familyTwo, setFamilyTwo] = useState("");
   const [profilePhoto, setProfilePhoto] = useState<File | null>(null);
@@ -170,11 +171,36 @@ export default function PartnerPage() {
     finally { setBusy(false); }
   }
 
+  async function fillAddressFromGps() {
+    if (!navigator.geolocation) { setError("GPS is not available on this device."); return; }
+    setGpsAddressLoading(true); setError("");
+    navigator.geolocation.getCurrentPosition(async position => {
+      try {
+        const response = await fetch(`https://photon.komoot.io/reverse?lat=${position.coords.latitude}&lon=${position.coords.longitude}&lang=en`);
+        if (!response.ok) throw new Error("Could not look up your GPS address.");
+        const data = await response.json();
+        const feature = data.features?.[0];
+        const properties = feature?.properties || {};
+        const address = [properties.name, properties.street, properties.district, properties.city, properties.state].filter(Boolean).join(", ");
+        if (!address) throw new Error("No readable address found for this GPS location.");
+        setPresentAddress(address);
+        if (properties.postcode) setAddressPincode(String(properties.postcode).replace(/\\D/g, "").slice(0, 6));
+      } catch (e) { setError(e instanceof Error ? e.message : "Could not read GPS address."); }
+      finally { setGpsAddressLoading(false); }
+    }, error => {
+      setError(error.code === 1 ? "Allow location permission to fill your address." : "Could not get GPS location.");
+      setGpsAddressLoading(false);
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+
   async function registerProfile() {
     if (!session?.user) return;
-    if (!fullName.trim() || !licenseNumber.trim() || !dateOfBirth || !licenseName.trim() || !presentAddress.trim() || !/^\\d{6}$/.test(addressPincode)) {
+    if (!fullName.trim() || !licenseNumber.trim() || !dateOfBirth || !licenseName.trim() || !presentAddress.trim() || !/^\\d{6}$/.test(addressPincode)) { 
+      
       setError("Complete your name, DOB, DL name/number, present address and 6-digit PIN code."); return;
     }
+    const normalizePersonName = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (normalizePersonName(fullName) !== normalizePersonName(licenseName)) { setError("Partner name must exactly match the name printed on the driving licence."); return; }
     if (!familyOne.trim() || !familyTwo.trim()) { setError("Enter two family emergency contact numbers."); return; }
     if (!profilePhoto || !licenseFront || !licenseBack) { setError("Profile photo and both sides of your driving licence are required."); return; }
     if (driverType === "cab_driver" && (!vehicleNumber.trim() || !rcDocument || !bankProof)) {
@@ -281,7 +307,7 @@ export default function PartnerPage() {
     <label>Profile photo (camera or gallery)</label><input type="file" accept="image/*" capture="user" onChange={e => setProfilePhoto(e.target.files?.[0] || null)}/>
     <label>Driving licence front (photo/PDF)</label><input type="file" accept="image/*,application/pdf" capture="environment" onChange={e => setLicenseFront(e.target.files?.[0] || null)}/>
     <label>Driving licence back (photo/PDF)</label><input type="file" accept="image/*,application/pdf" capture="environment" onChange={e => setLicenseBack(e.target.files?.[0] || null)}/>
-    <label>Present address</label><textarea value={presentAddress} onChange={e => setPresentAddress(e.target.value)} placeholder="House, street, area, city"/>
+    <label>Present address</label><button type="button" className="partner-link" disabled={gpsAddressLoading} onClick={() => void fillAddressFromGps()}>{gpsAddressLoading ? "Reading GPS…" : "Use current GPS location"}</button><textarea value={presentAddress} onChange={e => setPresentAddress(e.target.value)} placeholder="House, street, area, city"/>
     <label>PIN code</label><input inputMode="numeric" maxLength={6} value={addressPincode} onChange={e => setAddressPincode(e.target.value.replace(/\\D/g, "").slice(0,6))} placeholder="6-digit PIN code"/>
     <label>Family emergency contact 1</label><input inputMode="tel" value={familyOne} onChange={e => setFamilyOne(e.target.value)} placeholder="10-digit mobile number"/>
     <label>Family emergency contact 2</label><input inputMode="tel" value={familyTwo} onChange={e => setFamilyTwo(e.target.value)} placeholder="10-digit mobile number"/>
