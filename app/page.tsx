@@ -517,6 +517,7 @@ export default function Home() {
       if (userId) {
         const { error } = await supabase.from("customer_saved_locations").insert({ user_id: userId, label: place.label, place });
         if (error) {
+          console.error("YREL saved location Supabase insert failed:", error);
           setSavedLocations(savedLocations);
           localStorage.setItem(key, JSON.stringify(savedLocations));
           setNotice(error.code === "23505" ? "This location is already in Saved Locations." : "Could not sync this location. Please try again.");
