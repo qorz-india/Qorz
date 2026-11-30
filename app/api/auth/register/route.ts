@@ -65,8 +65,8 @@ export async function POST(request: NextRequest) {
       userId: data.user.id,
       phone,
       accountType,
-      verificationRequired: true,
-      message: "Account created. Verify your mobile number to continue."
+      verificationRequired: accountType === "customer",
+      message: accountType === "partner" ? "Partner account created. Complete your profile and wait for YREL Admin approval." : "Account created."
     }, { status: 201 });
   } catch (error) {
     console.error("YREL registration error", error instanceof Error ? error.message : "Unknown error");
