@@ -7,9 +7,10 @@ on:
       - 'package.json'
       - 'app/page.tsx'
       - 'app/partner/page.tsx'
-      - 'public/icon.svg'
-      - 'public/icon-192.svg'
-      - 'public/icon-512.svg'
+      - 'app/layout.tsx'
+      - 'public/yrel-app-icon.png'
+      - 'public/yrel-favicon.png'
+      - 'public/manifest.json'
       - 'capacitor.config.ts'
       - 'www/**'
       - 'firebase/**'
@@ -69,23 +70,23 @@ jobs:
           p = Path("android/app/src/main/java/com/yrel/app/MainActivity.java")
           p.parent.mkdir(parents=True, exist_ok=True)
           p.write_text("""package com.yrel.app;
-          
+
           import android.Manifest;
           import android.content.pm.PackageManager;
           import android.os.Build;
           import android.os.Bundle;
           import com.getcapacitor.BridgeActivity;
-          
+
           public class MainActivity extends BridgeActivity {
               private static final int LOCATION_REQUEST = 901;
               private static final int NOTIFICATION_REQUEST = 902;
-          
+
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   requestStartupPermissions();
               }
-          
+
               private void requestStartupPermissions() {
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
                       checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
@@ -97,14 +98,14 @@ jobs:
                       requestNotificationPermission();
                   }
               }
-          
+
               private void requestNotificationPermission() {
                   if (Build.VERSION.SDK_INT >= 33 &&
                       checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                       requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_REQUEST);
                   }
               }
-          
+
               @Override
               public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
                   super.onRequestPermissionsResult(requestCode, permissions, grantResults);
@@ -116,28 +117,26 @@ jobs:
           """)
           PY
 
-      - name: Apply YREL car icon and cream splash to native Android resources
+      - name: Apply exact supplied YREL icon to Android launcher resources
         run: |
-          python3 -m pip install --quiet cairosvg pillow
+          python3 -m pip install --quiet pillow
           python3 - <<'PY'
           from pathlib import Path
-          import io
-          import cairosvg
           from PIL import Image
-          svg = Path("public/icon-512.svg").read_bytes()
+          source = Image.open("public/yrel-app-icon.png").convert("RGBA")
           res = Path("android/app/src/main/res")
           for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
               folder = res / ("mipmap-" + density)
               folder.mkdir(parents=True, exist_ok=True)
-              image = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg, output_width=size, output_height=size))).convert("RGBA")
+              icon = source.resize((size, size), Image.Resampling.LANCZOS)
               for name in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
-                  image.save(folder / name)
-          # Capacitor Android's launch splash uses this drawable; retain its existing layout.
+                  icon.save(folder / name)
+          # Keep the launch screen background cream and use the exact supplied car artwork.
           splash = res / "drawable" / "splash.png"
           splash.parent.mkdir(parents=True, exist_ok=True)
-          image = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg, output_width=512, output_height=512))).convert("RGBA")
           canvas = Image.new("RGBA", (1080, 1920), "#FFF4EC")
-          canvas.alpha_composite(image, ((1080 - 512)//2, (1920 - 512)//2))
+          splash_icon = source.resize((600, 600), Image.Resampling.LANCZOS)
+          canvas.alpha_composite(splash_icon, ((1080-600)//2, (1920-600)//2))
           canvas.convert("RGB").save(splash)
           PY
 
