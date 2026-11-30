@@ -2823,12 +2823,11 @@ export default function Home() {
         </div>
 
 <section className="yrel-welcome-hero" aria-label="YREL ride booking">
-          <div className="yrel-welcome-copy">
-            <span className="eyebrow">YOUR CITY. YOUR RIDE. YOUR TIME.</span>
-            <h1>Every journey,<br /><em>better connected.</em></h1>
-            <p>City rides, outstation journeys and trusted drivers — all in one place.</p>
+          <div className="yrel-welcome-copy yrel-home-message">
+            <h1 className="yrel-home-message-heading"><span>YOUR CITY. YOUR FUN.</span><em>JUST YREL IT.</em></h1>
+            <strong className="yrel-home-message-subtitle">We find the joy in your journey.</strong>
+            <p>On time. Trusted drivers. Honest fares. On every ride, no surge.</p>
           </div>
-
         </section>
 
 
@@ -2837,7 +2836,7 @@ export default function Home() {
       </section>
 
       <section className="trust-strip" id="how">
-        <div className="yrel-top-feature-card"><img src="/images/home/reliable-bookings.jpg" alt="Driver handing car keys to a happy customer beside a white cab" loading="lazy" /><span className="yrel-top-feature-copy"><b className="yrel-top-feature-heading"><span>YOUR CITY. YOUR FUN.</span><em>JUST YREL IT.</em></b><strong className="yrel-top-feature-subtitle">We find the joy in your journey.</strong><small className="yrel-top-feature-description">On time. Trusted drivers. Honest fares. On every ride, no surge.</small></span></div>
+        <div><img src="/images/home/reliable-bookings.jpg" alt="Driver handing car keys to a happy customer beside a white cab" loading="lazy" /><span><b>Reliable bookings</b><small>Clear booking updates from YREL</small></span></div>
         <div><img src="/images/home/india-wide-locations.jpg" alt="Indian street with a yellow auto, white cabs and palm trees" loading="lazy" /><span><b>India-wide locations</b><small>Search cities, towns and villages</small></span></div>
         <div><img src="/images/home/simple-scheduling.jpg" alt="Man holding a phone with a calendar beside a white cab" loading="lazy" /><span><b>Simple scheduling</b><small>Choose a time that works</small></span></div>
       </section>
