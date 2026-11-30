@@ -2356,6 +2356,7 @@ export default function Home() {
               
 
               <div className="location-input">
+                <MapPin size={23} aria-hidden="true" style={{ color: "#16a34a", flexShrink: 0 }} />
                 <input
                   value={pickup}
                   onChange={(e) => {
@@ -2421,6 +2422,7 @@ export default function Home() {
               
 
               <div className="location-input">
+                <MapPin size={23} aria-hidden="true" style={{ color: "#dc2626", flexShrink: 0 }} />
                 <input
                   value={drop}
                   onChange={(e) => {
