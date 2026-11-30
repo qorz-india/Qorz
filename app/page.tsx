@@ -1979,17 +1979,6 @@ export default function Home() {
         .yrel-fixed-service-actions .yrel-service-tile.active{background:#fff0e4!important;border:1.5px solid #f36b0b!important}
         .yrel-fixed-service-actions .yrel-service-tile>span:last-child{font-size:13px!important;font-weight:900!important;color:#172234!important;text-align:center;white-space:normal!important}
         .yrel-fixed-service-actions .yrel-service-image{width:100%!important;height:68px!important;max-width:116px!important;object-fit:contain!important}
-        /* Fixed service choices: one shared translucent panel directly under location shortcuts. */
-        .yrel-fixed-service-actions{width:100%!important;box-sizing:border-box!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:center!important;gap:8px!important;margin:12px 0 16px!important;padding:10px 8px!important;border:1px solid rgba(255,255,255,.55)!important;border-radius:18px!important;background:rgba(255,255,255,.5)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;box-shadow:0 4px 16px rgba(15,27,45,.06)!important}
-        .yrel-fixed-service-actions .yrel-service-tile,.yrel-fixed-service-actions .yrel-service-tile.active{min-width:0!important;min-height:108px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:6px!important;padding:6px 3px!important;border:0!important;border-bottom:3px solid transparent!important;border-radius:10px!important;background:transparent!important;box-shadow:none!important}
-        .yrel-fixed-service-actions .yrel-service-tile.active{border-bottom-color:#f36b0b!important;background:rgba(255,255,255,.12)!important}
-        .yrel-fixed-service-actions .yrel-service-image{width:100%!important;height:70px!important;max-width:112px!important;object-fit:contain!important;display:block!important;background:transparent!important;border:0!important;box-shadow:none!important}
-        .yrel-fixed-service-actions .yrel-service-tile>span:last-child{font-size:13px!important;font-weight:900!important;line-height:1.15!important;color:#172234!important;text-align:center!important;white-space:normal!important}
-        /* Contain Leaflet layers inside their map frames so they cannot cover dialogs or other tabs. */
-        .yrel-real-map,.yrel-pin-map,.yrel-hero-real-map{position:relative!important;z-index:0!important;isolation:isolate!important;overflow:hidden!important}
-        .yrel-real-map .leaflet-container,.yrel-pin-map .leaflet-container,.yrel-hero-real-map .leaflet-container{position:relative!important;z-index:0!important}
-        .yrel-real-map .leaflet-pane,.yrel-pin-map .leaflet-pane,.yrel-hero-real-map .leaflet-pane{z-index:1!important}
-        .yrel-real-map .leaflet-top,.yrel-real-map .leaflet-bottom,.yrel-pin-map .leaflet-top,.yrel-pin-map .leaflet-bottom{z-index:2!important}
         .yrel-service-art svg{color:#FF6B00!important}
         .yrel-header-notifications{background:transparent!important;color:#FF6B00!important;box-shadow:none!important}
         .yrel-header-notifications .yrel-bell-gif{width:42px;height:42px;object-fit:contain;display:block;background:transparent}
@@ -2037,7 +2026,18 @@ export default function Home() {
         .instant-search-screen h2.instant-search-title::after{content:"";display:inline-block;width:1.25em;text-align:left;animation:yrel-search-dots 1s steps(4,end) infinite}
         .instant-search-elapsed{display:block;margin:8px 0 12px;color:#858b94;font-size:13px;font-weight:500;text-align:center}
         @keyframes yrel-search-dots{0%{content:""}25%{content:"."}50%{content:".."}75%,100%{content:"..."}}
-      `}</style>
+      `}        /* Fixed service choices: one shared translucent panel directly under location shortcuts. */
+        .yrel-fixed-service-actions{width:100%!important;box-sizing:border-box!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:center!important;gap:8px!important;margin:12px 0 16px!important;padding:10px 8px!important;border:1px solid rgba(255,255,255,.55)!important;border-radius:18px!important;background:rgba(255,255,255,.5)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;box-shadow:0 4px 16px rgba(15,27,45,.06)!important}
+        .yrel-fixed-service-actions .yrel-service-tile,.yrel-fixed-service-actions .yrel-service-tile.active{min-width:0!important;min-height:108px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:6px!important;padding:6px 3px!important;border:0!important;border-bottom:3px solid transparent!important;border-radius:10px!important;background:transparent!important;box-shadow:none!important}
+        .yrel-fixed-service-actions .yrel-service-tile.active{border-bottom-color:#f36b0b!important;background:rgba(255,255,255,.12)!important}
+        .yrel-fixed-service-actions .yrel-service-image{width:100%!important;height:70px!important;max-width:112px!important;object-fit:contain!important;display:block!important;background:transparent!important;border:0!important;box-shadow:none!important}
+        .yrel-fixed-service-actions .yrel-service-tile>span:last-child{font-size:13px!important;font-weight:900!important;line-height:1.15!important;color:#172234!important;text-align:center!important;white-space:normal!important}
+        /* Contain Leaflet layers inside their map frames so they cannot cover dialogs or other tabs. */
+        .yrel-real-map,.yrel-pin-map,.yrel-hero-real-map{position:relative!important;z-index:0!important;isolation:isolate!important;overflow:hidden!important}
+        .yrel-real-map .leaflet-container,.yrel-pin-map .leaflet-container,.yrel-hero-real-map .leaflet-container{position:relative!important;z-index:0!important}
+        .yrel-real-map .leaflet-pane,.yrel-pin-map .leaflet-pane,.yrel-hero-real-map .leaflet-pane{z-index:1!important}
+        .yrel-real-map .leaflet-top,.yrel-real-map .leaflet-bottom,.yrel-pin-map .leaflet-top,.yrel-pin-map .leaflet-bottom{z-index:2!important}
+</style>
 
       {splashVisible && (
         <div className="yrel-splash-screen" role="status" aria-label="YREL loading">
