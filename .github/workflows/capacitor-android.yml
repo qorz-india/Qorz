@@ -112,7 +112,7 @@ jobs:
                   }
               }
           }
-""")
+          """)
           PY
 
       - name: Apply YREL car icon and cream splash to native Android resources
