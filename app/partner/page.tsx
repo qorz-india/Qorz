@@ -136,7 +136,7 @@ export default function PartnerPage() {
     if (!mobile) { setError("Enter a valid 10-digit Indian mobile number."); return; }
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/auth/msg91-widget/verify", {
+      const response = await fetch("/api/auth/widget-verify", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: mobile, accessToken, accountType: "partner" })
       });
