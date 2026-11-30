@@ -80,7 +80,12 @@ export default function AdminPage() {
     return () => { alive = false; listener.subscription.unsubscribe(); };
   }, []);
 
-  useEffect(() => { if (isAdmin) void loadData(); }, [isAdmin, loadData]);
+  useEffect(() => {
+    if (!isAdmin) return;
+    void loadData();
+    const refresh = window.setInterval(() => { void loadData(); }, 20000);
+    return () => window.clearInterval(refresh);
+  }, [isAdmin, loadData]);
 
   async function login() {
     setLoginBusy(true);
