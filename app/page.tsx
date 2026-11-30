@@ -690,10 +690,15 @@ export default function Home() {
       });
       if (activeSearch) {
         const storedStart = activeSearch.booking_details?.search_started_at;
+        const validStoredStart =
+          typeof storedStart === "string" || typeof storedStart === "number"
+            ? storedStart
+            : null;
         const localStart = (() => {
           try { return localStorage.getItem("yrel_search_started_" + activeSearch.id); } catch { return null; }
         })();
-        const startValue = storedStart || localStart || activeSearch.created_at;
+        const startValue: string | number =
+          validStoredStart ?? localStart ?? activeSearch.created_at;
         const startMs = new Date(startValue).getTime();
         const safeStart = Number.isFinite(startMs) ? new Date(startMs).toISOString() : activeSearch.created_at;
         try { localStorage.setItem("yrel_search_started_" + activeSearch.id, safeStart); } catch {}
