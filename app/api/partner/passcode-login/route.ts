@@ -8,9 +8,9 @@ export const preferredRegion = "bom1";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const digits = String(body.phone || "").replace(/\\D/g, "");
+    const digits = String(body.phone || "").replace(/\D/g, "");
     const passcode = String(body.passcode || "");
-    if (!/^[6-9]\\d{9}$/.test(digits) || !/^\\d{4}$/.test(passcode)) {
+    if (!/^[6-9]\d{9}$/.test(digits) || !/^\d{4}$/.test(passcode)) {
       return NextResponse.json({ error: "Enter your 10-digit mobile number and 4-digit passcode." }, { status: 400 });
     }
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
