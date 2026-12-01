@@ -381,3 +381,40 @@ body{padding:0;margin:0;}
   background-size:cover;
   background-attachment:fixed;
 }
+
+
+/* Compact YREL home service tiles: reduce tile height without changing supplied PNG artwork */
+.yrel-service-tiles .yrel-service-tile{
+  min-height:98px;
+  height:98px;
+  padding:7px 9px;
+  gap:5px;
+  justify-content:space-between;
+}
+.yrel-service-tiles .yrel-service-image{
+  display:block;
+  width:100%;
+  height:61px;
+  min-height:61px;
+  object-fit:contain;
+  object-position:center center;
+}
+.yrel-service-tiles .yrel-service-tile:nth-child(2) .yrel-service-image{
+  object-position:center bottom;
+}
+.yrel-service-tiles .yrel-service-tile>span{
+  flex:0 0 auto;
+  line-height:1.15;
+}
+@media(max-width:640px){
+  .yrel-service-tiles .yrel-service-tile{
+    min-height:92px;
+    height:92px;
+    padding:6px 7px;
+    gap:4px;
+  }
+  .yrel-service-tiles .yrel-service-image{
+    height:55px;
+    min-height:55px;
+  }
+}
