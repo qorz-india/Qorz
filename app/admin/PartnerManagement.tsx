@@ -17,6 +17,13 @@ type Driver = {
 };
 type View = "applications" | "approved" | "rejected" | "blocked";
 
+function maskPhone(value?: string | null) {
+  if (!value) return "—";
+  const digits = value.replace(/\D/g, "");
+  if (digits.length < 7) return "••••••";
+  return digits.slice(0,5) + "XXXXX" + digits.slice(-2);
+}
+
 export default function PartnerManagement() {
   const [applications, setApplications] = useState<Application[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -206,7 +213,7 @@ export default function PartnerManagement() {
         const driver = drivers.find(d => d.user_id === app.user_id);
         return <tr key={app.user_id}>
           <td><b>{app.full_name || "Partner applicant"}</b><small className="admin-subcell">{app.user_id.slice(0, 12)}…</small></td>
-          <td>{app.phone || "—"}<small className="admin-subcell">{app.email || "Email unavailable"}</small></td>
+          <td>{maskPhone(app.phone)}<small className="admin-subcell">{app.email || "Email unavailable"}</small></td>
           <td>{app.partner_type === "cab_driver" ? "Cab Driver" : app.partner_type === "spare_driver" ? "Spare Driver" : "Not selected yet"}</td>
           <td>{new Date(app.created_at).toLocaleDateString("en-IN")}</td>
           <td><span className={ "admin-status " + (app.application_status === "profile_submitted" ? "status-approved" : "status-pending")}>{app.application_status === "profile_submitted" ? "Profile submitted" : "Account created · Profile pending"}</span></td>
@@ -218,7 +225,7 @@ export default function PartnerManagement() {
       <thead><tr><th>Driver</th><th>Mobile</th><th>Partner type</th><th>Vehicle / Gear</th><th>Joined</th><th>Availability</th><th>Controls</th></tr></thead>
       <tbody>{visibleDrivers.map(driver => <tr key={driver.user_id}>
         <td><b>{driver.full_name || "YREL Partner"}</b><small className="admin-subcell">{driver.user_id.slice(0, 12)}…</small></td>
-        <td>{driver.phone || "—"}</td><td>{driver.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"}</td>
+        <td>{maskPhone(driver.phone)}</td><td>{driver.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"}</td>
         <td>{driver.vehicle_type || driver.gear_type || "—"} {driver.vehicle_number || ""}</td>
         <td>{new Date(driver.created_at).toLocaleDateString("en-IN")}</td>
         <td><span className={"admin-status " + (driver.is_online ? "status-approved" : "status-pending")}>{driver.is_online ? "Online" : "Offline"}</span></td>
