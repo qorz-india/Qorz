@@ -340,3 +340,28 @@ html,body,.site-shell{background:#F6F7F9;color:#0F1B2D}body{font-family:'Plus Ja
   .yrel-login-screen{background-position:center center!important;background-attachment:scroll!important}
   .yrel-login-content{background:rgba(255,255,255,.84)!important}
 }
+
+
+/* Android/iOS safe-area support: keep YREL controls clear of system status and navigation bars. */
+html,body{min-height:100%;}
+body{padding:0;margin:0;}
+.site-shell{
+  min-height:100vh;
+  min-height:100svh;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:calc(92px + env(safe-area-inset-bottom,0px));
+}
+.topbar{top:0;}
+.yrel-bottom-nav{
+  bottom:env(safe-area-inset-bottom,0px);
+  padding-bottom:max(8px,env(safe-area-inset-bottom,0px));
+}
+@media(max-width:640px){
+  .site-shell{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px));}
+  .yrel-bottom-nav{min-height:calc(76px + env(safe-area-inset-bottom,0px));}
+}
+/* Full-screen dialogs also respect cutouts and gesture areas. */
+.modal-backdrop,.pin-map-backdrop,.app-panel-backdrop,.advance-confirmation-backdrop{
+  padding-top:max(18px,env(safe-area-inset-top,0px));
+  padding-bottom:max(18px,env(safe-area-inset-bottom,0px));
+}
