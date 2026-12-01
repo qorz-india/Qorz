@@ -83,19 +83,12 @@ jobs:
           from pathlib import Path
           app = Path("android/app/build.gradle")
           text = app.read_text()
-          if "com.google.gms.google-services" not in text:
-              if "plugins {" in text:
-                  text = text.replace("plugins {", "plugins {\n    id 'com.google.gms.google-services' version '4.4.2' apply false", 1)
-              text += "\napply plugin: 'com.google.gms.google-services'\n"
+          plugin = "id 'com.google.gms.google-services' version '4.4.2'"
+          if plugin not in text:
+              if "plugins {" not in text:
+                  raise SystemExit("Android app Gradle plugins block not found")
+              text = text.replace("plugins {", "plugins {\\n    " + plugin, 1)
               app.write_text(text)
-          root = Path("android/build.gradle")
-          text = root.read_text()
-          if "com.google.gms:google-services" not in text:
-              if "buildscript {" in text and "dependencies {" in text:
-                  text = text.replace("dependencies {", "dependencies {\n        classpath 'com.google.gms:google-services:4.4.2'", 1)
-                  root.write_text(text)
-              else:
-                  raise SystemExit("Could not configure Google Services Gradle plugin")
           PY
       - name: Apply Partner launcher icon
         run: |
