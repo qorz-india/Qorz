@@ -948,8 +948,11 @@ export default function Home() {
     if (!instantSearchBooking) { setInstantSearchElapsed(0); return; }
     const getStartedAt = () => {
       const stored = instantSearchBooking.booking_details?.search_started_at;
+      const safeStored =
+        typeof stored === "string" || typeof stored === "number" ? stored : null;
       const local = (() => { try { return localStorage.getItem("yrel_search_started_" + instantSearchBooking.id); } catch { return null; } })();
-      const value = stored || local || instantSearchBooking.created_at;
+      const value: string | number =
+        safeStored ?? local ?? instantSearchBooking.created_at;
       const parsed = new Date(value).getTime();
       return Number.isFinite(parsed) ? parsed : Date.now();
     };
