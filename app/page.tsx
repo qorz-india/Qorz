@@ -14,6 +14,27 @@ import {
   Home as HomeIcon, ClipboardList, Bell, Headphones, BookOpen, FileText, Ban, ArrowLeft, Phone, MessageCircle, Mail, BadgeCheck
 } from "lucide-react";
 
+
+const YREL_SHORTBREAD_STYLE = "https://vector.openstreetmap.org/styles/shortbread/colorful.json";
+async function ensureYrelShortbread(L: any, map: any) {
+  const addLink = (href: string, key: string) => {
+    if (document.querySelector('link[data-yrel-maplibre="'+key+'"]')) return;
+    const link = document.createElement("link"); link.rel = "stylesheet"; link.href = href; link.dataset.yrelMaplibre = key; document.head.appendChild(link);
+  };
+  const loadScript = (src: string, key: string) => new Promise<void>((resolve, reject) => {
+    if ((window as any)[key]) { resolve(); return; }
+    const existing = document.querySelector('script[data-yrel-maplibre="'+key+'"]') as HTMLScriptElement | null;
+    if (existing) { existing.addEventListener("load", () => resolve(), {once:true}); existing.addEventListener("error", () => reject(new Error("Map library failed to load")), {once:true}); return; }
+    const script = document.createElement("script"); script.src = src; script.dataset.yrelMaplibre = key;
+    script.onload = () => resolve(); script.onerror = () => reject(new Error("Map library failed to load")); document.head.appendChild(script);
+  });
+  addLink("https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css", "css");
+  await loadScript("https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js", "maplibregl");
+  await loadScript("https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.1/leaflet-maplibre-gl.js", "maplibreLeaflet");
+  if (typeof L.maplibreGL !== "function") throw new Error("Shortbread map adapter unavailable");
+  L.maplibreGL({ style: YREL_SHORTBREAD_STYLE }).addTo(map);
+}
+
 type Service = "cab" | "driver" | "rental";
 type Area = "city" | "outstation";
 type Ride =
@@ -1053,9 +1074,10 @@ export default function Home() {
       const L = (window as any).L;
       const el = document.getElementById("yrel-pin-map");
       if (!L || !el || cancelled) return;
-      const map = L.map(el).setView(pinMapCoords, 14);
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap contributors", maxZoom: 19 }).addTo(map);
-      const marker = L.marker(pinMapCoords, { draggable: true }).addTo(map);
+      const map = L.map(el, { minZoom: 1 }).setView(pinMapCoords, 14);
+      void ensureYrelShortbread(L, map).catch(error => console.error("YREL Shortbread map:", error));
+      const pinColor = pinMapTarget === "pickup" ? "#E53935" : "#2EAD62";
+      const marker = L.marker(pinMapCoords, { draggable: true, icon: L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:'+pinColor+';border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]}) }).addTo(map);
       const update = (latlng: any) => setPinMapCoords([latlng.lat, latlng.lng]);
       map.on("click", (event: any) => { marker.setLatLng(event.latlng); update(event.latlng); });
       marker.on("dragend", () => update(marker.getLatLng()));
@@ -1377,26 +1399,27 @@ export default function Home() {
       const createMap = (id: string, showRoute: boolean) => {
         const el = document.getElementById(id);
         if (!el) return;
-        const map = L.map(el, { zoomControl: false, scrollWheelZoom: false, attributionControl: true });
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution: "&copy; OpenStreetMap contributors",
-          maxZoom: 19
-        }).addTo(map);
+        const map = L.map(el, { zoomControl: false, scrollWheelZoom: false, attributionControl: true, minZoom: 1 });
+        void ensureYrelShortbread(L, map).catch(error => console.error("YREL Shortbread map:", error));
         const hasRoute = Boolean(pickupPoint && dropPoint);
         if (currentPosition) {
           L.circleMarker([currentPosition.lat, currentPosition.lon], {
-            radius: 8, color: "#ffffff", weight: 3, fillColor: "#4285F4", fillOpacity: 1
+            radius: 9, color: "#ffffff", weight: 3, fillColor: "#FF6B00", fillOpacity: 1
           }).addTo(map).bindTooltip("Your current location");
         }
         if (showRoute && hasRoute && routeGeometry.length > 1) {
-          const line = L.polyline(routeGeometry, { color: "#4285F4", weight: 6, opacity: 0.95 }).addTo(map);
-          L.marker([pickupPoint!.lat, pickupPoint!.lon]).addTo(map);
-          L.marker([dropPoint!.lat, dropPoint!.lon]).addTo(map);
+          const line = L.polyline(routeGeometry, { color: "#FF6B00", weight: 6, opacity: 0.98 }).addTo(map);
+          const pickupIcon = L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:#E53935;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]});
+          const dropIcon = L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:#2EAD62;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]});
+          L.marker([pickupPoint!.lat, pickupPoint!.lon], {icon:pickupIcon}).addTo(map);
+          L.marker([dropPoint!.lat, dropPoint!.lon], {icon:dropIcon}).addTo(map);
           map.fitBounds(line.getBounds(), { padding: [24, 24] });
         } else if (showRoute && hasRoute) {
           const points = [[pickupPoint!.lat, pickupPoint!.lon], [dropPoint!.lat, dropPoint!.lon]];
-          L.polyline(points, { color: "#4285F4", weight: 5 }).addTo(map);
-          L.marker(points[0]).addTo(map); L.marker(points[1]).addTo(map);
+          L.polyline(points, { color: "#FF6B00", weight: 5 }).addTo(map);
+          const pickupIcon = L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:#E53935;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]});
+          const dropIcon = L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:#2EAD62;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]});
+          L.marker(points[0], {icon:pickupIcon}).addTo(map); L.marker(points[1], {icon:dropIcon}).addTo(map);
           map.fitBounds(points, { padding: [24, 24] });
         } else {
           const center = pickupPoint ? [pickupPoint.lat, pickupPoint.lon] : currentPosition ? [currentPosition.lat, currentPosition.lon] : [12.9716, 77.5946];
