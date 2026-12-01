@@ -23,14 +23,14 @@ public class PartnerOnlineService extends Service {
   }
   @Override public int onStartCommand(Intent intent,int flags,int startId){
     String action=intent==null?ACTION_START:intent.getAction();
-    if(ACTION_STOP.equals(action)){ stopBookingAlert(); removeBubble(); stopForeground(true); stopSelf(); return START_NOT_STICKY; }\n    if("BOOKING_ALERT".equals(action)){ startBookingAlert(); return START_STICKY; }
-    Intent open=getPackageManager().getLaunchIntentForPackage(getPackageName());
+    if(ACTION_STOP.equals(action)){ stopBookingAlert(); removeBubble(); stopForeground(true); stopSelf(); return START_NOT_STICKY; }\n    Intent open=getPackageManager().getLaunchIntentForPackage(getPackageName());
     PendingIntent pi=PendingIntent.getActivity(this,1,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
     Notification n=new NotificationCompat.Builder(this,CHANNEL).setSmallIcon(getApplicationInfo().icon)
       .setContentTitle("YREL Partner - Online").setContentText("Ready to receive nearby booking requests")
       .setOngoing(true).setCategory(NotificationCompat.CATEGORY_SERVICE).setContentIntent(pi).build();
     startForeground(7101,n);
     showBubble();
+    if("BOOKING_ALERT".equals(action)) startBookingAlert();
     return START_STICKY;
   }
   private void startBookingAlert(){\n    if(bubble instanceof TextView){ ((TextView)bubble).setBackground(makeCircle(0xffd71920)); bubble.animate().cancel(); bubble.animate().alpha(.25f).setDuration(350).withEndAction(()->{if(bubble!=null)bubble.animate().alpha(1f).setDuration(350).start();}).start(); }\n    try { android.net.Uri uri=android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE); alertTone=android.media.RingtoneManager.getRingtone(this,uri); if(alertTone!=null) alertTone.play(); } catch(Exception ignored){}\n    try { Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE); if(v!=null&&v.hasVibrator()){ if(Build.VERSION.SDK_INT>=26) v.vibrate(VibrationEffect.createWaveform(new long[]{0,500,300,500},0)); else v.vibrate(new long[]{0,500,300,500},0); } } catch(Exception ignored){}\n    if(stopAlert!=null)alertHandler.removeCallbacks(stopAlert);\n    stopAlert=()->stopBookingAlert(); alertHandler.postDelayed(stopAlert,30000);\n  }\n  private void stopBookingAlert(){\n    if(stopAlert!=null){alertHandler.removeCallbacks(stopAlert);stopAlert=null;}\n    try{if(alertTone!=null&&alertTone.isPlaying())alertTone.stop();}catch(Exception ignored){} alertTone=null;\n    try{Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);if(v!=null)v.cancel();}catch(Exception ignored){}\n    if(bubble instanceof TextView){((TextView)bubble).setBackground(makeCircle(0xfff47716));bubble.setAlpha(1f);}\n  }\n  private void showBubble(){
