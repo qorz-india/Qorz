@@ -482,7 +482,14 @@ export default function PartnerPage() {
   const monthFare = completed.filter(b=>{const d=new Date(b.created_at);return d.getMonth()===today.getMonth()&&d.getFullYear()===today.getFullYear();}).reduce((s,b)=>s+Number(b.estimated_fare||0),0);
   const visibleTrips = tripFilter==="active"?active:tripFilter==="completed"?history:bookings;
   const walletAmount = Number(wallet?.balance||0);
-  const mapSrc = driverLocation ? "https://www.openstreetmap.org/export/embed.html?bbox="+(driverLocation.lng-.014)+"%2C"+(driverLocation.lat-.010)+"%2C"+(driverLocation.lng+.014)+"%2C"+(driverLocation.lat+.010)+"&layer=mapnik&marker="+driverLocation.lat+"%2C"+driverLocation.lng : "https://www.openstreetmap.org/export/embed.html?bbox=77.50%2C12.90%2C77.70%2C13.10&layer=mapnik";
+  const activeMapDetails = active[0]?.booking_details || {};
+  const mapParams = new URLSearchParams();
+  if (driverLocation) { mapParams.set("lat", String(driverLocation.lat)); mapParams.set("lng", String(driverLocation.lng)); }
+  const pickupLat = Number(activeMapDetails.pickup_lat), pickupLng = Number(activeMapDetails.pickup_lng);
+  const dropLat = Number(activeMapDetails.drop_lat ?? activeMapDetails.dropoff_lat), dropLng = Number(activeMapDetails.drop_lng ?? activeMapDetails.dropoff_lng);
+  if (Number.isFinite(pickupLat) && Number.isFinite(pickupLng) && activeMapDetails.pickup_lat != null) { mapParams.set("pickupLat", String(pickupLat)); mapParams.set("pickupLng", String(pickupLng)); }
+  if (Number.isFinite(dropLat) && Number.isFinite(dropLng) && (activeMapDetails.drop_lat != null || activeMapDetails.dropoff_lat != null)) { mapParams.set("dropLat", String(dropLat)); mapParams.set("dropLng", String(dropLng)); }
+  const mapSrc = "/partner-map.html?" + mapParams.toString();
   const renderTrip = (b:Booking, actions=true) => <article className="partner-trip" key={b.id}>
     <div className="partner-trip-top"><b>{b.booking_code}</b><span className={"partner-status status-"+b.status}>{b.status.replaceAll("_"," ")}</span></div>
     <div className="partner-route"><p><MapPin/><span><small>PICKUP</small>{b.pickup}</span></p><p><MapPin/><span><small>DROP</small>{b.dropoff||"—"}</span></p></div>
