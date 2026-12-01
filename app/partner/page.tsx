@@ -24,7 +24,7 @@ const PartnerBackground = registerPlugin<PartnerBackgroundPlugin>("PartnerBackgr
 type DriverProfile = {
   user_id: string; driver_type: "cab_driver" | "spare_driver"; approval_status: string;
   full_name: string | null; phone: string | null; vehicle_type: string | null;
-  vehicle_number: string | null; gear_type: string | null; license_number: string | null; is_online: boolean; is_active: boolean; deactivation_reason: string | null; current_lat: number | null; current_lng: number | null; location_updated_at: string | null;
+  vehicle_number: string | null; gear_type: string | null; license_number: string | null; profile_photo_path: string | null; is_online: boolean; is_active: boolean; deactivation_reason: string | null; current_lat: number | null; current_lng: number | null; location_updated_at: string | null;
 };
 type Booking = {
   id: string; user_id?: string; booking_code: string; service_type: string; vehicle_type: string | null;
@@ -119,7 +119,7 @@ export default function PartnerPage() {
   const loadPartner = useCallback(async () => {
     if (!session?.user) return;
     setLoading(true); setError("");
-    const { data: p, error: pe } = await supabase.from("driver_profiles").select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_online,is_active,deactivation_reason,current_lat,current_lng,location_updated_at").eq("user_id", session.user.id).maybeSingle();
+    const { data: p, error: pe } = await supabase.from("driver_profiles").select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,profile_photo_path,is_online,is_active,deactivation_reason,current_lat,current_lng,location_updated_at").eq("user_id", session.user.id).maybeSingle();
     if (pe) setError(pe.message);
     setProfile(p as DriverProfile | null);
     if (p?.current_lat != null && p?.current_lng != null) setDriverLocation({lat:Number(p.current_lat),lng:Number(p.current_lng)});
@@ -475,7 +475,7 @@ export default function PartnerPage() {
     setBusy(true);setError("");
     let customerDetails:any={};
     if(b.user_id){const {data:customerRow}=await supabase.from("customers").select("full_name,phone").eq("id",b.user_id).maybeSingle();if(customerRow)customerDetails={customer_name:customerRow.full_name,customer_phone:customerRow.phone};}
-    const details={...(b.booking_details||{}),...customerDetails,driver_name:profile.full_name||"Independent Partner Driver",driver_phone:profile.phone||session.user.phone||null,vehicle_number:profile.vehicle_number||null,driver_latitude:driverLocation.lat,driver_longitude:driverLocation.lng};
+    const details={...(b.booking_details||{}),...customerDetails,driver_name:profile.full_name||"Independent Partner Driver",driver_phone:profile.phone||session.user.phone||null,vehicle_number:profile.vehicle_number||null,driver_photo_url:profile.profile_photo_path?.startsWith("http")?profile.profile_photo_path:null,driver_latitude:driverLocation.lat,driver_longitude:driverLocation.lng};
     const {data,error:e}=await supabase.from("bookings").update({assigned_driver_id:session.user.id,assigned_at:new Date().toISOString(),status:"accepted",booking_details:details}).eq("id",b.id).is("assigned_driver_id",null).in("status",["requested","searching"]).select("id").maybeSingle();
     if(e)setError(e.message);else if(!data)setError("This booking was just accepted by another driver.");
     else { setNearbyBookings(rows=>rows.filter(row=>row.id!==b.id)); setIncomingBooking(null); setActiveTrip({...b,status:"accepted",booking_details:details}); await loadPartner(); }
