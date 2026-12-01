@@ -62,3 +62,7 @@
 .admin-table-wrap .admin-actions{display:flex;flex-wrap:nowrap;min-width:max-content}
 .admin-table-wrap .admin-actions button{flex:0 0 auto;white-space:nowrap}
 @media(max-width:720px){.admin-table-wrap table{min-width:1120px}.admin-table-wrap{scrollbar-width:thin}.admin-table-wrap::-webkit-scrollbar{height:7px}.admin-table-wrap::-webkit-scrollbar-thumb{background:#d7a17e;border-radius:8px}}
+
+.admin-setting-label{display:grid;gap:6px;margin:10px 0;font-size:12px;color:#596574}
+.admin-input{width:100%;min-height:40px;padding:9px 11px;border:1px solid #e4e8ed;border-radius:9px;background:#fff;color:#25303b;font:inherit;box-sizing:border-box}
+.admin-input:focus{outline:2px solid #f5b27f;border-color:#f36b21}
