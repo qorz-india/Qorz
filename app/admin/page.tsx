@@ -24,7 +24,7 @@ type Booking = {
   created_at: string; booking_details: Record<string, any> | null;
   assigned_driver_id: string | null; assigned_at: string | null; payment_amount: number; payment_status: string; payment_method: string | null; payment_notes: string | null; payment_updated_at: string | null;
 };
-type Customer = { id: string; full_name: string; phone: string | null; is_blocked: boolean };
+type Customer = { id: string; full_name: string; phone: string | null; is_blocked: boolean; created_at?: string };
 type Driver = { user_id: string; driver_type: string; approval_status: string; created_at: string; full_name?: string | null; phone?: string | null; vehicle_type?: string | null; vehicle_number?: string | null; gear_type?: string | null; license_number?: string | null; is_blocked: boolean; is_online?: boolean; is_active?: boolean; current_lat?: number | null; current_lng?: number | null; location_updated_at?: string | null; last_seen_at?: string | null };
 type WalletRow = { driver_user_id: string; balance: number; is_online_blocked: boolean; updated_at: string };
 
@@ -35,7 +35,7 @@ export default function AdminPage() {
   const [authLoading, setAuthLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loginBusy, setLoginBusy] = useState(false);
-  const [section, setSection] = useState<"overview" | "bookings" | "customers" | "drivers" | "wallet">("overview");
+  const [section, setSection] = useState<"overview" | "bookings" | "customers" | "drivers" | "wallet" | "analytics">("overview");
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -51,7 +51,7 @@ export default function AdminPage() {
     setMessage("");
     const [b, c, d, w] = await Promise.all([
       supabase.from("bookings").select("*").order("created_at", { ascending: false }).limit(300),
-      supabase.from("customers").select("id,full_name,phone,is_blocked").order("created_at", { ascending: false }).limit(500),
+      supabase.from("customers").select("id,full_name,phone,is_blocked,created_at").order("created_at", { ascending: false }).limit(500),
       supabase.from("driver_profiles").select("user_id,driver_type,approval_status,created_at,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active,current_lat,current_lng,location_updated_at,last_seen_at").order("created_at", { ascending: false }).limit(300),
       supabase.from("driver_wallets").select("driver_user_id,balance,is_online_blocked,updated_at").order("updated_at", { ascending: false }).limit(500)
     ]);
@@ -345,7 +345,8 @@ export default function AdminPage() {
     { id: "bookings", label: "Bookings", icon: ClipboardList },
     { id: "customers", label: "Customers", icon: Users },
     { id: "drivers", label: "Drivers & Partners", icon: CarFront },
-    { id: "wallet", label: "Wallets", icon: Wallet }
+    { id: "wallet", label: "Wallets", icon: Wallet },
+    { id: "analytics", label: "Analytics", icon: Activity }
   ] as const;
 
   if (authLoading) return <main className="admin-auth"><div className="admin-auth-card"><div className="admin-mark">Y</div><p>Loading secure admin access…</p></div></main>;
@@ -410,11 +411,50 @@ export default function AdminPage() {
         {section === "customers" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head"><div><h3>Customers</h3><p>Customer profiles created in YREL.</p></div><span className="admin-count">{customers.length} total</span></div><div className="admin-table-wrap"><table><thead><tr><th>Customer</th><th>Phone</th><th>Customer ID</th><th>Bookings</th><th>Profile controls</th></tr></thead><tbody>{customers.map(c => <tr key={c.id}><td><b>{c.full_name || "Customer"}</b><small className="admin-subcell">{c.is_blocked ? "Blocked" : "Active"}</small></td><td>{c.phone || "—"}</td><td className="admin-mono">{c.id.slice(0,12)}…</td><td>{bookings.filter(b => b.user_id === c.id).length}</td><td><div className="admin-actions"><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void editCustomer(c)}>Edit</button><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void toggleCustomerBlock(c)}>{c.is_blocked ? "Unblock" : "Block"}</button><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void deleteCustomerProfile(c)}>Delete account</button></div></td></tr>)}</tbody></table>{customers.length === 0 && <div className="admin-empty">No customer profiles found.</div>}</div></div>}
         {section === "wallet" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head"><div><h3>Driver Wallets</h3><p>Read-only wallet balances and online restriction status. Recharge and ledger adjustments are not enabled until payment and server-side settlement are configured.</p></div><span className="admin-count">{wallets.length} wallets</span></div><div className="admin-table-wrap"><table><thead><tr><th>Driver</th><th>Partner type</th><th>Available balance</th><th>Online access</th><th>Last updated</th></tr></thead><tbody>{wallets.map(w=>{const d=drivers.find(x=>x.user_id===w.driver_user_id);return <tr key={w.driver_user_id}><td><b>{d?.full_name || "Partner"}</b><small className="admin-subcell">{d?.phone || w.driver_user_id.slice(0,12)+"…"}</small></td><td>{d?.driver_type==="cab_driver"?"Cab Driver":d?.driver_type==="spare_driver"?"Spare Driver":"—"}</td><td><b>₹{Number(w.balance).toFixed(2)}</b></td><td><StatusPill value={w.is_online_blocked?"blocked":"active"}/></td><td>{new Date(w.updated_at).toLocaleString("en-IN")}</td></tr>})}</tbody></table>{wallets.length===0&&<div className="admin-empty">No driver wallets found.</div>}</div></div>}
         {section === "drivers" && <PartnerManagement/>}
+        {section === "analytics" && <AnalyticsPanel bookings={bookings} customers={customers} drivers={drivers}/>}
         <footer className="admin-footer"><span>© {new Date().getFullYear()} YREL Technologies Private Limited</span><span>Admin Console · Version 1.0</span></footer>
         {loading && <div className="admin-loading"><RefreshCw size={15}/> Syncing latest data…</div>}
       </section>
     </main>
   );
+}
+
+function AnalyticsPanel({bookings,customers,drivers}:{bookings:Booking[];customers:Customer[];drivers:Driver[]}) {
+ const [metric,setMetric]=useState<"customers"|"bookings"|"drivers">("customers");
+ const now=new Date(), currentStart=new Date(now), previousStart=new Date(now);
+ currentStart.setDate(currentStart.getDate()-30); previousStart.setDate(previousStart.getDate()-60);
+ const inRange=(value:string|undefined|null,start:Date,end?:Date)=>!!value&&new Date(value)>=start&&(!end||new Date(value)<end);
+ const growth=(a:number,b:number)=>b===0?(a===0?"0%":"New"):`${a>=b?"+":""}${Math.round((a-b)/b*100)}%`;
+ const currentCustomers=customers.filter(c=>inRange(c.created_at,currentStart)).length;
+ const previousCustomers=customers.filter(c=>inRange(c.created_at,previousStart,currentStart)).length;
+ const activeIds=new Set(bookings.filter(b=>inRange(b.created_at,currentStart)).map(b=>b.user_id));
+ const activeCustomers=customers.filter(c=>activeIds.has(c.id)&&!c.is_blocked).length;
+ const currentBookings=bookings.filter(b=>inRange(b.created_at,currentStart)).length;
+ const previousBookings=bookings.filter(b=>inRange(b.created_at,previousStart,currentStart)).length;
+ const currentDrivers=drivers.filter(d=>inRange(d.created_at,currentStart)).length;
+ const previousDrivers=drivers.filter(d=>inRange(d.created_at,previousStart,currentStart)).length;
+ const approvedDrivers=drivers.filter(d=>d.approval_status==="approved"&&d.is_active!==false&&!d.is_blocked).length;
+ const onlineDrivers=drivers.filter(d=>d.is_online&&d.approval_status==="approved"&&!d.is_blocked).length;
+ const completed=bookings.filter(b=>b.status==="completed").length, cancelled=bookings.filter(b=>b.status==="cancelled").length;
+ const cards=metric==="customers"?[
+ ["Total customers",customers.length,"Registered profiles"],["Active customers",activeCustomers,"At least one booking in last 30 days"],["Inactive customers",customers.length-activeCustomers,"No booking in last 30 days"],["New customers",currentCustomers,"Joined in last 30 days"],["Previous 30 days",previousCustomers,"Joined in preceding 30 days"]
+ ]:metric==="bookings"?[
+ ["Total bookings",bookings.length,"Recorded bookings"],["Last 30 days",currentBookings,"Created in last 30 days"],["Previous 30 days",previousBookings,"Created in preceding 30 days"],["Completed",completed,"Completed bookings"],["Cancelled",cancelled,"Cancelled bookings"]
+ ]:[
+ ["Total drivers",drivers.length,"Registered driver profiles"],["Approved & active",approvedDrivers,"Approved, active, not blocked"],["Online now",onlineDrivers,"Currently online"],["New drivers",currentDrivers,"Joined in last 30 days"],["Previous 30 days",previousDrivers,"Joined in preceding 30 days"]
+ ];
+ const current=metric==="customers"?currentCustomers:metric==="bookings"?currentBookings:currentDrivers;
+ const previous=metric==="customers"?previousCustomers:metric==="bookings"?previousBookings:previousDrivers;
+ const statuses=["requested","searching","assigned","accepted","in_progress","completed","cancelled"].map(status=>({status,count:bookings.filter(b=>b.status===status).length}));
+ return <div className="admin-panel admin-full-panel">
+  <div className="admin-panel-head"><div><h3>Business Analytics</h3><p>Select one category to analyse its performance and growth.</p></div><span className="admin-count">30-day comparison</span></div>
+  <div className="admin-analytics-toolbar"><label htmlFor="admin-analytics-select">Analyse</label><select id="admin-analytics-select" className="admin-select" value={metric} onChange={e=>setMetric(e.target.value as "customers"|"bookings"|"drivers")}><option value="customers">Customers</option><option value="bookings">Bookings</option><option value="drivers">Drivers</option></select><span className="admin-analytics-period">{previousStart.toLocaleDateString("en-IN")} – {now.toLocaleDateString("en-IN")}</span></div>
+  <div className="admin-stat-grid admin-analytics-grid">{cards.map(([label,value,note])=><Stat key={String(label)} icon={Activity} label={String(label)} value={Number(value).toLocaleString("en-IN")} note={String(note)}/>)}</div>
+  <div className="admin-analytics-summary"><div><span>Change vs previous 30 days</span><strong>{growth(current,previous)}</strong><small>{current-previous>=0?"+":""}{current-previous} records vs previous period</small></div><div><span>Previous 30 days</span><strong>{previous}</strong><small>Earlier comparison period</small></div><div><span>Current 30 days</span><strong>{current}</strong><small>Most recent period</small></div></div>
+  {metric==="bookings"&&<div className="admin-analytics-breakdown"><h4>Booking status breakdown</h4>{statuses.map(row=><div key={row.status}><span>{row.status.replaceAll("_"," ")}</span><div><i style={{width:`${bookings.length?Math.max(2,row.count/bookings.length*100):0}%`}}/></div><b>{row.count}</b></div>)}</div>}
+  {metric==="customers"&&<p className="admin-analytics-footnote">Active = customer with at least one booking in the last 30 days and not blocked. Inactive = all other registered profiles.</p>}
+  <p className="admin-analytics-footnote">Figures use the Admin panel's currently loaded records (up to 300 bookings, 500 customers and 300 drivers). Refresh before reviewing.</p>
+ </div>;
 }
 
 function Stat({icon: Icon,label,value,note}:{icon:any;label:string;value:string|number;note:string}) {
