@@ -538,6 +538,53 @@ export default function PartnerPage() {
   const partnerMapRef = useRef<HTMLIFrameElement | null>(null);
   const sendPartnerMapState = () => partnerMapRef.current?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:mapParams.has("pickupLat")?{lat:pickupLat,lng:pickupLng}:null,drop:mapParams.has("dropLat")?{lat:dropLat,lng:dropLng}:null}, window.location.origin);
   useEffect(() => { sendPartnerMapState(); }, [driverLocation, pickupLat, pickupLng, dropLat, dropLng]);
+  async function finishActiveTrip(b: Booking) {
+    if (!session?.user) return;
+    setBusy(true); setError("");
+    try {
+      const { data: points, error: pointError } = await supabase.from("trip_locations").select("lat,lng,recorded_at").eq("trip_id", b.id).order("recorded_at", {ascending:true});
+      if (pointError) throw pointError;
+      const gps = (points || []) as {lat:number;lng:number;recorded_at:string}[];
+      let travelled = 0;
+      for (let i=1;i<gps.length;i++) travelled += distanceKm({lat:Number(gps[i-1].lat),lng:Number(gps[i-1].lng)},{lat:Number(gps[i].lat),lng:Number(gps[i].lng)});
+      travelled = Math.round(travelled * 100) / 100;
+      const details=b.booking_details||{};
+      const rates:Record<string,number>={auto:14,hatchback:18,sedan:23,suv:31,mpv:23};
+      const rate=rates[String(b.vehicle_type||"").toLowerCase()]||18;
+      const base=Math.round(Number(details.base_fare ?? details.trip_base_fare ?? 0));
+      const kmFare=Math.round(travelled*rate);
+      const arrivedAt=details.driver_arrived_at ? new Date(details.driver_arrived_at).getTime() : NaN;
+      const startedAt=details.trip_started_at ? new Date(details.trip_started_at).getTime() : Date.now();
+      const waitingMinutes=Number.isFinite(arrivedAt)?Math.max(0,Math.ceil((startedAt-arrivedAt)/60000)-5):0;
+      const waitingFare=Math.round(waitingMinutes*1.5);
+      const total=Math.round(base+kmFare+waitingFare);
+      const estimated=Number(details.distance_km ?? details.distance ?? 0);
+      const deviated=estimated>0 && travelled>estimated*1.2;
+      const finishedAt=new Date().toISOString();
+      const finalDetails={...details,actual_travelled_km:travelled,estimated_km_at_booking:estimated,base_fare:base,per_km_rate:rate,km_fare:kmFare,waiting_minutes:waitingMinutes,waiting_charge:waitingFare,total_fare:total,payment_mode:details.payment_mode||"Cash",route_deviated:deviated,route_deviation_alert:deviated,trip_finished_at:finishedAt,gps_points_count:gps.length};
+      const {error:updateError}=await supabase.from("bookings").update({status:"completed",payment_amount:total,payment_status:"pending",booking_details:finalDetails}).eq("id",b.id).eq("assigned_driver_id",session.user.id);
+      if(updateError) throw updateError;
+      setBookings(rows=>rows.map(row=>row.id===b.id?{...row,status:"completed",booking_details:finalDetails}:row));
+      setActiveTrip(null);setTripGpsPath([]);
+      await supabase.from("driver_profiles").update({is_online:true,last_seen_at:finishedAt}).eq("user_id",session.user.id);
+      setProfile(current=>current?{...current,is_online:true}:current);
+      const pathSvg=gps.length>1?'<svg width="100%" height="180" viewBox="0 0 600 180" preserveAspectRatio="none"><polyline fill="none" stroke="#f47716" stroke-width="5" points="'+gps.map((p,i)=>{const xs=gps.map(x=>Number(x.lng)),ys=gps.map(x=>Number(x.lat));const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);return (20+(Number(p.lng)-minX)/Math.max(.00001,maxX-minX)*560)+","+(160-(Number(p.lat)-minY)/Math.max(.00001,maxY-minY)*140);}).join(" ")+'"/></svg>':"<p>GPS route points unavailable.</p>";
+      const bill='<html><head><title>YREL Trip Bill</title><style>body{font:15px Arial;padding:28px;color:#222;max-width:760px;margin:auto}h1{color:#f47716}.row{padding:9px 0;border-bottom:1px solid #ddd}.total{font-size:22px;font-weight:bold;color:#e85b16}@media print{button{display:none}}</style></head><body><h1>YREL</h1><h2>Trip Bill</h2><div class="row">Booking ID: '+b.booking_code+'</div><div class="row">Date: '+new Date(finishedAt).toLocaleString("en-IN")+'</div><div class="row">Pickup → Drop: '+b.pickup+' → '+(b.dropoff||"—")+'</div><div class="row">Estimated KM: '+estimated.toFixed(2)+' km · Actual Travelled KM: '+travelled.toFixed(2)+' km</div><h3>Actual GPS route</h3>'+pathSvg+'<div class="row">Base Fare: ₹'+base+'</div><div class="row">Distance: '+travelled.toFixed(2)+' km × ₹'+rate+' = ₹'+kmFare+'</div><div class="row">Waiting: '+waitingMinutes+' min × ₹1.50 = ₹'+waitingFare+'</div><div class="row total">Total: ₹'+total+'</div><div class="row">Payment mode: '+(finalDetails.payment_mode||"Cash")+'</div><p>YREL · Your city. Your ride. Your time.</p><button onclick="window.print()">Download / Save as PDF</button></body></html>';
+      const win=window.open("","_blank"); if(win){win.document.write(bill);win.document.close();win.focus();}
+      if(deviated) setError("Route Deviated: actual distance is more than 20% above estimate. Bill generated; Admin alert flag saved.");
+      await loadPartner();
+    } catch(e) { setError(e instanceof Error?e.message:"Could not complete trip billing."); }
+    finally {setBusy(false);}
+  }
+  async function cancelActiveTrip(b: Booking) {
+    const reason=window.prompt("Enter reason for cancelling this trip:");
+    if(!reason?.trim()) return;
+    setBusy(true);
+    const details={...(b.booking_details||{}),cancellation_reason:reason.trim(),cancelled_by:"driver",trip_finished_at:new Date().toISOString()};
+    const {error:e}=await supabase.from("bookings").update({status:"cancelled",booking_details:details}).eq("id",b.id).eq("assigned_driver_id",session.user.id);
+    if(e)setError(e.message);else{setActiveTrip(null);setBookings(rows=>rows.map(row=>row.id===b.id?{...row,status:"cancelled",booking_details:details}:row));await supabase.from("driver_profiles").update({is_online:true,last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);setProfile(p=>p?{...p,is_online:true}:p);await loadPartner();}
+    setBusy(false);
+  }
   const renderTrip = (b:Booking, actions=true) => <article className="partner-trip" key={b.id}>
     <div className="partner-trip-top"><b>{b.booking_code}</b><span className={"partner-status status-"+b.status}>{b.status.replaceAll("_"," ")}</span></div>
     <div className="partner-route"><p><MapPin/><span><small>PICKUP</small>{b.pickup}</span></p><p><MapPin/><span><small>DROP</small>{b.dropoff||"—"}</span></p></div>
@@ -545,6 +592,29 @@ export default function PartnerPage() {
     {b.scheduled_at&&<small className="partner-date">Scheduled · {new Date(b.scheduled_at).toLocaleString("en-IN")}</small>}
     {actions&&<div className="partner-actions">{b.status==="assigned"&&<button onClick={()=>void updateStatus(b,"accepted")} disabled={busy}>Accept</button>}{["assigned","accepted"].includes(b.status)&&<button onClick={()=>void updateStatus(b,"in_progress")} disabled={busy}>Start trip</button>}{b.status==="in_progress"&&<button onClick={()=>void updateStatus(b,"completed")} disabled={busy}>Complete trip</button>}</div>}
   </article>;
+  if (activeTrip) {
+    const d=activeTrip.booking_details||{};
+    const pLat=Number(d.pickup_lat),pLng=Number(d.pickup_lng),dLat=Number(d.drop_lat??d.dropoff_lat),dLng=Number(d.drop_lng??d.dropoff_lng);
+    const frame=partnerMapRef.current;
+    const sendTripMap=()=>frame?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:Number.isFinite(pLat)&&d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:Number.isFinite(dLat)&&(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dLat,lng:dLng}:null,route:tripGpsPath.map(x=>[x.lng,x.lat])},window.location.origin);
+    const nextStatus=activeTrip.status==="accepted"?"driver_arrived":activeTrip.status==="driver_arrived"?"in_progress":"completed";
+    return <main className="partner-app" style={{minHeight:"100dvh"}}>
+      <header className="partner-header"><div className="partner-logo small">Y</div><div><b>YREL PARTNER · ACTIVE TRIP</b><small>{activeTrip.booking_code}</small></div></header>
+      <section style={{padding:16,paddingBottom:28}}>
+        <div className="partner-trip-top"><b>{activeTrip.booking_code}</b><span className="partner-status status-{activeTrip.status}">{activeTrip.status.replaceAll("_"," ")}</span></div>
+        <div className="partner-route"><p><MapPin/><span><small>PICKUP</small>{activeTrip.pickup}</span></p><p><MapPin/><span><small>DROP</small>{activeTrip.dropoff||"—"}</span></p></div>
+        <div className="partner-detail-row"><small>Customer</small><b>{d.customer_name||"YREL Customer"}</b></div>
+        {d.customer_phone&&<a className="partner-primary" style={{display:"block",textAlign:"center",textDecoration:"none",padding:14}} href={"tel:"+d.customer_phone}>Call Customer</a>}
+        <div className="partner-map-card" style={{marginTop:14}}><div className="partner-map-top"><b>LIVE NAVIGATION · OPENSTREETMAP</b></div><iframe ref={partnerMapRef} title="YREL active trip live map" src="/partner-map.html" onLoad={sendTripMap} style={{width:"100%",height:340,border:0}}/><div className="partner-map-caption">{driverLocation?"GPS active":"Waiting for GPS"} · {tripGpsPath.length} GPS points</div></div>
+        <div className="partner-quick-stats"><article><span>ETA</span><b>{tripEta==null?"—":tripEta+" min"}</b></article><article><span>Distance</span><b>{tripDistance==null?"—":tripDistance.toFixed(1)+" km"}</b></article></div>
+        {activeTrip.status==="accepted"&&<button className="partner-primary" style={{width:"100%",marginTop:16}} disabled={busy} onClick={()=>void updateStatus(activeTrip,"driver_arrived")}>Arrived</button>}
+        {activeTrip.status==="driver_arrived"&&<button className="partner-primary" style={{width:"100%",marginTop:16}} disabled={busy} onClick={()=>void updateStatus(activeTrip,"in_progress")}>Start Trip</button>}
+        {activeTrip.status==="in_progress"&&<button className="partner-primary" style={{width:"100%",marginTop:16}} disabled={busy} onClick={()=>void finishActiveTrip(activeTrip)}>Complete Trip</button>}
+        <button className="partner-outline" style={{width:"100%",marginTop:10}} disabled={busy} onClick={()=>void cancelActiveTrip(activeTrip)}>Cancel Trip · Reason required</button>
+        {error&&<p className="partner-error">{error}</p>}
+      </section>
+    </main>;
+  }
   return <main className="partner-app">
     <header className="partner-header"><div className="partner-logo small">Y</div><div><b>YREL PARTNER</b><small>{profile.driver_type==="cab_driver"?"CAB DRIVER":"SPARE DRIVER"} · PARTNER HUB</small></div><button onClick={()=>{setTab("account");setAccountPage("notifications");}} aria-label="Notifications"><Bell/><i>2</i></button></header>
     <div className="partner-shell">
