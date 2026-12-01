@@ -1,0 +1,26 @@
+"use client";
+import {useEffect,useState} from "react";
+import {supabase} from "@/lib/supabase";
+import {AlertTriangle,Bell,RefreshCw,CheckCircle} from "lucide-react";
+type Alert={id:string;booking_id:string|null;customer_user_id:string|null;driver_user_id:string|null;latitude:number|null;longitude:number|null;location_text:string|null;trip_details:any;status:string;created_at:string};
+export default function AdminOperations(){
+ const [alerts,setAlerts]=useState<Alert[]>([]),[group,setGroup]=useState("all"),[recipient,setRecipient]=useState(""),[title,setTitle]=useState(""),[message,setMessage]=useState(""),[imageUrl,setImageUrl]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
+ async function call(method:"GET"|"POST",body?:any){const {data:{session}}=await supabase.auth.getSession();const r=await fetch("/api/admin/operations",{method,headers:{"Content-Type":"application/json",Authorization:"Bearer "+(session?.access_token||"")},...(body?{body:JSON.stringify(body)}:{})});const j=await r.json();if(!r.ok)throw new Error(j.error||"Request failed");return j;}
+ async function load(){try{const j=await call("GET");setAlerts(j.alerts||[]);}catch(e){setNotice(e instanceof Error?e.message:"SOS load failed");}}
+ useEffect(()=>{void load();},[]);
+ async function resolve(id:string){if(!window.confirm("Resolve this SOS alert?"))return;setBusy(true);try{await call("POST",{action:"resolve_sos",alertId:id});setNotice("SOS marked resolved.");await load();}catch(e){setNotice(e instanceof Error?e.message:"Could not resolve SOS");}finally{setBusy(false);}}
+ async function broadcast(){setBusy(true);setNotice("");try{await call("POST",{action:"broadcast",group,recipientUserId:recipient||null,title,message,imageUrl});setNotice("Notification saved to delivery queue.");setTitle("");setMessage("");setRecipient("");setImageUrl("");}catch(e){setNotice(e instanceof Error?e.message:"Broadcast failed");}finally{setBusy(false);}}
+ return <div style={{display:"grid",gap:16}}>
+  <section className="admin-panel"><div className="admin-panel-head"><div><h3><AlertTriangle size={17}/> SOS / Emergency Inbox</h3><p>Review emergency alerts and mark resolved after action.</p></div><button className="admin-outline" onClick={()=>void load()}><RefreshCw size={14}/> Refresh</button></div>
+  {alerts.length===0?<div className="admin-empty">No SOS alerts recorded.</div>:<div className="admin-table-wrap"><table><thead><tr><th>Alert</th><th>Customer</th><th>Driver</th><th>Trip</th><th>Live Location</th><th>Time</th><th>Status</th><th>Action</th></tr></thead><tbody>{alerts.map(a=><tr key={a.id} style={a.status==="open"?{background:"#fff0ed"}:{}}><td><b style={{color:a.status==="open"?"#c62828":"inherit"}}>{a.status==="open"?"SOS ALERT":"Resolved"}</b><small className="admin-subcell">{a.id.slice(0,8)}</small></td><td>{a.customer_user_id||"—"}</td><td>{a.driver_user_id||"—"}</td><td>{a.booking_id||"—"}<small className="admin-subcell">{JSON.stringify(a.trip_details||{}).slice(0,100)}</small></td><td>{a.location_text||"GPS coordinates"}{a.latitude!=null&&a.longitude!=null?<small className="admin-subcell"><a target="_blank" rel="noreferrer" href={"https://www.openstreetmap.org/?mlat="+a.latitude+"&mlon="+a.longitude+"#map=16/"+a.latitude+"/"+a.longitude}>Open map · {a.latitude.toFixed(5)}, {a.longitude.toFixed(5)}</a></small>:""}</td><td>{new Date(a.created_at).toLocaleString("en-IN")}</td><td><span className={"admin-status "+(a.status==="open"?"status-blocked":"status-approved")}>{a.status}</span></td><td><button className="admin-primary" disabled={busy||a.status!=="open"} onClick={()=>void resolve(a.id)}><CheckCircle size={14}/> Resolve</button></td></tr>)}</tbody></table></div>}</section>
+  <section className="admin-panel"><div className="admin-panel-head"><div><h3><Bell size={17}/> Broadcast Notifications</h3><p>Queue a message for all customers, all drivers or one account.</p></div></div>
+  <label className="admin-setting-label">Audience<select className="admin-input" value={group} onChange={e=>setGroup(e.target.value)}><option value="all">All Customers + Drivers</option><option value="customer">Customers</option><option value="driver">Drivers</option></select></label>
+  <label className="admin-setting-label">Individual recipient user ID (optional)<input className="admin-input" value={recipient} onChange={e=>setRecipient(e.target.value)} placeholder="Paste Supabase user UUID"/></label>
+  <label className="admin-setting-label">Title<input className="admin-input" value={title} onChange={e=>setTitle(e.target.value)} maxLength={120}/></label>
+  <label className="admin-setting-label">Message<textarea className="admin-input" value={message} onChange={e=>setMessage(e.target.value)} rows={4} maxLength={2000}/></label>
+  <label className="admin-setting-label">Image URL (optional)<input className="admin-input" value={imageUrl} onChange={e=>setImageUrl(e.target.value)} placeholder="https://..."/></label>
+  <button className="admin-primary" disabled={busy||!title.trim()||!message.trim()||(!!recipient&&!/^[0-9a-f-]{36}$/i.test(recipient))} onClick={()=>void broadcast()}><Bell size={15}/> Queue notification</button>
+  {notice&&<p className="admin-message">{notice}</p>}
+  </section>
+ </div>;
+}
