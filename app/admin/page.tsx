@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { Capacitor } from "@capacitor/core";
 import {
   Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, Bell, CarFront, Check, Wallet, RadioTower, MapPin,
   ChevronDown, CircleAlert, ClipboardList, Clock3, Download, LayoutDashboard,
@@ -65,20 +66,58 @@ export default function AdminPage() {
 
   useEffect(() => {
     let alive = true;
-    supabase.auth.getSession().then(({ data }) => {
+    let appUrlListener: { remove: () => Promise<void> } | undefined;
+    const syncSession = async () => {
+      const { data } = await supabase.auth.getSession();
       if (!alive) return;
       const current = data.session?.user || null;
       setUser(current);
       setIsAdmin(current?.app_metadata?.role === "admin");
       setAuthLoading(false);
-    });
+    };
+    void syncSession();
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       const current = session?.user || null;
       setUser(current);
       setIsAdmin(current?.app_metadata?.role === "admin");
       setAuthLoading(false);
     });
-    return () => { alive = false; listener.subscription.unsubscribe(); };
+
+    if (Capacitor.isNativePlatform()) {
+      void import("@capacitor/app").then(async ({ App }) => {
+        appUrlListener = await App.addListener("appUrlOpen", async ({ url }) => {
+          if (!url.startsWith("com.yrel.hero://auth/callback")) return;
+          const code = new URL(url).searchParams.get("code");
+          if (!code) {
+            setMessage("Google sign-in returned without an authorization code. Please try again.");
+            return;
+          }
+          setAuthLoading(true);
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) setMessage(error.message);
+          const { Browser } = await import("@capacitor/browser");
+          await Browser.close().catch(() => undefined);
+          setAuthLoading(false);
+        });
+        const launch = await App.getLaunchUrl();
+        if (launch?.url?.startsWith("com.yrel.hero://auth/callback")) {
+          const code = new URL(launch.url).searchParams.get("code");
+          if (code) {
+            setAuthLoading(true);
+            const { error } = await supabase.auth.exchangeCodeForSession(code);
+            if (error) setMessage(error.message);
+            const { Browser } = await import("@capacitor/browser");
+            await Browser.close().catch(() => undefined);
+            setAuthLoading(false);
+          }
+        }
+      }).catch(error => setMessage(error instanceof Error ? error.message : "Could not initialize secure app sign-in."));
+    }
+    return () => {
+      alive = false;
+      listener.subscription.unsubscribe();
+      void appUrlListener?.remove();
+    };
   }, []);
 
   useEffect(() => { if (isAdmin) void loadData(); }, [isAdmin, loadData]);
@@ -86,6 +125,25 @@ export default function AdminPage() {
   async function login() {
     setLoginBusy(true);
     setMessage("");
+    if (Capacitor.isNativePlatform()) {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: "com.yrel.hero://auth/callback", skipBrowserRedirect: true }
+      });
+      if (error || !data.url) {
+        setMessage(error?.message || "Could not start Google sign-in.");
+        setLoginBusy(false);
+        return;
+      }
+      try {
+        const { Browser } = await import("@capacitor/browser");
+        await Browser.open({ url: data.url, presentationStyle: "fullscreen" });
+      } catch (e) {
+        setMessage(e instanceof Error ? e.message : "Could not open secure Google sign-in.");
+        setLoginBusy(false);
+      }
+      return;
+    }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: "https://aveeswa.in/admin" }
