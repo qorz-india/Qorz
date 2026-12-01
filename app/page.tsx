@@ -2263,7 +2263,8 @@ export default function Home() {
         .selected-route-text span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .selected-route-text b{color:#f36b0b;flex:none}
         .selected-route-inline>button{border:1px solid #f36b0b;border-radius:8px;background:#fff;color:#c95408;padding:6px 9px;font-size:12px;font-weight:800}
-        .yrel-map-wrap{position:relative;width:calc(100% + 32px);margin-left:-16px}
+        .booking-card .location-input{min-height:44px!important;padding-top:5px!important;padding-bottom:5px!important}
+        .yrel-map-wrap{position:relative;width:100vw;margin-left:calc(50% - 50vw)}
         .yrel-real-map{width:100%;height:220px;border-radius:0!important;border:0!important;box-shadow:none!important}
         .yrel-map-recenter{position:absolute;right:12px;bottom:12px;z-index:500;width:40px;height:40px;border:0;border-radius:50%;background:#fff;color:#e9650b;box-shadow:0 2px 10px rgba(0,0,0,.22);display:grid;place-items:center}
         .seat-share-start-price{display:block;font-size:11px;font-weight:600;color:#78685e;margin-top:3px}
@@ -2619,7 +2620,7 @@ export default function Home() {
                   }}
                 >
                   <img src="/yrel-assets/seat_sharing_icon_cutout.png" alt="" />
-                  <span>Seat Sharing<small className="seat-share-start-price">{seatTrips.length ? `Price starts at ${money(Math.min(...seatTrips.map((trip) => Number(trip.fare_per_seat))))} · Per Person` : "Per-person fare shown after trip search"}</small></span><ChevronRight className="vehicle-row-arrow" size={20} />
+                  <span>Seat Sharing<small className="seat-share-start-price">{seatTrips.length && distance ? `Price starts at ${money(Math.min(...seatTrips.map((trip) => Number(trip.fare_per_seat))) / distance)} / km · Per Person` : "Per-km fare shown after trip search"}</small></span><ChevronRight className="vehicle-row-arrow" size={20} />
                 </button>
               )}
               {!seatShareMode && (
