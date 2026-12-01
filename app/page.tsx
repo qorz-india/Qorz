@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { Geolocation } from "@capacitor/geolocation";
@@ -10,7 +10,7 @@ import { supabase } from "@/lib/supabase";
 import PlatformInstallOptions from "./components/PlatformInstallOptions";
 import {
   ArrowRight, ArrowDownUp, CarFront, CarTaxiFront, Car, BusFront, Check, Clock3, MapPin, Menu, ShieldCheck,
-  UserRound, X, Navigation, CalendarDays, LogOut, Loader2, Users,
+  UserRound, X, Navigation, CalendarDays, LogOut, Loader2, Users, ChevronRight,
   Home as HomeIcon, ClipboardList, Bell, Headphones, BookOpen, FileText, Ban, ArrowLeft, Phone, MessageCircle, Mail, BadgeCheck
 } from "lucide-react";
 
@@ -335,7 +335,9 @@ export default function Home() {
     "round-trip"
   );
   const [ride, setRide] = useState<Ride>("Sedan");
-  const [ac, setAc] = useState<"AC" | "Non-AC">("AC");
+  const [ac, setAc] = useState<"AC" | "Non-AC">("Non-AC");
+  const [editingLocations, setEditingLocations] = useState(false);
+  const routeMapRef = useRef<any>(null);
 
   const [pickup, setPickup] = useState("");
   const [drop, setDrop] = useState("");
@@ -1400,6 +1402,7 @@ export default function Home() {
           const center = pickupPoint ? [pickupPoint.lat, pickupPoint.lon] : currentPosition ? [currentPosition.lat, currentPosition.lon] : [12.9716, 77.5946];
           map.setView(center, 13);
         }
+        routeMapRef.current = map;
         maps.push(map);
         window.setTimeout(() => map.invalidateSize(), 100);
       };
@@ -1425,7 +1428,7 @@ export default function Home() {
       if ((window as any).L) mountMaps();
       else script.addEventListener("load", mountMaps, { once: true });
     }
-    return () => { cancelled = true; maps.forEach((map) => { try { map.remove(); } catch {} }); };
+    return () => { cancelled = true; maps.forEach((map) => { try { map.remove(); } catch {} }); routeMapRef.current = null; };
   }, [pickupPoint, dropPoint, routeGeometry, currentPosition]);
 
   const fare = useMemo(() => {
@@ -1514,6 +1517,14 @@ export default function Home() {
     time,
   ]);
 
+  function recenterRouteMap() {
+    const map = routeMapRef.current;
+    if (!map || !pickupPoint || !dropPoint) return;
+    const L = (window as any).L;
+    if (routeGeometry.length > 1 && L) map.fitBounds(L.latLngBounds(routeGeometry), { padding: [24, 24], animate: true });
+    else map.fitBounds([[pickupPoint.lat, pickupPoint.lon], [dropPoint.lat, dropPoint.lon]], { padding: [24, 24], animate: true });
+  }
+
   function choosePlace(place: Place, kind: "pickup" | "drop") {
     if (kind === "pickup") {
       setPickup(place.label);
@@ -1526,6 +1537,7 @@ export default function Home() {
     }
 
     setActiveSearch(null);
+    setEditingLocations(false);
     setDistance(null);
     setEta(null);
     setRouteGeometry([]);
@@ -2244,7 +2256,17 @@ export default function Home() {
         .vehicle-row-ac{display:flex;gap:5px;align-items:center}
         .vehicle-row-ac button{padding:5px 9px;border:1px solid rgba(120,100,85,.24);border-radius:20px;background:transparent;color:inherit;font-size:11px;font-weight:700}
         .vehicle-row-ac button.active{border-color:#f36b0b;color:#f36b0b}
-        .vehicle-row-fare{font-size:14px;font-weight:900;white-space:nowrap}
+        .vehicle-row-fare{font-size:14px;font-weight:900;white-space:nowrap;display:flex;align-items:center;gap:8px}
+        .vehicle-row-arrow{color:#7b6557;flex:none}
+        .selected-route-inline{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:7px;padding:8px 10px;margin:8px 0 12px;background:rgba(255,255,255,.92);border:1px solid rgba(120,100,85,.18);border-radius:10px}
+        .selected-route-text{display:flex;align-items:center;gap:7px;min-width:0;font-size:12px;font-weight:700;line-height:1.25}
+        .selected-route-text span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .selected-route-text b{color:#f36b0b;flex:none}
+        .selected-route-inline>button{border:1px solid #f36b0b;border-radius:8px;background:#fff;color:#c95408;padding:6px 9px;font-size:12px;font-weight:800}
+        .yrel-map-wrap{position:relative;width:calc(100% + 32px);margin-left:-16px}
+        .yrel-real-map{width:100%;height:220px;border-radius:0!important;border:0!important;box-shadow:none!important}
+        .yrel-map-recenter{position:absolute;right:12px;bottom:12px;z-index:500;width:40px;height:40px;border:0;border-radius:50%;background:#fff;color:#e9650b;box-shadow:0 2px 10px rgba(0,0,0,.22);display:grid;place-items:center}
+        .seat-share-start-price{display:block;font-size:11px;font-weight:600;color:#78685e;margin-top:3px}
         .seat-share-inline{display:flex;align-items:center;gap:12px;margin:12px 0;padding:0;border:0;background:transparent;box-shadow:none;font-weight:800}
         .seat-share-inline img{width:64px;height:56px;object-fit:contain;background:transparent}
         .yrel-real-map{width:100%;height:190px;border-radius:12px;overflow:hidden;background:#eee}
@@ -2255,7 +2277,10 @@ export default function Home() {
         .pin-location-link .pin-location-gif{width:20px;height:20px;object-fit:contain;vertical-align:middle;background:transparent}
         .yrel-profile-default-icon{width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid #929aa5;display:block}
         .yrel-bottom-nav-redesign>button.active .yrel-profile-default-icon{border-color:#f36b0b}
-        .booking-card{background:rgba(128,128,128,.5)!important;border:2px solid #000!important}
+        .booking-card{background:rgba(255,255,255,.90)!important;border:1px solid #000!important;box-shadow:0 4px 18px rgba(0,0,0,.10)!important;backdrop-filter:blur(2px)!important;-webkit-backdrop-filter:blur(2px)!important}
+        .booking-card .booking-switch-row{gap:7px!important}
+        .booking-card .schedule-row,.booking-card .compact-choice{gap:6px!important}
+        .booking-card .schedule-row .pill,.booking-card .compact-choice .choice{padding-top:5px!important;padding-bottom:5px!important;min-height:32px!important;line-height:1.1!important}
         .booking-card .location-input{background:#fff!important;border:1px solid #FFD9B3!important}
         .instant-search-radar{position:relative;width:150px;height:150px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(255,107,0,.12) 0 16%,transparent 17% 100%);overflow:hidden}
         .instant-search-radar:before,.instant-search-radar:after{content:"";position:absolute;border:2px solid rgba(255,107,0,.35);border-radius:50%;inset:12px;animation:yrel-radar-pulse 2s ease-out infinite}
@@ -2418,6 +2443,9 @@ export default function Home() {
             </div>
           )}
 
+          {pickupPoint && dropPoint && !editingLocations ? (
+            <div className="selected-route-inline"><div className="selected-route-text"><span>{pickupPoint.label}</span><b>→</b><span>{dropPoint.label}</span></div><button type="button" onClick={() => { setEditingLocations(true); setActiveSearch("pickup"); }}>Edit</button><button type="button" onClick={() => { setPickup(drop); setDrop(pickup); setPickupPoint(dropPoint); setDropPoint(pickupPoint); setDistance(null); setEta(null); setRouteGeometry([]); setSeatTrips([]); setSelectedSeatTrip(null); setSeatSearchDone(false); setSeatShareMode(false); }}>Swap</button></div>
+          ) : (
           <div className="location-grid">
             <div className="field-wrap">
               
@@ -2526,6 +2554,7 @@ export default function Home() {
                 )}
             </div>
           </div>
+          )}
 
         <div className="service-tabs yrel-service-tiles yrel-fixed-service-actions" aria-label="Choose a YREL service">
           <button type="button" disabled={activeServiceBookings.cab && service !== "cab"} className={`${service === "cab" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"}${activeServiceBookings.cab && service !== "cab" ? " service-booking-locked" : ""}`} onClick={() => changeService("cab")} aria-label={activeServiceBookings.cab ? "Cab booking already active" : "Book a Cab"}>
@@ -2565,7 +2594,7 @@ export default function Home() {
           {service === "cab" && pickupPoint && dropPoint && distance !== null && !routeLoading && (
             <>
 <section className="route-summary-card" aria-label="Selected journey route">
-                  <div id="yrel-route-map" className="yrel-real-map" role="img" aria-label="Real street map and route from pickup to destination" />
+                  <div className="yrel-map-wrap"><div id="yrel-route-map" className="yrel-real-map" role="img" aria-label="Real street map and route from pickup to destination" /><button type="button" className="yrel-map-recenter" onClick={recenterRouteMap} aria-label="Recenter map" title="Recenter to pickup and drop"><Navigation size={19} /></button></div>
                   <div className="route-summary-details">
                     <div className="route-distance">{distance.toFixed(1)} km</div>
                     <div className="route-time">{eta ? eta + " min approx." : "Time estimate unavailable"}</div>
@@ -2590,7 +2619,7 @@ export default function Home() {
                   }}
                 >
                   <img src="/yrel-assets/seat_sharing_icon_cutout.png" alt="" />
-                  <span>Seat Sharing</span>
+                  <span>Seat Sharing<small className="seat-share-start-price">{seatTrips.length ? `Price starts at ${money(Math.min(...seatTrips.map((trip) => Number(trip.fare_per_seat))))} · Per Person` : "Per-person fare shown after trip search"}</small></span><ChevronRight className="vehicle-row-arrow" size={20} />
                 </button>
               )}
               {!seatShareMode && (
@@ -2618,7 +2647,7 @@ export default function Home() {
                             </div>
                           )}
                         </div>
-                        <strong className="vehicle-row-fare">{vehicleFare ? money(vehicleFare) : "—"}</strong>
+                        <strong className="vehicle-row-fare">{vehicleFare ? money(vehicleFare) : "—"}<ChevronRight className="vehicle-row-arrow" size={20} /></strong>
                       </div>
                     );
                   })}
