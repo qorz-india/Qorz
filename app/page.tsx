@@ -1556,7 +1556,7 @@ export default function Home() {
     if (!/^[6-9][0-9]{9}$/.test(digits)) { setNotice("Please enter a valid 10-digit Indian mobile number."); return; }
     setBusy(true); setNotice("");
     try {
-      const response = await fetch("/api/auth/sms-otp/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: digits }) });
+      const response = await fetch("/api/auth/whatsapp-verification/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: digits }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not send OTP.");
       setCustomerOtpReqId(result.requestId || "");
@@ -1564,7 +1564,7 @@ export default function Home() {
       setCustomerOtpSent(true);
       setOtpResendSeconds(Number(result.resendAfterSeconds) || 30);
       localStorage.setItem(PHONE_STORAGE_KEY, digits);
-      setNotice("OTP sent. Please check your SMS messages.");
+      setNotice("WhatsApp OTP sent. Please check your WhatsApp.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not send OTP."); }
     finally { setBusy(false); }
   }
@@ -1578,7 +1578,7 @@ export default function Home() {
     }
     setBusy(true); setNotice("");
     try {
-      const response = await fetch("/api/auth/sms-otp/verify", {
+      const response = await fetch("/api/auth/whatsapp-verification/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: digits, otp: code })
