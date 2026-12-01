@@ -31,18 +31,28 @@ export async function POST(request: NextRequest) {
       auth: { autoRefreshToken: false, persistSession: false }
     });
 
-    // Verify locally: StartMessaging's supplied API reference documents send + message status,
-    // but does not document an OTP verification endpoint.
-    const candidateHash = hashOtp(phone, otpCode, serviceKey);
-    const { data: verified, error: verifyError } = await admin.rpc("consume_yrel_otp", {
-      p_phone: phone,
-      p_otp_hash: candidateHash
+    const authKey = (process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY || "").trim();
+    if (!authKey) {
+      return NextResponse.json({ error: "MSG91 OTP service is not configured." }, { status: 503 });
+    }
+
+    const verifyUrl = new URL("https://control.msg91.com/api/v5/otp/verify");
+    verifyUrl.searchParams.set("mobile", `91${digits}`);
+    verifyUrl.searchParams.set("otp", otpCode);
+    const upstream = await fetch(verifyUrl.toString(), {
+      method: "GET",
+      headers: { authkey: authKey, Accept: "application/json" },
+      cache: "no-store"
     });
-    if (verifyError) throw verifyError;
-    if (verified !== true) {
-      return NextResponse.json({
-        error: "The OTP is invalid, expired, or has reached the maximum number of attempts. Request a fresh OTP and try again."
-      }, { status: 400 });
+    const providerResult = await upstream.json().catch(() => ({}));
+    const providerMessage = String(providerResult?.message || "").toLowerCase();
+    const verified = upstream.ok && (
+      providerResult?.type === "success" ||
+      providerMessage.includes("otp verified success") ||
+      providerMessage.includes("number_verified_successfully")
+    );
+    if (!verified) {
+      return NextResponse.json({ error: providerResult?.message || "Invalid or expired OTP. Please try again." }, { status: 400 });
     }
 
     const publicAuth = createClient(supabaseUrl, anonKey, {
