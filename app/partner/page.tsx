@@ -360,6 +360,27 @@ export default function PartnerPage() {
     if (!driverLocation) return [];
     return nearbyBookings.map(b => { const d=b.booking_details || {}; const lat=Number(d.pickup_lat), lng=Number(d.pickup_lng); if (d.pickup_lat == null || d.pickup_lng == null || !Number.isFinite(lat)||!Number.isFinite(lng)) return null; const km=distanceKm(driverLocation,{lat,lng}); return km<=15 ? {...b,distance_km:km} : null; }).filter(Boolean).sort((a:any,b:any)=>a.distance_km-b.distance_km) as (Booking & {distance_km:number})[];
   }, [nearbyBookings,driverLocation]);
+  async function sendPartnerSos() {
+    if (!session?.user || !profile) return;
+    if (!window.confirm("Send an emergency SOS alert to YREL Admin with your current GPS location?")) return;
+    if (!navigator.geolocation) { setError("GPS is unavailable on this device."); return; }
+    setBusy(true); setError("");
+    navigator.geolocation.getCurrentPosition(async pos => {
+      try {
+        const { data: authData } = await supabase.auth.getSession();
+        const response = await fetch("/api/partner/sos", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + (authData.session?.access_token || "") },
+          body: JSON.stringify({ latitude: pos.coords.latitude, longitude: pos.coords.longitude })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "SOS could not be sent.");
+        setError("SOS alert sent to YREL Admin. Alert ID: " + String(result.alertId || "").slice(0, 8));
+      } catch (e) { setError(e instanceof Error ? e.message : "SOS could not be sent."); }
+      finally { setBusy(false); }
+    }, () => { setBusy(false); setError("Allow GPS location to send an SOS alert."); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
+  }
+
   async function toggleOnline() {
     if (!profile || !session?.user) return;
     if (!profile.is_active) { setError(profile.deactivation_reason ? `Your YREL account is inactive: ${profile.deactivation_reason}. Contact YREL support.` : "Your YREL account is inactive. Contact YREL support."); return; }
@@ -498,6 +519,7 @@ export default function PartnerPage() {
     <div className="partner-shell">
       {tab==="home"&&<>
         <section className="partner-greeting"><div><span>WELCOME BACK</span><h1>Hello, {profile.full_name?.split(" ")[0]||"Partner"} 👋</h1><p>Your next ride starts with one tap.</p></div><div className="partner-avatar">{(profile.full_name||"Y").slice(0,1).toUpperCase()}</div></section>
+        <button type="button" onClick={()=>void sendPartnerSos()} disabled={busy} style={{width:"100%",margin:"10px 0 16px",minHeight:48,border:0,borderRadius:14,background:"#b3261e",color:"#fff",fontWeight:800,letterSpacing:.4}}> {busy ? "SENDING SOS…" : "SOS · EMERGENCY HELP"}</button>
         <section className={"partner-presence "+(profile.is_online?"is-online":"is-offline")}><div><span className="presence-pulse"/><div><b>{profile.is_online?"YOU’RE ONLINE":"YOU’RE OFFLINE"}</b><small>{profile.is_online?"Visible for nearby trip requests":"Switch on to start receiving nearby trips"}</small></div></div><button onClick={()=>void toggleOnline()} disabled={presenceBusy} className={profile.is_online?"presence-off":"presence-on"}><Power size={17}/>{presenceBusy?"Please wait…":profile.is_online?"Go Offline":"Go Online"}</button></section>
         <section className="partner-map-card"><div className="partner-map-top"><div><span className="partner-kicker">LIVE DRIVER MAP</span><h2>Your location</h2></div><button onClick={()=>void toggleOnline()}><LocateFixed size={17}/> Locate me</button></div><iframe title="YREL driver map" src={mapSrc} loading="lazy"/><div className="partner-map-caption"><span className={profile.is_online?"map-live-dot":""}/>{driverLocation?"GPS active · "+driverLocation.lat.toFixed(4)+", "+driverLocation.lng.toFixed(4):"Allow location access to share your live position"}<a href="https://www.openstreetmap.org/" target="_blank" rel="noreferrer">Open map ↗</a></div></section>
         {walletAmount<0&&<button className="partner-wallet-alert" onClick={()=>setTab("earnings")}><Wallet/><span><b>Wallet balance ₹{walletAmount.toFixed(2)}</b><small>{walletAmount< -200?"Recharge required to go online":"Within your credit limit"}</small></span><ChevronRight/></button>}
