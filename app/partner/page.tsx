@@ -67,6 +67,10 @@ export default function PartnerPage() {
   const [wallet, setWallet] = useState<DriverWallet | null>(null);
   const [walletTransactions, setWalletTransactions] = useState<WalletTransaction[]>([]);
   const [incomingBooking, setIncomingBooking] = useState<Booking | null>(null);
+  const [activeTrip, setActiveTrip] = useState<Booking | null>(null);
+  const [tripGpsPath, setTripGpsPath] = useState<{lat:number;lng:number;at:string}[]>([]);
+  const [tripEta, setTripEta] = useState<number | null>(null);
+  const [tripDistance, setTripDistance] = useState<number | null>(null);
   const [bookingAlertSeconds, setBookingAlertSeconds] = useState(30);
   const seenBookingAlerts = useRef<Set<string>>(new Set());
   const [nativePermissions, setNativePermissions] = useState<PartnerNativePermissions | null>(null);
@@ -119,7 +123,7 @@ export default function PartnerPage() {
     if (pe) setError(pe.message);
     setProfile(p as DriverProfile | null);
     if (p?.current_lat != null && p?.current_lng != null) setDriverLocation({lat:Number(p.current_lat),lng:Number(p.current_lng)});
-    const { data: b, error: be } = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at").eq("assigned_driver_id", session.user.id).order("created_at", { ascending: false }).limit(200);
+    const { data: b, error: be } = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("assigned_driver_id", session.user.id).order("created_at", { ascending: false }).limit(200);
     if (be) setError(be.message);
     setBookings((b || []) as Booking[]);
     const { data: openJobs, error: openError } = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").is("assigned_driver_id", null).in("status", ["requested","searching"]).is("scheduled_at", null).order("created_at", {ascending:false}).limit(30);
@@ -322,8 +326,21 @@ export default function PartnerPage() {
   }
   async function updateStatus(b: Booking, status: string) {
     setBusy(true); setError("");
-    const { error: e } = await supabase.from("bookings").update({ status }).eq("id", b.id).eq("assigned_driver_id", session.user.id);
-    if (e) setError(e.message); else setBookings(rows => rows.map(row => row.id === b.id ? { ...row, status } : row));
+    const patch:any = { status };
+    if (status === "in_progress") patch.booking_details = { ...(b.booking_details || {}), trip_started_at: new Date().toISOString(), trip_base_fare: Number(b.booking_details?.base_fare ?? b.booking_details?.trip_base_fare ?? 0), trip_payment_mode: b.booking_details?.payment_mode || "Cash" };
+    if (status === "completed" || status === "cancelled") patch.booking_details = { ...(b.booking_details || {}), trip_finished_at: new Date().toISOString() };
+    const { error: e } = await supabase.from("bookings").update(patch).eq("id", b.id).eq("assigned_driver_id", session.user.id);
+    if (e) setError(e.message);
+    else {
+      setBookings(rows => rows.map(row => row.id === b.id ? { ...row, status, booking_details: patch.booking_details || row.booking_details } : row));
+      if (status === "accepted" || status === "in_progress") { setActiveTrip({ ...b, status, booking_details: patch.booking_details || b.booking_details }); setIncomingBooking(null); }
+      if (status === "completed" || status === "cancelled") {
+        setActiveTrip(null); setTripGpsPath([]); setTripEta(null); setTripDistance(null);
+        await supabase.from("driver_profiles").update({ is_online: true, last_seen_at: new Date().toISOString() }).eq("user_id", session.user.id);
+        setProfile(current => current ? { ...current, is_online: true } : current);
+        await loadPartner();
+      }
+    }
     setBusy(false);
   }
 
@@ -416,7 +433,17 @@ export default function PartnerPage() {
     }
   }, [nearbyBookings, profile?.is_online]);
 
-  async function acceptNearbyBooking(b:Booking){const startedAt=b.booking_details?.search_started_at||b.created_at;if(Date.now()-new Date(startedAt).getTime()>=60_000){setNearbyBookings(rows=>rows.filter(row=>row.id!==b.id));setError("This customer search has expired. Please wait for a new request.");return;}if(!profile?.is_online||!driverLocation){setError("Go online and enable GPS before accepting.");return;}setBusy(true);setError("");const {data,error:e}=await supabase.from("bookings").update({assigned_driver_id:session.user.id,assigned_at:new Date().toISOString(),status:"accepted",booking_details:{...(b.booking_details||{}),driver_name:profile.full_name||"Independent Partner Driver",driver_phone:profile.phone||session.user.phone||null,vehicle_number:profile.vehicle_number||null}}).eq("id",b.id).is("assigned_driver_id",null).in("status",["requested","searching"]).select("id").maybeSingle();if(e)setError(e.message);else if(!data)setError("This booking was just accepted by another driver.");else{setNearbyBookings(rows=>rows.filter(row=>row.id!==b.id));await loadPartner();}setBusy(false);}
+  async function acceptNearbyBooking(b:Booking){
+    const startedAt=b.booking_details?.search_started_at||b.created_at;
+    if(Date.now()-new Date(startedAt).getTime()>=60_000){setNearbyBookings(rows=>rows.filter(row=>row.id!==b.id));setError("This customer search has expired. Please wait for a new request.");return;}
+    if(!profile?.is_online||!driverLocation){setError("Go online and enable GPS before accepting.");return;}
+    setBusy(true);setError("");
+    const details={...(b.booking_details||{}),driver_name:profile.full_name||"Independent Partner Driver",driver_phone:profile.phone||session.user.phone||null,vehicle_number:profile.vehicle_number||null,driver_latitude:driverLocation.lat,driver_longitude:driverLocation.lng};
+    const {data,error:e}=await supabase.from("bookings").update({assigned_driver_id:session.user.id,assigned_at:new Date().toISOString(),status:"accepted",booking_details:details}).eq("id",b.id).is("assigned_driver_id",null).in("status",["requested","searching"]).select("id").maybeSingle();
+    if(e)setError(e.message);else if(!data)setError("This booking was just accepted by another driver.");
+    else { setNearbyBookings(rows=>rows.filter(row=>row.id!==b.id)); setIncomingBooking(null); setActiveTrip({...b,status:"accepted",booking_details:details}); await loadPartner(); }
+    setBusy(false);
+  }
   if (!authReady) return <main className="partner-auth"><p>Loading YREL Partner…</p></main>;
   if (isNativePartner && !!session && !allNativePermissionsReady) {
     const steps = [
