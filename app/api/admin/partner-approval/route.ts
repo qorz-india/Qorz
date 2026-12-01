@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
     if (!url || !anonKey || !serviceKey) return NextResponse.json({ error: "Admin service is not configured." }, { status: 500 });
     const auth = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: authData, error: authError } = await auth.auth.getUser(token);
-    if (authError || !authData.user || authData.user.app_metadata?.role !== "admin")
+    if (authError || !authData.user || !["admin", "super_admin"].includes(authData.user.app_metadata?.role))
       return NextResponse.json({ error: "Only an authorised YREL admin can approve partners." }, { status: 403 });
 
     const body = await request.json();
