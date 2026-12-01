@@ -424,6 +424,7 @@ export default function PartnerPage() {
   useEffect(() => {
     if (!activeTrip || activeTrip.status !== "in_progress" || !session?.user?.id || !navigator.geolocation) return;
     let lastSaved = 0;
+    let lastEtaFetch = 0;
     const watchId = navigator.geolocation.watchPosition(async pos => {
       const now = Date.now();
       const point = { lat: pos.coords.latitude, lng: pos.coords.longitude, at: new Date(now).toISOString() };
@@ -433,7 +434,14 @@ export default function PartnerPage() {
       lastSaved = now;
       const { error: gpsError } = await supabase.from("trip_locations").insert({ trip_id: activeTrip.id, driver_user_id: session.user.id, lat: point.lat, lng: point.lng, recorded_at: point.at });
       if (gpsError) setError("Trip GPS point could not be saved: " + gpsError.message);
-      await supabase.from("bookings").update({ booking_details: { ...(activeTrip.booking_details || {}), driver_latitude: point.lat, driver_longitude: point.lng, driver_location_updated_at: point.at } }).eq("id", activeTrip.id).eq("assigned_driver_id", session.user.id);
+      let updatedDetails:any={...(activeTrip.booking_details || {}),driver_latitude:point.lat,driver_longitude:point.lng,driver_location_updated_at:point.at};
+      const nowForEta=Date.now();
+      const targetLat=Number(updatedDetails.drop_lat??updatedDetails.dropoff_lat),targetLng=Number(updatedDetails.drop_lng??updatedDetails.dropoff_lng);
+      if(nowForEta-lastEtaFetch>=15000&&Number.isFinite(targetLat)&&Number.isFinite(targetLng)){
+        lastEtaFetch=nowForEta;
+        try{const routeResponse=await fetch("https://router.project-osrm.org/route/v1/driving/"+point.lng+","+point.lat+";"+targetLng+","+targetLat+"?overview=false");const routeJson=await routeResponse.json();const route=routeJson.routes?.[0];if(route){updatedDetails.driver_distance_km=Number((Number(route.distance)/1000).toFixed(1));updatedDetails.driver_eta_minutes=Math.max(1,Math.ceil(Number(route.duration)/60));}}catch{}
+      }
+      await supabase.from("bookings").update({ booking_details: updatedDetails }).eq("id", activeTrip.id).eq("assigned_driver_id", session.user.id);
     }, err => setError(err.code === 1 ? "Location permission is required during the trip." : err.message), { enableHighAccuracy:true, maximumAge:1000, timeout:20000 });
     return () => navigator.geolocation.clearWatch(watchId);
   }, [activeTrip?.id, activeTrip?.status, session?.user?.id]);
@@ -581,7 +589,7 @@ export default function PartnerPage() {
       const pathSvg=gps.length>1?'<svg width="100%" height="180" viewBox="0 0 600 180" preserveAspectRatio="none"><polyline fill="none" stroke="#f47716" stroke-width="5" points="'+gps.map((p,i)=>{const xs=gps.map(x=>Number(x.lng)),ys=gps.map(x=>Number(x.lat));const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);return (20+(Number(p.lng)-minX)/Math.max(.00001,maxX-minX)*560)+","+(160-(Number(p.lat)-minY)/Math.max(.00001,maxY-minY)*140);}).join(" ")+'"/></svg>':"<p>GPS route points unavailable.</p>";
       const bill='<html><head><title>YREL Trip Bill</title><style>body{font:15px Arial;padding:28px;color:#222;max-width:760px;margin:auto}h1{color:#f47716}.row{padding:9px 0;border-bottom:1px solid #ddd}.total{font-size:22px;font-weight:bold;color:#e85b16}@media print{button{display:none}}</style></head><body><h1>YREL</h1><h2>Trip Bill</h2><div class="row">Booking ID: '+b.booking_code+'</div><div class="row">Date: '+new Date(finishedAt).toLocaleString("en-IN")+'</div><div class="row">Pickup → Drop: '+b.pickup+' → '+(b.dropoff||"—")+'</div><div class="row">Estimated KM: '+estimated.toFixed(2)+' km · Actual Travelled KM: '+travelled.toFixed(2)+' km</div><h3>Actual GPS route</h3>'+pathSvg+'<div class="row">Base Fare: ₹'+base+'</div><div class="row">Distance: '+travelled.toFixed(2)+' km × ₹'+rate+' = ₹'+kmFare+'</div><div class="row">Waiting: '+waitingMinutes+' min × ₹1.50 = ₹'+waitingFare+'</div><div class="row total">Total: ₹'+total+'</div><div class="row">Payment mode: '+(finalDetails.payment_mode||"Cash")+'</div><p>YREL · Your city. Your ride. Your time.</p><button onclick="window.print()">Download / Save as PDF</button></body></html>';
       const win=window.open("","_blank"); if(win){win.document.write(bill);win.document.close();win.focus();}
-      if(deviated) setError("Route Deviated: actual distance is more than 20% above estimate. Bill generated; Admin alert flag saved.");
+      if(deviated) { await supabase.rpc("yrel_report_route_deviation",{p_booking_id:b.id,p_actual_km:travelled,p_estimated_km:estimated}); setError("Route Deviated: actual distance is more than 20% above estimate. Bill generated and Admin alerted."); }
       await loadPartner();
     } catch(e) { setError(e instanceof Error?e.message:"Could not complete trip billing."); }
     finally {setBusy(false);}
