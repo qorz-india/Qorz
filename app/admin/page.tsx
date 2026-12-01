@@ -83,7 +83,7 @@ export default function AdminPage() {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       const current = session?.user || null;
       setUser(current);
-      setIsAdmin(current?.app_metadata?.role === "admin");
+      setIsAdmin(["admin", "super_admin", "support_admin"].includes(current?.app_metadata?.role));
       setAuthLoading(false);
     });
 
