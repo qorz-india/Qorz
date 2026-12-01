@@ -1,13 +1,25 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { supabase } from "@/lib/supabase";
 import Msg91WidgetButton from "@/app/components/Msg91WidgetButton";
 import { CarFront, ClipboardList, Clock3, LogOut, MapPin, Phone, ShieldCheck, UserRound, Wallet, RefreshCw, CheckCircle2, Power, Navigation, LocateFixed, RadioTower, Bell, ChevronRight, House, Trophy } from "lucide-react";
 import "./partner.css";
+
+type PartnerNativePermissions = { location:boolean; backgroundLocation:boolean; notifications:boolean; batteryUnrestricted:boolean; overlay:boolean; fullScreenIntent:boolean };
+type PartnerBackgroundPlugin = {
+ status(): Promise<PartnerNativePermissions>;
+ requestLocationOnly(): Promise<void>;
+ requestNotificationsOnly(): Promise<void>;
+ openSetting(options:{type:string}): Promise<void>;
+ startOnline(): Promise<void>;
+ stopOnline(): Promise<void>;
+ showBooking(options:{title:string;pickup:string;drop:string;fare:string;km:string}): Promise<void>;
+};
+const PartnerBackground = registerPlugin<PartnerBackgroundPlugin>("PartnerBackground");
 
 type DriverProfile = {
   user_id: string; driver_type: "cab_driver" | "spare_driver"; approval_status: string;
@@ -54,6 +66,16 @@ export default function PartnerPage() {
   const [tripFilter, setTripFilter] = useState<"active" | "completed" | "all">("active");
   const [wallet, setWallet] = useState<DriverWallet | null>(null);
   const [walletTransactions, setWalletTransactions] = useState<WalletTransaction[]>([]);
+  const [nativePermissions, setNativePermissions] = useState<PartnerNativePermissions | null>(null);
+  const [nativePermissionLoading, setNativePermissionLoading] = useState(false);
+  const isNativePartner = Capacitor.isNativePlatform();
+  const refreshNativePermissions = useCallback(async () => {
+    if (!Capacitor.isNativePlatform()) return;
+    try { setNativePermissions(await PartnerBackground.status()); }
+    catch { setError("YREL background permissions could not be checked. Reopen the app and try again."); }
+  }, []);
+  const allNativePermissionsReady = !isNativePartner || (!!nativePermissions && nativePermissions.location && nativePermissions.backgroundLocation && nativePermissions.notifications && nativePermissions.batteryUnrestricted && nativePermissions.overlay && nativePermissions.fullScreenIntent);
+
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -87,6 +109,29 @@ export default function PartnerPage() {
     const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
     return () => data.subscription.unsubscribe();
   }, []);
+
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    void refreshNativePermissions();
+    const onFocus = () => { void refreshNativePermissions(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => { window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); };
+  }, [refreshNativePermissions]);
+
+  async function requestPartnerPermission(step:string) {
+    setNativePermissionLoading(true);
+    try {
+      if (step === "location") {
+        await PartnerBackground.requestLocationOnly();
+        const s = await PartnerBackground.status();
+        if (s.location && !s.backgroundLocation) await PartnerBackground.openSetting({type:"backgroundLocation"});
+      } else if (step === "notifications") await PartnerBackground.requestNotificationsOnly();
+      else await PartnerBackground.openSetting({type:step});
+      window.setTimeout(() => { void refreshNativePermissions(); setNativePermissionLoading(false); }, 900);
+    } catch (e) { setNativePermissionLoading(false); setError(e instanceof Error ? e.message : "Could not open Android permission settings."); }
+  }
 
   const loadPartner = useCallback(async () => {
     if (!session?.user) return;
@@ -299,6 +344,32 @@ export default function PartnerPage() {
   useEffect(()=>{if(!profile?.is_online)return;const channel=supabase.channel("yrel-driver-open-bookings").on("postgres_changes",{event:"*",schema:"public",table:"bookings"},()=>{void loadPartner();}).subscribe();return()=>{void supabase.removeChannel(channel);};},[profile?.is_online,loadPartner]);
   async function acceptNearbyBooking(b:Booking){const startedAt=b.booking_details?.search_started_at||b.created_at;if(Date.now()-new Date(startedAt).getTime()>=60_000){setNearbyBookings(rows=>rows.filter(row=>row.id!==b.id));setError("This customer search has expired. Please wait for a new request.");return;}if(!profile?.is_online||!driverLocation){setError("Go online and enable GPS before accepting.");return;}setBusy(true);setError("");const {data,error:e}=await supabase.from("bookings").update({assigned_driver_id:session.user.id,assigned_at:new Date().toISOString(),status:"accepted",booking_details:{...(b.booking_details||{}),driver_name:profile.full_name||"Independent Partner Driver",driver_phone:profile.phone||session.user.phone||null,vehicle_number:profile.vehicle_number||null}}).eq("id",b.id).is("assigned_driver_id",null).in("status",["requested","searching"]).select("id").maybeSingle();if(e)setError(e.message);else if(!data)setError("This booking was just accepted by another driver.");else{setNearbyBookings(rows=>rows.filter(row=>row.id!==b.id));await loadPartner();}setBusy(false);}
   if (!authReady) return <main className="partner-auth"><p>Loading YREL Partner…</p></main>;
+  if (isNativePartner && !allNativePermissionsReady) {
+    const steps = [
+      {id:"location",title:"1. Location — Allow all the time",detail:"Allow precise location, then choose Allow all the time in Android App permissions.",ok:!!nativePermissions?.location && !!nativePermissions?.backgroundLocation},
+      {id:"notifications",title:"2. Notifications — Allow",detail:"Allow notifications so booking alerts can reach you.",ok:!!nativePermissions?.notifications},
+      {id:"battery",title:"3. Battery — Unrestricted",detail:"Set battery usage to Unrestricted / Don't optimize so the online service can keep running.",ok:!!nativePermissions?.batteryUnrestricted},
+      {id:"overlay",title:"4. Display over other apps — Allow",detail:"Allow YREL Partner to display its draggable floating bubble.",ok:!!nativePermissions?.overlay},
+      {id:"fullscreen",title:"5. Full-screen alerts — Allow",detail:"Allow full-screen notifications for urgent booking requests (Android 14+).",ok:!!nativePermissions?.fullScreenIntent}
+    ];
+    return <main className="partner-auth" style={{minHeight:"100dvh",padding:"24px 16px",boxSizing:"border-box",display:"grid",placeItems:"center"}}>
+      <section className="partner-card" style={{width:"100%",maxWidth:520,boxSizing:"border-box"}}>
+        <div className="partner-logo">Y</div><span className="partner-eyebrow">YREL PARTNER SETUP</span>
+        <h1>Welcome to YREL Partner</h1><p>Allow these permissions to receive booking alerts while you are online. Complete each step before opening the Partner home screen.</p>
+        {steps.map(step=><div key={step.id} style={{padding:"14px 0",borderBottom:"1px solid #eee"}}>
+          <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><b>{step.title}</b><span style={{fontWeight:700,color:step.ok?"#16834a":"#b65b18"}}>{step.ok?"Allowed":"Required"}</span></div>
+          <p style={{margin:"7px 0",fontSize:14}}>{step.detail}</p>
+          {!step.ok&&<button className="partner-primary" style={{width:"100%"}} disabled={nativePermissionLoading || !nativePermissions} onClick={()=>void requestPartnerPermission(step.id)}>{nativePermissionLoading?"Opening settings…":step.id==="location"?"Allow location":step.id==="notifications"?"Allow notifications":step.id==="battery"?"Open battery settings":step.id==="overlay"?"Allow floating bubble":"Allow full-screen alerts"}</button>}
+        </div>)}
+        <div style={{marginTop:16,padding:14,borderRadius:14,background:"#fff4ec"}}>
+          <b>Samsung phones — important</b><p style={{fontSize:14,margin:"6px 0 10px"}}>Settings → Battery → Background usage limits → Never sleeping apps → Add YREL Partner.</p>
+          <button className="partner-outline" style={{width:"100%"}} onClick={()=>void requestPartnerPermission("app")}>Open YREL Partner app settings</button>
+        </div>
+        <button className="partner-primary" style={{width:"100%",marginTop:16}} disabled={!allNativePermissionsReady} onClick={()=>void refreshNativePermissions()}>Check permissions and continue</button>
+        <p className="partner-hint">Return to YREL Partner after each Android Settings change; this screen updates automatically.</p>
+      </section>
+    </main>;
+  }
   if (!session) return <main className="partner-auth"><section className="partner-card"><div className="partner-logo">Y</div><span className="partner-eyebrow">YREL DRIVER & PARTNER APP</span>
       {registrationPending ? <>
         <h1>Verify Mobile Number</h1><p>Your Partner account has been created. Enter the SMS OTP sent to your mobile number to continue.</p>
