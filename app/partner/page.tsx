@@ -177,7 +177,7 @@ export default function PartnerPage() {
           if (active) setError("Allow Notifications to receive new booking alerts.");
           return;
         }
-        await PushNotifications.createChannel({ id: "yrel-bookings", name: "YREL Booking Alerts", description: "New customer trip requests", importance: 5, visibility: 1, vibration: true });
+        await PushNotifications.createChannel({ id: "yrel-bookings", name: "Booking Alerts", description: "New customer trip requests", importance: 5, visibility: 1, vibration: true });
         registrationListener = await PushNotifications.addListener("registration", async token => {
           if (!active || !session?.user?.id) return;
           const { error: tokenError } = await supabase.from("partner_push_tokens").upsert({
@@ -200,10 +200,14 @@ export default function PartnerPage() {
           }
           void loadPartner();
         });
-        actionListener = await PushNotifications.addListener("pushNotificationActionPerformed", action => {
+        actionListener = await PushNotifications.addListener("pushNotificationActionPerformed", async action => {
           if (!active) return;
-          const bookingId = String(action.notification.data?.booking_id || "");
-          if (bookingId) setTab("home");
+          const bookingId = String(action.notification.data?.booking_id || action.notification.data?.bookingId || "");
+          if (bookingId) {
+            setTab("home");
+            const {data:booking} = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("id",bookingId).maybeSingle();
+            if (booking && active) { setIncomingBooking(booking as Booking); setBookingAlertSeconds(30); }
+          }
           void loadPartner();
         });
         await PushNotifications.register();
