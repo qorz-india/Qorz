@@ -637,7 +637,16 @@ export default function PartnerPage() {
         doc.setFillColor(46,173,98);doc.circle(points[points.length-1].x,points[points.length-1].y,1.8,"F");
       } else {doc.setFontSize(9);doc.text("GPS route points were not available for this trip.",16,y+8);}
       doc.setFontSize(8);doc.setTextColor(120,120,120);doc.text("YREL - Your city. Your ride. Your time.",16,285);
-      doc.save("YREL-Bill-"+b.booking_code+".pdf");
+      const billFileName="YREL-Bill-"+b.booking_code+".pdf";
+      const billBlob=doc.output("blob");
+      doc.save(billFileName);
+      if(window.confirm("Share this YREL bill on WhatsApp?")){
+        const shareText="YREL Trip Bill "+b.booking_code+" | Actual KM: "+travelled.toFixed(2)+" | Total: INR "+total;
+        const shareFile=new File([billBlob],billFileName,{type:"application/pdf"});
+        const nav=navigator as any;
+        if(nav.share && nav.canShare?.({files:[shareFile]})){try{await nav.share({files:[shareFile],title:"YREL Trip Bill",text:shareText});}catch{}}
+        else window.open("https://wa.me/?text="+encodeURIComponent(shareText),"_blank");
+      }
       if(deviated) { await supabase.rpc("yrel_report_route_deviation",{p_booking_id:b.id,p_actual_km:travelled,p_estimated_km:estimated}); setError("Route Deviated: actual distance is more than 20% above estimate. Bill generated and Admin alerted."); }
       await loadPartner();
     } catch(e) { setError(e instanceof Error?e.message:"Could not complete trip billing."); }
