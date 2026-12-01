@@ -14,7 +14,10 @@ import com.getcapacitor.*;
 import com.getcapacitor.annotation.*;
 import org.json.JSONObject;
 
-@CapacitorPlugin(name = "PartnerBackground", permissions = {\n  @Permission(alias = "location", strings = { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }),\n  @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS })\n})
+@CapacitorPlugin(name = "PartnerBackground", permissions = {
+  @Permission(alias = "location", strings = { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }),
+  @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS })
+})
 public class PartnerBackgroundPlugin extends Plugin {
   @PluginMethod public void status(PluginCall call) {
     JSObject out = new JSObject();
