@@ -27,7 +27,7 @@ type DriverProfile = {
   vehicle_number: string | null; gear_type: string | null; license_number: string | null; is_online: boolean; is_active: boolean; deactivation_reason: string | null; current_lat: number | null; current_lng: number | null; location_updated_at: string | null;
 };
 type Booking = {
-  id: string; booking_code: string; service_type: string; vehicle_type: string | null;
+  id: string; user_id?: string; booking_code: string; service_type: string; vehicle_type: string | null;
   pickup: string; dropoff: string | null; scheduled_at: string | null;
   estimated_fare: number; status: string; created_at: string; booking_details?: Record<string, any> | null;
 };
@@ -123,12 +123,12 @@ export default function PartnerPage() {
     if (pe) setError(pe.message);
     setProfile(p as DriverProfile | null);
     if (p?.current_lat != null && p?.current_lng != null) setDriverLocation({lat:Number(p.current_lat),lng:Number(p.current_lng)});
-    const { data: b, error: be } = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("assigned_driver_id", session.user.id).order("created_at", { ascending: false }).limit(200);
+    const { data: b, error: be } = await supabase.from("bookings").select("id,user_id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("assigned_driver_id", session.user.id).order("created_at", { ascending: false }).limit(200);
     if (be) setError(be.message);
     setBookings((b || []) as Booking[]);
     const active = ((b || []) as Booking[]).find(row => ["accepted","driver_arrived","in_progress"].includes(row.status));
     setActiveTrip(active || null);
-    const { data: openJobs, error: openError } = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").is("assigned_driver_id", null).in("status", ["requested","searching"]).is("scheduled_at", null).order("created_at", {ascending:false}).limit(30);
+    const { data: openJobs, error: openError } = await supabase.from("bookings").select("id,user_id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").is("assigned_driver_id", null).in("status", ["requested","searching"]).is("scheduled_at", null).order("created_at", {ascending:false}).limit(30);
     if (openError) setError(openError.message);
     const stillInSearchWindow = (openJobs || []).filter((booking: any) => {
       const startedAt = booking.booking_details?.search_started_at || booking.created_at;
@@ -465,7 +465,9 @@ export default function PartnerPage() {
     if(Date.now()-new Date(startedAt).getTime()>=60_000){setNearbyBookings(rows=>rows.filter(row=>row.id!==b.id));setError("This customer search has expired. Please wait for a new request.");return;}
     if(!profile?.is_online||!driverLocation){setError("Go online and enable GPS before accepting.");return;}
     setBusy(true);setError("");
-    const details={...(b.booking_details||{}),driver_name:profile.full_name||"Independent Partner Driver",driver_phone:profile.phone||session.user.phone||null,vehicle_number:profile.vehicle_number||null,customer_phone:b.booking_details?.customer_phone||b.booking_details?.phone||null,driver_latitude:driverLocation.lat,driver_longitude:driverLocation.lng};
+    let customerDetails:any={};
+    if(b.user_id){const {data:customerRow}=await supabase.from("customers").select("full_name,phone").eq("id",b.user_id).maybeSingle();if(customerRow)customerDetails={customer_name:customerRow.full_name,customer_phone:customerRow.phone};}
+    const details={...(b.booking_details||{}),...customerDetails,driver_name:profile.full_name||"Independent Partner Driver",driver_phone:profile.phone||session.user.phone||null,vehicle_number:profile.vehicle_number||null,driver_latitude:driverLocation.lat,driver_longitude:driverLocation.lng};
     const {data,error:e}=await supabase.from("bookings").update({assigned_driver_id:session.user.id,assigned_at:new Date().toISOString(),status:"accepted",booking_details:details}).eq("id",b.id).is("assigned_driver_id",null).in("status",["requested","searching"]).select("id").maybeSingle();
     if(e)setError(e.message);else if(!data)setError("This booking was just accepted by another driver.");
     else { setNearbyBookings(rows=>rows.filter(row=>row.id!==b.id)); setIncomingBooking(null); setActiveTrip({...b,status:"accepted",booking_details:details}); await loadPartner(); }
@@ -568,15 +570,16 @@ export default function PartnerPage() {
       travelled = Math.round(travelled * 100) / 100;
       const details=b.booking_details||{};
       const rates:Record<string,number>={auto:14,hatchback:18,sedan:23,suv:31,mpv:23};
-      const rate=rates[String(b.vehicle_type||"").toLowerCase()]||18;
-      const base=Math.round(Number(details.base_fare ?? details.trip_base_fare ?? 0));
+      const vehicleLabel=String(b.vehicle_type||"").toLowerCase();
+      const rate=Object.entries(rates).find(([key])=>vehicleLabel.includes(key))?.[1]||18;
+      const estimated=Number(details.distance_km ?? details.distance ?? 0);
+      const base=Math.round(Number(details.base_fare ?? details.trip_base_fare ?? Math.max(0,Number(b.estimated_fare||0)-estimated*rate)));
       const kmFare=Math.round(travelled*rate);
       const arrivedAt=details.driver_arrived_at ? new Date(details.driver_arrived_at).getTime() : NaN;
       const startedAt=details.trip_started_at ? new Date(details.trip_started_at).getTime() : Date.now();
       const waitingMinutes=Number.isFinite(arrivedAt)?Math.max(0,Math.ceil((startedAt-arrivedAt)/60000)-5):0;
       const waitingFare=Math.round(waitingMinutes*1.5);
       const total=Math.round(base+kmFare+waitingFare);
-      const estimated=Number(details.distance_km ?? details.distance ?? 0);
       const deviated=estimated>0 && travelled>estimated*1.2;
       const finishedAt=new Date().toISOString();
       const finalDetails={...details,actual_travelled_km:travelled,estimated_km_at_booking:estimated,base_fare:base,per_km_rate:rate,km_fare:kmFare,waiting_minutes:waitingMinutes,waiting_charge:waitingFare,total_fare:total,payment_mode:details.payment_mode||"Cash",route_deviated:deviated,route_deviation_alert:deviated,trip_finished_at:finishedAt,gps_points_count:gps.length};
