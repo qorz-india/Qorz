@@ -12,7 +12,7 @@ public class PartnerOnlineService extends Service {
   public static final String ACTION_START="com.yrel.partner.START_ONLINE";
   public static final String ACTION_STOP="com.yrel.partner.STOP_ONLINE";
   private WindowManager wm; private View bubble; private WindowManager.LayoutParams params;
-  private static final String CHANNEL="yrel_partner_status";
+  private static final String CHANNEL="yrel_partner_status";\n  private android.media.Ringtone alertTone; private final Handler alertHandler=new Handler(Looper.getMainLooper()); private Runnable stopAlert;
   @Override public void onCreate(){ super.onCreate(); createChannel(); }
   private void createChannel(){
     NotificationManager nm=getSystemService(NotificationManager.class);
@@ -23,7 +23,7 @@ public class PartnerOnlineService extends Service {
   }
   @Override public int onStartCommand(Intent intent,int flags,int startId){
     String action=intent==null?ACTION_START:intent.getAction();
-    if(ACTION_STOP.equals(action)){ removeBubble(); stopForeground(true); stopSelf(); return START_NOT_STICKY; }
+    if(ACTION_STOP.equals(action)){ stopBookingAlert(); removeBubble(); stopForeground(true); stopSelf(); return START_NOT_STICKY; }\n    if("BOOKING_ALERT".equals(action)){ startBookingAlert(); return START_STICKY; }
     Intent open=getPackageManager().getLaunchIntentForPackage(getPackageName());
     PendingIntent pi=PendingIntent.getActivity(this,1,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
     Notification n=new NotificationCompat.Builder(this,CHANNEL).setSmallIcon(getApplicationInfo().icon)
@@ -33,7 +33,7 @@ public class PartnerOnlineService extends Service {
     showBubble();
     return START_STICKY;
   }
-  private void showBubble(){
+  private void startBookingAlert(){\n    if(bubble instanceof TextView){ ((TextView)bubble).setBackground(makeCircle(0xffd71920)); bubble.animate().cancel(); bubble.animate().alpha(.25f).setDuration(350).withEndAction(()->{if(bubble!=null)bubble.animate().alpha(1f).setDuration(350).start();}).start(); }\n    try { android.net.Uri uri=android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE); alertTone=android.media.RingtoneManager.getRingtone(this,uri); if(alertTone!=null) alertTone.play(); } catch(Exception ignored){}\n    try { Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE); if(v!=null&&v.hasVibrator()){ if(Build.VERSION.SDK_INT>=26) v.vibrate(VibrationEffect.createWaveform(new long[]{0,500,300,500},0)); else v.vibrate(new long[]{0,500,300,500},0); } } catch(Exception ignored){}\n    if(stopAlert!=null)alertHandler.removeCallbacks(stopAlert);\n    stopAlert=()->stopBookingAlert(); alertHandler.postDelayed(stopAlert,30000);\n  }\n  private void stopBookingAlert(){\n    if(stopAlert!=null){alertHandler.removeCallbacks(stopAlert);stopAlert=null;}\n    try{if(alertTone!=null&&alertTone.isPlaying())alertTone.stop();}catch(Exception ignored){} alertTone=null;\n    try{Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);if(v!=null)v.cancel();}catch(Exception ignored){}\n    if(bubble instanceof TextView){((TextView)bubble).setBackground(makeCircle(0xfff47716));bubble.setAlpha(1f);}\n  }\n  private void showBubble(){
     if(Build.VERSION.SDK_INT>=23 && !android.provider.Settings.canDrawOverlays(this)) return;
     if(wm!=null && bubble!=null) return;
     wm=(WindowManager)getSystemService(WINDOW_SERVICE);
@@ -60,7 +60,7 @@ public class PartnerOnlineService extends Service {
   private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
   private void removeBubble(){if(wm!=null&&bubble!=null){try{wm.removeView(bubble);}catch(Exception ignored){}}bubble=null;wm=null;}
   public static void showBooking(Context c,String title,String pickup,String drop,String fare,String km){
-    String id="yrel_booking_alerts";
+    String id="yrel-bookings";
     NotificationManager nm=c.getSystemService(NotificationManager.class);
     if(Build.VERSION.SDK_INT>=26 && nm.getNotificationChannel(id)==null){
       NotificationChannel ch=new NotificationChannel(id,"Booking Alerts",NotificationManager.IMPORTANCE_HIGH);
@@ -77,8 +77,8 @@ public class PartnerOnlineService extends Service {
       .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_CALL)
       .setFullScreenIntent(pi,true).setContentIntent(pi).setAutoCancel(true).setTimeoutAfter(30000)
       .setVibrate(new long[]{0,500,250,500,250,700}).build();
-    nm.notify((int)(System.currentTimeMillis()%100000),n);
+    nm.notify((int)(System.currentTimeMillis()%100000),n);\n    if(Build.VERSION.SDK_INT>=26) c.startForegroundService(new Intent(c,PartnerOnlineService.class).setAction("BOOKING_ALERT")); else c.startService(new Intent(c,PartnerOnlineService.class).setAction("BOOKING_ALERT"));
   }
-  @Override public void onDestroy(){removeBubble();super.onDestroy();}
+  @Override public void onDestroy(){stopBookingAlert();removeBubble();super.onDestroy();}
   @Override public android.os.IBinder onBind(Intent i){return null;}
 }
