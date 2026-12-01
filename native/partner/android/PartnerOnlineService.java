@@ -98,9 +98,12 @@ public class PartnerOnlineService extends Service {
         if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) return;
         if (windowManager != null && bubble != null) return;
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
-        TextView view = new TextView(this);
-        view.setText("Y"); view.setTextColor(0xffffffff); view.setTextSize(23); view.setGravity(Gravity.CENTER);
-        view.setTypeface(null, 1); view.setBackground(makeCircle(0xfff47716)); view.setElevation(12);
+        ImageView view = new ImageView(this);
+        view.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
+        view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        view.setPadding(dp(8), dp(8), dp(8), dp(8));
+        view.setBackground(makeCircle(0xfff47716));
+        view.setElevation(12);
         bubbleParams = new WindowManager.LayoutParams(dp(58), dp(58),
             Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
