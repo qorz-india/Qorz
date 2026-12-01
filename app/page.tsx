@@ -404,6 +404,7 @@ export default function Home() {
   const [profileNameDraft, setProfileNameDraft] = useState("");
   const [profilePhoneDraft, setProfilePhoneDraft] = useState("");
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [receiptData, setReceiptData] = useState<{booking: Booking; driverName: string; vehicleNo: string; paymentMode: string} | null>(null);
   const [readNotificationKeys, setReadNotificationKeys] = useState<string[]>([]);
   const [bookingFilter, setBookingFilter] = useState<"all" | "active" | "completed" | "cancelled">("active");
   const [trackingBookingId, setTrackingBookingId] = useState<string | null>(null);
@@ -646,28 +647,16 @@ export default function Home() {
   }
 
   async function downloadDriverReceipt(booking: Booking) {
-    let driverName = String(booking.booking_details?.driver_name || 'Independent Partner Driver');
-    let vehicleNo = String(booking.booking_details?.vehicle_number || 'Not provided');
+    let driverName = String(booking.booking_details?.driver_name || "Independent Partner Driver");
+    let vehicleNo = String(booking.booking_details?.vehicle_number || "Not provided");
     const driverId = (booking as any).assigned_driver_id;
     if (driverId) {
-      const { data } = await supabase.from('driver_profiles').select('full_name,vehicle_number').eq('user_id', driverId).maybeSingle();
-      if (data?.full_name) driverName = data.full_name;
-      if (data?.vehicle_number) vehicleNo = data.vehicle_number;
+      const { data, error } = await supabase.from("driver_profiles").select("full_name,vehicle_number").eq("user_id", driverId).maybeSingle();
+      if (!error && data?.full_name) driverName = data.full_name;
+      if (!error && data?.vehicle_number) vehicleNo = data.vehicle_number;
     }
-    const amount = money(Number(booking.estimated_fare || 0));
-    const mode = String(booking.booking_details?.payment_method || booking.booking_details?.payment_mode || 'Cash / UPI');
-    const w = window.open('', '_blank');
-    if (!w) { setNotice('Allow pop-ups to download your receipt.'); return; }
-    const esc = (s: unknown) => String(s ?? '').replace(/[&<>\"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[ch] || ch));
-    w.document.write('<html><head><title>YREL Trip Receipt</title><style>body{font:16px Arial;padding:30px;color:#222}h1{color:#f47716}.row{padding:12px;border-bottom:1px solid #ddd}.note{background:#fff4ec;padding:16px;margin-top:24px}</style></head><body><center><h1>YREL</h1><b>YREL - Your Ride Your Fun</b><p>Booking facilitated by YREL Platform</p></center><h2>Customer Trip Receipt</h2>' +
-      '<div class="row">Booking ID: ' + esc(booking.booking_code) + '</div>' +
-      '<div class="row">Service Provider: ' + esc(driverName) + ' - Independent Partner Driver</div>' +
-      '<div class="row">Vehicle No: ' + esc(vehicleNo) + '</div>' +
-      '<div class="row">Trip: ' + esc(booking.pickup) + ' → ' + esc(booking.dropoff || '—') + '</div>' +
-      '<div class="row">Fare: ' + esc(amount) + '</div>' +
-      '<div class="row">Paid Directly to Driver - ' + esc(mode) + '</div>' +
-      '<p class="note">Transport service provided by Independent Partner, not by YREL. YREL is only a technology platform.</p><button onclick="window.print()">Download / Print Receipt</button></body></html>');
-    w.document.close(); w.focus(); w.print();
+    const paymentMode = String(booking.booking_details?.payment_method || booking.booking_details?.payment_mode || "Cash / UPI");
+    setReceiptData({ booking, driverName, vehicleNo, paymentMode });
   }
   function isAdvanceBooking(booking: Booking) {
     if (booking.booking_details?.booking_schedule === "later") return true;
@@ -3255,6 +3244,26 @@ export default function Home() {
             {notice && <div className="notice">{notice}</div>}
             <p className="hint">You can update your profile anytime. Your Customer ID is already active.</p>
           </div>
+        </div>
+      )}
+      {receiptData && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="yrel-receipt-title" onClick={() => setReceiptData(null)}>
+          <section className="auth-modal" style={{maxWidth:560,maxHeight:"88vh",overflowY:"auto"}} onClick={e=>e.stopPropagation()}>
+            <button type="button" className="yrel-modal-close" aria-label="Close receipt" onClick={()=>setReceiptData(null)}>×</button>
+            <div style={{textAlign:"center",borderBottom:"2px solid #f47716",paddingBottom:16}}><h2 style={{color:"#ed6b0b",marginBottom:4}}>YREL</h2><b>YREL - Your Ride Your Fun</b><p style={{margin:"8px 0 0",color:"#777"}}>Booking facilitated by YREL Platform</p></div>
+            <h3 id="yrel-receipt-title">Customer Trip Receipt</h3>
+            <div className="yrel-receipt-content">
+              <p><b>Booking ID:</b> {receiptData.booking.booking_code}</p>
+              <p><b>Service Provider:</b> {receiptData.driverName} - Independent Partner Driver</p>
+              <p><b>Vehicle No:</b> {receiptData.vehicleNo}</p>
+              <p><b>Trip:</b> {receiptData.booking.pickup} → {receiptData.booking.dropoff || "—"}</p>
+              <p><b>Fare:</b> {money(Number(receiptData.booking.estimated_fare || 0))}</p>
+              <p><b>Payment:</b> Paid Directly to Driver - {receiptData.paymentMode}</p>
+              <p style={{background:"#fff4ec",padding:14,borderRadius:12,lineHeight:1.5}}>Transport service provided by Independent Partner, not by YREL. YREL is only a technology platform.</p>
+            </div>
+            <button type="button" className="book-button full yrel-primary-action" onClick={()=>window.print()}><FileText size={18}/> Download / Print Receipt</button>
+            <button type="button" className="yrel-secondary-action" onClick={()=>setReceiptData(null)}>Back to My Bookings</button>
+          </section>
         </div>
       )}
     </main>
