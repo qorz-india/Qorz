@@ -51,7 +51,7 @@ export default function PartnerManagement() {
     if (status === "rejected") {
       const entered = window.prompt("Reason for rejecting this application (optional):", "");
       if (entered === null) return;
-      reason = entered.trim() || null;
+      if (!entered.trim()) { setMessage("Please enter a rejection reason."); return; }\n      reason = entered.trim();
     } else if (!window.confirm("Approve this partner? They will be allowed to go online and receive eligible trips.")) return;
     setSaving(driver.user_id);
     const { error } = await supabase.from("driver_profiles").update({ approval_status: status }).eq("user_id", driver.user_id);
