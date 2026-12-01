@@ -227,7 +227,7 @@ export default function PartnerPage() {
         <h1>Verify Mobile Number</h1><p>Your Partner account has been created. Enter the SMS OTP sent to your mobile number to continue.</p>
         {!otpSent ? <button className="partner-primary" disabled={busy} onClick={() => void sendPartnerRegistrationOtp()}>{busy ? "Please wait…" : "Send Verification OTP by SMS"}</button> : <>
           <label>6-digit SMS OTP</label>
-          <input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:22,letterSpacing:8,textAlign:"center",borderRadius:16}} value={otp} onChange={e=>setOtp(e.target.value.replace(/\\D/g,"").slice(0,6))} placeholder="Enter OTP" inputMode="numeric" autoComplete="one-time-code" maxLength={6}/>
+          <input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:22,letterSpacing:8,textAlign:"center",borderRadius:16}} value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="Enter OTP" inputMode="numeric" autoComplete="one-time-code" maxLength={6}/>
           <button className="partner-primary" disabled={busy || otp.length!==6} onClick={() => void verifyPartnerRegistrationOtp()}>{busy ? "Verifying…" : "Verify OTP"}</button>
           <button className="partner-link" type="button" disabled={busy} onClick={() => {setOtp("");void sendPartnerRegistrationOtp();}}>Resend OTP</button>
         </>}
