@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     const integratedNumber = String(
       process.env.MSG91_WHATSAPP_NUMBER || "918147004744"
     ).replace(/\D/g, "");
-    const templateId = (process.env.MSG91_WHATSAPP_TEMPLATE_ID || "").trim();
+    const templateName = (process.env.MSG91_WHATSAPP_TEMPLATE_NAME || "yrel_otp_auth").trim();
     const configuredLanguage = (
       process.env.MSG91_WHATSAPP_TEMPLATE_LANGUAGE || "en_US"
     ).trim();
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!authKey || !integratedNumber || !templateId || !supabaseUrl || !serviceKey) {
+    if (!authKey || !integratedNumber || !templateName || !supabaseUrl || !serviceKey) {
       return NextResponse.json(
         {
           error:
@@ -111,7 +111,7 @@ export async function POST(request: NextRequest) {
             messaging_product: "whatsapp",
             type: "template",
             template: {
-              name: templateId,
+              name: templateName,
               language: {
                 code: languageCode,
                 policy: "deterministic"
@@ -161,7 +161,7 @@ export async function POST(request: NextRequest) {
         {
           error: detail
             ? `MSG91 WhatsApp error: ${detail}`
-            : "MSG91 could not send the WhatsApp OTP. Check the approved template ID, language and integrated number."
+            : "MSG91 could not send the WhatsApp OTP. Check the approved WhatsApp template name, language and integrated number."
         },
         { status: 502 }
       );
