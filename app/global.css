@@ -365,3 +365,19 @@ body{padding:0;margin:0;}
   padding-top:max(18px,env(safe-area-inset-top,0px));
   padding-bottom:max(18px,env(safe-area-inset-bottom,0px));
 }
+
+
+/* YREL shared original background artwork — keep all existing cards and layout intact */
+.site-shell{
+  background-color:#fffaf4;
+  background-image:linear-gradient(rgba(255,252,248,.82),rgba(255,250,244,.82)),url('/yrel-assets/yrel-app-background.png');
+  background-position:center top;
+  background-size:cover;
+  background-attachment:fixed;
+}
+.yrel-login-screen,.yrel-splash-screen{
+  background-image:linear-gradient(rgba(255,250,244,.68),rgba(255,250,244,.68)),url('/yrel-assets/yrel-app-background.png');
+  background-position:center;
+  background-size:cover;
+  background-attachment:fixed;
+}

@@ -128,3 +128,19 @@
   .partner-bottom-nav button svg{width:19px;height:19px}
   .partner-bottom-nav button span{font-size:8px}
 }
+
+
+/* YREL shared original background artwork — preserve existing partner cards and controls */
+.partner-app{
+  background-color:#fffaf4;
+  background-image:linear-gradient(rgba(255,250,244,.80),rgba(255,250,244,.80)),url('/yrel-assets/yrel-app-background.png');
+  background-position:center top;
+  background-size:cover;
+  background-attachment:fixed;
+}
+.partner-auth{
+  background-image:linear-gradient(rgba(255,250,244,.68),rgba(255,250,244,.68)),url('/yrel-assets/yrel-app-background.png');
+  background-position:center;
+  background-size:cover;
+  background-attachment:fixed;
+}
