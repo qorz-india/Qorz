@@ -66,6 +66,8 @@ export default function PartnerPage() {
   const [tripFilter, setTripFilter] = useState<"active" | "completed" | "all">("active");
   const [wallet, setWallet] = useState<DriverWallet | null>(null);
   const [walletTransactions, setWalletTransactions] = useState<WalletTransaction[]>([]);
+  const [incomingBooking, setIncomingBooking] = useState<Booking | null>(null);
+  const [bookingAlertSeconds, setBookingAlertSeconds] = useState(30);
   const [nativePermissions, setNativePermissions] = useState<PartnerNativePermissions | null>(null);
   const [nativePermissionLoading, setNativePermissionLoading] = useState(false);
   const isNativePartner = Capacitor.isNativePlatform();
@@ -183,9 +185,19 @@ export default function PartnerPage() {
           }, { onConflict: "token" });
           if (tokenError && active) setError("Push token could not be saved: " + tokenError.message);
         });
-        receivedListener = await PushNotifications.addListener("pushNotificationReceived", notification => {
+        receivedListener = await PushNotifications.addListener("pushNotificationReceived", async notification => {
           if (!active) return;
-          setError(notification.title ? notification.title + (notification.body ? ": " + notification.body : "") : "New YREL booking alert received.");
+          const data:any = notification.data || {};
+          const bookingId = String(data.booking_id || data.bookingId || "");
+          if (bookingId) {
+            const {data:booking} = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("id",bookingId).maybeSingle();
+            if (booking && active) {
+              const item=booking as Booking;
+              setIncomingBooking(item); setBookingAlertSeconds(30);
+              const details=item.booking_details||{};
+              try { await PartnerBackground.showBooking({title:"New YREL Booking",pickup:item.pickup,drop:item.dropoff||"—",fare:String(item.estimated_fare||0),km:String(details.distance_km||details.distance||"—")}); } catch {}
+            }
+          }
           void loadPartner();
         });
         actionListener = await PushNotifications.addListener("pushNotificationActionPerformed", action => {
@@ -208,6 +220,17 @@ export default function PartnerPage() {
     };
   }, [session?.user?.id, loadPartner]);
 
+
+  useEffect(() => {
+    if (!incomingBooking) return;
+    const expires=Date.now()+30000;
+    const timer=window.setInterval(()=>{
+      const remaining=Math.max(0,Math.ceil((expires-Date.now())/1000));
+      setBookingAlertSeconds(remaining);
+      if(remaining<=0){setIncomingBooking(null);window.clearInterval(timer);}
+    },250);
+    return ()=>window.clearInterval(timer);
+  }, [incomingBooking?.id]);
 
   function normalizedPhone(value: string) {
     const digits = value.replace(/\D/g, "");
@@ -471,6 +494,16 @@ export default function PartnerPage() {
       {tab==="account"&&<><section className="partner-account-head"><div className="partner-avatar large">{(profile.full_name||"Y").slice(0,1).toUpperCase()}</div><div><h1>{profile.full_name||"YREL Partner"}</h1><p>{profile.driver_type==="cab_driver"?"Cab Driver":"Spare Driver"} · <span>Approved partner</span></p><small>{profile.phone||session.user.phone||"Mobile number"}</small></div></section>{accountPage==="menu"?<section className="partner-panel partner-account-menu">{[["profile","Personal profile","Name, mobile and licence details"],["vehicle","Vehicle & work details","Vehicle type, registration and gear"],["documents","Documents & verification","Licence and approval status"],["notifications","Notifications","Booking and account updates"],["help","Help & support","Get help with trips and payments"],["settings","Settings","App preferences and permissions"]].map(item=><button key={item[0]} onClick={()=>setAccountPage(item[0] as any)}><span><b>{item[1]}</b><small>{item[2]}</small></span><ChevronRight/></button>)}<button className="partner-logout" onClick={()=>void supabase.auth.signOut()}><span><b>Sign out</b><small>Securely log out of YREL Partner</small></span><LogOut/></button></section>:<section className="partner-panel"><div className="partner-panel-head"><button className="partner-back" onClick={()=>setAccountPage("menu")}>← Back</button><span className="partner-kicker">ACCOUNT</span></div>{accountPage==="profile"&&<><h2>Personal profile</h2><div className="partner-detail-row"><small>Full name</small><b>{profile.full_name||"—"}</b></div><div className="partner-detail-row"><small>Mobile number</small><b>{profile.phone||session.user.phone||"—"}</b></div><div className="partner-detail-row"><small>Email</small><b>{session.user.email||"—"}</b></div></>}{accountPage==="vehicle"&&<><h2>Vehicle & work details</h2><div className="partner-detail-row"><small>Vehicle type</small><b>{profile.vehicle_type||"Not applicable"}</b></div><div className="partner-detail-row"><small>Registration</small><b>{profile.vehicle_number||"—"}</b></div><div className="partner-detail-row"><small>Transmission</small><b>{profile.gear_type||"—"}</b></div></>}{accountPage==="documents"&&<><h2>Documents & verification</h2><div className="partner-detail-row"><small>Driving licence</small><b>{profile.license_number||"—"}</b></div><div className="partner-detail-row"><small>Approval status</small><b>{profile.approval_status}</b></div></>}{accountPage==="notifications"&&<><h2>Notifications</h2><div className="partner-empty"><Bell/><b>You’re all caught up</b><span>New booking and account updates appear here.</span></div></>}{accountPage==="help"&&<><h2>Help & support</h2><a className="partner-help-link" href="mailto:support@aviswa.in">Email support</a><div className="partner-help-topic"><b>Can’t go online?</b><p>Enable GPS permission and ensure wallet balance is not below −₹200.</p></div><div className="partner-help-topic"><b>Booking not appearing?</b><p>Keep the app open, enable GPS and switch status to Online.</p></div></>}{accountPage==="settings"&&<><h2>Settings</h2><div className="partner-detail-row"><small>Location permission</small><b>Required while online</b></div><div className="partner-detail-row"><small>Map provider</small><b>OpenStreetMap</b></div><div className="partner-detail-row"><small>Language</small><b>English</b></div></>}</section>}</>}
     </div>
     <nav className="partner-bottom-nav"><button className={tab==="home"?"active":""} onClick={()=>setTab("home")}><House/><span>Home</span></button><button className={tab==="earnings"?"active":""} onClick={()=>setTab("earnings")}><Wallet/><span>Earnings</span></button><button className={tab==="rewards"?"active":""} onClick={()=>setTab("rewards")}><Trophy/><span>Rewards</span></button><button className={tab==="trips"?"active":""} onClick={()=>setTab("trips")}><ClipboardList/><span>My Trips</span></button><button className={tab==="account"?"active":""} onClick={()=>setTab("account")}><UserRound/><span>Account</span></button></nav>
+    {incomingBooking&&<div style={{position:"fixed",inset:0,zIndex:9999,background:"rgba(20,20,20,.82)",display:"grid",placeItems:"center",padding:18}}>
+      <section style={{background:"#fff",borderRadius:24,padding:22,width:"100%",maxWidth:440,boxSizing:"border-box",boxShadow:"0 18px 60px rgba(0,0,0,.35)"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><b style={{color:"#e85b16",letterSpacing:1}}>NEW BOOKING</b><strong style={{color:"#c62828"}}>{bookingAlertSeconds}s</strong></div>
+        <h2 style={{fontSize:25,margin:"12px 0"}}>{incomingBooking.booking_code}</h2>
+        <p><b>Pickup</b><br/>{incomingBooking.pickup}</p><p><b>Drop</b><br/>{incomingBooking.dropoff||"—"}</p>
+        <div style={{display:"flex",justifyContent:"space-between",fontSize:18,margin:"18px 0"}}><b>₹{Number(incomingBooking.estimated_fare||0).toLocaleString("en-IN")}</b><b>{String(incomingBooking.booking_details?.distance_km||incomingBooking.booking_details?.distance||"—")} km</b></div>
+        <div style={{display:"flex",gap:10}}><button className="partner-outline" style={{flex:1}} onClick={()=>setIncomingBooking(null)}>Reject</button><button className="partner-primary" style={{flex:1}} onClick={()=>{void acceptNearbyBooking(incomingBooking);setIncomingBooking(null);}}>ACCEPT</button></div>
+        <small style={{display:"block",marginTop:12,textAlign:"center"}}>Request closes automatically when the timer ends.</small>
+      </section>
+    </div>}
     <footer className="partner-footer">YREL Partner App · Safe rides. Better journeys.</footer>{error&&<div className="partner-toast">{error}<button onClick={()=>setError("")}>×</button></div>}
   </main>;
 }
