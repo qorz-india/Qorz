@@ -41,6 +41,20 @@ export default function PartnerPage() {
   const [vehicleNumber, setVehicleNumber] = useState("");
   const [gearType, setGearType] = useState("Manual");
   const [licenseNumber, setLicenseNumber] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [licenseName, setLicenseName] = useState("");
+  const [licenseClasses, setLicenseClasses] = useState("LMV");
+  const [presentAddress, setPresentAddress] = useState("");
+  const [addressPincode, setAddressPincode] = useState("");
+  const [gpsAddressLoading, setGpsAddressLoading] = useState(false);
+  const [familyOne, setFamilyOne] = useState("");
+  const [familyTwo, setFamilyTwo] = useState("");
+  const [profilePhoto, setProfilePhoto] = useState<File | null>(null);
+  const [licenseFront, setLicenseFront] = useState<File | null>(null);
+  const [licenseBack, setLicenseBack] = useState<File | null>(null);
+  const [rcDocument, setRcDocument] = useState<File | null>(null);
+  const [bankProof, setBankProof] = useState<File | null>(null);
+
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [nearbyBookings, setNearbyBookings] = useState<Booking[]>([]);
   const [driverLocation, setDriverLocation] = useState<{lat:number; lng:number} | null>(null);
@@ -157,19 +171,82 @@ export default function PartnerPage() {
     finally { setBusy(false); }
   }
 
+  async function fillAddressFromGps() {
+    if (!navigator.geolocation) { setError("GPS is not available on this device."); return; }
+    setGpsAddressLoading(true); setError("");
+    navigator.geolocation.getCurrentPosition(async position => {
+      try {
+        const response = await fetch(`https://photon.komoot.io/reverse?lat=${position.coords.latitude}&lon=${position.coords.longitude}&lang=en`);
+        if (!response.ok) throw new Error("Could not look up your GPS address.");
+        const data = await response.json();
+        const feature = data.features?.[0];
+        const properties = feature?.properties || {};
+        const address = [properties.name, properties.street, properties.district, properties.city, properties.state].filter(Boolean).join(", ");
+        if (!address) throw new Error("No readable address found for this GPS location.");
+        setPresentAddress(address);
+        if (properties.postcode) setAddressPincode(String(properties.postcode).replace(/\D/g, "").slice(0, 6));
+      } catch (e) { setError(e instanceof Error ? e.message : "Could not read GPS address."); }
+      finally { setGpsAddressLoading(false); }
+    }, error => {
+      setError(error.code === 1 ? "Allow location permission to fill your address." : "Could not get GPS location.");
+      setGpsAddressLoading(false);
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+
   async function registerProfile() {
-    if (!session?.user || !fullName.trim() || !licenseNumber.trim()) { setError("Please enter your name and driving licence number."); return; }
+    if (!session?.user) return;
+    if (!fullName.trim() || !licenseNumber.trim() || !dateOfBirth || !licenseName.trim() || !presentAddress.trim() || !/^\d{6}$/.test(addressPincode)) { 
+      
+      setError("Complete your name, DOB, DL name/number, present address and 6-digit PIN code."); return;
+    }
+    const normalizePersonName = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    if (normalizePersonName(fullName) !== normalizePersonName(licenseName)) { setError("Partner name must exactly match the name printed on the driving licence."); return; }
+    if (!familyOne.trim() || !familyTwo.trim()) { setError("Enter two family emergency contact numbers."); return; }
+    if (!profilePhoto || !licenseFront || !licenseBack) { setError("Profile photo and both sides of your driving licence are required."); return; }
+    if (driverType === "cab_driver" && (!vehicleNumber.trim() || !rcDocument || !bankProof)) {
+      setError("Cab partners must add vehicle registration, RC/mParivahan proof and bank proof."); return;
+    }
+    const files = [profilePhoto, licenseFront, licenseBack, ...(rcDocument ? [rcDocument] : []), ...(bankProof ? [bankProof] : [])];
+    if (files.some(file => file.size > 10 * 1024 * 1024 || !["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type))) {
+      setError("Documents must be JPG, PNG, WEBP or PDF and each under 10 MB."); return;
+    }
     setBusy(true); setError("");
-    const { data, error: e } = await supabase.from("driver_profiles").insert({
-      user_id: session.user.id, driver_type: driverType, approval_status: "pending",
-      full_name: fullName.trim(), phone: session.user.phone || normalizedPhone(phone),
-      vehicle_type: driverType === "cab_driver" ? vehicleType : null,
-      vehicle_number: driverType === "cab_driver" ? vehicleNumber.trim() : null,
-      gear_type: driverType === "spare_driver" ? gearType : null,
-      license_number: licenseNumber.trim()
-    }).select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number").single();
-    if (e) setError(e.message); else setProfile(data as DriverProfile);
-    setBusy(false);
+    try {
+      const upload = async (file: File, label: string) => {
+        const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+        const path = `${session.user.id}/${label}-${Date.now()}.${ext}`;
+        const { error: uploadError } = await supabase.storage.from("partner-documents").upload(path, file, { upsert: true, contentType: file.type });
+        if (uploadError) throw uploadError;
+        return path;
+      };
+      const [photoPath, dlFrontPath, dlBackPath] = await Promise.all([
+        upload(profilePhoto, "profile"), upload(licenseFront, "dl-front"), upload(licenseBack, "dl-back")
+      ]);
+      const rcPath = rcDocument ? await upload(rcDocument, "rc") : null;
+      const bankPath = bankProof ? await upload(bankProof, "bank-proof") : null;
+      const familyContacts = [
+        { label: "Family contact 1", phone: familyOne.replace(/\D/g, "").slice(-10) },
+        { label: "Family contact 2", phone: familyTwo.replace(/\D/g, "").slice(-10) }
+      ];
+      if (familyContacts.some(item => !/^[6-9]\d{9}$/.test(item.phone))) throw new Error("Enter valid 10-digit Indian family contact numbers.");
+      const { data, error: saveError } = await supabase.from("driver_profiles").upsert({
+        user_id: session.user.id, driver_type: driverType, approval_status: "pending",
+        full_name: fullName.trim(), phone: session.user.phone || normalizedPhone(phone),
+        vehicle_type: driverType === "cab_driver" ? vehicleType : null,
+        vehicle_number: driverType === "cab_driver" ? vehicleNumber.trim().toUpperCase() : null,
+        gear_type: driverType === "spare_driver" ? gearType : null,
+        license_number: licenseNumber.trim().toUpperCase(), date_of_birth: dateOfBirth,
+        license_name: licenseName.trim(), license_classes: licenseClasses.split(",").map(x => x.trim()).filter(Boolean),
+        present_address: presentAddress.trim(), address_pincode: addressPincode,
+        family_contacts: familyContacts, profile_photo_path: photoPath,
+        license_front_path: dlFrontPath, license_back_path: dlBackPath,
+        rc_document_path: rcPath, bank_proof_path: bankPath,
+        document_review: { status: "pending", submitted_at: new Date().toISOString() }
+      }, { onConflict: "user_id" }).select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_online,is_active,deactivation_reason,current_lat,current_lng,location_updated_at").single();
+      if (saveError) throw saveError;
+      setProfile(data as DriverProfile);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not upload and submit your KYC. Please try again."); }
+    finally { setBusy(false); }
   }
   async function updateStatus(b: Booking, status: string) {
     setBusy(true); setError("");
@@ -220,7 +297,24 @@ export default function PartnerPage() {
       </>}
       {error && <p className="partner-error">{error}</p>}</section></main>;
 
-  if (!profile) return <main className="partner-auth"><section className="partner-card partner-form"><div className="partner-logo">Y</div><span className="partner-eyebrow">PARTNER REGISTRATION</span><h1>Complete your profile</h1><p>Your account will be reviewed by YREL Admin before you can accept trips.</p><label>Partner type</label><div className="partner-choice"><button className={driverType === "cab_driver" ? "active" : ""} onClick={() => setDriverType("cab_driver")}>🚕 Cab Driver</button><button className={driverType === "spare_driver" ? "active" : ""} onClick={() => setDriverType("spare_driver")}>🧑‍✈️ Spare Driver</button></div><label>Full name</label><input value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Your full name"/>{driverType === "cab_driver" && <><label>Vehicle type</label><select value={vehicleType} onChange={e => setVehicleType(e.target.value)}><option>Hatchback</option><option>Sedan</option><option>SUV</option></select><label>Vehicle registration number</label><input value={vehicleNumber} onChange={e => setVehicleNumber(e.target.value)} placeholder="KA 01 AB 1234"/></>}{driverType === "spare_driver" && <><label>Gear type</label><select value={gearType} onChange={e => setGearType(e.target.value)}><option>Manual</option><option>Automatic</option></select></>}<label>Driving licence number</label><input value={licenseNumber} onChange={e => setLicenseNumber(e.target.value)} placeholder="Driving licence number"/><button className="partner-primary" disabled={busy} onClick={() => void registerProfile()}>{busy ? "Submitting…" : "Submit for approval"}</button>{error && <p className="partner-error">{error}</p>}<button className="partner-link" onClick={() => void supabase.auth.signOut()}>Sign out</button></section></main>;
+  if (!profile) return <main className="partner-auth"><section className="partner-card partner-form"><div className="partner-logo">Y</div><span className="partner-eyebrow">PARTNER KYC REGISTRATION</span><h1>Complete your profile</h1><p>Submit your details and documents. YREL Admin will review your application before activation.</p>
+    <label>Partner type</label><div className="partner-choice"><button className={driverType === "cab_driver" ? "active" : ""} onClick={() => setDriverType("cab_driver")}>🚕 Cab Driver</button><button className={driverType === "spare_driver" ? "active" : ""} onClick={() => setDriverType("spare_driver")}>🧑‍✈️ Spare Driver</button></div>
+    <label>Full name (as per driving licence)</label><input value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Full legal name" autoComplete="name"/>
+    <label>Date of birth</label><input type="date" value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)}/>
+    <label>Name printed on driving licence</label><input value={licenseName} onChange={e => setLicenseName(e.target.value)} placeholder="Exact name on DL"/>
+    <label>Driving licence number</label><input value={licenseNumber} onChange={e => setLicenseNumber(e.target.value.toUpperCase())} placeholder="DL number"/>
+    <label>Driving licence classes (comma separated)</label><input value={licenseClasses} onChange={e => setLicenseClasses(e.target.value)} placeholder="LMV, MCWG"/>
+    <label>Profile photo (camera or gallery)</label><input type="file" accept="image/*" capture="user" onChange={e => setProfilePhoto(e.target.files?.[0] || null)}/>
+    <label>Driving licence front (photo/PDF)</label><input type="file" accept="image/*,application/pdf" capture="environment" onChange={e => setLicenseFront(e.target.files?.[0] || null)}/>
+    <label>Driving licence back (photo/PDF)</label><input type="file" accept="image/*,application/pdf" capture="environment" onChange={e => setLicenseBack(e.target.files?.[0] || null)}/>
+    <label>Present address</label><button type="button" className="partner-link" disabled={gpsAddressLoading} onClick={() => void fillAddressFromGps()}>{gpsAddressLoading ? "Reading GPS…" : "Use current GPS location"}</button><textarea value={presentAddress} onChange={e => setPresentAddress(e.target.value)} placeholder="House, street, area, city"/>
+    <label>PIN code</label><input inputMode="numeric" maxLength={6} value={addressPincode} onChange={e => setAddressPincode(e.target.value.replace(/\D/g, "").slice(0,6))} placeholder="6-digit PIN code"/>
+    <label>Family emergency contact 1</label><input inputMode="tel" value={familyOne} onChange={e => setFamilyOne(e.target.value)} placeholder="10-digit mobile number"/>
+    <label>Family emergency contact 2</label><input inputMode="tel" value={familyTwo} onChange={e => setFamilyTwo(e.target.value)} placeholder="10-digit mobile number"/>
+    {driverType === "cab_driver" && <><label>Vehicle type</label><select value={vehicleType} onChange={e => setVehicleType(e.target.value)}><option>Hatchback</option><option>Sedan</option><option>MPV</option><option>SUV</option></select><label>Vehicle registration number</label><input value={vehicleNumber} onChange={e => setVehicleNumber(e.target.value.toUpperCase())} placeholder="KA 01 AB 1234"/><label>RC / mParivahan proof</label><input type="file" accept="image/*,application/pdf" capture="environment" onChange={e => setRcDocument(e.target.files?.[0] || null)}/><label>Bank passbook / cancelled cheque</label><input type="file" accept="image/*,application/pdf" capture="environment" onChange={e => setBankProof(e.target.files?.[0] || null)}/></>}
+    {driverType === "spare_driver" && <><label>Gear type</label><select value={gearType} onChange={e => setGearType(e.target.value)}><option>Manual</option><option>Automatic</option></select></>}
+    <p className="partner-hint">Police verification and medical fitness documents are optional at this stage. Your profile starts pending and offline.</p>
+    <button className="partner-primary" disabled={busy} onClick={() => void registerProfile()}>{busy ? "Uploading & submitting…" : "Submit KYC for approval"}</button>{error && <p className="partner-error">{error}</p>}<button className="partner-link" onClick={() => void supabase.auth.signOut()}>Sign out</button></section></main>;
 
   if (profile.approval_status !== "approved") return <main className="partner-auth"><section className="partner-card"><div className="partner-logo"><ShieldCheck/></div><span className="partner-eyebrow">YREL PARTNER VERIFICATION</span><h1>Approval pending</h1><p>Your {profile.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"} profile has been submitted. You can start receiving trips after YREL Admin approves your account.</p><div className="partner-pending">Status: {profile.approval_status}</div><button className="partner-primary" onClick={() => void loadPartner()}><RefreshCw size={17}/> Check approval</button><button className="partner-link" onClick={() => void supabase.auth.signOut()}>Sign out</button>{error && <p className="partner-error">{error}</p>}</section></main>;
 
