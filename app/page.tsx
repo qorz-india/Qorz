@@ -2202,6 +2202,17 @@ export default function Home() {
     <main className="site-shell">
 
       <style jsx global>{`
+        /* Mobile layout fixes: preserve the approved YREL design while preventing clipped controls. */
+        @media(max-width:640px){
+          .booking-card .location-input{min-width:0;gap:8px;padding-left:12px!important;padding-right:12px!important;}
+          .booking-card .location-input input{flex:1 1 0!important;width:0!important;min-width:0!important;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px!important;}
+          .booking-card .location-input .gps-button{flex:0 0 42px!important;width:42px!important;}
+          .site-shell{padding-bottom:calc(160px + env(safe-area-inset-bottom,0px))!important;}
+          .yrel-bottom-nav-redesign{bottom:env(safe-area-inset-bottom,0px)!important;}
+          .yrel-home-install-options{scroll-margin-bottom:calc(88px + env(safe-area-inset-bottom,0px));}
+        }
+        @supports(height:100dvh){.site-shell{min-height:100dvh;}}
+
         .yrel-fixed-header{display:flex;align-items:center;gap:16px}
         .yrel-header-customer-clean{flex:1;min-width:0;margin-left:0}
         .yrel-header-notifications{position:relative;width:48px;height:48px;border:0;border-radius:50%;background:#fff;color:#f36b0b;display:grid;place-items:center;box-shadow:0 2px 12px rgba(15,27,45,.10);cursor:pointer;flex:none}
