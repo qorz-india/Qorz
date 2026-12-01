@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
 
     const authClient = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: authData, error: authError } = await authClient.auth.getUser(token);
-    if (authError || !authData.user || authData.user.app_metadata?.role !== "admin") {
+    if (authError || !authData.user || !["admin", "super_admin"].includes(authData.user.app_metadata?.role)) {
       return NextResponse.json({ error: "Only an authorised YREL admin can delete accounts." }, { status: 403 });
     }
 
@@ -29,17 +29,18 @@ export async function POST(request: NextRequest) {
     }
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const adminScoped = createClient(url, anonKey, {
+      global: { headers: { Authorization: "Bearer " + token } },
+      auth: { autoRefreshToken: false, persistSession: false }
+    });
 
-    // A user may have both a partner profile and seat-share customer bookings.
-    // Remove this FK blocker for either account type before deleting auth.users.
-    const { error: ownSeatBookingsError } = await admin.from("seat_share_bookings").delete().eq("customer_user_id", userId);
+    // Delete customer-side seat-share rows with the verified admin JWT and a narrowly scoped RLS policy.
+    const { error: ownSeatBookingsError } = await adminScoped.from("seat_share_bookings").delete().eq("customer_user_id", userId);
     if (ownSeatBookingsError) throw new Error("Could not delete account's seat-share bookings: " + ownSeatBookingsError.message);
 
     if (accountType === "customer") {
       const { error: bookingsError } = await admin.from("bookings").delete().eq("user_id", userId);
       if (bookingsError) throw new Error("Could not delete customer's bookings: " + bookingsError.message);
-      const { error: seatError } = await admin.from("seat_share_bookings").delete().eq("customer_user_id", userId);
-      if (seatError) throw new Error("Could not delete customer's seat-share bookings: " + seatError.message);
       const { error: locationsError } = await admin.from("customer_saved_locations").delete().eq("user_id", userId);
       if (locationsError) throw new Error("Could not delete customer's saved locations: " + locationsError.message);
       const { error: profileError } = await admin.from("customers").delete().eq("id", userId);
