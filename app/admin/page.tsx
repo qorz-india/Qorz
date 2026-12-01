@@ -45,6 +45,7 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [bookingStatusFilter, setBookingStatusFilter] = useState("all");
+  const [exportFrom,setExportFrom]=useState(""); const [exportTo,setExportTo]=useState("");
   const [message, setMessage] = useState("");
   const [savingId, setSavingId] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
@@ -371,6 +372,21 @@ export default function AdminPage() {
     const link = document.createElement("a"); link.href = url; link.download = "yrel-bookings.csv"; link.click(); URL.revokeObjectURL(url);
   }
 
+  function exportCurrentData() {
+    const start = exportFrom ? new Date(exportFrom+"T00:00:00") : null;
+    const end = exportTo ? new Date(exportTo+"T23:59:59") : null;
+    const within = (value:string) => { const d=new Date(value); return (!start||d>=start)&&(!end||d<=end); };
+    let rows:any[][]=[["Date","Record Type","ID","Name","Phone","Details","Amount","Status"]];
+    if(section==="overview"||section==="bookings") rows=[["Date","Booking ID","Customer","Phone","Pickup","Drop","Fare","Payment","Status"],...bookings.filter(b=>within(b.created_at)).map(b=>{const x=customerById.get(b.user_id);return [b.created_at,b.booking_code,x?.full_name||"",x?.phone||"",b.pickup,b.dropoff||"",Number(b.estimated_fare).toFixed(2),Number(b.payment_amount||0).toFixed(2),b.status];})];
+    else if(section==="customers") rows=[["Date","Customer ID","Name","Phone","Blocked"],...customers.filter(x=>within(x.created_at||"")).map(x=>[x.created_at||"",x.id,x.full_name,x.phone||"",x.is_blocked?"Yes":"No"])];
+    else if(section==="drivers") rows=[["Date","Driver ID","Name","Phone","Type","Vehicle","Approval","Active","Blocked"],...drivers.filter(x=>within(x.created_at)).map(x=>[x.created_at,x.user_id,x.full_name||"",x.phone||"",x.driver_type,x.vehicle_type||"",x.approval_status,x.is_active?"Yes":"No",x.is_blocked?"Yes":"No"])];
+    else if(section==="wallet") rows=[["Last Updated","Driver ID","Balance","Online Blocked"],...wallets.filter(x=>within(x.updated_at)).map(x=>[x.updated_at,x.driver_user_id,Number(x.balance).toFixed(2),x.is_online_blocked?"Yes":"No"])];
+    else rows=[["Metric","Value"],["Total bookings",stats.total],["Total customers",customers.length],["Total drivers",drivers.length],["Completed fare",stats.revenue.toFixed(2)]];
+    const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join(String.fromCharCode(10));
+    const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="yrel-admin-"+section+"-"+new Date().toISOString().slice(0,10)+".csv";link.click();URL.revokeObjectURL(url);
+  }
+  function exportCurrentPdf(){window.print();}
+
   const nav = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "bookings", label: "Bookings", icon: ClipboardList },
@@ -423,7 +439,7 @@ export default function AdminPage() {
         <header className="admin-topbar">
           <button className="admin-menu-toggle" onClick={() => setMobileNav(true)}><Menu size={21}/></button>
           <div><span className="admin-kicker">YREL OPERATIONS</span><h1>{nav.find(n => n.id === section)?.label}</h1></div>
-          <div className="admin-top-actions"><span className="admin-live"><i/> LIVE DATA</span><button className="admin-icon-btn" onClick={() => void loadData()} title="Refresh"><RefreshCw size={18}/></button><div className="admin-avatar">{String(user.email || "A").charAt(0).toUpperCase()}</div></div>
+          <div className="admin-top-actions"><input aria-label="Export from date" className="admin-input admin-export-date" type="date" value={exportFrom} onChange={e=>setExportFrom(e.target.value)}/><input aria-label="Export to date" className="admin-input admin-export-date" type="date" value={exportTo} onChange={e=>setExportTo(e.target.value)}/><button className="admin-outline" onClick={exportCurrentData}><Download size={15}/> Excel / CSV</button><button className="admin-outline" onClick={exportCurrentPdf}>PDF</button><span className="admin-live"><i/> LIVE DATA</span><button className="admin-icon-btn" onClick={() => void loadData()} title="Refresh"><RefreshCw size={18}/></button><div className="admin-avatar">{String(user.email || "A").charAt(0).toUpperCase()}</div></div>
         </header>
         {message && <div className="admin-message"><CircleAlert size={17}/>{message}<button onClick={() => setMessage("")}><X size={16}/></button></div>}
         {section === "overview" && <>
