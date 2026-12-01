@@ -28,6 +28,18 @@ public class PartnerBackgroundPlugin extends Plugin {
     call.resolve(out);
   }
 
+  @PluginMethod public void requestLocationOnly(PluginCall call) {
+    if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED &&
+        ContextCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED) {
+      requestPermissionForAlias("location", call, "locationPermsCallback");
+    } else { call.resolve(); }
+  }
+  @PluginMethod public void requestNotificationsOnly(PluginCall call) {
+    if (Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(getContext(),Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+      requestPermissionForAlias("notifications",call,"notificationsOnlyCallback");
+    else call.resolve();
+  }
+  @PermissionCallback private void notificationsOnlyCallback(PluginCall call) { call.resolve(); }
   @PluginMethod public void requestRuntime(PluginCall call) {
     if (Build.VERSION.SDK_INT >= 33) {
       requestPermissionForAlias("notifications", call, "runtimePermsCallback");
