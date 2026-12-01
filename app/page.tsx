@@ -24,9 +24,9 @@ async function ensureYrelShortbread(L: any, map: any) {
   const loadScript = (src: string, key: string) => new Promise<void>((resolve, reject) => {
     if ((window as any)[key]) { resolve(); return; }
     const existing = document.querySelector('script[data-yrel-maplibre="'+key+'"]') as HTMLScriptElement | null;
-    if (existing) { existing.addEventListener("load", () => resolve(), {once:true}); existing.addEventListener("error", () => reject(new Error("Map library failed to load")), {once:true}); return; }
+    if (existing) { if (existing.dataset.loaded === "1") { resolve(); return; } existing.addEventListener("load", () => resolve(), {once:true}); existing.addEventListener("error", () => reject(new Error("Map library failed to load")), {once:true}); return; }
     const script = document.createElement("script"); script.src = src; script.dataset.yrelMaplibre = key;
-    script.onload = () => resolve(); script.onerror = () => reject(new Error("Map library failed to load")); document.head.appendChild(script);
+    script.onload = () => { script.dataset.loaded = "1"; (window as any)[key] = true; resolve(); }; script.onerror = () => reject(new Error("Map library failed to load")); document.head.appendChild(script);
   });
   addLink("https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css", "css");
   await loadScript("https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js", "maplibregl");
