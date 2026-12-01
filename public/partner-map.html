@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>YREL Partner Live Map</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<style>
+html,body,#map{width:100%;height:100%;margin:0;background:#fff}
+body{font-family:Arial,sans-serif;overflow:hidden}
+.driver-marker{width:38px;height:38px;border-radius:50%;background:#FF6B00;border:3px solid #fff;box-shadow:0 2px 12px #0004;display:grid;place-items:center;color:#fff;font-size:20px}
+.pin-marker{width:23px;height:23px;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004}
+.pin-pickup{background:#E53935}.pin-drop{background:#2EAD62}
+.maplibregl-ctrl-attrib{font-size:9px!important}
+</style>
+</head>
+<body>
+<div id="map" aria-label="YREL live driver map"></div>
+<script type="module">
+import * as maplibregl from "https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.mjs";
+const q=new URLSearchParams(location.search);
+const read=(k)=>{const v=Number(q.get(k));return q.has(k)&&Number.isFinite(v)?v:null};
+const lat=read("lat"),lng=read("lng"),pLat=read("pickupLat"),pLng=read("pickupLng"),dLat=read("dropLat"),dLng=read("dropLng");
+const hasDriver=lat!==null&&lng!==null,hasPickup=pLat!==null&&pLng!==null,hasDrop=dLat!==null&&dLng!==null;
+const center=hasDriver?[lng,lat]:hasPickup?[pLng,pLat]:[77.5946,12.9716];
+const map=new maplibregl.Map({container:"map",style:"https://vector.openstreetmap.org/styles/shortbread/colorful.json",center,zoom:hasDriver?15:12,attributionControl:true});
+map.addControl(new maplibregl.NavigationControl({showCompass:false}),"top-right");
+function marker(className,html,coords){const el=document.createElement("div");el.className=className;el.innerHTML=html;return new maplibregl.Marker({element:el,anchor:"center"}).setLngLat(coords).addTo(map);}
+map.on("load",()=>{
+ const bg=map.getStyle().layers.find(l=>l.type==="background");
+ if(bg) map.setPaintProperty(bg.id,"background-color","#FFFFFF");
+ if(hasDriver) marker("driver-marker","🚕",[lng,lat]);
+ if(hasPickup) marker("pin-marker pin-pickup","",[pLng,pLat]);
+ if(hasDrop) marker("pin-marker pin-drop","",[dLng,dLat]);
+ if(hasPickup&&hasDrop){
+   map.addSource("yrel-active-route",{type:"geojson",data:{type:"Feature",geometry:{type:"LineString",coordinates:[[pLng,pLat],[dLng,dLat]]},properties:{}}});
+   map.addLayer({id:"yrel-active-route-line",type:"line",source:"yrel-active-route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#FF6B00","line-width":6,"line-opacity":0.96}});
+   map.fitBounds([[Math.min(pLng,dLng),Math.min(pLat,dLat)],[Math.max(pLng,dLng),Math.max(pLat,dLat)]],{padding:48,maxZoom:15});
+ }else if(hasDriver) map.setCenter([lng,lat]);
+});
+</script>
+</body>
+</html>
