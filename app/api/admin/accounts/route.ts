@@ -30,6 +30,11 @@ export async function POST(request: NextRequest) {
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
 
+    // A user may have both a partner profile and seat-share customer bookings.
+    // Remove this FK blocker for either account type before deleting auth.users.
+    const { error: ownSeatBookingsError } = await admin.from("seat_share_bookings").delete().eq("customer_user_id", userId);
+    if (ownSeatBookingsError) throw new Error("Could not delete account's seat-share bookings: " + ownSeatBookingsError.message);
+
     if (accountType === "customer") {
       const { error: bookingsError } = await admin.from("bookings").delete().eq("user_id", userId);
       if (bookingsError) throw new Error("Could not delete customer's bookings: " + bookingsError.message);
