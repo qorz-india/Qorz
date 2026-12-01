@@ -18,7 +18,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.TextView;
+import android.widget.ImageView;
 import androidx.core.app.NotificationCompat;
 
 public class PartnerOnlineService extends Service {
@@ -62,8 +62,8 @@ public class PartnerOnlineService extends Service {
     }
 
     private void startBookingAlert() {
-        if (bubble instanceof TextView) {
-            ((TextView) bubble).setBackground(makeCircle(0xffd71920));
+        if (bubble instanceof ImageView) {
+            ((ImageView) bubble).setBackground(makeCircle(0xffd71920));
             bubble.animate().cancel();
             bubble.animate().alpha(0.25f).setDuration(350).withEndAction(() -> {
                 if (bubble != null) bubble.animate().alpha(1f).setDuration(350).start();
@@ -91,7 +91,7 @@ public class PartnerOnlineService extends Service {
         try { if (alertTone != null && alertTone.isPlaying()) alertTone.stop(); } catch (Exception ignored) { }
         alertTone = null;
         try { Vibrator vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE); if (vibrator != null) vibrator.cancel(); } catch (Exception ignored) { }
-        if (bubble instanceof TextView) { ((TextView) bubble).setBackground(makeCircle(0xfff47716)); bubble.setAlpha(1f); }
+        if (bubble instanceof ImageView) { ((ImageView) bubble).setBackground(makeCircle(0xfff47716)); bubble.setAlpha(1f); }
     }
 
     private void showBubble() {
