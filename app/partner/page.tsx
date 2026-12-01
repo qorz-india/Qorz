@@ -81,33 +81,6 @@ export default function PartnerPage() {
 
 
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    let cancelled = false;
-    const requestStartupPermissions = async () => {
-      try {
-        let location = await Geolocation.checkPermissions();
-        if (location.location !== "granted" && location.coarseLocation !== "granted") {
-          location = await Geolocation.requestPermissions({ permissions: ["location", "coarseLocation"] });
-        }
-        if (!cancelled && location.location !== "granted" && location.coarseLocation !== "granted") {
-          setError("Location permission is needed to share your position and receive nearby bookings.");
-        }
-      } catch (e) {
-        if (!cancelled) setError("Please enable Location permission for YREL Partner in Android Settings.");
-      }
-      try {
-        let notifications = await PushNotifications.checkPermissions();
-        if (notifications.receive !== "granted") notifications = await PushNotifications.requestPermissions();
-        if (!cancelled && notifications.receive !== "granted") setError("Enable Notifications to receive booking alerts when YREL Partner is in the background.");
-      } catch (e) {
-        if (!cancelled) setError("Please enable Notifications for YREL Partner in Android Settings.");
-      }
-    };
-    void requestStartupPermissions();
-    return () => { cancelled = true; };
-  }, []);
-
-  useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true); });
     const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
     return () => data.subscription.unsubscribe();
@@ -129,10 +102,13 @@ export default function PartnerPage() {
       if (step === "location") {
         await PartnerBackground.requestLocationOnly();
         const s = await PartnerBackground.status();
-        if (s.location && !s.backgroundLocation) await PartnerBackground.openSetting({type:"backgroundLocation"});
+        if (s.location && !s.backgroundLocation) {
+          setError("In Android Settings, open Permissions → Location → Allow all the time, then return here.");
+          await PartnerBackground.openSetting({type:"backgroundLocation"});
+        }
       } else if (step === "notifications") await PartnerBackground.requestNotificationsOnly();
       else await PartnerBackground.openSetting({type:step});
-      window.setTimeout(() => { void refreshNativePermissions(); setNativePermissionLoading(false); }, 900);
+      window.setTimeout(() => { void refreshNativePermissions(); setNativePermissionLoading(false); }, 700);
     } catch (e) { setNativePermissionLoading(false); setError(e instanceof Error ? e.message : "Could not open Android permission settings."); }
   }
 
@@ -442,13 +418,13 @@ export default function PartnerPage() {
 
   async function acceptNearbyBooking(b:Booking){const startedAt=b.booking_details?.search_started_at||b.created_at;if(Date.now()-new Date(startedAt).getTime()>=60_000){setNearbyBookings(rows=>rows.filter(row=>row.id!==b.id));setError("This customer search has expired. Please wait for a new request.");return;}if(!profile?.is_online||!driverLocation){setError("Go online and enable GPS before accepting.");return;}setBusy(true);setError("");const {data,error:e}=await supabase.from("bookings").update({assigned_driver_id:session.user.id,assigned_at:new Date().toISOString(),status:"accepted",booking_details:{...(b.booking_details||{}),driver_name:profile.full_name||"Independent Partner Driver",driver_phone:profile.phone||session.user.phone||null,vehicle_number:profile.vehicle_number||null}}).eq("id",b.id).is("assigned_driver_id",null).in("status",["requested","searching"]).select("id").maybeSingle();if(e)setError(e.message);else if(!data)setError("This booking was just accepted by another driver.");else{setNearbyBookings(rows=>rows.filter(row=>row.id!==b.id));await loadPartner();}setBusy(false);}
   if (!authReady) return <main className="partner-auth"><p>Loading YREL Partner…</p></main>;
-  if (isNativePartner && !allNativePermissionsReady) {
+  if (isNativePartner && !!session && !allNativePermissionsReady) {
     const steps = [
-      {id:"location",title:"1. Location — Allow all the time",detail:"Allow precise location, then choose Allow all the time in Android App permissions.",ok:!!nativePermissions?.location && !!nativePermissions?.backgroundLocation},
+      {id:"location",title:"1. Location — Allow all the time",detail:"First allow precise location. Then choose Allow all the time in Android app permissions (if Android asks separately).",ok:!!nativePermissions?.location && !!nativePermissions?.backgroundLocation},
       {id:"notifications",title:"2. Notifications — Allow",detail:"Allow notifications so booking alerts can reach you.",ok:!!nativePermissions?.notifications},
-      {id:"battery",title:"3. Battery — Unrestricted",detail:"Set battery usage to Unrestricted / Don't optimize so the online service can keep running.",ok:!!nativePermissions?.batteryUnrestricted},
+      {id:"battery",title:"3. Battery — Unrestricted",detail:"Set battery usage to Unrestricted / Don't optimize so ride alerts can continue in the background.",ok:!!nativePermissions?.batteryUnrestricted},
       {id:"overlay",title:"4. Display over other apps — Allow",detail:"Allow YREL Partner to display its draggable floating bubble.",ok:!!nativePermissions?.overlay},
-      {id:"fullscreen",title:"5. Full-screen alerts — Allow",detail:"Allow full-screen notifications for urgent booking requests (Android 14+).",ok:!!nativePermissions?.fullScreenIntent}
+      {id:"fullscreen",title:"5. Full-screen alerts — Allow",detail:"Allow full-screen alerts if Android offers this setting (Android 14+).",ok:!!nativePermissions?.fullScreenIntent}
     ];
     return <main className="partner-auth" style={{minHeight:"100dvh",padding:"24px 16px",boxSizing:"border-box",display:"grid",placeItems:"center"}}>
       <section className="partner-card" style={{width:"100%",maxWidth:520,boxSizing:"border-box"}}>
