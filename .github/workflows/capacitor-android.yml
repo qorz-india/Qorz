@@ -11,6 +11,8 @@ on:
       - 'public/yrel-app-icon.png'
       - 'public/yrel-favicon.png'
       - 'public/manifest.json'
+      - 'public/images/yrel-background.webp'
+      - 'public/yrel-assets/yrel-app-background.png'
       - 'capacitor.config.ts'
       - 'www/**'
       - 'firebase/**'
