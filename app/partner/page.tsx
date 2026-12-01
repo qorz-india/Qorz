@@ -94,7 +94,7 @@ export default function PartnerPage() {
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onFocus);
     return () => { window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); };
-  }, [refreshNativePermissions]);
+  }, [refreshNativePermissions, session?.user?.id]);
 
   async function requestPartnerPermission(step:string) {
     setNativePermissionLoading(true);
