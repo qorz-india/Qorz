@@ -7,6 +7,11 @@ export const preferredRegion = "bom1";
 
 const TOKEN_TTL_MINUTES = 15;
 const RESEND_COOLDOWN_SECONDS = 60;
+const YREL_WHATSAPP_TEMPLATE = "yrel_otp_auth";
+const YREL_WHATSAPP_LANGUAGE = "en_US";
+const YREL_WHATSAPP_NUMBER = "918147004744";
+const YREL_DEMO_PHONE = "9900187818";
+const YREL_DEMO_OTP = "654321";
 
 export async function POST(request: NextRequest) {
   try {
@@ -25,18 +30,9 @@ export async function POST(request: NextRequest) {
     }
 
     const authKey = (process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY)?.trim();
-    const integratedNumber = String(
-      process.env.MSG91_WHATSAPP_NUMBER || "918147004744"
-    ).replace(/\D/g, "");
-    const templateName = (process.env.MSG91_WHATSAPP_TEMPLATE_NAME || "yrel_otp_auth").trim();
-    const configuredLanguage = (
-      process.env.MSG91_WHATSAPP_TEMPLATE_LANGUAGE || "en_US"
-    ).trim();
-    const languageCode =
-      configuredLanguage.toLowerCase() === "en" ||
-      configuredLanguage.toLowerCase() === "en_us"
-        ? "en_US"
-        : configuredLanguage;
+    const integratedNumber = YREL_WHATSAPP_NUMBER;
+    const templateName = YREL_WHATSAPP_TEMPLATE;
+    const languageCode = YREL_WHATSAPP_LANGUAGE;
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -53,7 +49,7 @@ export async function POST(request: NextRequest) {
     const admin = createClient(supabaseUrl, serviceKey, {
       auth: { autoRefreshToken: false, persistSession: false }
     });
-    const phone = `+91${digits}`;
+    const phone = `+91${digits}`;\n\n    // Fixed demo credentials are restricted to this test number only.\n    if (digits === YREL_DEMO_PHONE) {\n      const demoHash = createHash("sha256").update(YREL_DEMO_OTP).digest("hex");\n      const { error: demoStoreError } = await admin.from("yrel_whatsapp_verification_tokens").insert({\n        phone, token_hash: demoHash, expires_at: new Date(Date.now() + TOKEN_TTL_MINUTES * 60 * 1000).toISOString()\n      });\n      if (demoStoreError) throw demoStoreError;\n      return NextResponse.json({ message: "Demo OTP ready.", expiresInSeconds: TOKEN_TTL_MINUTES * 60, resendAfterSeconds: RESEND_COOLDOWN_SECONDS, demo: true });\n    }
 
     const { data: previous, error: previousError } = await admin
       .from("yrel_whatsapp_verification_tokens")
@@ -146,7 +142,7 @@ export async function POST(request: NextRequest) {
     const isSuccess =
       upstream.ok &&
       result?.hasError !== true &&
-      (result?.status === "success" || result?.type === "success" || !result?.errors);
+      result?.status === "success" &&\n      result?.hasError === false &&\n      Boolean(result?.request_id);
 
     if (!isSuccess) {
       await admin
