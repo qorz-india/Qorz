@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 import { PushNotifications } from "@capacitor/push-notifications";
@@ -68,6 +68,7 @@ export default function PartnerPage() {
   const [walletTransactions, setWalletTransactions] = useState<WalletTransaction[]>([]);
   const [incomingBooking, setIncomingBooking] = useState<Booking | null>(null);
   const [bookingAlertSeconds, setBookingAlertSeconds] = useState(30);
+  const seenBookingAlerts = useRef<Set<string>>(new Set());
   const [nativePermissions, setNativePermissions] = useState<PartnerNativePermissions | null>(null);
   const [nativePermissionLoading, setNativePermissionLoading] = useState(false);
   const isNativePartner = Capacitor.isNativePlatform();
@@ -405,6 +406,19 @@ export default function PartnerPage() {
   }
   useEffect(()=>{if(!profile?.is_online||!session?.user?.id||!navigator.geolocation)return;const watchId=navigator.geolocation.watchPosition(pos=>{const lat=pos.coords.latitude,lng=pos.coords.longitude;setDriverLocation({lat,lng});void supabase.from("driver_profiles").update({current_lat:lat,current_lng:lng,location_updated_at:new Date().toISOString(),last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);},err=>setError(err.code===1?"Location permission was removed.":err.message),{enableHighAccuracy:true,maximumAge:10000,timeout:20000});const heartbeat=window.setInterval(()=>{void supabase.from("driver_profiles").update({last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);},30000);return()=>{navigator.geolocation.clearWatch(watchId);window.clearInterval(heartbeat);};},[profile?.is_online,session?.user?.id]);
   useEffect(()=>{if(!profile?.is_online)return;const channel=supabase.channel("yrel-driver-open-bookings").on("postgres_changes",{event:"*",schema:"public",table:"bookings"},()=>{void loadPartner();}).subscribe();return()=>{void supabase.removeChannel(channel);};},[profile?.is_online,loadPartner]);
+  useEffect(() => {
+    if (!profile?.is_online || !nearbyBookings.length) return;
+    const fresh = nearbyBookings.find(b => !seenBookingAlerts.current.has(b.id));
+    if (!fresh) return;
+    seenBookingAlerts.current.add(fresh.id);
+    setIncomingBooking(fresh);
+    setBookingAlertSeconds(30);
+    const details=fresh.booking_details||{};
+    if (Capacitor.isNativePlatform()) {
+      void PartnerBackground.showBooking({title:"New YREL Booking",pickup:fresh.pickup,drop:fresh.dropoff||"—",fare:String(fresh.estimated_fare||0),km:String(details.distance_km||details.distance||"—")}).catch(()=>{});
+    }
+  }, [nearbyBookings, profile?.is_online]);
+
   async function acceptNearbyBooking(b:Booking){const startedAt=b.booking_details?.search_started_at||b.created_at;if(Date.now()-new Date(startedAt).getTime()>=60_000){setNearbyBookings(rows=>rows.filter(row=>row.id!==b.id));setError("This customer search has expired. Please wait for a new request.");return;}if(!profile?.is_online||!driverLocation){setError("Go online and enable GPS before accepting.");return;}setBusy(true);setError("");const {data,error:e}=await supabase.from("bookings").update({assigned_driver_id:session.user.id,assigned_at:new Date().toISOString(),status:"accepted",booking_details:{...(b.booking_details||{}),driver_name:profile.full_name||"Independent Partner Driver",driver_phone:profile.phone||session.user.phone||null,vehicle_number:profile.vehicle_number||null}}).eq("id",b.id).is("assigned_driver_id",null).in("status",["requested","searching"]).select("id").maybeSingle();if(e)setError(e.message);else if(!data)setError("This booking was just accepted by another driver.");else{setNearbyBookings(rows=>rows.filter(row=>row.id!==b.id));await loadPartner();}setBusy(false);}
   if (!authReady) return <main className="partner-auth"><p>Loading YREL Partner…</p></main>;
   if (isNativePartner && !allNativePermissionsReady) {
