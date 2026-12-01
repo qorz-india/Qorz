@@ -126,6 +126,12 @@ export async function POST(request: NextRequest) {
                     body_1: {
                       type: "text",
                       value: otp
+                    },
+                    // Authentication template's copy-code button uses the same OTP value.
+                    button_1: {
+                      subtype: "url",
+                      type: "text",
+                      value: otp
                     }
                   }
                 }
