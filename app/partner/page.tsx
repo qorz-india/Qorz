@@ -422,6 +422,14 @@ export default function PartnerPage() {
     },err=>{setError(err.code===1?"Allow location permission to go online.":"Could not get GPS location.");setPresenceBusy(false);},{enableHighAccuracy:true,timeout:15000,maximumAge:5000});
   }
   useEffect(() => {
+    if(!activeTrip?.id) return;
+    let alive=true;
+    void supabase.from("trip_locations").select("lat,lng,recorded_at").eq("trip_id",activeTrip.id).order("recorded_at",{ascending:true}).then(({data})=>{
+      if(alive&&data)setTripGpsPath((data as any[]).map(p=>({lat:Number(p.lat),lng:Number(p.lng),at:p.recorded_at})));
+    });
+    return()=>{alive=false;};
+  },[activeTrip?.id]);
+  useEffect(() => {
     if (!activeTrip || activeTrip.status !== "in_progress" || !session?.user?.id || !navigator.geolocation) return;
     let lastSaved = 0;
     let lastEtaFetch = 0;
@@ -628,6 +636,7 @@ export default function PartnerPage() {
         <div className="partner-quick-stats"><article><span>ETA</span><b>{tripEta==null?"—":tripEta+" min"}</b></article><article><span>Distance</span><b>{tripDistance==null?"—":tripDistance.toFixed(1)+" km"}</b></article></div>
         {activeTrip.status==="accepted"&&<button className="partner-primary" style={{width:"100%",marginTop:16}} disabled={busy} onClick={()=>void updateStatus(activeTrip,"driver_arrived")}>Arrived</button>}
         {activeTrip.status==="driver_arrived"&&<button className="partner-primary" style={{width:"100%",marginTop:16}} disabled={busy} onClick={()=>void updateStatus(activeTrip,"in_progress")}>Start Trip</button>}
+        {activeTrip.status==="in_progress"&&<label style={{display:"block",marginTop:14}}>Payment mode<select value={String(d.payment_mode||"Cash")} onChange={e=>{const details={...(activeTrip.booking_details||{}),payment_mode:e.target.value};setActiveTrip({...activeTrip,booking_details:details});void supabase.from("bookings").update({booking_details:details}).eq("id",activeTrip.id).eq("assigned_driver_id",session.user.id);}} style={{display:"block",width:"100%",padding:12,borderRadius:12,border:"1px solid #ddd",marginTop:6}}><option>Cash</option><option>UPI</option></select></label>}
         {activeTrip.status==="in_progress"&&<button className="partner-primary" style={{width:"100%",marginTop:16}} disabled={busy} onClick={()=>void finishActiveTrip(activeTrip)}>Complete Trip</button>}
         <button className="partner-outline" style={{width:"100%",marginTop:10}} disabled={busy} onClick={()=>void cancelActiveTrip(activeTrip)}>Cancel Trip · Reason required</button>
         {error&&<p className="partner-error">{error}</p>}
