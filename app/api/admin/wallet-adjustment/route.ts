@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
     const anon = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await anon.auth.getUser(token);
-    if (error || !data.user || data.user.app_metadata?.role !== "admin") return NextResponse.json({ error: "Only an authorised YREL admin can adjust wallets." }, { status: 403 });
+    if (error || !data.user || !["admin","super_admin"].includes(data.user.app_metadata?.role)) return NextResponse.json({ error: "Only an authorised YREL admin can adjust wallets." }, { status: 403 });
     const body = await request.json();
     const driverUserId = String(body.driverUserId || "");
     const kind = String(body.kind || "");
