@@ -126,6 +126,8 @@ export default function PartnerPage() {
     const { data: b, error: be } = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("assigned_driver_id", session.user.id).order("created_at", { ascending: false }).limit(200);
     if (be) setError(be.message);
     setBookings((b || []) as Booking[]);
+    const active = ((b || []) as Booking[]).find(row => ["accepted","driver_arrived","in_progress"].includes(row.status));
+    setActiveTrip(active || null);
     const { data: openJobs, error: openError } = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").is("assigned_driver_id", null).in("status", ["requested","searching"]).is("scheduled_at", null).order("created_at", {ascending:false}).limit(30);
     if (openError) setError(openError.message);
     const stillInSearchWindow = (openJobs || []).filter((booking: any) => {
@@ -418,6 +420,22 @@ export default function PartnerPage() {
       setPresenceBusy(false);
     },err=>{setError(err.code===1?"Allow location permission to go online.":"Could not get GPS location.");setPresenceBusy(false);},{enableHighAccuracy:true,timeout:15000,maximumAge:5000});
   }
+  useEffect(() => {
+    if (!activeTrip || activeTrip.status !== "in_progress" || !session?.user?.id || !navigator.geolocation) return;
+    let lastSaved = 0;
+    const watchId = navigator.geolocation.watchPosition(async pos => {
+      const now = Date.now();
+      const point = { lat: pos.coords.latitude, lng: pos.coords.longitude, at: new Date(now).toISOString() };
+      setDriverLocation({lat:point.lat,lng:point.lng});
+      setTripGpsPath(path => [...path, point]);
+      if (now - lastSaved < 5000) return;
+      lastSaved = now;
+      const { error: gpsError } = await supabase.from("trip_locations").insert({ trip_id: activeTrip.id, driver_user_id: session.user.id, lat: point.lat, lng: point.lng, recorded_at: point.at });
+      if (gpsError) setError("Trip GPS point could not be saved: " + gpsError.message);
+      await supabase.from("bookings").update({ booking_details: { ...(activeTrip.booking_details || {}), driver_latitude: point.lat, driver_longitude: point.lng, driver_location_updated_at: point.at } }).eq("id", activeTrip.id).eq("assigned_driver_id", session.user.id);
+    }, err => setError(err.code === 1 ? "Location permission is required during the trip." : err.message), { enableHighAccuracy:true, maximumAge:1000, timeout:20000 });
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [activeTrip?.id, activeTrip?.status, session?.user?.id]);
   useEffect(()=>{if(!profile?.is_online||!session?.user?.id||!navigator.geolocation)return;const watchId=navigator.geolocation.watchPosition(pos=>{const lat=pos.coords.latitude,lng=pos.coords.longitude;setDriverLocation({lat,lng});void supabase.from("driver_profiles").update({current_lat:lat,current_lng:lng,location_updated_at:new Date().toISOString(),last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);},err=>setError(err.code===1?"Location permission was removed.":err.message),{enableHighAccuracy:true,maximumAge:10000,timeout:20000});const heartbeat=window.setInterval(()=>{void supabase.from("driver_profiles").update({last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);},30000);return()=>{navigator.geolocation.clearWatch(watchId);window.clearInterval(heartbeat);};},[profile?.is_online,session?.user?.id]);
   useEffect(()=>{if(!profile?.is_online)return;const channel=supabase.channel("yrel-driver-open-bookings").on("postgres_changes",{event:"*",schema:"public",table:"bookings"},()=>{void loadPartner();}).subscribe();return()=>{void supabase.removeChannel(channel);};},[profile?.is_online,loadPartner]);
   useEffect(() => {
