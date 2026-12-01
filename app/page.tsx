@@ -441,18 +441,24 @@ export default function Home() {
     const closeTopScreen = () => {
       if (receiptData) { setReceiptData(null); return true; }
       if (bottomPanel) { setBottomPanel(null); return true; }
-      if (menuOpen) { setMenuOpen(false); setMenuSection("list"); return true; }
+      if (menuOpen) { if (menuSection !== "list") setMenuSection("list"); else setMenuOpen(false); return true; }
       if (authOpen) { setAuthOpen(false); return true; }
       if (instantSearchBooking) { setInstantSearchBooking(null); return true; }
       return false;
     };
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") closeTopScreen(); };
     window.addEventListener("keydown", onKeyDown);
+    const hasOpenScreen = Boolean(receiptData || bottomPanel || menuOpen || authOpen || instantSearchBooking);
+    const onPopState = () => { closeTopScreen(); };
+    if (hasOpenScreen) {
+      window.history.pushState({ yrelScreen: true }, "", window.location.href);
+      window.addEventListener("popstate", onPopState);
+    }
     let listener: { remove: () => Promise<void> } | undefined;
     if (Capacitor.isNativePlatform()) {
       CapacitorApp.addListener("backButton", () => { if (!closeTopScreen()) window.history.back(); }).then(handle => { listener = handle; });
     }
-    return () => { window.removeEventListener("keydown", onKeyDown); void listener?.remove(); };
+    return () => { window.removeEventListener("keydown", onKeyDown); window.removeEventListener("popstate", onPopState); void listener?.remove(); };
   }, [receiptData, bottomPanel, menuOpen, authOpen, instantSearchBooking]);
   const activeServiceBookings = useMemo(() => {
     const active = bookings.filter((b) => !["completed", "cancelled", "rejected", "expired"].includes(String(b.status || "").toLowerCase()));
