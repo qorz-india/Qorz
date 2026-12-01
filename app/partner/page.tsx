@@ -335,10 +335,46 @@ export default function PartnerPage() {
   async function toggleOnline() {
     if (!profile || !session?.user) return;
     if (!profile.is_active) { setError(profile.deactivation_reason ? `Your YREL account is inactive: ${profile.deactivation_reason}. Contact YREL support.` : "Your YREL account is inactive. Contact YREL support."); return; }
-    if (profile.is_online) { setPresenceBusy(true); const {error:e}=await supabase.from("driver_profiles").update({is_online:false,last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id); if(e) setError(e.message); else setProfile({...profile,is_online:false}); setPresenceBusy(false); return; }
+    if (profile.is_online) {
+      setPresenceBusy(true);
+      const {error:e}=await supabase.from("driver_profiles").update({is_online:false,last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);
+      if(e) setError(e.message);
+      else {
+        setProfile({...profile,is_online:false});
+        if (Capacitor.isNativePlatform()) { try { await PartnerBackground.stopOnline(); } catch { setError("You are offline, but Android could not stop the background bubble. Reopen the app."); } }
+      }
+      setPresenceBusy(false); return;
+    }
+    if (Capacitor.isNativePlatform()) {
+      await refreshNativePermissions();
+      const p = await PartnerBackground.status();
+      if (!p.location || !p.backgroundLocation || !p.notifications || !p.batteryUnrestricted || !p.overlay || !p.fullScreenIntent) {
+        setNativePermissions(p); setError("Complete all YREL Partner background permissions before going online."); return;
+      }
+    }
     if (wallet?.is_online_blocked || Number(wallet?.balance ?? 0)<-200) {setError("Wallet limit reached. Recharge before going online.");return;}
-    if (!navigator.geolocation) {setError("This device does not support GPS location.");return;} if (Capacitor.isNativePlatform()) { try { const permission = await Geolocation.checkPermissions(); if (permission.location !== "granted" && permission.coarseLocation !== "granted") { const requested = await Geolocation.requestPermissions({ permissions: ["location", "coarseLocation"] }); if (requested.location !== "granted" && requested.coarseLocation !== "granted") { setError("Location permission is required to go online. Enable it in Android Settings."); return; } } } catch { setError("Could not request GPS permission. Check Android App permissions."); return; } }
-    setPresenceBusy(true); navigator.geolocation.getCurrentPosition(async pos=>{const lat=pos.coords.latitude,lng=pos.coords.longitude;const {error:e}=await supabase.from("driver_profiles").update({is_online:true,current_lat:lat,current_lng:lng,location_updated_at:new Date().toISOString(),last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);if(e)setError(e.message);else{setDriverLocation({lat,lng});setProfile({...profile,is_online:true,current_lat:lat,current_lng:lng});await loadPartner();}setPresenceBusy(false);},err=>{setError(err.code===1?"Allow location permission to go online.":"Could not get GPS location.");setPresenceBusy(false);},{enableHighAccuracy:true,timeout:15000,maximumAge:5000});
+    if (!navigator.geolocation) {setError("This device does not support GPS location.");return;}
+    if (Capacitor.isNativePlatform()) { try { const permission = await Geolocation.checkPermissions(); if (permission.location !== "granted" && permission.coarseLocation !== "granted") { setError("Location permission is required to go online. Enable it in Android Settings."); return; } } catch { setError("Could not check GPS permission. Check Android App permissions."); return; } }
+    setPresenceBusy(true);
+    navigator.geolocation.getCurrentPosition(async pos=>{
+      const lat=pos.coords.latitude,lng=pos.coords.longitude;
+      const {error:e}=await supabase.from("driver_profiles").update({is_online:true,current_lat:lat,current_lng:lng,location_updated_at:new Date().toISOString(),last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);
+      if(e) setError(e.message);
+      else {
+        setDriverLocation({lat,lng}); setProfile({...profile,is_online:true,current_lat:lat,current_lng:lng});
+        if (Capacitor.isNativePlatform()) {
+          try { await PartnerBackground.startOnline(); }
+          catch (serviceError) {
+            await supabase.from("driver_profiles").update({is_online:false,last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);
+            setProfile({...profile,is_online:false});
+            setError(serviceError instanceof Error ? "Could not start YREL background service: "+serviceError.message : "Could not start YREL background service.");
+            setPresenceBusy(false); return;
+          }
+        }
+        await loadPartner();
+      }
+      setPresenceBusy(false);
+    },err=>{setError(err.code===1?"Allow location permission to go online.":"Could not get GPS location.");setPresenceBusy(false);},{enableHighAccuracy:true,timeout:15000,maximumAge:5000});
   }
   useEffect(()=>{if(!profile?.is_online||!session?.user?.id||!navigator.geolocation)return;const watchId=navigator.geolocation.watchPosition(pos=>{const lat=pos.coords.latitude,lng=pos.coords.longitude;setDriverLocation({lat,lng});void supabase.from("driver_profiles").update({current_lat:lat,current_lng:lng,location_updated_at:new Date().toISOString(),last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);},err=>setError(err.code===1?"Location permission was removed.":err.message),{enableHighAccuracy:true,maximumAge:10000,timeout:20000});const heartbeat=window.setInterval(()=>{void supabase.from("driver_profiles").update({last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);},30000);return()=>{navigator.geolocation.clearWatch(watchId);window.clearInterval(heartbeat);};},[profile?.is_online,session?.user?.id]);
   useEffect(()=>{if(!profile?.is_online)return;const channel=supabase.channel("yrel-driver-open-bookings").on("postgres_changes",{event:"*",schema:"public",table:"bookings"},()=>{void loadPartner();}).subscribe();return()=>{void supabase.removeChannel(channel);};},[profile?.is_online,loadPartner]);
