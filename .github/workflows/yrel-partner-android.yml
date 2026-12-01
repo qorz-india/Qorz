@@ -65,7 +65,7 @@ jobs:
           ]
           for permission in permissions:
               if permission not in text:
-                  text = text.replace("<application", f'    <uses-permission android:name="{permission}" />\\n    <application', 1)
+                  text = text.replace("<application", f'    <uses-permission android:name="{permission}" />\n    <application', 1)
           manifest.write_text(text)
           main = Path("android/app/src/main/java/com/yrel/partner/MainActivity.java")
           main.parent.mkdir(parents=True, exist_ok=True)
