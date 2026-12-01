@@ -11,7 +11,7 @@ async function clients(request:NextRequest){
  return {user:data.user,db};
 }
 export async function GET(request:NextRequest){
- try{const {db}=await clients(request);const {data,error}=await db.from("yrel_business_settings").select("key,value");if(error)throw error;return NextResponse.json({settings:Object.fromEntries((data||[]).map(x=>[x.key,x.value]))});}
+ try{const {db}=await clients(request);const {data,error}=await db.from("yrel_business_settings").select("key,value");if(error)throw error;const {data:logs}=await db.from("yrel_admin_audit_log").select("*").order("created_at",{ascending:false}).limit(100);return NextResponse.json({settings:Object.fromEntries((data||[]).map(x=>[x.key,x.value])),audit:logs||[]});}
  catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Settings unavailable"},{status:403});}
 }
 export async function POST(request:NextRequest){
