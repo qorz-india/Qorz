@@ -64,8 +64,16 @@ export async function POST(request: NextRequest) {
       if (profileError) throw new Error("Could not delete driver profile: " + profileError.message);
       const { error: applicationError } = await admin.from("partner_applications").delete().eq("user_id", userId);
       if (applicationError) throw new Error("Could not delete partner application: " + applicationError.message);
+      const { error: partnerBookingsError } = await admin.from("bookings").delete().eq("user_id", userId);
+      if (partnerBookingsError) throw new Error("Could not delete partner-created customer bookings: " + partnerBookingsError.message);
+      const { error: customerLocationsError } = await admin.from("customer_saved_locations").delete().eq("user_id", userId);
+      if (customerLocationsError) throw new Error("Could not delete partner-linked saved locations: " + customerLocationsError.message);
+      const { error: customerProfileError } = await admin.from("customers").delete().eq("id", userId);
+      if (customerProfileError) throw new Error("Could not delete linked customer profile: " + customerProfileError.message);
     }
 
+    const { error: pushTokenError } = await admin.from("customer_push_tokens").delete().eq("user_id", userId);
+    if (pushTokenError) throw new Error("Could not clear push notification tokens: " + pushTokenError.message);
     const { error: otpError } = await admin.from("phone_verification_tokens").delete().eq("user_id", userId);
     if (otpError) throw new Error("Could not clear account verification records: " + otpError.message);
     const { error: phoneIndexError } = await admin.from("account_phone_index").delete().eq("user_id", userId);
