@@ -9,6 +9,7 @@ on:
       - 'public/yrel-partner-icon.png'
       - 'capacitor.partner.config.ts'
       - 'package.json'
+      - 'firebase/google-services.json'
       - '.github/workflows/yrel-partner-android.yml'
 
 permissions:
@@ -74,6 +75,27 @@ jobs:
           if 'androidx.core:core:1.15.0' not in gs:
             gs=gs.replace("dependencies {","dependencies {\n    implementation 'androidx.core:core:1.15.0'")
             gradle.write_text(gs)
+          PY
+      - name: Configure Firebase for YREL Partner
+        run: |
+          cp firebase/google-services.json android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          app = Path("android/app/build.gradle")
+          text = app.read_text()
+          if "com.google.gms.google-services" not in text:
+              if "plugins {" in text:
+                  text = text.replace("plugins {", "plugins {\\n    id 'com.google.gms.google-services' version '4.4.2' apply false", 1)
+              text += "\\napply plugin: 'com.google.gms.google-services'\\n"
+              app.write_text(text)
+          root = Path("android/build.gradle")
+          text = root.read_text()
+          if "com.google.gms:google-services" not in text:
+              if "buildscript {" in text and "dependencies {" in text:
+                  text = text.replace("dependencies {", "dependencies {\\n        classpath 'com.google.gms:google-services:4.4.2'", 1)
+                  root.write_text(text)
+              else:
+                  raise SystemExit("Could not configure Google Services Gradle plugin")
           PY
       - name: Apply Partner launcher icon
         run: |
