@@ -329,6 +329,7 @@ export default function PartnerPage() {
   async function updateStatus(b: Booking, status: string) {
     setBusy(true); setError("");
     const patch:any = { status };
+    if (status === "driver_arrived") patch.booking_details = { ...(b.booking_details || {}), driver_arrived_at: new Date().toISOString() };
     if (status === "in_progress") patch.booking_details = { ...(b.booking_details || {}), trip_started_at: new Date().toISOString(), trip_base_fare: Number(b.booking_details?.base_fare ?? b.booking_details?.trip_base_fare ?? 0), trip_payment_mode: b.booking_details?.payment_mode || "Cash" };
     if (status === "completed" || status === "cancelled") patch.booking_details = { ...(b.booking_details || {}), trip_finished_at: new Date().toISOString() };
     const { error: e } = await supabase.from("bookings").update(patch).eq("id", b.id).eq("assigned_driver_id", session.user.id);
@@ -456,7 +457,7 @@ export default function PartnerPage() {
     if(Date.now()-new Date(startedAt).getTime()>=60_000){setNearbyBookings(rows=>rows.filter(row=>row.id!==b.id));setError("This customer search has expired. Please wait for a new request.");return;}
     if(!profile?.is_online||!driverLocation){setError("Go online and enable GPS before accepting.");return;}
     setBusy(true);setError("");
-    const details={...(b.booking_details||{}),driver_name:profile.full_name||"Independent Partner Driver",driver_phone:profile.phone||session.user.phone||null,vehicle_number:profile.vehicle_number||null,driver_latitude:driverLocation.lat,driver_longitude:driverLocation.lng};
+    const details={...(b.booking_details||{}),driver_name:profile.full_name||"Independent Partner Driver",driver_phone:profile.phone||session.user.phone||null,vehicle_number:profile.vehicle_number||null,customer_phone:b.booking_details?.customer_phone||b.booking_details?.phone||null,driver_latitude:driverLocation.lat,driver_longitude:driverLocation.lng};
     const {data,error:e}=await supabase.from("bookings").update({assigned_driver_id:session.user.id,assigned_at:new Date().toISOString(),status:"accepted",booking_details:details}).eq("id",b.id).is("assigned_driver_id",null).in("status",["requested","searching"]).select("id").maybeSingle();
     if(e)setError(e.message);else if(!data)setError("This booking was just accepted by another driver.");
     else { setNearbyBookings(rows=>rows.filter(row=>row.id!==b.id)); setIncomingBooking(null); setActiveTrip({...b,status:"accepted",booking_details:details}); await loadPartner(); }
@@ -537,7 +538,16 @@ export default function PartnerPage() {
   const mapSrc = "/partner-map.html";
   const partnerMapRef = useRef<HTMLIFrameElement | null>(null);
   const sendPartnerMapState = () => partnerMapRef.current?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:mapParams.has("pickupLat")?{lat:pickupLat,lng:pickupLng}:null,drop:mapParams.has("dropLat")?{lat:dropLat,lng:dropLng}:null}, window.location.origin);
-  useEffect(() => { sendPartnerMapState(); }, [driverLocation, pickupLat, pickupLng, dropLat, dropLng]);
+  useEffect(() => { sendPartnerMapState(); }, [driverLocation, pickupLat, pickupLng, dropLat, dropLng, tripGpsPath.length, activeTrip?.id]);
+  useEffect(() => {
+    if (!activeTrip || !driverLocation) return;
+    const details=activeTrip.booking_details||{};
+    const lat=Number(details.drop_lat??details.dropoff_lat),lng=Number(details.drop_lng??details.dropoff_lng);
+    if(!Number.isFinite(lat)||!Number.isFinite(lng)) return;
+    const controller=new AbortController();
+    fetch(`https://router.project-osrm.org/route/v1/driving/${driverLocation.lng},${driverLocation.lat};${lng},${lat}?overview=false`,{signal:controller.signal}).then(r=>r.json()).then(j=>{const route=j.routes?.[0];if(route){setTripDistance(Number(route.distance)/1000);setTripEta(Math.max(1,Math.ceil(Number(route.duration)/60)));}}).catch(()=>{});
+    return()=>controller.abort();
+  },[activeTrip?.id,driverLocation?.lat,driverLocation?.lng]);
   async function finishActiveTrip(b: Booking) {
     if (!session?.user) return;
     setBusy(true); setError("");
@@ -595,13 +605,11 @@ export default function PartnerPage() {
   if (activeTrip) {
     const d=activeTrip.booking_details||{};
     const pLat=Number(d.pickup_lat),pLng=Number(d.pickup_lng),dLat=Number(d.drop_lat??d.dropoff_lat),dLng=Number(d.drop_lng??d.dropoff_lng);
-    const frame=partnerMapRef.current;
-    const sendTripMap=()=>frame?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:Number.isFinite(pLat)&&d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:Number.isFinite(dLat)&&(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dLat,lng:dLng}:null,route:tripGpsPath.map(x=>[x.lng,x.lat])},window.location.origin);
-    const nextStatus=activeTrip.status==="accepted"?"driver_arrived":activeTrip.status==="driver_arrived"?"in_progress":"completed";
+    const sendTripMap=()=>partnerMapRef.current?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:Number.isFinite(pLat)&&d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:Number.isFinite(dLat)&&(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dLat,lng:dLng}:null,route:tripGpsPath.map(x=>[x.lng,x.lat])},window.location.origin);
     return <main className="partner-app" style={{minHeight:"100dvh"}}>
       <header className="partner-header"><div className="partner-logo small">Y</div><div><b>YREL PARTNER · ACTIVE TRIP</b><small>{activeTrip.booking_code}</small></div></header>
       <section style={{padding:16,paddingBottom:28}}>
-        <div className="partner-trip-top"><b>{activeTrip.booking_code}</b><span className="partner-status status-{activeTrip.status}">{activeTrip.status.replaceAll("_"," ")}</span></div>
+        <div className="partner-trip-top"><b>{activeTrip.booking_code}</b><span className={"partner-status status-"+activeTrip.status}>{activeTrip.status.replaceAll("_"," ")}</span></div>
         <div className="partner-route"><p><MapPin/><span><small>PICKUP</small>{activeTrip.pickup}</span></p><p><MapPin/><span><small>DROP</small>{activeTrip.dropoff||"—"}</span></p></div>
         <div className="partner-detail-row"><small>Customer</small><b>{d.customer_name||"YREL Customer"}</b></div>
         {d.customer_phone&&<a className="partner-primary" style={{display:"block",textAlign:"center",textDecoration:"none",padding:14}} href={"tel:"+d.customer_phone}>Call Customer</a>}
