@@ -56,6 +56,33 @@ export default function PartnerPage() {
   const [walletTransactions, setWalletTransactions] = useState<WalletTransaction[]>([]);
 
   useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let cancelled = false;
+    const requestStartupPermissions = async () => {
+      try {
+        let location = await Geolocation.checkPermissions();
+        if (location.location !== "granted" && location.coarseLocation !== "granted") {
+          location = await Geolocation.requestPermissions({ permissions: ["location", "coarseLocation"] });
+        }
+        if (!cancelled && location.location !== "granted" && location.coarseLocation !== "granted") {
+          setError("Location permission is needed to share your position and receive nearby bookings.");
+        }
+      } catch (e) {
+        if (!cancelled) setError("Please enable Location permission for YREL Partner in Android Settings.");
+      }
+      try {
+        let notifications = await PushNotifications.checkPermissions();
+        if (notifications.receive !== "granted") notifications = await PushNotifications.requestPermissions();
+        if (!cancelled && notifications.receive !== "granted") setError("Enable Notifications to receive booking alerts when YREL Partner is in the background.");
+      } catch (e) {
+        if (!cancelled) setError("Please enable Notifications for YREL Partner in Android Settings.");
+      }
+    };
+    void requestStartupPermissions();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true); });
     const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
     return () => data.subscription.unsubscribe();
@@ -98,14 +125,7 @@ export default function PartnerPage() {
     let actionListener: { remove: () => Promise<void> } | undefined;
     const setupNativePermissionsAndPush = async () => {
       try {
-        const location = await Geolocation.checkPermissions();
-        if (location.location !== "granted" && location.coarseLocation !== "granted") {
-          await Geolocation.requestPermissions({ permissions: ["location", "coarseLocation"] });
-        }
-      } catch (e) { if (active) setError("Please allow Location permission in Android Settings to go online."); }
-      try {
-        let permission = await PushNotifications.checkPermissions();
-        if (permission.receive !== "granted") permission = await PushNotifications.requestPermissions();
+        const permission = await PushNotifications.checkPermissions();
         if (permission.receive !== "granted") {
           if (active) setError("Allow Notifications to receive new booking alerts.");
           return;
