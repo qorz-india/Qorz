@@ -32,6 +32,24 @@ jobs:
           printf '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>' > www/index.html
       - name: Add dedicated Hero Android project
         run: npx cap add android
+      - name: Register YREL Hero OAuth deep link
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          intent = '''
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW" />
+                      <category android:name="android.intent.category.DEFAULT" />
+                      <category android:name="android.intent.category.BROWSABLE" />
+                      <data android:scheme="com.yrel.hero" android:host="auth" android:path="/callback" />
+                  </intent-filter>
+          '''
+          if 'android:scheme="com.yrel.hero"' not in s:
+              s = s.replace("</activity>", intent + "\\n        </activity>", 1)
+          p.write_text(s)
+          PY
       - name: Apply Hero launcher icon
         run: |
           python3 -m pip install --quiet pillow
