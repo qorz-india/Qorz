@@ -133,13 +133,13 @@
 /* YREL shared original background artwork — preserve existing partner cards and controls */
 .partner-app{
   background-color:#fffaf4;
-  background-image:linear-gradient(rgba(255,250,244,.80),rgba(255,250,244,.80)),url('/yrel-assets/yrel-app-background.png');
+  background-image:linear-gradient(rgba(255,250,244,.42),rgba(255,250,244,.42)),url('/yrel-assets/yrel-app-background.png');
   background-position:center top;
   background-size:cover;
   background-attachment:fixed;
 }
 .partner-auth{
-  background-image:linear-gradient(rgba(255,250,244,.68),rgba(255,250,244,.68)),url('/yrel-assets/yrel-app-background.png');
+  background-image:linear-gradient(rgba(255,250,244,.28),rgba(255,250,244,.28)),url('/yrel-assets/yrel-app-background.png');
   background-position:center;
   background-size:cover;
   background-attachment:fixed;

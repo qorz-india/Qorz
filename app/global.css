@@ -326,7 +326,7 @@ html,body,.site-shell{background:#F6F7F9;color:#0F1B2D}body{font-family:'Plus Ja
 
 /* YREL customer login: exact supplied background image */
 .yrel-login-screen{
-  background-image:linear-gradient(rgba(255,255,255,.10),rgba(255,255,255,.10)),url('/yrel-assets/customer-login-bg.png')!important;
+  background-image:linear-gradient(rgba(255,250,244,.28),rgba(255,250,244,.28)),url('/yrel-assets/yrel-app-background.png')!important;
   background-position:center center!important;
   background-size:cover!important;
   background-repeat:no-repeat!important;
@@ -370,13 +370,13 @@ body{padding:0;margin:0;}
 /* YREL shared original background artwork — keep all existing cards and layout intact */
 .site-shell{
   background-color:#fffaf4;
-  background-image:linear-gradient(rgba(255,252,248,.82),rgba(255,250,244,.82)),url('/yrel-assets/yrel-app-background.png');
+  background-image:linear-gradient(rgba(255,250,244,.42),rgba(255,250,244,.42)),url('/yrel-assets/yrel-app-background.png');
   background-position:center top;
   background-size:cover;
   background-attachment:fixed;
 }
 .yrel-login-screen,.yrel-splash-screen{
-  background-image:linear-gradient(rgba(255,250,244,.68),rgba(255,250,244,.68)),url('/yrel-assets/yrel-app-background.png');
+  background-image:linear-gradient(rgba(255,250,244,.28),rgba(255,250,244,.28)),url('/yrel-assets/yrel-app-background.png');
   background-position:center;
   background-size:cover;
   background-attachment:fixed;
