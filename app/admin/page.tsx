@@ -11,6 +11,7 @@ import {
 import "./admin.css";
 import PartnerManagement from "./PartnerManagement";
 import AdminBusinessSettings from "./BusinessSettings";
+import AdminOperations from "./Operations";
 
 const displayVehicleName = (value?: string | null) => {
   if (!value) return value;
@@ -36,7 +37,7 @@ export default function AdminPage() {
   const [authLoading, setAuthLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loginBusy, setLoginBusy] = useState(false);
-  const [section, setSection] = useState<"overview" | "bookings" | "customers" | "drivers" | "wallet" | "analytics" | "settings">("overview");
+  const [section, setSection] = useState<"overview" | "bookings" | "customers" | "drivers" | "wallet" | "analytics" | "settings" | "operations">("overview");
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -377,7 +378,8 @@ export default function AdminPage() {
     { id: "drivers", label: "Drivers & Partners", icon: CarFront },
     { id: "wallet", label: "Wallets", icon: Wallet },
     { id: "analytics", label: "Analytics", icon: Activity },
-    { id: "settings", label: "Business Settings", icon: ShieldCheck }
+    { id: "settings", label: "Business Settings", icon: ShieldCheck },
+    { id: "operations", label: "SOS & Broadcast", icon: Bell }
   ] as const;
 
   if (authLoading) return <main className="admin-auth"><div className="admin-auth-card"><div className="admin-mark">Y</div><p>Loading secure admin access…</p></div></main>;
@@ -444,6 +446,7 @@ export default function AdminPage() {
         {section === "drivers" && <PartnerManagement/>}
         {section === "analytics" && <AnalyticsPanel bookings={bookings} customers={customers} drivers={drivers}/>}
         {section === "settings" && <AdminBusinessSettings/>}
+        {section === "operations" && <AdminOperations/>}
         <footer className="admin-footer"><span>© {new Date().getFullYear()} YREL Technologies Private Limited</span><span>Admin Console · Version 1.0</span></footer>
         {loading && <div className="admin-loading"><RefreshCw size={15}/> Syncing latest data…</div>}
       </section>
