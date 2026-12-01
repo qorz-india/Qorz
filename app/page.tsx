@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Capacitor } from "@capacitor/core";
+import { App as CapacitorApp } from "@capacitor/app";
 import { Geolocation } from "@capacitor/geolocation";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { supabase } from "@/lib/supabase";
@@ -436,6 +437,23 @@ export default function Home() {
     return () => window.clearInterval(timer);
   }, [customerOtpSent, otpResendSeconds]);
 
+  useEffect(() => {
+    const closeTopScreen = () => {
+      if (receiptData) { setReceiptData(null); return true; }
+      if (bottomPanel) { setBottomPanel(null); return true; }
+      if (menuOpen) { setMenuOpen(false); setMenuSection("list"); return true; }
+      if (authOpen) { setAuthOpen(false); return true; }
+      if (instantSearchBooking) { setInstantSearchBooking(null); return true; }
+      return false;
+    };
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") closeTopScreen(); };
+    window.addEventListener("keydown", onKeyDown);
+    let listener: { remove: () => Promise<void> } | undefined;
+    if (Capacitor.isNativePlatform()) {
+      CapacitorApp.addListener("backButton", () => { if (!closeTopScreen()) window.history.back(); }).then(handle => { listener = handle; });
+    }
+    return () => { window.removeEventListener("keydown", onKeyDown); void listener?.remove(); };
+  }, [receiptData, bottomPanel, menuOpen, authOpen, instantSearchBooking]);
   const activeServiceBookings = useMemo(() => {
     const active = bookings.filter((b) => !["completed", "cancelled", "rejected", "expired"].includes(String(b.status || "").toLowerCase()));
     return {
@@ -3103,20 +3121,20 @@ export default function Home() {
       </nav>
 
       {bottomPanel && (
-        <div className="app-panel-backdrop bottom-panel-backdrop" onClick={() => setBottomPanel(null)}>
-          <section className={`app-menu-panel bottom-info-panel bottom-info-panel-${bottomPanel}`} onClick={(e) => e.stopPropagation()}>
+        <div className="app-panel-backdrop bottom-panel-backdrop" style={{position:"fixed",inset:0,zIndex:10000,background:"#fff",display:"block",padding:0}} onClick={() => setBottomPanel(null)}>
+          <section className={`app-menu-panel bottom-info-panel bottom-info-panel-${bottomPanel}`} style={{position:"absolute",inset:0,width:"100%",height:"100%",maxHeight:"100%",maxWidth:"100%",borderRadius:0,margin:0,overflowY:"auto",paddingBottom:"calc(28px + env(safe-area-inset-bottom))",boxSizing:"border-box"}} onClick={(e) => e.stopPropagation()}>
             <div className="app-panel-heading">
               <span className={`app-panel-mark${bottomPanel === "profile" ? " app-panel-profile-avatar" : ""}`}>{bottomPanel === "support" ? <Headphones size={19} /> : bottomPanel === "bookings" ? <ClipboardList size={19} /> : bottomPanel === "profile" ? (defaultProfileIcon ? <img src={defaultProfileIcon} alt="" /> : <span className="yrel-profile-generic-icon"><UserRound size={23} strokeWidth={2.2} /></span>) : <Bell size={19} />}</span>
               <h2>{bottomPanel === "support" ? "Support" : bottomPanel === "bookings" ? "My Bookings" : bottomPanel === "profile" ? "Customer Profile" : "Notifications"}</h2>
-              {bottomPanel === "notifications" && <button className="app-panel-close" onClick={() => setBottomPanel(null)} aria-label="Close notifications"><X size={20} /></button>}
+              <button className="app-panel-close" onClick={() => setBottomPanel(null)} aria-label="Close screen"><X size={20} /></button>
             </div>
             {bottomPanel === "support" ? (
               <div className="app-menu-detail support-actions">
                 <p>Contact us for help with YREL.</p>
                 <div className="support-icon-actions" aria-label="Support contact options">
-                  <a className="support-call" href="tel:+919742809306" aria-label="Call YREL Support" title="Call"><Phone size={22} /></a>
-                  <a className="support-whatsapp" href="https://wa.me/919742809306" target="_blank" rel="noreferrer" aria-label="WhatsApp Support" title="WhatsApp"><MessageCircle size={22} /></a>
-                  <a className="support-chat" href="https://wa.me/919742809306?text=Hello%20YREL%20Support" target="_blank" rel="noreferrer" aria-label="Chat with YREL" title="Chat"><Headphones size={22} /></a>
+                  <a className="support-call" href="tel:01169652687" aria-label="Call YREL Support" title="Call"><Phone size={22} /></a>
+                  <a className="support-whatsapp" href="https://wa.me/911169652687" target="_blank" rel="noreferrer" aria-label="WhatsApp Support" title="WhatsApp"><MessageCircle size={22} /></a>
+                  <a className="support-chat" href="https://wa.me/911169652687?text=Hello%20YREL%20Support" target="_blank" rel="noreferrer" aria-label="Chat with YREL" title="Chat"><Headphones size={22} /></a>
                   <a className="support-email" href="mailto:yrelcabs@gmail.com" aria-label="Email YREL Support" title="Email"><Mail size={22} /></a>
                 </div>
               </div>
