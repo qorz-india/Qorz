@@ -65,13 +65,13 @@ jobs:
             main=candidates[0]
           s=main.read_text()
           if "PartnerBackgroundPlugin.class" not in s:
-            s=s.replace("import com.getcapacitor.BridgeActivity;","import com.getcapacitor.BridgeActivity;\\nimport com.yrel.partner.PartnerBackgroundPlugin;")
-            s=s.replace("public class MainActivity extends BridgeActivity {","public class MainActivity extends BridgeActivity {\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        registerPlugin(PartnerBackgroundPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }")
+            s=s.replace("import com.getcapacitor.BridgeActivity;","import com.getcapacitor.BridgeActivity;\nimport com.yrel.partner.PartnerBackgroundPlugin;")
+            s=s.replace("public class MainActivity extends BridgeActivity {","public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(PartnerBackgroundPlugin.class);\n        super.onCreate(savedInstanceState);\n    }")
             main.write_text(s)
           gradle=Path("android/app/build.gradle")
           gs=gradle.read_text()
           if 'androidx.core:core:1.15.0' not in gs:
-            gs=gs.replace("dependencies {","dependencies {\\n    implementation 'androidx.core:core:1.15.0'")
+            gs=gs.replace("dependencies {","dependencies {\n    implementation 'androidx.core:core:1.15.0'")
             gradle.write_text(gs)
           PY
       - name: Apply Partner launcher icon
@@ -138,7 +138,7 @@ jobs:
           gradle = Path("android/app/build.gradle")
           gs = gradle.read_text()
           if "androidx.core:core:1.15.0" not in gs:
-              gs = gs.replace("dependencies {", "dependencies {\\n    implementation 'androidx.core:core:1.15.0'", 1)
+              gs = gs.replace("dependencies {", "dependencies {\n    implementation 'androidx.core:core:1.15.0'", 1)
               gradle.write_text(gs)
           PY
       - name: Set up JDK
