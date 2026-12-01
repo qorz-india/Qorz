@@ -85,32 +85,52 @@ export default function AdminPage() {
 
     if (Capacitor.isNativePlatform()) {
       void import("@capacitor/app").then(async ({ App }) => {
-        appUrlListener = await App.addListener("appUrlOpen", async ({ url }) => {
-          if (!url.startsWith("com.yrel.hero://auth/callback")) return;
-          const code = new URL(url).searchParams.get("code");
-          if (!code) {
-            setMessage("Google sign-in returned without an authorization code. Please try again.");
-            return;
-          }
+        const handledCallbacks = new Set<string>();
+        const handleOAuthCallback = async (callbackUrl: string) => {
+          if (!callbackUrl.startsWith("com.yrel.hero://auth/callback") || handledCallbacks.has(callbackUrl)) return;
+          handledCallbacks.add(callbackUrl);
           setAuthLoading(true);
-          const { error } = await supabase.auth.exchangeCodeForSession(code);
-          if (error) setMessage(error.message);
-          const { Browser } = await import("@capacitor/browser");
-          await Browser.close().catch(() => undefined);
-          setAuthLoading(false);
-        });
-        const launch = await App.getLaunchUrl();
-        if (launch?.url?.startsWith("com.yrel.hero://auth/callback")) {
-          const code = new URL(launch.url).searchParams.get("code");
-          if (code) {
-            setAuthLoading(true);
-            const { error } = await supabase.auth.exchangeCodeForSession(code);
+          try {
+            const callback = new URL(callbackUrl);
+            const query = callback.searchParams;
+            const hash = new URLSearchParams(callback.hash.replace(/^#/, ""));
+            const authError = query.get("error_description") || query.get("error") || hash.get("error_description") || hash.get("error");
+            if (authError) {
+              setMessage(decodeURIComponent(authError.replace(/\+/g, " ")));
+              return;
+            }
+
+            const code = query.get("code");
+            let error: { message: string } | null = null;
+            if (code) {
+              const result = await supabase.auth.exchangeCodeForSession(code);
+              error = result.error;
+            } else {
+              // Supabase's current client may use the implicit flow and return tokens in the URL fragment.
+              const access_token = hash.get("access_token");
+              const refresh_token = hash.get("refresh_token");
+              if (access_token && refresh_token) {
+                const result = await supabase.auth.setSession({ access_token, refresh_token });
+                error = result.error;
+              } else {
+                setMessage("Google returned to YREL Hero, but no login token was included. Please try again.");
+              }
+            }
             if (error) setMessage(error.message);
+          } catch (callbackError) {
+            setMessage(callbackError instanceof Error ? callbackError.message : "Could not complete Google sign-in.");
+          } finally {
             const { Browser } = await import("@capacitor/browser");
             await Browser.close().catch(() => undefined);
             setAuthLoading(false);
           }
-        }
+        };
+
+        appUrlListener = await App.addListener("appUrlOpen", ({ url }) => {
+          void handleOAuthCallback(url);
+        });
+        const launch = await App.getLaunchUrl();
+        if (launch?.url) void handleOAuthCallback(launch.url);
       }).catch(error => setMessage(error instanceof Error ? error.message : "Could not initialize secure app sign-in."));
     }
     return () => {
