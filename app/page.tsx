@@ -7,7 +7,6 @@ import { Geolocation } from "@capacitor/geolocation";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { supabase } from "@/lib/supabase";
 import PlatformInstallOptions from "./components/PlatformInstallOptions";
-import Msg91WidgetButton from "./components/Msg91WidgetButton";
 import {
   ArrowRight, ArrowDownUp, CarFront, CarTaxiFront, Car, BusFront, Check, Clock3, MapPin, Menu, ShieldCheck,
   UserRound, X, Navigation, CalendarDays, LogOut, Loader2, Users,
@@ -393,6 +392,7 @@ export default function Home() {
   const [customerOtp, setCustomerOtp] = useState("");
   const [customerOtpReqId, setCustomerOtpReqId] = useState("");
   const [customerOtpSent, setCustomerOtpSent] = useState(false);
+  const [otpResendSeconds, setOtpResendSeconds] = useState(0);
   const [fullName, setFullName] = useState("");
   const [profileGender, setProfileGender] = useState<"male" | "female" | "prefer_not_to_say" | "">("");
   const [profileDob, setProfileDob] = useState("");
@@ -426,6 +426,14 @@ export default function Home() {
   const [draftRestored, setDraftRestored] = useState(false);
   const [savedLocations, setSavedLocations] = useState<Place[]>([]);
   const [language] = useState<"en" | "kn" | "hi">("en");
+
+  useEffect(() => {
+    if (!customerOtpSent || otpResendSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setOtpResendSeconds(seconds => Math.max(0, seconds - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [customerOtpSent, otpResendSeconds]);
 
   const activeServiceBookings = useMemo(() => {
     const active = bookings.filter((b) => !["completed", "cancelled", "rejected", "expired"].includes(String(b.status || "").toLowerCase()));
@@ -1550,30 +1558,33 @@ export default function Home() {
     try {
       const response = await fetch("/api/auth/sms-otp/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: digits }) });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not send SMS OTP.");
-      setCustomerOtpReqId(""); setCustomerOtp(""); setCustomerOtpSent(true);
+      if (!response.ok) throw new Error(result.error || "Could not send OTP.");
+      setCustomerOtpReqId(result.requestId || "");
+      setCustomerOtp("");
+      setCustomerOtpSent(true);
+      setOtpResendSeconds(Number(result.resendAfterSeconds) || 30);
       localStorage.setItem(PHONE_STORAGE_KEY, digits);
-      setNotice("6-digit OTP sent by SMS. Please check your messages.");
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not send SMS OTP."); }
+      setNotice("OTP sent. Please check your SMS messages.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not send OTP."); }
     finally { setBusy(false); }
   }
 
-  async function completeCustomerMsg91Login(accessToken: string) {
+  async function verifyCustomerOtp() {
     const digits = phone.replace(/\D/g, "");
-    if (!/^[6-9][0-9]{9}$/.test(digits)) {
-      setNotice("Please enter a valid 10-digit Indian mobile number.");
+    const code = customerOtp.replace(/\D/g, "");
+    if (!/^[6-9][0-9]{9}$/.test(digits) || !/^\d{6}$/.test(code)) {
+      setNotice("Enter the 6-digit OTP sent to your mobile number.");
       return;
     }
-    setBusy(true);
-    setNotice("");
+    setBusy(true); setNotice("");
     try {
-      const response = await fetch("/api/auth/widget-verify", {
+      const response = await fetch("/api/auth/sms-otp/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: digits, accessToken, accountType: "customer" })
+        body: JSON.stringify({ phone: digits, otp: code })
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "MSG91 verification failed.");
+      if (!response.ok || !result.session) throw new Error(result.error || "OTP verification failed.");
       const { error } = await supabase.auth.setSession({
         access_token: result.session.access_token,
         refresh_token: result.session.refresh_token
@@ -1585,11 +1596,8 @@ export default function Home() {
       setCustomerOtpReqId("");
       setAuthOpen(false);
       setNotice("Mobile number verified successfully.");
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "MSG91 verification failed.");
-    } finally {
-      setBusy(false);
-    }
+    } catch (error) { setNotice(error instanceof Error ? error.message : "OTP verification failed."); }
+    finally { setBusy(false); }
   }
 
   async function createCustomerProfile() {
@@ -3149,15 +3157,45 @@ export default function Home() {
                   <input className="phone-number-input" style={{ display: "block", flex: 1, width: "100%", minWidth: 0, minHeight: 60, boxSizing: "border-box", padding: "12px 0", border: 0, borderRadius: 0, outline: "none", boxShadow: "none", background: "transparent", fontSize: 18, lineHeight: 1.3 }} type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone} readOnly={customerOtpSent} onChange={e => { setPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setCustomerOtpSent(false); setCustomerOtpReqId(""); setCustomerOtp(""); }} placeholder="Enter mobile number" />
                 </div>
               </label>
-              <Msg91WidgetButton
-                identifier={`91${phone.replace(/\D/g, "")}`}
-                disabled={busy || !/^[6-9][0-9]{9}$/.test(phone.replace(/\D/g, ""))}
-                label="Verify on WhatsApp"
-                className="book-button full"
-                onVerified={completeCustomerMsg91Login}
-                onError={setNotice}
-              />
-              {busy && <p className="yrel-mobile-prompt" style={{ marginTop: 10 }}>Verifying your YREL account…</p>}
+              {!customerOtpSent ? (
+                <button
+                  type="button"
+                  className="book-button full"
+                  disabled={busy || !/^[6-9][0-9]{9}$/.test(phone.replace(/\D/g, ""))}
+                  onClick={() => void sendCustomerOtp()}
+                >
+                  {busy ? "Sending OTP…" : "Send OTP"}
+                </button>
+              ) : (
+                <div className="yrel-custom-otp" style={{ display: "grid", gap: 14, marginTop: 4 }}>
+                  <div style={{ textAlign: "center", color: "#555", fontSize: 15 }}>
+                    Enter the 6-digit OTP sent to <strong>+91 {phone}</strong>
+                  </div>
+                  <input
+                    aria-label="6-digit OTP"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={customerOtp}
+                    onChange={e => setCustomerOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="•  •  •  •  •  •"
+                    style={{ width: "100%", minHeight: 60, textAlign: "center", letterSpacing: 12, fontSize: 24, fontWeight: 700, border: "1px solid #dfc5b1", borderRadius: 16, background: "#fffdfb", color: "#333", boxSizing: "border-box" }}
+                  />
+                  <button type="button" className="book-button full" disabled={busy || customerOtp.length !== 6} onClick={() => void verifyCustomerOtp()}>
+                    {busy ? "Verifying…" : "Verify OTP"}
+                  </button>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, fontSize: 14 }}>
+                    <button type="button" onClick={() => { setCustomerOtpSent(false); setCustomerOtp(""); setCustomerOtpReqId(""); setOtpResendSeconds(0); setNotice(""); }} disabled={busy} style={{ border: 0, background: "transparent", color: "#a65a2a", fontWeight: 700, padding: 4 }}>
+                      Change Number
+                    </button>
+                    <button type="button" onClick={() => void sendCustomerOtp()} disabled={busy || otpResendSeconds > 0} style={{ border: 0, background: "transparent", color: otpResendSeconds > 0 ? "#8b9298" : "#a65a2a", fontWeight: 700, padding: 4 }}>
+                      {otpResendSeconds > 0 ? `Resend in ${otpResendSeconds}s` : "Resend OTP"}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {busy && <p className="yrel-mobile-prompt" style={{ marginTop: 10 }}>Please wait…</p>}
               <p className="yrel-terms-note">By continuing you agree to <a href="#terms">Terms</a></p>
               {notice && <div className="notice">{notice}</div>}
             </div>
