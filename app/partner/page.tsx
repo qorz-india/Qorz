@@ -597,9 +597,47 @@ export default function PartnerPage() {
       setActiveTrip(null);setTripGpsPath([]);
       await supabase.from("driver_profiles").update({is_online:true,last_seen_at:finishedAt}).eq("user_id",session.user.id);
       setProfile(current=>current?{...current,is_online:true}:current);
-      const pathSvg=gps.length>1?'<svg width="100%" height="180" viewBox="0 0 600 180" preserveAspectRatio="none"><polyline fill="none" stroke="#f47716" stroke-width="5" points="'+gps.map((p,i)=>{const xs=gps.map(x=>Number(x.lng)),ys=gps.map(x=>Number(x.lat));const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);return (20+(Number(p.lng)-minX)/Math.max(.00001,maxX-minX)*560)+","+(160-(Number(p.lat)-minY)/Math.max(.00001,maxY-minY)*140);}).join(" ")+'"/></svg>':"<p>GPS route points unavailable.</p>";
-      const bill='<html><head><title>YREL Trip Bill</title><style>body{font:15px Arial;padding:28px;color:#222;max-width:760px;margin:auto}h1{color:#f47716}.row{padding:9px 0;border-bottom:1px solid #ddd}.total{font-size:22px;font-weight:bold;color:#e85b16}@media print{button{display:none}}</style></head><body><h1>YREL</h1><h2>Trip Bill</h2><div class="row">Booking ID: '+b.booking_code+'</div><div class="row">Date: '+new Date(finishedAt).toLocaleString("en-IN")+'</div><div class="row">Pickup → Drop: '+b.pickup+' → '+(b.dropoff||"—")+'</div><div class="row">Estimated KM: '+estimated.toFixed(2)+' km · Actual Travelled KM: '+travelled.toFixed(2)+' km</div><h3>Actual GPS route</h3>'+pathSvg+'<div class="row">Base Fare: ₹'+base+'</div><div class="row">Distance: '+travelled.toFixed(2)+' km × ₹'+rate+' = ₹'+kmFare+'</div><div class="row">Waiting: '+waitingMinutes+' min × ₹1.50 = ₹'+waitingFare+'</div><div class="row total">Total: ₹'+total+'</div><div class="row">Payment mode: '+(finalDetails.payment_mode||"Cash")+'</div><p>YREL · Your city. Your ride. Your time.</p><button onclick="window.print()">Download / Save as PDF</button></body></html>';
-      const win=window.open("","_blank"); if(win){win.document.write(bill);win.document.close();win.focus();}
+      const w=window as any;
+      if(!w.jspdf?.jsPDF){
+        await new Promise<void>((resolve,reject)=>{
+          const existing=document.querySelector('script[data-yrel-jspdf="1"]') as HTMLScriptElement|null;
+          if(existing){existing.addEventListener("load",()=>resolve(),{once:true});existing.addEventListener("error",()=>reject(new Error("PDF library failed to load")),{once:true});return;}
+          const script=document.createElement("script");script.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";script.dataset.yrelJspdf="1";script.onload=()=>resolve();script.onerror=()=>reject(new Error("PDF library failed to load"));document.head.appendChild(script);
+        });
+      }
+      const Pdf=w.jspdf.jsPDF;
+      const doc=new Pdf({unit:"mm",format:"a4"});
+      doc.setTextColor(238,105,14);doc.setFontSize(25);doc.setFont("helvetica","bold");doc.text("YREL",16,20);
+      doc.setTextColor(35,35,35);doc.setFontSize(16);doc.text("Trip Bill",16,31);
+      doc.setFontSize(10);doc.setFont("helvetica","normal");
+      const rows=[
+        "Booking ID: "+b.booking_code,
+        "Date: "+new Date(finishedAt).toLocaleString("en-IN"),
+        "Pickup: "+b.pickup,
+        "Drop: "+(b.dropoff||"-"),
+        "Estimated KM: "+estimated.toFixed(2)+" km",
+        "Actual Travelled KM: "+travelled.toFixed(2)+" km",
+        "Base Fare: INR "+base,
+        "Distance: "+travelled.toFixed(2)+" km x INR "+rate+" = INR "+kmFare,
+        "Waiting: "+waitingMinutes+" min x INR 1.50 = INR "+waitingFare,
+        "Payment Mode: "+(finalDetails.payment_mode||"Cash")
+      ];
+      let y=42;
+      for(const row of rows){const wrapped=doc.splitTextToSize(row,178);doc.text(wrapped,16,y);y+=wrapped.length*6+2;}
+      y+=4;doc.setFont("helvetica","bold");doc.setFontSize(15);doc.setTextColor(230,91,22);doc.text("TOTAL: INR "+total,16,y);
+      y+=14;doc.setTextColor(40,40,40);doc.setFontSize(11);doc.text("Actual GPS travelled route",16,y);
+      y+=5;
+      if(gps.length>1){
+        const xs=gps.map(p=>Number(p.lng)),ys=gps.map(p=>Number(p.lat));
+        const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+        const points=gps.map(p=>({x:18+(Number(p.lng)-minX)/Math.max(.00001,maxX-minX)*174,y:y+30-(Number(p.lat)-minY)/Math.max(.00001,maxY-minY)*27}));
+        doc.setDrawColor(244,119,22);doc.setLineWidth(1.2);
+        for(let n=1;n<points.length;n++)doc.line(points[n-1].x,points[n-1].y,points[n].x,points[n].y);
+        doc.setFillColor(229,57,53);doc.circle(points[0].x,points[0].y,1.8,"F");
+        doc.setFillColor(46,173,98);doc.circle(points[points.length-1].x,points[points.length-1].y,1.8,"F");
+      } else {doc.setFontSize(9);doc.text("GPS route points were not available for this trip.",16,y+8);}
+      doc.setFontSize(8);doc.setTextColor(120,120,120);doc.text("YREL - Your city. Your ride. Your time.",16,285);
+      doc.save("YREL-Bill-"+b.booking_code+".pdf");
       if(deviated) { await supabase.rpc("yrel_report_route_deviation",{p_booking_id:b.id,p_actual_km:travelled,p_estimated_km:estimated}); setError("Route Deviated: actual distance is more than 20% above estimate. Bill generated and Admin alerted."); }
       await loadPartner();
     } catch(e) { setError(e instanceof Error?e.message:"Could not complete trip billing."); }
