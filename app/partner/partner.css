@@ -92,3 +92,39 @@
 .partner-footer{padding:15px 0 4px;color:#9aa2aa;font-size:9px}.partner-toast{z-index:30;display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff2e9;color:#a8472d;border:1px solid #f5d3bf}.partner-toast button{border:0;background:transparent;color:inherit;font-size:18px}
 @media(min-width:760px){.partner-shell{padding:0 24px}.partner-greeting{padding-top:32px}.partner-map-card iframe{height:310px}.partner-bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(760px,100%);border-radius:18px 18px 0 0}}
 @media(max-width:380px){.partner-presence small{max-width:150px}.partner-presence button{padding:9px;font-size:10px}.partner-quick-stats b{font-size:16px}.partner-bottom-nav button span{font-size:8px}}
+
+/* Compact phone viewport tuning */
+@media(max-width:650px){
+  .partner-app{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+  .partner-header{height:58px;min-height:58px;padding:0 12px;gap:9px}
+  .partner-header .partner-logo{width:40px;height:40px;font-size:22px;border-radius:12px}
+  .partner-header b{font-size:13px;letter-spacing:.5px}
+  .partner-header small{font-size:8px;letter-spacing:1.2px}
+  .partner-header>button{width:38px;height:38px}
+  .partner-shell{padding:0 12px}
+  .partner-greeting{padding:18px 2px 14px;gap:8px}
+  .partner-greeting h1{font-size:22px;line-height:1.15}
+  .partner-greeting p{font-size:11px}
+  .partner-avatar{width:44px;height:44px;font-size:19px}
+  .partner-presence{padding:12px;margin-bottom:11px;border-radius:15px;gap:8px}
+  .partner-presence>div{gap:9px}
+  .partner-presence b{font-size:10px}
+  .partner-presence small{font-size:9px;max-width:170px}
+  .partner-presence button{padding:9px 11px;font-size:10px}
+  .partner-map-card{padding:11px;border-radius:16px;margin-bottom:11px}
+  .partner-map-top{padding-bottom:9px}
+  .partner-map-top h2{font-size:14px}
+  .partner-map-top button{padding:8px 9px;font-size:9px}
+  .partner-map-card iframe{height:175px}
+  .partner-map-caption{font-size:8px;padding-top:8px}
+  .partner-quick-stats{gap:7px;margin-bottom:11px}
+  .partner-quick-stats article{padding:10px 8px;border-radius:13px;gap:3px}
+  .partner-quick-stats span,.partner-quick-stats small{font-size:8px}
+  .partner-quick-stats b{font-size:17px}
+  .partner-panel{padding:14px;border-radius:16px;margin-bottom:11px}
+  .partner-panel-head h2{font-size:14px}
+  .partner-bottom-nav{padding:7px 6px calc(7px + env(safe-area-inset-bottom))}
+  .partner-bottom-nav button{gap:3px;padding:3px 1px}
+  .partner-bottom-nav button svg{width:19px;height:19px}
+  .partner-bottom-nav button span{font-size:8px}
+}
