@@ -209,6 +209,22 @@ export default function AdminPage() {
     setSavingId("");
   }
 
+  async function adjustWallet(w: WalletRow, kind: "recharge" | "adjustment") {
+    const raw = window.prompt(kind === "recharge" ? "Recharge amount (INR)" : "Adjustment amount (positive to add, negative to deduct)", "100");
+    if (raw === null) return;
+    const amount = Number(raw);
+    if (!Number.isFinite(amount) || amount === 0 || (kind === "recharge" && amount < 0)) { setMessage("Enter a valid wallet amount."); return; }
+    const reason = window.prompt("Reason for this wallet transaction:", kind === "recharge" ? "Admin recharge" : "Admin adjustment");
+    if (reason === null || !reason.trim()) return;
+    setSavingId(w.driver_user_id);
+    const {data:{session}} = await supabase.auth.getSession();
+    const response = await fetch("/api/admin/wallet-adjustment",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(session?.access_token||"")},body:JSON.stringify({driverUserId:w.driver_user_id,kind,amount,reason:reason.trim()})});
+    const result = await response.json();
+    if (!response.ok) setMessage(result.error || "Wallet adjustment failed.");
+    else { setMessage("Wallet updated. Balance: ₹"+Number(result.balance).toFixed(2)); await loadData(); }
+    setSavingId("");
+  }
+
   async function editPayment(b: Booking) {
     const amountText = window.prompt("Actual trip payment received by Driver (INR)", String(b.payment_amount ?? 0));
     if (amountText === null || !Number.isFinite(Number(amountText)) || Number(amountText)<0) { if (amountText !== null) setMessage("Enter a valid payment amount."); return; }
@@ -400,7 +416,7 @@ export default function AdminPage() {
             <Stat icon={RadioTower} label="Drivers online" value={stats.onlineDrivers} note="Live partner availability"/>
             <Stat icon={Activity} label="Active bookings" value={stats.active} note="Not completed or cancelled"/>
             <Stat icon={Clock3} label="Bookings today" value={stats.today} note="Created today"/>
-            <Stat icon={ArrowUpRight} label="Completed fare total" value={`₹${stats.revenue.toLocaleString("en-IN")}`} note="Based on completed bookings"/>
+            <Stat icon={ArrowUpRight} label="Completed fare total" value={`₹${stats.revenue.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}`} note="Based on completed bookings"/>
           </div>
           <div className="admin-panel admin-live-fleet"><div className="admin-panel-head"><div><h3>Live driver network</h3><p>Current GPS locations from online partners</p></div><span className="admin-count">{stats.onlineDrivers} online</span></div>{drivers.filter(d=>d.is_online&&d.current_lat!=null&&d.current_lng!=null).length ? <><iframe title="YREL live driver locations" src={`https://www.openstreetmap.org/export/embed.html?bbox=${Math.min(...drivers.filter(d=>d.is_online&&d.current_lng!=null).map(d=>Number(d.current_lng)))-0.02}%2C${Math.min(...drivers.filter(d=>d.is_online&&d.current_lat!=null).map(d=>Number(d.current_lat)))-0.015}%2C${Math.max(...drivers.filter(d=>d.is_online&&d.current_lng!=null).map(d=>Number(d.current_lng)))+0.02}%2C${Math.max(...drivers.filter(d=>d.is_online&&d.current_lat!=null).map(d=>Number(d.current_lat)))+0.015}&layer=mapnik`} loading="lazy"/><div className="admin-fleet-list">{drivers.filter(d=>d.is_online&&d.current_lat!=null&&d.current_lng!=null).map(d=><div key={d.user_id}><span className="fleet-dot"/><b>{d.full_name||"YREL Partner"}</b><small>{d.driver_type==="cab_driver"?"Cab Driver":"Spare Driver"} · {Number(d.current_lat).toFixed(4)}, {Number(d.current_lng).toFixed(4)}</small><time>{d.location_updated_at?new Date(d.location_updated_at).toLocaleTimeString("en-IN"):"GPS pending"}</time></div>)}</div></> : <div className="admin-empty"><MapPin/><p>No active driver GPS locations yet.</p>Approved partners appear here when they switch Online and share GPS.</div>}</div><div className="admin-content-grid">
             <div className="admin-panel"><div className="admin-panel-head"><div><h3>Recent bookings</h3><p>Latest customer requests</p></div><button className="admin-text-btn" onClick={() => setSection("bookings")}>View all →</button></div><BookingTable rows={bookings.slice(0,6)} customerById={customerById} compact onStatus={updateBooking} savingId={savingId} onPayment={editPayment}/></div>
@@ -408,8 +424,8 @@ export default function AdminPage() {
           </div>
         </>}
         {section === "bookings" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head admin-booking-head"><div><h3>All bookings</h3><p>Search and manage customer booking requests.</p></div><div className="admin-actions"><button className="admin-primary" disabled={savingId==="new-booking"} onClick={()=>void createDirectBooking()}>+ Direct booking</button><button className="admin-primary" onClick={exportBookings}><Download size={16}/> Export CSV</button></div></div><div className="admin-toolbar"><label className="admin-search"><Search size={18}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search booking ID, customer, phone or location"/></label><span>{filteredBookings.length} bookings</span></div><BookingTable rows={filteredBookings} customerById={customerById} onStatus={updateBooking} savingId={savingId} onPayment={editPayment} drivers={drivers.filter(d => d.approval_status === "approved")}/></div>}
-        {section === "customers" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head"><div><h3>Customers</h3><p>Customer profiles created in YREL.</p></div><span className="admin-count">{customers.length} total</span></div><div className="admin-table-wrap"><table><thead><tr><th>Customer</th><th>Phone</th><th>Customer ID</th><th>Bookings</th><th>Profile controls</th></tr></thead><tbody>{customers.map(c => <tr key={c.id}><td><b>{c.full_name || "Customer"}</b><small className="admin-subcell">{c.is_blocked ? "Blocked" : "Active"}</small></td><td>{c.phone || "—"}</td><td className="admin-mono">{c.id.slice(0,12)}…</td><td>{bookings.filter(b => b.user_id === c.id).length}</td><td><div className="admin-actions"><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void editCustomer(c)}>Edit</button><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void toggleCustomerBlock(c)}>{c.is_blocked ? "Unblock" : "Block"}</button><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void deleteCustomerProfile(c)}>Delete account</button></div></td></tr>)}</tbody></table>{customers.length === 0 && <div className="admin-empty">No customer profiles found.</div>}</div></div>}
-        {section === "wallet" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head"><div><h3>Driver Wallets</h3><p>Read-only wallet balances and online restriction status. Recharge and ledger adjustments are not enabled until payment and server-side settlement are configured.</p></div><span className="admin-count">{wallets.length} wallets</span></div><div className="admin-table-wrap"><table><thead><tr><th>Driver</th><th>Partner type</th><th>Available balance</th><th>Online access</th><th>Last updated</th></tr></thead><tbody>{wallets.map(w=>{const d=drivers.find(x=>x.user_id===w.driver_user_id);return <tr key={w.driver_user_id}><td><b>{d?.full_name || "Partner"}</b><small className="admin-subcell">{d?.phone || w.driver_user_id.slice(0,12)+"…"}</small></td><td>{d?.driver_type==="cab_driver"?"Cab Driver":d?.driver_type==="spare_driver"?"Spare Driver":"—"}</td><td><b>₹{Number(w.balance).toFixed(2)}</b></td><td><StatusPill value={w.is_online_blocked?"blocked":"active"}/></td><td>{new Date(w.updated_at).toLocaleString("en-IN")}</td></tr>})}</tbody></table>{wallets.length===0&&<div className="admin-empty">No driver wallets found.</div>}</div></div>}
+        {section === "customers" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head"><div><h3>Customers</h3><p>Customer profiles created in YREL.</p></div><span className="admin-count">{customers.length} total</span></div><div className="admin-table-wrap"><table><thead><tr><th>Customer</th><th>Phone</th><th>Customer ID</th><th>Bookings</th><th>Profile controls</th></tr></thead><tbody>{customers.map(c => <tr key={c.id}><td><b>{c.full_name || "Customer"}</b><small className="admin-subcell">{c.is_blocked ? "Blocked" : "Active"}</small></td><td>{maskPhone(c.phone)}</td><td className="admin-mono">{c.id.slice(0,12)}…</td><td>{bookings.filter(b => b.user_id === c.id).length}</td><td><div className="admin-actions"><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void editCustomer(c)}>Edit</button><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void toggleCustomerBlock(c)}>{c.is_blocked ? "Unblock" : "Block"}</button><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void deleteCustomerProfile(c)}>Delete account</button></div></td></tr>)}</tbody></table>{customers.length === 0 && <div className="admin-empty">No customer profiles found.</div>}</div></div>}
+        {section === "wallet" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head"><div><h3>Driver Wallets</h3><p>Manage driver wallet balances and access controls.</p></div><span className="admin-count">{wallets.length} wallets</span></div><div className="admin-table-wrap"><table><thead><tr><th>Driver</th><th>Partner type</th><th>Available balance</th><th>Online access</th><th>Last updated</th><th>Admin controls</th></tr></thead><tbody>{wallets.map(w=>{const d=drivers.find(x=>x.user_id===w.driver_user_id);return <tr key={w.driver_user_id}><td><b>{d?.full_name || "Partner"}</b><small className="admin-subcell">{maskPhone(d?.phone) || w.driver_user_id.slice(0,12)+"…"}</small></td><td>{d?.driver_type==="cab_driver"?"Cab Driver":d?.driver_type==="spare_driver"?"Spare Driver":"—"}</td><td><b>₹{Number(w.balance).toFixed(2)}</b></td><td><StatusPill value={w.is_online_blocked?"blocked":"active"}/></td><td>{new Date(w.updated_at).toLocaleString("en-IN")}</td><td><div className="admin-actions"><button className="admin-outline" onClick={()=>void adjustWallet(w,"recharge")}>Recharge</button><button className="admin-outline" onClick={()=>void adjustWallet(w,"adjustment")}>Add / Deduct</button></div></td></tr>})}</tbody></table>{wallets.length===0&&<div className="admin-empty">No driver wallets found.</div>}</div></div>}
         {section === "drivers" && <PartnerManagement/>}
         {section === "analytics" && <AnalyticsPanel bookings={bookings} customers={customers} drivers={drivers}/>}
         <footer className="admin-footer"><span>© {new Date().getFullYear()} YREL Technologies Private Limited</span><span>Admin Console · Version 1.0</span></footer>
@@ -417,6 +433,13 @@ export default function AdminPage() {
       </section>
     </main>
   );
+}
+
+function maskPhone(value?: string | null) {
+  if (!value) return "—";
+  const digits = value.replace(/\D/g, "");
+  if (digits.length < 7) return "••••••";
+  return digits.slice(0,5) + "XXXXX" + digits.slice(-2);
 }
 
 function AnalyticsPanel({bookings,customers,drivers}:{bookings:Booking[];customers:Customer[];drivers:Driver[]}) {
