@@ -646,6 +646,19 @@ export default function Home() {
     } catch { setNotice("Could not save this location. Please try again."); }
   }
 
+  function saveReceiptFile() {
+    if (!receiptData) return;
+    const b = receiptData.booking;
+    const esc = (value: unknown) => String(value ?? "").replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;", "\"":"&quot;"}[ch] || ch));
+    const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>YREL Receipt ${esc(b.booking_code)}</title><style>body{font:16px Arial,sans-serif;color:#20242b;padding:24px;max-width:720px;margin:auto}header{text-align:center;border-bottom:2px solid #f47716;padding-bottom:16px}h1{color:#ed6b0b}.row{padding:12px 0;border-bottom:1px solid #eee}.note{background:#fff4ec;padding:16px;border-radius:10px;line-height:1.5}.fare{font-size:22px;color:#ed6b0b;font-weight:bold}</style></head><body><header><h1>YREL</h1><b>YREL - Your Ride Your Fun</b><p>Booking facilitated by YREL Platform</p></header><h2>Customer Trip Receipt</h2><div class="row">Booking ID: <b>${esc(b.booking_code)}</b></div><div class="row">Service Provider: <b>${esc(receiptData.driverName)} - Independent Partner Driver</b></div><div class="row">Vehicle No: <b>${esc(receiptData.vehicleNo)}</b></div><div class="row">Trip: <b>${esc(b.pickup)} → ${esc(b.dropoff || "—")}</b></div><div class="row">Fare: <b class="fare">${esc(money(Number(b.estimated_fare || 0)))}</b></div><div class="row">Payment: <b>Paid Directly to Driver - ${esc(receiptData.paymentMode)}</b></div><p class="note">Transport service provided by Independent Partner, not by YREL. YREL is only a technology platform.</p><p>Generated ${new Date().toLocaleString("en-IN")}</p></body></html>`;
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `YREL-Receipt-${String(b.booking_code).replace(/[^a-zA-Z0-9-]/g, "")}.html`;
+    document.body.appendChild(link); link.click(); link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
   async function downloadDriverReceipt(booking: Booking) {
     let driverName = String(booking.booking_details?.driver_name || "Independent Partner Driver");
     let vehicleNo = String(booking.booking_details?.vehicle_number || "Not provided");
@@ -3267,7 +3280,7 @@ export default function Home() {
               <p><b>Payment:</b> Paid Directly to Driver - {receiptData.paymentMode}</p>
               <p style={{background:"#fff4ec",padding:14,borderRadius:12,lineHeight:1.5}}>Transport service provided by Independent Partner, not by YREL. YREL is only a technology platform.</p>
             </div>
-            <button type="button" className="book-button full yrel-primary-action yrel-receipt-actions" onClick={()=>window.print()}><FileText size={18}/> Download / Print Receipt</button>
+            <button type="button" className="book-button full yrel-primary-action yrel-receipt-actions" onClick={saveReceiptFile}><FileText size={18}/> Download Receipt</button><button type="button" className="yrel-secondary-action yrel-receipt-actions" onClick={()=>window.print()}>Print / Save as PDF</button>
             <button type="button" className="yrel-secondary-action" onClick={()=>setReceiptData(null)}>Back to My Bookings</button>
           </section>
         </div>
