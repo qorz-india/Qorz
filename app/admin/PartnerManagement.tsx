@@ -133,7 +133,7 @@ export default function PartnerManagement() {
   }
 
   async function manualTestApprove(app: Application, existing?: Driver) {
-    const defaultType = existing?.driver_type || app.partner_type || "cab_driver";
+    const defaultType = existing?.driver_type || (app.partner_type === "spare_driver" ? "spare_driver" : "cab_driver");
     const enteredType = window.prompt("Partner type: cab_driver or spare_driver", defaultType);
     if (enteredType === null) return;
     const driverType = enteredType.trim().toLowerCase();
