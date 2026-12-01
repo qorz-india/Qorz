@@ -824,7 +824,7 @@ export default function Home() {
 
   async function cancelCustomerBooking(booking: Booking) {
     const status = booking.status.toLowerCase();
-    const cancellable = ["requested", "accepted", "assigned", "driver_assigned", "driver_arrived"].includes(status);
+    const cancellable = ["requested", "accepted", "assigned", "driver_assigned", "driver_arrived", "ongoing", "in_progress"].includes(status);
     if (!cancellable || !session?.user?.id || cancellingBookingId) return;
     const arrived = status === "driver_arrived";
     const message = arrived
