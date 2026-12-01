@@ -124,15 +124,31 @@ export default function PartnerPage() {
     } catch (e) { setError(e instanceof Error ? e.message : "Could not create account."); }
     finally { setBusy(false); }
   }
-  async function sendPartnerVerificationLink() {
+  async function sendPartnerRegistrationOtp() {
     if (!registrationUserId) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/auth/phone-verification/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: registrationUserId, phone: normalizedPhone(phone), accountType: "partner" }) });
+      const response = await fetch("/api/partner/sms-otp/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: normalizedPhone(phone) }) });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not send verification link.");
-      setError("Verification link sent by SMS. Open the link, then log in with your mobile number and 4-digit passcode.");
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not send verification link."); }
+      if (!response.ok) throw new Error(result.error || "Could not send SMS OTP.");
+      setOtpSent(true);
+      setError("6-digit verification OTP sent by SMS. Enter it below to verify your mobile number.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not send SMS OTP."); }
+    finally { setBusy(false); }
+  }
+  async function verifyPartnerRegistrationOtp() {
+    if (!registrationUserId) return;
+    setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/partner/sms-otp/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: normalizedPhone(phone), otp: otp.trim() }) });
+      const result = await response.json();
+      if (!response.ok || !result.session) throw new Error(result.error || "Could not verify SMS OTP.");
+      const { error: sessionError } = await supabase.auth.setSession(result.session);
+      if (sessionError) throw sessionError;
+      setRegistrationPending(false);
+      setOtp(""); setOtpSent(false);
+      setError("Mobile number verified. Complete your Partner profile; YREL Admin approval is required before trips.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not verify SMS OTP."); }
     finally { setBusy(false); }
   }
 
@@ -208,9 +224,14 @@ export default function PartnerPage() {
   if (!authReady) return <main className="partner-auth"><p>Loading YREL Partner…</p></main>;
   if (!session) return <main className="partner-auth"><section className="partner-card"><div className="partner-logo">Y</div><span className="partner-eyebrow">YREL DRIVER & PARTNER APP</span>
       {registrationPending ? <>
-        <h1>Verify Mobile Number</h1><p>Your Partner account has been created. Verify that this mobile number belongs to you to continue.</p>
-        <button className="partner-primary" disabled={busy} onClick={() => void sendPartnerVerificationLink()}>{busy ? "Please wait…" : "Send Verification Link by SMS"}</button>
-        <p className="partner-hint">After phone verification, return here. Your Partner account still requires YREL Admin approval before trips.</p>
+        <h1>Verify Mobile Number</h1><p>Your Partner account has been created. Enter the SMS OTP sent to your mobile number to continue.</p>
+        {!otpSent ? <button className="partner-primary" disabled={busy} onClick={() => void sendPartnerRegistrationOtp()}>{busy ? "Please wait…" : "Send Verification OTP by SMS"}</button> : <>
+          <label>6-digit SMS OTP</label>
+          <input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:22,letterSpacing:8,textAlign:"center",borderRadius:16}} value={otp} onChange={e=>setOtp(e.target.value.replace(/\\D/g,"").slice(0,6))} placeholder="Enter OTP" inputMode="numeric" autoComplete="one-time-code" maxLength={6}/>
+          <button className="partner-primary" disabled={busy || otp.length!==6} onClick={() => void verifyPartnerRegistrationOtp()}>{busy ? "Verifying…" : "Verify OTP"}</button>
+          <button className="partner-link" type="button" disabled={busy} onClick={() => {setOtp("");void sendPartnerRegistrationOtp();}}>Resend OTP</button>
+        </>}
+        <p className="partner-hint">After phone verification, complete your Partner profile. Your account still requires YREL Admin approval before trips.</p>
       </> : <>
         <h1>{authStep === "phone" ? "Partner Login" : authStep === "login" ? "Verify SMS OTP" : "Create Partner Account"}</h1>
         <label>Mobile number</label><div className="partner-phone-row"><span>+91</span><input value={phone} onChange={e => { setPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setError(""); }} placeholder="10-digit mobile number" inputMode="numeric" autoComplete="tel-national" maxLength={10}/></div>
