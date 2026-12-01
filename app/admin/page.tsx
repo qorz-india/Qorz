@@ -210,7 +210,7 @@ export default function AdminPage() {
   }
 
   async function editPayment(b: Booking) {
-    const amountText = window.prompt("Actual payment amount received (INR)", String(b.payment_amount ?? 0));
+    const amountText = window.prompt("Actual trip payment received by Driver (INR)", String(b.payment_amount ?? 0));
     if (amountText === null || !Number.isFinite(Number(amountText)) || Number(amountText)<0) { if (amountText !== null) setMessage("Enter a valid payment amount."); return; }
     const payment_status = window.prompt("Payment status (pending / paid / partial / refunded / disputed)", b.payment_status || "pending");
     if (!payment_status) return;
