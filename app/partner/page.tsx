@@ -545,7 +545,7 @@ export default function PartnerPage() {
   if (Number.isFinite(dropLat) && Number.isFinite(dropLng) && (activeMapDetails.drop_lat != null || activeMapDetails.dropoff_lat != null)) { mapParams.set("dropLat", String(dropLat)); mapParams.set("dropLng", String(dropLng)); }
   const mapSrc = "/partner-map.html";
   const partnerMapRef = useRef<HTMLIFrameElement | null>(null);
-  const sendPartnerMapState = () => partnerMapRef.current?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:mapParams.has("pickupLat")?{lat:pickupLat,lng:pickupLng}:null,drop:mapParams.has("dropLat")?{lat:dropLat,lng:dropLng}:null}, window.location.origin);
+  const sendPartnerMapState = () => partnerMapRef.current?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:mapParams.has("pickupLat")?{lat:pickupLat,lng:pickupLng}:null,drop:mapParams.has("dropLat")?{lat:dropLat,lng:dropLng}:null,route:tripGpsPath.map(x=>[x.lng,x.lat])}, window.location.origin);
   useEffect(() => { sendPartnerMapState(); }, [driverLocation, pickupLat, pickupLng, dropLat, dropLng, tripGpsPath.length, activeTrip?.id]);
   useEffect(() => {
     if (!activeTrip || !driverLocation) return;
