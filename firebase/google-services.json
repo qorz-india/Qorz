@@ -8,40 +8,29 @@
     {
       "client_info": {
         "mobilesdk_app_id": "1:1081244863358:android:8ebfc6a0142f10c5ff812f",
-        "android_client_info": {
-          "package_name": "com.yrel.app"
-        }
+        "android_client_info": { "package_name": "com.yrel.app" }
       },
       "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyDezmqwPsOSCZylAv9G8emxFye-EFsrsn8"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
+      "api_key": [{ "current_key": "AIzaSyDezmqwPsOSCZylAv9G8emxFye-EFsrsn8" }],
+      "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
     },
     {
       "client_info": {
         "mobilesdk_app_id": "1:1081244863358:android:4f9f03ad4322f0ebff812f",
-        "android_client_info": {
-          "package_name": "com.yrel.customer"
-        }
+        "android_client_info": { "package_name": "com.yrel.customer" }
       },
       "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyDezmqwPsOSCZylAv9G8emxFye-EFsrsn8"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
+      "api_key": [{ "current_key": "AIzaSyDezmqwPsOSCZylAv9G8emxFye-EFsrsn8" }],
+      "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1081244863358:android:7402a02cce4d3a13ff812f",
+        "android_client_info": { "package_name": "com.yrel.partner" }
+      },
+      "oauth_client": [],
+      "api_key": [{ "current_key": "AIzaSyDezmqwPsOSCZylAv9G8emxFye-EFsrsn8" }],
+      "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
     }
   ],
   "configuration_version": "1"
