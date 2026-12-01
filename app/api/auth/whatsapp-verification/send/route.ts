@@ -49,7 +49,17 @@ export async function POST(request: NextRequest) {
     const admin = createClient(supabaseUrl, serviceKey, {
       auth: { autoRefreshToken: false, persistSession: false }
     });
-    const phone = `+91${digits}`;\n\n    // Fixed demo credentials are restricted to this test number only.\n    if (digits === YREL_DEMO_PHONE) {\n      const demoHash = createHash("sha256").update(YREL_DEMO_OTP).digest("hex");\n      const { error: demoStoreError } = await admin.from("yrel_whatsapp_verification_tokens").insert({\n        phone, token_hash: demoHash, expires_at: new Date(Date.now() + TOKEN_TTL_MINUTES * 60 * 1000).toISOString()\n      });\n      if (demoStoreError) throw demoStoreError;\n      return NextResponse.json({ message: "Demo OTP ready.", expiresInSeconds: TOKEN_TTL_MINUTES * 60, resendAfterSeconds: RESEND_COOLDOWN_SECONDS, demo: true });\n    }
+    const phone = `+91${digits}`;
+
+    // Fixed demo credentials are restricted to this test number only.
+    if (digits === YREL_DEMO_PHONE) {
+      const demoHash = createHash("sha256").update(YREL_DEMO_OTP).digest("hex");
+      const { error: demoStoreError } = await admin.from("yrel_whatsapp_verification_tokens").insert({
+        phone, token_hash: demoHash, expires_at: new Date(Date.now() + TOKEN_TTL_MINUTES * 60 * 1000).toISOString()
+      });
+      if (demoStoreError) throw demoStoreError;
+      return NextResponse.json({ message: "Demo OTP ready.", expiresInSeconds: TOKEN_TTL_MINUTES * 60, resendAfterSeconds: RESEND_COOLDOWN_SECONDS, demo: true });
+    }
 
     const { data: previous, error: previousError } = await admin
       .from("yrel_whatsapp_verification_tokens")
@@ -142,7 +152,9 @@ export async function POST(request: NextRequest) {
     const isSuccess =
       upstream.ok &&
       result?.hasError !== true &&
-      result?.status === "success" &&\n      result?.hasError === false &&\n      Boolean(result?.request_id);
+      result?.status === "success" &&
+      result?.hasError === false &&
+      Boolean(result?.request_id);
 
     if (!isSuccess) {
       await admin
