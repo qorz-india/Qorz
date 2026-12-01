@@ -10,8 +10,6 @@ const RESEND_COOLDOWN_SECONDS = 60;
 const YREL_WHATSAPP_TEMPLATE = "yrel_otp_auth";
 const YREL_WHATSAPP_LANGUAGE = "en_US";
 const YREL_WHATSAPP_NUMBER = "918147004744";
-const YREL_DEMO_PHONE = "9900187818";
-const YREL_DEMO_OTP = "654321";
 
 export async function POST(request: NextRequest) {
   try {
@@ -50,16 +48,6 @@ export async function POST(request: NextRequest) {
       auth: { autoRefreshToken: false, persistSession: false }
     });
     const phone = `+91${digits}`;
-
-    // Fixed demo credentials are restricted to this test number only.
-    if (digits === YREL_DEMO_PHONE) {
-      const demoHash = createHash("sha256").update(YREL_DEMO_OTP).digest("hex");
-      const { error: demoStoreError } = await admin.from("yrel_whatsapp_verification_tokens").insert({
-        phone, token_hash: demoHash, expires_at: new Date(Date.now() + TOKEN_TTL_MINUTES * 60 * 1000).toISOString()
-      });
-      if (demoStoreError) throw demoStoreError;
-      return NextResponse.json({ message: "Demo OTP ready.", expiresInSeconds: TOKEN_TTL_MINUTES * 60, resendAfterSeconds: RESEND_COOLDOWN_SECONDS, demo: true });
-    }
 
     const { data: previous, error: previousError } = await admin
       .from("yrel_whatsapp_verification_tokens")

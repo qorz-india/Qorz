@@ -29,23 +29,6 @@ export async function POST(request: NextRequest) {
       auth: { autoRefreshToken: false, persistSession: false }
     });
     const phone = `+91${digits}`;
-    // Demo OTP is accepted only for the dedicated demo phone number.
-    if (digits === "9900187818" && otp === "654321") {
-      const { data: demoRow, error: demoLookupError } = await admin
-        .from("yrel_whatsapp_verification_tokens")
-        .select("id, expires_at")
-        .eq("phone", phone)
-        .eq("token_hash", createHash("sha256").update("654321").digest("hex"))
-        .is("consumed_at", null)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (demoLookupError) throw demoLookupError;
-      if (!demoRow || new Date(demoRow.expires_at).getTime() < Date.now()) {
-        return NextResponse.json({ error: "Demo OTP expired. Request it again." }, { status: 400 });
-      }
-    }
-
     const tokenHash = createHash("sha256").update(otp).digest("hex");
 
     const { data: tokenRow, error: lookupError } = await admin
