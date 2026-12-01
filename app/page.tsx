@@ -3248,7 +3248,13 @@ export default function Home() {
       )}
       {receiptData && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="yrel-receipt-title" onClick={() => setReceiptData(null)}>
-          <section className="auth-modal" style={{maxWidth:560,maxHeight:"88vh",overflowY:"auto"}} onClick={e=>e.stopPropagation()}>
+          <style>{`@media print {
+            body * { visibility: hidden !important; }
+            .yrel-receipt-print, .yrel-receipt-print * { visibility: visible !important; }
+            .yrel-receipt-print { position: absolute !important; inset: 0 !important; width: 100% !important; max-width: none !important; max-height: none !important; overflow: visible !important; box-shadow: none !important; }
+            .yrel-receipt-print .yrel-modal-close, .yrel-receipt-print .yrel-receipt-actions { display: none !important; }
+          }`}</style>
+          <section className="auth-modal yrel-receipt-print" style={{maxWidth:560,maxHeight:"88vh",overflowY:"auto"}} onClick={e=>e.stopPropagation()}>
             <button type="button" className="yrel-modal-close" aria-label="Close receipt" onClick={()=>setReceiptData(null)}>×</button>
             <div style={{textAlign:"center",borderBottom:"2px solid #f47716",paddingBottom:16}}><h2 style={{color:"#ed6b0b",marginBottom:4}}>YREL</h2><b>YREL - Your Ride Your Fun</b><p style={{margin:"8px 0 0",color:"#777"}}>Booking facilitated by YREL Platform</p></div>
             <h3 id="yrel-receipt-title">Customer Trip Receipt</h3>
@@ -3261,7 +3267,7 @@ export default function Home() {
               <p><b>Payment:</b> Paid Directly to Driver - {receiptData.paymentMode}</p>
               <p style={{background:"#fff4ec",padding:14,borderRadius:12,lineHeight:1.5}}>Transport service provided by Independent Partner, not by YREL. YREL is only a technology platform.</p>
             </div>
-            <button type="button" className="book-button full yrel-primary-action" onClick={()=>window.print()}><FileText size={18}/> Download / Print Receipt</button>
+            <button type="button" className="book-button full yrel-primary-action yrel-receipt-actions" onClick={()=>window.print()}><FileText size={18}/> Download / Print Receipt</button>
             <button type="button" className="yrel-secondary-action" onClick={()=>setReceiptData(null)}>Back to My Bookings</button>
           </section>
         </div>
