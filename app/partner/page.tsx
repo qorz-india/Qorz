@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Capacitor } from "@capacitor/core";
+import { Geolocation } from "@capacitor/geolocation";
+import { PushNotifications } from "@capacitor/push-notifications";
 import { supabase } from "@/lib/supabase";
 import Msg91WidgetButton from "@/app/components/Msg91WidgetButton";
 import { CarFront, ClipboardList, Clock3, LogOut, MapPin, Phone, ShieldCheck, UserRound, Wallet, RefreshCw, CheckCircle2, Power, Navigation, LocateFixed, RadioTower, Bell, ChevronRight, House, Trophy } from "lucide-react";
@@ -86,6 +89,60 @@ export default function PartnerPage() {
   }, [session]);
 
   useEffect(() => { void loadPartner(); }, [loadPartner]);
+
+  useEffect(() => {
+    if (!session?.user?.id || !Capacitor.isNativePlatform()) return;
+    let active = true;
+    let registrationListener: { remove: () => Promise<void> } | undefined;
+    let receivedListener: { remove: () => Promise<void> } | undefined;
+    let actionListener: { remove: () => Promise<void> } | undefined;
+    const setupNativePermissionsAndPush = async () => {
+      try {
+        const location = await Geolocation.checkPermissions();
+        if (location.location !== "granted" && location.coarseLocation !== "granted") {
+          await Geolocation.requestPermissions({ permissions: ["location", "coarseLocation"] });
+        }
+      } catch (e) { if (active) setError("Please allow Location permission in Android Settings to go online."); }
+      try {
+        let permission = await PushNotifications.checkPermissions();
+        if (permission.receive !== "granted") permission = await PushNotifications.requestPermissions();
+        if (permission.receive !== "granted") {
+          if (active) setError("Allow Notifications to receive new booking alerts.");
+          return;
+        }
+        await PushNotifications.createChannel({ id: "yrel-bookings", name: "YREL Booking Alerts", description: "New customer trip requests", importance: 5, visibility: 1, vibration: true });
+        registrationListener = await PushNotifications.addListener("registration", async token => {
+          if (!active || !session?.user?.id) return;
+          const { error: tokenError } = await supabase.from("partner_push_tokens").upsert({
+            user_id: session.user.id, token: token.value, platform: "android", updated_at: new Date().toISOString()
+          }, { onConflict: "token" });
+          if (tokenError && active) setError("Push token could not be saved: " + tokenError.message);
+        });
+        receivedListener = await PushNotifications.addListener("pushNotificationReceived", notification => {
+          if (!active) return;
+          setError(notification.title ? notification.title + (notification.body ? ": " + notification.body : "") : "New YREL booking alert received.");
+          void loadPartner();
+        });
+        actionListener = await PushNotifications.addListener("pushNotificationActionPerformed", action => {
+          if (!active) return;
+          const bookingId = String(action.notification.data?.booking_id || "");
+          if (bookingId) setTab("home");
+          void loadPartner();
+        });
+        await PushNotifications.register();
+      } catch (e) {
+        if (active) setError(e instanceof Error ? "Push setup: " + e.message : "Push notifications could not be initialized.");
+      }
+    };
+    void setupNativePermissionsAndPush();
+    return () => {
+      active = false;
+      void registrationListener?.remove();
+      void receivedListener?.remove();
+      void actionListener?.remove();
+    };
+  }, [session?.user?.id, loadPartner]);
+
 
   function normalizedPhone(value: string) {
     const digits = value.replace(/\D/g, "");
@@ -215,7 +272,7 @@ export default function PartnerPage() {
     if (!profile.is_active) { setError(profile.deactivation_reason ? `Your YREL account is inactive: ${profile.deactivation_reason}. Contact YREL support.` : "Your YREL account is inactive. Contact YREL support."); return; }
     if (profile.is_online) { setPresenceBusy(true); const {error:e}=await supabase.from("driver_profiles").update({is_online:false,last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id); if(e) setError(e.message); else setProfile({...profile,is_online:false}); setPresenceBusy(false); return; }
     if (wallet?.is_online_blocked || Number(wallet?.balance ?? 0)<-200) {setError("Wallet limit reached. Recharge before going online.");return;}
-    if (!navigator.geolocation) {setError("This device does not support GPS location.");return;}
+    if (!navigator.geolocation) {setError("This device does not support GPS location.");return;} if (Capacitor.isNativePlatform()) { try { const permission = await Geolocation.checkPermissions(); if (permission.location !== "granted" && permission.coarseLocation !== "granted") { const requested = await Geolocation.requestPermissions({ permissions: ["location", "coarseLocation"] }); if (requested.location !== "granted" && requested.coarseLocation !== "granted") { setError("Location permission is required to go online. Enable it in Android Settings."); return; } } } catch { setError("Could not request GPS permission. Check Android App permissions."); return; } }
     setPresenceBusy(true); navigator.geolocation.getCurrentPosition(async pos=>{const lat=pos.coords.latitude,lng=pos.coords.longitude;const {error:e}=await supabase.from("driver_profiles").update({is_online:true,current_lat:lat,current_lng:lng,location_updated_at:new Date().toISOString(),last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);if(e)setError(e.message);else{setDriverLocation({lat,lng});setProfile({...profile,is_online:true,current_lat:lat,current_lng:lng});await loadPartner();}setPresenceBusy(false);},err=>{setError(err.code===1?"Allow location permission to go online.":"Could not get GPS location.");setPresenceBusy(false);},{enableHighAccuracy:true,timeout:15000,maximumAge:5000});
   }
   useEffect(()=>{if(!profile?.is_online||!session?.user?.id||!navigator.geolocation)return;const watchId=navigator.geolocation.watchPosition(pos=>{const lat=pos.coords.latitude,lng=pos.coords.longitude;setDriverLocation({lat,lng});void supabase.from("driver_profiles").update({current_lat:lat,current_lng:lng,location_updated_at:new Date().toISOString(),last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);},err=>setError(err.code===1?"Location permission was removed.":err.message),{enableHighAccuracy:true,maximumAge:10000,timeout:20000});const heartbeat=window.setInterval(()=>{void supabase.from("driver_profiles").update({last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);},30000);return()=>{navigator.geolocation.clearWatch(watchId);window.clearInterval(heartbeat);};},[profile?.is_online,session?.user?.id]);
