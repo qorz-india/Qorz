@@ -18,25 +18,34 @@ body{font-family:Arial,sans-serif;overflow:hidden}
 <div id="map" aria-label="YREL live driver map"></div>
 <script type="module">
 import * as maplibregl from "https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.mjs";
-const q=new URLSearchParams(location.search);
-const read=(k)=>{const v=Number(q.get(k));return q.has(k)&&Number.isFinite(v)?v:null};
-const lat=read("lat"),lng=read("lng"),pLat=read("pickupLat"),pLng=read("pickupLng"),dLat=read("dropLat"),dLng=read("dropLng");
-const hasDriver=lat!==null&&lng!==null,hasPickup=pLat!==null&&pLng!==null,hasDrop=dLat!==null&&dLng!==null;
-const center=hasDriver?[lng,lat]:hasPickup?[pLng,pLat]:[77.5946,12.9716];
-const map=new maplibregl.Map({container:"map",style:"https://vector.openstreetmap.org/styles/shortbread/colorful.json",center,zoom:hasDriver?15:12,attributionControl:true});
+const map=new maplibregl.Map({container:"map",style:"https://vector.openstreetmap.org/styles/shortbread/colorful.json",center:[77.5946,12.9716],zoom:12,attributionControl:true});
 map.addControl(new maplibregl.NavigationControl({showCompass:false}),"top-right");
-function marker(className,html,coords){const el=document.createElement("div");el.className=className;el.innerHTML=html;return new maplibregl.Marker({element:el,anchor:"center"}).setLngLat(coords).addTo(map);}
+let driverMarker=null,pickupMarker=null,dropMarker=null;
+function makeMarker(className,html,coords){const el=document.createElement("div");el.className=className;el.innerHTML=html;return new maplibregl.Marker({element:el,anchor:"center"}).setLngLat(coords).addTo(map);}
+function clearMarker(marker){if(marker)marker.remove();return null;}
+function updateMap(data){
+ const driver=data?.driver&&Number.isFinite(Number(data.driver.lat))&&Number.isFinite(Number(data.driver.lng))?[Number(data.driver.lng),Number(data.driver.lat)]:null;
+ const pickup=data?.pickup&&Number.isFinite(Number(data.pickup.lat))&&Number.isFinite(Number(data.pickup.lng))?[Number(data.pickup.lng),Number(data.pickup.lat)]:null;
+ const drop=data?.drop&&Number.isFinite(Number(data.drop.lat))&&Number.isFinite(Number(data.drop.lng))?[Number(data.drop.lng),Number(data.drop.lat)]:null;
+ driverMarker=clearMarker(driverMarker);pickupMarker=clearMarker(pickupMarker);dropMarker=clearMarker(dropMarker);
+ if(driver)driverMarker=makeMarker("driver-marker","🚕",driver);
+ if(pickup)pickupMarker=makeMarker("pin-marker pin-pickup","",pickup);
+ if(drop)dropMarker=makeMarker("pin-marker pin-drop","",drop);
+ if(map.getSource("yrel-active-route")){
+   if(pickup&&drop)map.getSource("yrel-active-route").setData({type:"Feature",geometry:{type:"LineString",coordinates:[pickup,drop]},properties:{}});
+   else {map.removeLayer("yrel-active-route-line");map.removeSource("yrel-active-route");}
+ }else if(pickup&&drop){
+   map.addSource("yrel-active-route",{type:"geojson",data:{type:"Feature",geometry:{type:"LineString",coordinates:[pickup,drop]},properties:{}}});
+   map.addLayer({id:"yrel-active-route-line",type:"line",source:"yrel-active-route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#FF6B00","line-width":6,"line-opacity":0.96}});
+ }
+ if(pickup&&drop)map.fitBounds([[Math.min(pickup[0],drop[0]),Math.min(pickup[1],drop[1])],[Math.max(pickup[0],drop[0]),Math.max(pickup[1],drop[1])]],{padding:48,maxZoom:15});
+ else if(driver)map.easeTo({center:driver,zoom:15,duration:350});
+}
 map.on("load",()=>{
  const bg=map.getStyle().layers.find(l=>l.type==="background");
- if(bg) map.setPaintProperty(bg.id,"background-color","#FFFFFF");
- if(hasDriver) marker("driver-marker","🚕",[lng,lat]);
- if(hasPickup) marker("pin-marker pin-pickup","",[pLng,pLat]);
- if(hasDrop) marker("pin-marker pin-drop","",[dLng,dLat]);
- if(hasPickup&&hasDrop){
-   map.addSource("yrel-active-route",{type:"geojson",data:{type:"Feature",geometry:{type:"LineString",coordinates:[[pLng,pLat],[dLng,dLat]]},properties:{}}});
-   map.addLayer({id:"yrel-active-route-line",type:"line",source:"yrel-active-route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#FF6B00","line-width":6,"line-opacity":0.96}});
-   map.fitBounds([[Math.min(pLng,dLng),Math.min(pLat,dLat)],[Math.max(pLng,dLng),Math.max(pLat,dLat)]],{padding:48,maxZoom:15});
- }else if(hasDriver) map.setCenter([lng,lat]);
+ if(bg)map.setPaintProperty(bg.id,"background-color","#FFFFFF");
+ updateMap({});
+ window.addEventListener("message",event=>{if(event.origin===location.origin&&event.data?.type==="YREL_MAP_UPDATE")updateMap(event.data);});
 });
 </script>
 </body>
