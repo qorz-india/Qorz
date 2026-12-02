@@ -6,7 +6,7 @@ on:
     paths:
       - 'app/partner/**'
       - 'native/partner/**'
-      - 'public/YREL_Partner_App_Icon_New.png'
+      - 'public/yrel-partner-app-icon.png'
       - 'capacitor.partner.config.ts'
       - 'package.json'
       - 'firebase/google-services.json'
@@ -104,7 +104,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
-          src = Image.open("public/YREL_Partner_App_Icon_New.png").convert("RGBA")
+          src = Image.open("public/yrel-partner-app-icon.png").convert("RGBA")
           res = Path("android/app/src/main/res")
           for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
               d = res / ("mipmap-" + density)
