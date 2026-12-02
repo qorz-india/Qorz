@@ -18,6 +18,8 @@ type PartnerBackgroundPlugin = {
  startOnline(): Promise<void>;
  stopOnline(): Promise<void>;
  stopBookingAlert(): Promise<void>;
+ setBookingAlertSettings(options:{tone:string;volume:number;vibration:boolean}): Promise<void>;
+ openDoNotDisturbSettings(): Promise<void>;
  showBooking(options:{title:string;pickup:string;drop:string;fare:string;km:string;tone?:string;volume?:number;vibration?:boolean}): Promise<void>;
 };
 const PartnerBackground = registerPlugin<PartnerBackgroundPlugin>("PartnerBackground");
@@ -182,7 +184,7 @@ export default function PartnerPage() {
   }, [session]);
 
   useEffect(() => { void loadPartner(); }, [loadPartner]);
-  useEffect(() => { try { localStorage.setItem("yrel_partner_alert_settings",JSON.stringify({ringtoneChoice,vibrationEnabled,toneVolume})); } catch {} },[ringtoneChoice,vibrationEnabled,toneVolume]);
+  useEffect(() => { try { localStorage.setItem("yrel_partner_alert_settings",JSON.stringify({ringtoneChoice,vibrationEnabled,toneVolume})); } catch {} if(Capacitor.isNativePlatform()) void PartnerBackground.setBookingAlertSettings({tone:ringtoneChoice,volume:toneVolume/100,vibration:vibrationEnabled}).catch(()=>{}); },[ringtoneChoice,vibrationEnabled,toneVolume]);
   useEffect(() => {
     if (activeTrip?.status !== "driver_arrived") return;
     const timer=window.setInterval(()=>setWaitingClock(Date.now()),1000);
@@ -965,6 +967,8 @@ export default function PartnerPage() {
           <div className="partner-setting-row"><b>Vibration</b><button type="button" className={vibrationEnabled?"active":""} onClick={()=>setVibrationEnabled(v=>!v)}>{vibrationEnabled?"ON":"OFF"}</button></div>
           <label className="partner-setting-label">Volume · {toneVolume}%</label>
           <input className="partner-setting-range" type="range" min="0" max="100" value={toneVolume} onChange={e=>setToneVolume(Number(e.target.value))}/>
+          <button type="button" className="partner-outline" style={{width:"100%",marginTop:12}} onClick={()=>{if(Capacitor.isNativePlatform())void PartnerBackground.openDoNotDisturbSettings();else setError("Do Not Disturb access is available in Android app settings.");}}>Allow Booking Alerts During Do Not Disturb</button>
+          <small style={{display:"block",marginTop:6,color:"#806c60"}}>Android may still silence alarms unless you grant this system access and allow alarms in Do Not Disturb settings.</small>
           <button type="button" className="partner-primary" onClick={()=>{const audio=bookingAudioRef.current;if(audio){audio.src=customToneUrl||"/sounds/yrel_booking_tone.mp3";audio.currentTime=0;audio.volume=toneVolume/100;void audio.play().catch(()=>setError("Tap again to allow audio playback."));if(vibrationEnabled&&typeof navigator.vibrate==="function")navigator.vibrate([650,350,650]);window.setTimeout(()=>{audio.pause();audio.currentTime=0;if(typeof navigator.vibrate==="function")navigator.vibrate(0);},5000);}if(Capacitor.isNativePlatform()){void showPartnerNativeBooking({id:"preview",booking_code:"PREVIEW",pickup:"YREL Tone Preview",dropoff:"",estimated_fare:0,booking_details:{distance_km:"—"}} as Booking);window.setTimeout(()=>void stopBookingAlert(),5000);}}}>Play Tone Preview</button>
           <div className="partner-detail-row"><small>Location permission</small><b>Required while online</b></div><div className="partner-detail-row"><small>Map provider</small><b>OpenStreetMap</b></div><div className="partner-detail-row"><small>Language</small><b>English</b></div></>}</section>}</>}
     </div>
