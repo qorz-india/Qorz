@@ -292,12 +292,30 @@ export default function PartnerPage() {
     const remaining = 30000;
     if (bookingExpiryTimerRef.current != null) window.clearTimeout(bookingExpiryTimerRef.current);
     bookingExpiryTimerRef.current = window.setTimeout(() => {
-      stopTone(); stopVibration();
-      if (Capacitor.isNativePlatform()) void PartnerBackground.stopBookingAlert();
-      seenBookingAlerts.current.add(incomingBooking.id);
-      setIncomingBooking(null);
-      setError("Booking Expired");
-      window.setTimeout(() => setError(current => current === "Booking Expired" ? "" : current), 2000);
+      const expiredBookingId = incomingBooking.id;
+      void (async () => {
+        stopTone();
+        stopVibration();
+        if (Capacitor.isNativePlatform()) {
+          try { await PartnerBackground.stopBookingAlert(); } catch {}
+        }
+        seenBookingAlerts.current.add(expiredBookingId);
+        // Auto-reject only for this partner. Never expire or reject the shared customer booking.
+        const { data: latestBooking } = await supabase
+          .from("bookings")
+          .select("id,status,assigned_driver_id")
+          .eq("id", expiredBookingId)
+          .maybeSingle();
+        const stillAvailable = !!latestBooking &&
+          !latestBooking.assigned_driver_id &&
+          ["requested", "searching"].includes(String(latestBooking.status));
+        setIncomingBooking(current => current?.id === expiredBookingId ? null : current);
+        setNearbyBookings(rows => rows.filter(row => row.id !== expiredBookingId));
+        if (stillAvailable || !latestBooking) {
+          setError("Booking Expired");
+          window.setTimeout(() => setError(current => current === "Booking Expired" ? "" : current), 2000);
+        }
+      })();
     }, remaining);
     return () => {
       stopTone(); stopVibration();
