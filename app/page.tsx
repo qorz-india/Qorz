@@ -3335,13 +3335,15 @@ export default function Home() {
             </div>
             {bottomPanel === "support" ? (
               <div className="app-menu-detail support-actions">
-                <p>Contact us for help with YREL.</p>
+                <p>Our support team is here to help with your YREL ride.</p>
+                <div className="support-call-card"><div><small>YREL Customer Support</small><strong>Call us: 011 6965 2687</strong></div><a href="tel:01169652687">Call</a></div>
                 <div className="support-icon-actions" aria-label="Support contact options">
                   <a className="support-call" href="tel:01169652687" aria-label="Call YREL Support" title="Call"><Phone size={22} /></a>
                   <a className="support-whatsapp" href="https://wa.me/911169652687" target="_blank" rel="noreferrer" aria-label="WhatsApp Support" title="WhatsApp"><MessageCircle size={22} /></a>
                   <a className="support-chat" href="https://wa.me/911169652687?text=Hello%20YREL%20Support" target="_blank" rel="noreferrer" aria-label="Chat with YREL" title="Chat"><Headphones size={22} /></a>
                   <a className="support-email" href="mailto:yrelcabs@gmail.com" aria-label="Email YREL Support" title="Email"><Mail size={22} /></a>
                 </div>
+                <button type="button" className="yrel-emergency-sos" onClick={() => { if (window.confirm("Call India emergency services 112 now? Use this only for an immediate safety emergency.")) window.location.href = "tel:112"; }}><ShieldCheck size={17} /> Emergency SOS · Call 112</button>
               </div>
             ) : bottomPanel === "bookings" ? (
               <div className="app-menu-detail">
@@ -3362,7 +3364,8 @@ export default function Home() {
                   <div className="compact-profile-row"><small><UserRound size={15} /> Full name</small>{profileEditMode ? <input className="email-input" value={profileNameDraft} onChange={(e) => setProfileNameDraft(e.target.value)} placeholder="Full name" /> : <b>{customer.full_name}</b>}</div>
                   <div className="compact-profile-row"><small><Phone size={15} /> Mobile number</small>{profileEditMode ? <div className="location-input profile-phone-input"><span>+91</span><input className="phone-number-input" type="tel" inputMode="numeric" maxLength={10} value={profilePhoneDraft} onChange={(e) => setProfilePhoneDraft(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="10-digit mobile number" /></div> : <b>{customer.phone || "Not provided"} · {customer.phone_verified ? "Verified" : "Not verified"}</b>}</div>
                   <div className="compact-profile-row"><small><Mail size={15} /> Email ID</small>{session.user.email ? <b className="profile-email">{session.user.email}</b> : <button type="button" className="profile-add-email" onClick={() => setProfileEditMode(true)}>Add Email</button>}</div>
-                  <p className="compact-profile-hint">Your Google account email is shown here. To change it, update your Google account.</p>
+                  <p className="compact-profile-hint">We will send your bills to this email.</p>
+                  <PlatformInstallOptions className="yrel-profile-install-options" />
                   {profileEditMode ? <button className="book-button full compact-profile-action" onClick={saveCustomerProfile} disabled={busy}>{busy && <Loader2 className="spin" />} Save changes <ArrowRight size={18} /></button> : <button className="book-button full compact-profile-action" onClick={() => { setProfileNameDraft(customer.full_name); setProfilePhoneDraft((customer.phone || "").replace(/^\+91/, "")); setProfileEditMode(true); setNotice(""); }}>Edit profile</button>}
                   <button className="profile-signout-button" onClick={signOut}><LogOut size={17} /> Sign out</button>
                   {notice && <div className="notice">{notice}</div>}
@@ -3402,8 +3405,8 @@ export default function Home() {
       )}
 
       <footer className={`footer ${authOpen ? "yrel-login-footer" : "yrel-app-footer"}`}>
-        <span>© {new Date().getFullYear()} YREL Technologies Private Limited</span>
-        <span className="yrel-app-version">App Version 1.0</span>
+        <span>© {new Date().getFullYear()} YREL Technologies</span>
+        <span className="yrel-app-version">Version 1.0</span>
         <img
           className="yrel-footer-logo"
           src="https://raw.githubusercontent.com/samratsihimoge-eng/YREL/main/Yrel_logo_png.png"
@@ -3437,19 +3440,11 @@ export default function Home() {
                   <div style={{ textAlign: "center", color: "#555", fontSize: 15 }}>
                     Enter the 6-digit OTP sent to <strong>+91 {phone}</strong>
                   </div>
-                  <input
-                    aria-label="6-digit OTP"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    value={customerOtp}
-                    onChange={e => setCustomerOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    placeholder="•  •  •  •  •  •"
-                    style={{ width: "100%", minHeight: 60, textAlign: "center", letterSpacing: 12, fontSize: 24, fontWeight: 700, border: "1px solid #dfc5b1", borderRadius: 16, background: "#fffdfb", color: "#333", boxSizing: "border-box" }}
-                  />
+                  <div className="yrel-otp-boxes" role="group" aria-label="Enter 6-digit OTP" style={{display:"grid",gridTemplateColumns:"repeat(6,minmax(0,1fr))",gap:8}}>
+                    {Array.from({length:6},(_,index)=><input key={index} id={\`yrel-otp-\${index}\`} aria-label={\`OTP digit \${index+1}\`} type="text" inputMode="numeric" autoComplete={index===0?"one-time-code":"off"} maxLength={1} value={customerOtp[index]||""} onChange={e=>{const digit=e.target.value.replace(/\D/g,"").slice(-1);const next=customerOtp.split("");next[index]=digit;setCustomerOtp(next.join(""));if(digit&&index<5)document.getElementById(\`yrel-otp-\${index+1}\`)?.focus();}} onKeyDown={e=>{if(e.key==="Backspace"&&!customerOtp[index]&&index>0)document.getElementById(\`yrel-otp-\${index-1}\`)?.focus();}} onPaste={e=>{if(index===0){const digits=e.clipboardData.getData("text").replace(/\D/g,"").slice(0,6);if(digits){e.preventDefault();setCustomerOtp(digits);document.getElementById(\`yrel-otp-\${Math.min(digits.length,5)}\`)?.focus();}}}} style={{width:"100%",minWidth:0,height:56,minHeight:56,textAlign:"center",fontSize:22,fontWeight:800,border:"1px solid #E8D9CC",borderRadius:12,background:"#fff",color:"#111",boxSizing:"border-box"}} />)}
+                  </div>
                   <button type="button" className="book-button full" disabled={busy || customerOtp.length !== 6} onClick={() => void verifyCustomerOtp()}>
-                    {busy ? "Verifying…" : "Verify OTP"}
+                    {busy ? <><Loader2 className="spin" size={17} /> Verifying...</> : "Verify OTP"}
                   </button>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, fontSize: 14 }}>
                     <button type="button" onClick={() => { setCustomerOtpSent(false); setCustomerOtp(""); setCustomerOtpReqId(""); setOtpResendSeconds(0); setNotice(""); }} disabled={busy} style={{ border: 0, background: "transparent", color: "#a65a2a", fontWeight: 700, padding: 4 }}>
