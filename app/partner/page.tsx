@@ -510,9 +510,79 @@ export default function PartnerPage() {
     const lat=Number(details.drop_lat??details.dropoff_lat),lng=Number(details.drop_lng??details.dropoff_lng);
     if(!Number.isFinite(lat)||!Number.isFinite(lng)) return;
     const controller=new AbortController();
-    fetch(`https://router.project-osrm.org/route/v1/driving/${driverLocation.lng},${driverLocation.lat};${lng},${lat}?overview=false`,{signal:controller.signal}).then(r=>r.json()).then(j=>{const route=j.routes?.[0];if(route){setTripDistance(Number(route.distance)/1000);setTripEta(Math.max(1,Math.ceil(Number(route.duration)/60));}}).catch(()=>{});
+    fetch(`https://router.project-osrm.org/route/v1/driving/${driverLocation.lng},${driverLocation.lat};${lng},${lat}?overview=false`,{signal:controller.signal}).then(r=>r.json()).then(j=>{const route=j.routes?.[0];if(route){setTripDistance(Number(route.distance)/1000);setTripEta(Math.max(1,Math.ceil(Number(route.duration)/60)));}}).catch(()=>{});
     return()=>controller.abort();
   },[activeTrip?.id,driverLocation?.lat,driverLocation?.lng]);
+  async function finishActiveTrip(b: Booking) {
+    if(!session?.user?.id||busy)return;
+    setBusy(true);setError("");
+    try{
+      const {data:points,error:pointsError}=await supabase.from("trip_locations").select("lat,lng,recorded_at").eq("trip_id",b.id).order("recorded_at",{ascending:true});
+      if(pointsError)throw pointsError;
+      const gps=(points||[]) as {lat:number;lng:number;recorded_at:string}[];
+      let actualKm=0;
+      for(let i=1;i<gps.length;i++)actualKm+=distanceKm({lat:Number(gps[i-1].lat),lng:Number(gps[i-1].lng)},{lat:Number(gps[i].lat),lng:Number(gps[i].lng)});
+      actualKm=Number(actualKm.toFixed(2));
+      const d=b.booking_details||{};
+      const estimatedKm=Number(d.distance_km??d.distance??0);
+      const rateMap:Record<string,number>={auto:14,hatchback:18,sedan:23,ertiga:23,mpv:23,crysta:31,suv:31};
+      const vehicle=String(b.vehicle_type||"").toLowerCase();
+      const rate=Object.entries(rateMap).find(([key])=>vehicle.includes(key))?.[1]??18;
+      const baseFare=Math.round(Number(d.base_fare??d.trip_base_fare??Math.max(0,Number(b.estimated_fare||0)-estimatedKm*rate)));
+      const kmFare=Math.round(actualKm*rate);
+      const arrived=Date.parse(String(d.driver_arrived_at||""));
+      const started=Date.parse(String(d.trip_started_at||""));
+      const waitingMinutes=Number.isFinite(arrived)&&Number.isFinite(started)?Math.max(0,Math.ceil((started-arrived)/60000)-5):0;
+      const waitingFare=Math.round(waitingMinutes*1.5);
+      const totalFare=Math.round(baseFare+kmFare+waitingFare);
+      const deviated=estimatedKm>0&&actualKm>estimatedKm*1.2;
+      const finishedAt=new Date().toISOString();
+      const finalDetails={...d,estimated_km_at_booking:estimatedKm,actual_travelled_km:actualKm,base_fare:baseFare,per_km_rate:rate,km_fare:kmFare,waiting_minutes:waitingMinutes,waiting_charge:waitingFare,total_fare:totalFare,payment_mode:d.payment_mode||"Cash",route_deviated:deviated,trip_finished_at:finishedAt,gps_points_count:gps.length};
+      const {error:updateError}=await supabase.from("bookings").update({status:"completed",payment_amount:totalFare,payment_status:"pending",booking_details:finalDetails}).eq("id",b.id).eq("assigned_driver_id",session.user.id);
+      if(updateError)throw updateError;
+      setBookings(rows=>rows.map(row=>row.id===b.id?{...row,status:"completed",payment_amount:totalFare,booking_details:finalDetails}:row));
+      setActiveTrip(null);setTripGpsPath([]);setTripEta(null);setTripDistance(null);
+      await supabase.from("driver_profiles").update({is_online:true,last_seen_at:finishedAt}).eq("user_id",session.user.id);
+      setProfile(current=>current?{...current,is_online:true}:current);
+      const doc=new jsPDF({unit:"mm",format:"a4"});
+      doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("YREL",16,20);
+      doc.setTextColor(40,40,40);doc.setFontSize(16);doc.text("Trip Bill",16,31);doc.setFont("helvetica","normal");doc.setFontSize(10);
+      const billRows=["Booking ID: "+b.booking_code,"Date: "+new Date(finishedAt).toLocaleString("en-IN"),"Pickup: "+b.pickup,"Drop: "+(b.dropoff||"—"),"Estimated KM: "+estimatedKm.toFixed(2)+" km","Actual Travelled KM: "+actualKm.toFixed(2)+" km","Base Fare: ₹"+baseFare,"Distance: "+actualKm.toFixed(2)+" km × ₹"+rate+" = ₹"+kmFare,"Waiting: "+waitingMinutes+" min × ₹1.50 = ₹"+waitingFare,"Payment mode: "+String(finalDetails.payment_mode)];
+      let y=42;for(const row of billRows){const lines=doc.splitTextToSize(row,178);doc.text(lines,16,y);y+=lines.length*6+2;}
+      y+=4;doc.setFont("helvetica","bold");doc.setFontSize(15);doc.setTextColor(230,91,22);doc.text("TOTAL: ₹"+totalFare,16,y);
+      y+=12;doc.setFontSize(10);doc.setTextColor(45,45,45);doc.text("Actual travelled route (GPS trace)",16,y);y+=5;
+      if(gps.length>1){const xs=gps.map(p=>Number(p.lng)),ys=gps.map(p=>Number(p.lat));const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);const pts=gps.map(p=>({x:18+(Number(p.lng)-minX)/Math.max(.00001,maxX-minX)*174,y:y+28-(Number(p.lat)-minY)/Math.max(.00001,maxY-minY)*26}));doc.setDrawColor(244,107,0);doc.setLineWidth(1.3);for(let i=1;i<pts.length;i++)doc.line(pts[i-1].x,pts[i-1].y,pts[i].x,pts[i].y);doc.setFillColor(229,57,53);doc.circle(pts[0].x,pts[0].y,1.8,"F");doc.setFillColor(46,157,87);doc.circle(pts[pts.length-1].x,pts[pts.length-1].y,1.8,"F");}
+      else{doc.setFontSize(9);doc.text("No GPS route points were recorded for this trip.",16,y+8);}
+      doc.setFontSize(8);doc.setTextColor(130,130,130);doc.text("YREL · Your city. Your ride. Your time.",16,285);
+      const fileName="YREL-Bill-"+b.booking_code+".pdf";const blob=doc.output("blob");doc.save(fileName);
+      if(deviated){
+        const {error:alertError}=await supabase.from("route_deviation_alerts").upsert({booking_id:b.id,driver_user_id:session.user.id,estimated_km:estimatedKm,actual_km:actualKm,deviation_percent:Number((((actualKm-estimatedKm)/estimatedKm)*100).toFixed(1))},{onConflict:"booking_id"});
+        setError(alertError?"Route deviated. Bill saved; admin alert could not be recorded.":"Route deviated by more than 20%. Bill generated and Admin alerted.");
+      }
+      if(window.confirm("Share the bill on WhatsApp?")){
+        const file=new File([blob],fileName,{type:"application/pdf"});const nav=navigator as any;
+        const message="YREL Trip Bill "+b.booking_code+" · Actual KM "+actualKm.toFixed(2)+" · Total ₹"+totalFare;
+        if(nav.share&&nav.canShare?.({files:[file]})){try{await nav.share({files:[file],title:"YREL Trip Bill",text:message});}catch{}}
+        else window.open("https://wa.me/?text="+encodeURIComponent(message),"_blank");
+      }
+      await loadPartner();
+    }catch(e){setError(e instanceof Error?e.message:"Could not complete trip and generate bill.");}
+    finally{setBusy(false);}
+  }
+  async function cancelActiveTrip(b:Booking){
+    const reason=window.prompt("Enter reason for cancelling this trip:");
+    if(!reason?.trim())return;
+    setBusy(true);setError("");
+    const details={...(b.booking_details||{}),cancellation_reason:reason.trim(),cancelled_by:"driver",trip_finished_at:new Date().toISOString()};
+    const {error:e}=await supabase.from("bookings").update({status:"cancelled",booking_details:details}).eq("id",b.id).eq("assigned_driver_id",session.user.id);
+    if(e)setError(e.message);else{
+      setActiveTrip(null);setTripGpsPath([]);setBookings(rows=>rows.map(row=>row.id===b.id?{...row,status:"cancelled",booking_details:details}:row));
+      await supabase.from("driver_profiles").update({is_online:true,last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);
+      setProfile(current=>current?{...current,is_online:true}:current);await loadPartner();
+    }
+    setBusy(false);
+  }
+
   if (!authReady) return <main className="partner-auth"><p>Loading YREL Partner…</p></main>;
   if (isNativePartner && !!session && !allNativePermissionsReady) {
     const steps = [
@@ -586,9 +656,9 @@ export default function PartnerPage() {
   if (Number.isFinite(pickupLat) && Number.isFinite(pickupLng) && activeMapDetails.pickup_lat != null) { mapParams.set("pickupLat", String(pickupLat)); mapParams.set("pickupLng", String(pickupLng)); }
   if (Number.isFinite(dropLat) && Number.isFinite(dropLng) && (activeMapDetails.drop_lat != null || activeMapDetails.dropoff_lat != null)) { mapParams.set("dropLat", String(dropLat)); mapParams.set("dropLng", String(dropLng)); }
   const mapSrc = "/partner-map.html";
-  const mapSrc = "/partner-map.html";
   const pickupLat = Number(activeMapDetails.pickup_lat), pickupLng = Number(activeMapDetails.pickup_lng);
   const dropLat = Number(activeMapDetails.drop_lat ?? activeMapDetails.dropoff_lat), dropLng = Number(activeMapDetails.drop_lng ?? activeMapDetails.dropoff_lng);
+  const sendPartnerMapState = () => partnerMapRef.current?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:activeMapDetails.pickup_lat!=null?{lat:pickupLat,lng:pickupLng}:null,drop:(activeMapDetails.drop_lat!=null||activeMapDetails.dropoff_lat!=null)?{lat:dropLat,lng:dropLng}:null},window.location.origin);
 
   const renderTrip = (b:Booking, actions=true) => <article className="partner-trip" key={b.id}>
     <div className="partner-trip-top"><b>{b.booking_code}</b><span className={"partner-status status-"+b.status}>{b.status.replaceAll("_"," ")}</span></div>
