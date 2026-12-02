@@ -13,8 +13,8 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#FFF4EC",
     theme_color: "#FF6A00",
     icons: [
-      { src: "/yrel-partner-icon.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/yrel-partner-icon.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
+      { src: "/yrel-partner-app-icon.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/yrel-partner-app-icon.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
     ]
   };
 }

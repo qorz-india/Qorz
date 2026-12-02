@@ -11,7 +11,7 @@
   "background_color": "#FFF8F0",
   "icons": [
     {
-      "src": "/yrel-app-icon.png",
+      "src": "/yrel-customer-app-icon.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

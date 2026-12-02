@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "YREL Hero",
   manifest: "/admin/manifest.webmanifest",
   appleWebApp: { capable: true, title: "YREL Hero", statusBarStyle: "default" },
-  icons: { icon: "/yrel-admin-icon.png", apple: "/yrel-admin-icon.png" }
+  icons: { icon: "/yrel-hero-app-icon.png", apple: "/yrel-hero-app-icon.png" }
 };
 
 export default function HeroLayout({ children }: Readonly<{ children: React.ReactNode }>) {

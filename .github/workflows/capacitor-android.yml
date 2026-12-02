@@ -8,7 +8,7 @@ on:
       - 'app/page.tsx'
       - 'app/partner/page.tsx'
       - 'app/layout.tsx'
-      - 'public/yrel-app-icon.png'
+      - 'public/yrel-customer-app-icon.png'
       - 'public/yrel-favicon.png'
       - 'public/manifest.json'
       - 'public/images/yrel-background.webp'
@@ -23,6 +23,7 @@ permissions:
 
 jobs:
   android:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/work/yrel-partner-final-dec02' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout YREL
@@ -125,7 +126,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
-          source = Image.open("public/yrel-app-icon.png").convert("RGBA")
+          source = Image.open("public/yrel-customer-app-icon.png").convert("RGBA")
           res = Path("android/app/src/main/res")
           for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
               folder = res / ("mipmap-" + density)

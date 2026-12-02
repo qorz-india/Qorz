@@ -19,9 +19,9 @@ export const metadata: Metadata = {
     telephone: false
   },
   icons: {
-    icon: [{ url: "/yrel-favicon.png", type: "image/png", sizes: "512x512" }],
-    shortcut: ["/yrel-favicon.png"],
-    apple: [{ url: "/yrel-favicon.png", type: "image/png", sizes: "512x512" }]
+    icon: [{ url: "/yrel-web-favicon.jpg", type: "image/jpeg", sizes: "512x512" }],
+    shortcut: ["/yrel-web-favicon.jpg"],
+    apple: [{ url: "/yrel-web-favicon.jpg", type: "image/jpeg", sizes: "512x512" }]
   },
   openGraph: {
     title: "YREL — Your Ride, Your Fun",
