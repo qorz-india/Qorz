@@ -1106,7 +1106,7 @@ export default function PartnerPage() {
           <div className="partner-quick-stats"><article><span>ETA</span><b>{tripEta==null?"—":tripEta+" min"}</b></article><article><span>Distance</span><b>{tripDistance==null?"—":tripDistance.toFixed(1)+" km"}</b></article></div>
           <div className="partner-active-actions">
             <button type="button" className="partner-outline" onClick={()=>{window.location.href="mailto:support@aviswa.in";}}>Help</button>
-            <button type="button" className="partner-outline" onClick={()=>setError("Wallet balance: ₹"+Number(wallet?.balance||0).toFixed(2))}>Wallet</button>
+            <button type="button" className="partner-outline" onClick={()=>setTab("earnings")}>Wallet</button>
             <button type="button" className="partner-outline partner-google-nav" onClick={()=>{const target=activeTrip.status==="accepted"?activeTrip.pickup:(activeTrip.dropoff||"");if(!target){setError("Trip destination is not available yet.");return;}const url="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(target)+"&travelmode=driving";window.location.assign(url);}}><Navigation size={16}/> {activeTrip.status==="accepted"?"Navigate to Pickup":"Navigate to Drop"}</button>
           </div>
           {activeTrip.status==="accepted"&&<button className="partner-primary" style={{width:"100%",marginTop:14}} disabled={busy} onClick={()=>void updateStatus(activeTrip,"driver_arrived")}>ARRIVED</button>}
