@@ -91,7 +91,7 @@ public class PartnerBackgroundPlugin extends Plugin {
         call.resolve();
     }
 
-    @PluginMethod public void showBooking(PluginCall call) {
+    @PluginMethod public void stopBookingAlert(PluginCall call) {\n        Intent intent = new Intent(getContext(), PartnerOnlineService.class);\n        intent.setAction(PartnerOnlineService.ACTION_STOP_BOOKING_ALERT);\n        ContextCompat.startForegroundService(getContext(), intent);\n        call.resolve();\n    }\n\n    @PluginMethod public void showBooking(PluginCall call) {
         PartnerOnlineService.showBooking(getContext(), call.getString("title", "New YREL Booking"), call.getString("pickup", "Pickup"), call.getString("drop", "Drop"), call.getString("fare", "—"), call.getString("km", "—"));
         call.resolve();
     }
