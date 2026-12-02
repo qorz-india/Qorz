@@ -39,5 +39,5 @@ if(mp3.length<1000 || (!hasId3 && !hasMpegFrame) || mp3.subarray(0,5).toString()
 const root=process.cwd(), publicPath=path.join(root,"public","sounds","yrel_booking_tone.mp3");
 fs.mkdirSync(path.dirname(publicPath),{recursive:true});fs.writeFileSync(publicPath,mp3);
 const androidRaw=path.join(root,"android","app","src","main","res","raw","yrel_booking_tone.mp3");
-if(fs.existsSync(path.dirname(androidRaw))){fs.mkdirSync(path.dirname(androidRaw),{recursive:true});fs.writeFileSync(androidRaw,mp3);}
+const androidMain=path.join(root,"android","app","src","main");\nif(fs.existsSync(androidMain)){fs.mkdirSync(path.dirname(androidRaw),{recursive:true});fs.writeFileSync(androidRaw,mp3);}
 console.log("Generated YREL booking MP3:",mp3.length,"bytes; MPEG Layer III; 12 seconds; header:",mp3.subarray(0,4).toString("hex"));
