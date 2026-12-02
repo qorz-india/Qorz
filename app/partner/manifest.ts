@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "YREL Partner",
     description: "YREL Partner driver and service app — Version 2.0.0",
     start_url: "/partner",
-    scope: "/partner/",
+    scope: "/partner",
     display: "standalone",
     orientation: "portrait",
     background_color: "#FFF4EC",
