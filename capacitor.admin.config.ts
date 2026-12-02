@@ -5,9 +5,9 @@ const config: CapacitorConfig = {
   appName: "YREL Hero",
   webDir: "www",
   server: { url: "https://aveeswa.in/admin", androidScheme: "https", cleartext: false },
-  backgroundColor: "#FFF4EC",
+  backgroundColor: "#FFF8F0",
   plugins: {
-    SplashScreen: { launchShowDuration: 1800, launchAutoHide: true, launchFadeOutDuration: 250, backgroundColor: "#FFF4EC", showSpinner: false }
+    SplashScreen: { launchShowDuration: 1800, launchAutoHide: true, launchFadeOutDuration: 250, backgroundColor: "#FFF8F0", showSpinner: false }
   },
   android: { allowMixedContent: false }
 };
