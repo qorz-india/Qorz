@@ -23,7 +23,7 @@ body{font-family:Arial,sans-serif;overflow:hidden}
  if(!window.L)return;
  const map=L.map("map",{zoomControl:true,scrollWheelZoom:true}).setView([12.9716,77.5946],13);
  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
- let driver=null,pickup=null,drop=null,route=null,hasCentered=false,lastDriver=null,lastRouteKey="";
+ let driver=null,pickup=null,drop=null,route=null,navigationRoute=null,hasCentered=false,lastDriver=null,lastRouteKey="";
  const driverIcon=L.divIcon({className:"",html:'<div class="yrel-driver">🚕</div>',iconSize:[44,44],iconAnchor:[22,22]});
  const pickupIcon=L.divIcon({className:"",html:'<div class="yrel-pin yrel-pickup"></div>',iconSize:[28,28],iconAnchor:[14,22]});
  const dropIcon=L.divIcon({className:"",html:'<div class="yrel-pin yrel-drop"></div>',iconSize:[28,28],iconAnchor:[14,22]});
@@ -34,12 +34,13 @@ body{font-family:Arial,sans-serif;overflow:hidden}
   const q=data&&data.drop&&Number.isFinite(Number(data.drop.lat))&&Number.isFinite(Number(data.drop.lng))?{lat:Number(data.drop.lat),lng:Number(data.drop.lng)}:null;
   driver=setMarker(driver,d,driverIcon);pickup=setMarker(pickup,p,pickupIcon);drop=setMarker(drop,q,dropIcon);
   const points=Array.isArray(data&&data.route)?data.route.map(x=>Array.isArray(x)&&x.length>=2?[Number(x[1]),Number(x[0])]:null).filter(x=>x&&Number.isFinite(x[0])&&Number.isFinite(x[1])):[];
-  if(points.length>1){if(route)route.setLatLngs(points);else route=L.polyline(points,{color:"#ff6b00",weight:6,opacity:.95,lineCap:"round",lineJoin:"round"}).addTo(map);}
-  else if(p&&q){
-   const key=[p.lat,p.lng,q.lat,q.lng].join(",");
+  if(points.length>1){if(route)route.setLatLngs(points);else route=L.polyline(points,{color:"#f47716",weight:6,opacity:.98,lineCap:"round",lineJoin:"round"}).addTo(map);}
+  const navStart=d||p;
+  if(navStart&&q){
+   const key=[navStart.lat.toFixed(3),navStart.lng.toFixed(3),q.lat.toFixed(5),q.lng.toFixed(5)].join(",");
    if(key!==lastRouteKey){lastRouteKey=key;
-    fetch("https://router.project-osrm.org/route/v1/driving/"+p.lng+","+p.lat+";"+q.lng+","+q.lat+"?overview=full&geometries=geojson")
-     .then(r=>r.json()).then(j=>{const r=j.routes&&j.routes[0];if(!r)return;const line=r.geometry.coordinates.map(x=>[x[1],x[0]]);if(route)route.setLatLngs(line);else route=L.polyline(line,{color:"#ff6b00",weight:6,opacity:.95,lineCap:"round",lineJoin:"round"}).addTo(map);map.fitBounds(route.getBounds(),{padding:[28,28],maxZoom:16});parent.postMessage({type:"YREL_ROUTE_METRICS",distanceKm:r.distance/1000,etaMinutes:Math.ceil(r.duration/60)},location.origin);})
+    fetch("https://router.project-osrm.org/route/v1/driving/"+navStart.lng+","+navStart.lat+";"+q.lng+","+q.lat+"?overview=full&geometries=geojson")
+     .then(r=>r.json()).then(j=>{const r=j.routes&&j.routes[0];if(!r)return;const line=r.geometry.coordinates.map(x=>[x[1],x[0]]);if(navigationRoute)navigationRoute.setLatLngs(line);else navigationRoute=L.polyline(line,{color:"#ff6b00",weight:4,opacity:.75,dashArray:"8 8",lineCap:"round",lineJoin:"round"}).addTo(map);parent.postMessage({type:"YREL_ROUTE_METRICS",distanceKm:r.distance/1000,etaMinutes:Math.ceil(r.duration/60)},location.origin);})
      .catch(()=>{lastRouteKey="";});
    }
   }
