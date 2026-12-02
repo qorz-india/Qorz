@@ -859,7 +859,7 @@ export default function Home() {
       const rate=Number(details.per_km_rate||0),billable=Number(details.billable_km??actual);
       const doc=new jsPDF({unit:"mm",format:"a4"});
       doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("YREL",16,20);
-      try{const response=await fetch("/Yrel_logo_png.png");if(response.ok){const blob=await response.blob();const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Logo read failed"));reader.readAsDataURL(blob);});doc.addImage(data,"PNG",16,7,28,12);}}catch{}
+      try{const response=await fetch("/logo/yrel_logo_new.png");if(response.ok){const blob=await response.blob();const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Logo read failed"));reader.readAsDataURL(blob);});doc.addImage(data,"PNG",16,7,28,12);}}catch{}
       doc.setTextColor(40,40,40);doc.setFontSize(16);doc.text("Trip Bill",16,31);doc.setFont("helvetica","normal");doc.setFontSize(10);
       const rows=["Booking ID: "+booking.booking_code,"Date: "+new Date(booking.created_at).toLocaleString("en-IN"),"Pickup: "+booking.pickup,"Drop: "+(booking.dropoff||"—"),"Estimated KM: "+estimated.toFixed(2)+" km","Actual Travelled KM: "+actual.toFixed(2)+" km","Base Fare: ₹"+base,"KM Fare: "+billable.toFixed(2)+" km × ₹"+rate+" = ₹"+kmFare,"Waiting Charge: ₹"+waiting,"Payment Mode: "+String(details.payment_mode||booking.payment_method||"Cash")];
       let y=42;for(const row of rows){const lines=doc.splitTextToSize(row,178);doc.text(lines,16,y);y+=lines.length*6+2;}
@@ -2551,7 +2551,7 @@ export default function Home() {
 
       {splashVisible && (
         <div className="yrel-splash-screen" role="status" aria-label="YREL loading">
-          <img src="https://raw.githubusercontent.com/samratsihimoge-eng/YREL/main/Yrel_logo_png.png" alt="YREL" />
+          <img src="/logo/yrel_logo_new.png" alt="YREL" />
           <span><span style={{color:"#FF6B1A"}}>Your Ride</span><span style={{color:"#E8302A"}}>, Your Fun</span></span>
           <div className="yrel-splash-loader" />
         </div>
@@ -2560,7 +2560,7 @@ export default function Home() {
         <header className={`topbar yrel-fixed-header${splashVisible || authOpen ? " yrel-chrome-hidden" : ""}`}>
           <button className="header-menu-button header-menu-left" onClick={() => { if (menuOpen) { setMenuOpen(false); setMenuSection("list"); } else { setBottomPanel(null); setMenuOpen(true); setMenuSection("list"); } }} aria-label="Toggle menu"><Menu size={23} /></button>
           <div className="yrel-header-customer yrel-header-customer-clean">
-            <img className="yrel-header-app-icon" src="/yrel-customer-app-icon.png" alt="YREL Customer"/>
+            <img className="yrel-header-app-icon" src="/logo/yrel_logo_new.png" alt="YREL Customer"/>
             <div className="yrel-header-identity"><strong>{customer?.full_name || "Welcome to YREL"}</strong><small>{customer?.customer_code || "Your ride, your fun"}</small></div>
           </div>
           <button className="yrel-header-notifications" type="button" aria-label="Open notifications" onClick={() => { setMenuOpen(false); markCurrentNotificationsAsRead(); setBottomPanel("notifications"); }}>
@@ -3504,7 +3504,7 @@ export default function Home() {
         <span className="yrel-app-version">Version 1.0</span>
         <img
           className="yrel-footer-logo"
-          src="https://raw.githubusercontent.com/samratsihimoge-eng/YREL/main/Yrel_logo_png.png"
+          src="/logo/yrel_logo_new.png"
           alt="YREL logo"
         />
       </footer>
@@ -3512,7 +3512,7 @@ export default function Home() {
       {authOpen && (
         <div className="yrel-login-screen" role="dialog" aria-modal="true" aria-label="Customer account">
           <div className="yrel-login-content">
-            <div className="yrel-login-brandline"><img className="yrel-login-logo" src="https://raw.githubusercontent.com/samratsihimoge-eng/YREL/main/Yrel_logo_png.png" alt="YREL" /><h1>Welcome to YREL</h1><p>Login with your mobile number</p></div>
+            <div className="yrel-login-brandline"><img className="yrel-login-logo" src="/logo/yrel_logo_new.png" alt="YREL" /><h1>Welcome to YREL</h1><p>Login with your mobile number</p></div>
             <div className="yrel-login-form">
               <label className="wide-field" style={{ display: "block", width: "100%", marginBottom: 22 }}>
                 <span className="yrel-mobile-prompt">Mobile Number</span>
