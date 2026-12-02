@@ -444,6 +444,7 @@ export default function PartnerPage() {
   useEffect(() => {
     if (!activeTrip || activeTrip.status !== "in_progress" || !session?.user?.id || !navigator.geolocation) return;
     let lastEtaFetch=0,lastSavedAt=0,saving=false;
+    navigator.geolocation.getCurrentPosition(pos=>{const point={lat:pos.coords.latitude,lng:pos.coords.longitude,at:new Date().toISOString()};latestTripPosition.current=point;setDriverLocation({lat:point.lat,lng:point.lng});void supabase.from("trip_locations").insert({trip_id:activeTrip.id,driver_user_id:session.user.id,lat:point.lat,lng:point.lng,recorded_at:point.at,timestamp:point.at});},err=>setError(err.code===1?"Location permission is required during the trip.":err.message),{enableHighAccuracy:true,timeout:15000,maximumAge:0});
     const watchId=navigator.geolocation.watchPosition(pos=>{
       const point={lat:pos.coords.latitude,lng:pos.coords.longitude,at:new Date().toISOString()};
       latestTripPosition.current=point;setDriverLocation({lat:point.lat,lng:point.lng});
@@ -454,7 +455,7 @@ export default function PartnerPage() {
       if(!point||saving||Date.now()-lastSavedAt<4900)return;
       saving=true;lastSavedAt=Date.now();
       try{
-        const {error:gpsError}=await supabase.from("trip_locations").insert({trip_id:activeTrip.id,driver_user_id:session.user.id,lat:point.lat,lng:point.lng,recorded_at:point.at});
+        const {error:gpsError}=await supabase.from("trip_locations").insert({trip_id:activeTrip.id,driver_user_id:session.user.id,lat:point.lat,lng:point.lng,recorded_at:point.at,timestamp:point.at});
         if(gpsError)throw gpsError;
         const updatedDetails:any={...(activeTrip.booking_details||{}),driver_latitude:point.lat,driver_longitude:point.lng,driver_location_updated_at:point.at};
         if(Date.now()-lastEtaFetch>=15000){
@@ -517,6 +518,8 @@ export default function PartnerPage() {
     if(!session?.user?.id||busy)return;
     setBusy(true);setError("");
     try{
+      const lastPoint=latestTripPosition.current;
+      if(lastPoint) await supabase.from("trip_locations").insert({trip_id:b.id,driver_user_id:session.user.id,lat:lastPoint.lat,lng:lastPoint.lng,recorded_at:lastPoint.at,timestamp:lastPoint.at});
       const {data:points,error:pointsError}=await supabase.from("trip_locations").select("lat,lng,recorded_at").eq("trip_id",b.id).order("recorded_at",{ascending:true});
       if(pointsError)throw pointsError;
       const gps=(points||[]) as {lat:number;lng:number;recorded_at:string}[];
