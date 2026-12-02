@@ -75,7 +75,7 @@ jobs:
                           : new Notification.Builder(context);
                       builder.setSmallIcon(context.getApplicationInfo().icon)
                           .setContentTitle(yrelData.getOrDefault("title", "New YREL Booking"))
-                          .setContentText("Pickup: " + yrelData.getOrDefault("pickup", "Pickup") + " · Drop: " + yrelData.getOrDefault("drop", "Drop"))
+                          .setContentText("Vehicle: " + yrelData.getOrDefault("vehicle_type", "—") + " · " + yrelData.getOrDefault("pickup_distance_km", "—") + " km from pickup · " + yrelData.getOrDefault("pickup", "Pickup"))
                           .setCategory(Notification.CATEGORY_ALARM)
                           .setPriority(Notification.PRIORITY_MAX)
                           .setOngoing(true).setAutoCancel(false)
