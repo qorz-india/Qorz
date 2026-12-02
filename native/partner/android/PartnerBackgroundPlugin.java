@@ -3,6 +3,7 @@ package com.yrel.partner;
 import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -89,6 +90,27 @@ public class PartnerBackgroundPlugin extends Plugin {
         intent.setAction(PartnerOnlineService.ACTION_STOP);
         getContext().startService(intent);
         call.resolve();
+    }
+
+    @PluginMethod public void setBookingAlertSettings(PluginCall call) {
+        SharedPreferences prefs=getContext().getSharedPreferences("yrel_partner_alert_settings",Context.MODE_PRIVATE);
+        prefs.edit()
+            .putString("tone",call.getString("tone","yrel_default"))
+            .putFloat("volume",(float)call.getDouble("volume",1.0))
+            .putBoolean("vibration",call.getBoolean("vibration",true))
+            .apply();
+        call.resolve();
+    }
+
+    @PluginMethod public void openDoNotDisturbSettings(PluginCall call) {
+        try {
+            if (Build.VERSION.SDK_INT >= 23) {
+                Intent intent=new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(intent);
+            }
+            call.resolve();
+        } catch(Exception e) { call.reject("Could not open Android Do Not Disturb settings.",e); }
     }
 
     @PluginMethod public void stopBookingAlert(PluginCall call) {
