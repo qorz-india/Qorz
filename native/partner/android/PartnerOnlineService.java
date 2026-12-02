@@ -71,7 +71,7 @@ public class PartnerOnlineService extends Service {
         }
         startOnlineForeground();
         showBubble();
-        if (ACTION_BOOKING_ALERT.equals(action)) startBookingAlert();
+        if (ACTION_BOOKING_ALERT.equals(action)) startBookingAlert(intent);
         return START_STICKY;
     }
 
@@ -86,7 +86,7 @@ public class PartnerOnlineService extends Service {
         startForeground(FOREGROUND_ID, builder.build());
     }
 
-    private void startBookingAlert() {
+    private void startBookingAlert(Intent intent) {
         stopBookingAlert();
         try {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
@@ -97,8 +97,12 @@ public class PartnerOnlineService extends Service {
             }
         } catch (Exception ignored) { }
         try {
-            alertPlayer = MediaPlayer.create(this, R.raw.yrel_booking_tone);
-            if (alertPlayer == null) throw new IllegalStateException("Bundled YREL booking tone is unavailable");
+            String toneChoice = intent == null ? "yrel_default" : intent.getStringExtra("tone");
+            Uri defaultTone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            alertPlayer = "phone_default".equals(toneChoice)
+                ? MediaPlayer.create(this, defaultTone)
+                : MediaPlayer.create(this, R.raw.yrel_booking_tone);
+            if (alertPlayer == null) throw new IllegalStateException("Selected YREL booking tone is unavailable");
             if (Build.VERSION.SDK_INT >= 21) {
                 alertPlayer.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ALARM)
@@ -106,7 +110,9 @@ public class PartnerOnlineService extends Service {
                     .build());
             }
             alertPlayer.setLooping(true);
-            alertPlayer.setVolume(1.0f, 1.0f);
+            float requestedVolume = intent == null ? 1.0f : intent.getFloatExtra("volume", 1.0f);
+            float volume = Math.max(0.0f, Math.min(1.0f, requestedVolume));
+            alertPlayer.setVolume(volume, volume);
             alertPlayer.setOnErrorListener((mp, what, extra) -> { stopBookingAlert(); return true; });
             alertPlayer.start();
         } catch (Exception missingTone) {
@@ -120,9 +126,10 @@ public class PartnerOnlineService extends Service {
                 }
             } catch (Exception ignored) { }
         }
+        boolean vibrationEnabled = intent == null || intent.getBooleanExtra("vibration", true);
         try {
             Vibrator vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
-            if (vibrator != null && vibrator.hasVibrator()) {
+            if (vibrationEnabled && vibrator != null && vibrator.hasVibrator()) {
                 long[] pattern = new long[]{0, 650, 350, 650, 350};
                 if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0));
                 else vibrator.vibrate(pattern, 0);
@@ -196,7 +203,7 @@ public class PartnerOnlineService extends Service {
         bubble=null;windowManager=null;
     }
 
-    public static void showBooking(Context context,String title,String pickup,String drop,String fare,String km) {
+    public static void showBooking(Context context,String title,String pickup,String drop,String fare,String km,String tone,float volume,boolean vibration) {
         NotificationManager manager=context.getSystemService(NotificationManager.class);
         if(Build.VERSION.SDK_INT>=26 && manager.getNotificationChannel(BOOKING_CHANNEL)==null){
             NotificationChannel channel=new NotificationChannel(BOOKING_CHANNEL,"YREL Booking Alerts",NotificationManager.IMPORTANCE_HIGH);
@@ -218,6 +225,7 @@ public class PartnerOnlineService extends Service {
         if(pendingOpen!=null) builder.setFullScreenIntent(pendingOpen,true).setContentIntent(pendingOpen);
         manager.notify(BOOKING_NOTIFICATION_ID,builder.build());
         Intent alert=new Intent(context,PartnerOnlineService.class).setAction(ACTION_BOOKING_ALERT);
+        alert.putExtra("tone",tone);alert.putExtra("volume",volume);alert.putExtra("vibration",vibration);
         if(Build.VERSION.SDK_INT>=26) context.startForegroundService(alert); else context.startService(alert);
     }
 
