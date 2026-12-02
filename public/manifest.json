@@ -2,7 +2,7 @@
   "id": "/",
   "name": "YREL — Your Ride, Your Fun",
   "short_name": "YREL",
-  "description": "Book your ride with YREL.",
+  "description": "YREL Customer App — Version 2.0.0. Book your ride with YREL.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

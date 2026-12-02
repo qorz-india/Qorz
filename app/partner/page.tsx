@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { App as CapacitorApp } from "@capacitor/app";
 import { Geolocation } from "@capacitor/geolocation";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { jsPDF } from "jspdf";
 import { supabase } from "@/lib/supabase";
-import { CarFront, ClipboardList, Clock3, LogOut, MapPin, Phone, ShieldCheck, UserRound, Wallet, RefreshCw, CheckCircle2, Power, Navigation, LocateFixed, RadioTower, Bell, ChevronRight, House, Trophy } from "lucide-react";
+import { CarFront, ClipboardList, Clock3, LogOut, MapPin, Phone, ShieldCheck, UserRound, Wallet, RefreshCw, CheckCircle2, Power, Navigation, LocateFixed, RadioTower, Bell, ChevronRight, House, Trophy, Menu } from "lucide-react";
 import "./partner.css";
 
 type PartnerNativePermissions = { location:boolean; backgroundLocation:boolean; notifications:boolean; batteryUnrestricted:boolean; overlay:boolean; fullScreenIntent:boolean };
@@ -18,6 +19,7 @@ type PartnerBackgroundPlugin = {
  startOnline(): Promise<void>;
  stopOnline(): Promise<void>;
  stopBookingAlert(): Promise<void>;
+ setAppForeground(options:{isActive:boolean}): Promise<void>;
  setBookingAlertSettings(options:{tone:string;volume:number;vibration:boolean}): Promise<void>;
  setCustomBookingTone(options:{dataUrl:string}): Promise<void>;
  openDoNotDisturbSettings(): Promise<void>;
@@ -91,6 +93,8 @@ export default function PartnerPage() {
   const latestTripPosition = useRef<{lat:number;lng:number;at:string} | null>(null);
   const partnerMapRef = useRef<HTMLIFrameElement | null>(null);
   const bookingAudioRef = useRef<HTMLAudioElement | null>(null);
+  const vibrationTimerRef = useRef<number | null>(null);
+  const bookingExpiryTimerRef = useRef<number | null>(null);
   const [endTripSwipe, setEndTripSwipe] = useState(0);
   const [completedBill, setCompletedBill] = useState<{booking:Booking;details:Record<string,any>} | null>(null);
   const [tripOtpInput, setTripOtpInput] = useState("");
@@ -112,7 +116,7 @@ export default function PartnerPage() {
 
 
   useEffect(() => {
-    try { const saved=JSON.parse(localStorage.getItem("yrel_partner_alert_settings")||"{}"); if(saved.ringtoneChoice) setRingtoneChoice(saved.ringtoneChoice); if(typeof saved.vibrationEnabled==="boolean") setVibrationEnabled(saved.vibrationEnabled); if(typeof saved.toneVolume==="number") setToneVolume(Math.max(0,Math.min(100,saved.toneVolume))); } catch {}
+    try { const saved=JSON.parse(localStorage.getItem("yrel_partner_alert_settings")||"{}"); if(saved.ringtoneChoice==="custom") setRingtoneChoice("custom"); else setRingtoneChoice("yrel_default"); if(typeof saved.vibrationEnabled==="boolean") setVibrationEnabled(saved.vibrationEnabled); if(typeof saved.toneVolume==="number") setToneVolume(Math.max(0,Math.min(100,saved.toneVolume))); } catch {}
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true); });
     const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
     return () => data.subscription.unsubscribe();
@@ -253,20 +257,95 @@ export default function PartnerPage() {
   }, [session?.user?.id, loadPartner]);
 
 
-  useEffect(() => {
+  function stopTone() {
+    if (bookingAudioRef.current) {
+      try { bookingAudioRef.current.pause(); bookingAudioRef.current.currentTime = 0; } catch {}
+    }
+  }
+  function stopVibration() {
+    if (vibrationTimerRef.current != null) {
+      window.clearInterval(vibrationTimerRef.current);
+      vibrationTimerRef.current = null;
+    }
+    try { if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(0); } catch {}
+  }
+  function startBrowserBookingAlert() {
+    stopTone();
+    stopVibration();
     const audio = bookingAudioRef.current;
-    if (!incomingBooking || Capacitor.isNativePlatform() || !audio) return;
-    audio.src = customToneUrl || "/sounds/yrel_booking_tone.mp3";
+    if (!audio || Capacitor.isNativePlatform()) return;
+    audio.src = "/sounds/yrel_alert_echo.wav";
     audio.currentTime = 0;
     audio.loop = true;
     audio.volume = toneVolume / 100;
-    void audio.play().catch(() => {
-      setError("Tap the booking alert once to enable sound in this browser.");
-    });
-    let vibrationTimer:number|undefined;
-    if (vibrationEnabled && typeof navigator.vibrate === "function") { navigator.vibrate([650,350,650,350]); vibrationTimer=window.setInterval(()=>navigator.vibrate([650,350,650,350]),2000); }
-    return () => { audio.pause(); audio.currentTime = 0; if (vibrationTimer) window.clearInterval(vibrationTimer); if (typeof navigator.vibrate === "function") navigator.vibrate(0); };
-  }, [incomingBooking?.id,customToneUrl,toneVolume,vibrationEnabled]);
+    void audio.play().catch(() => setError("Tap the booking alert once to enable sound in this browser."));
+    if (vibrationEnabled && typeof navigator.vibrate === "function") {
+      const pattern = [0, 400, 200, 400];
+      navigator.vibrate(pattern);
+      vibrationTimerRef.current = window.setInterval(() => navigator.vibrate(pattern), 1000);
+    }
+  }
+
+  useEffect(() => {
+    if (!incomingBooking) { stopTone(); stopVibration(); return; }
+    if (!Capacitor.isNativePlatform()) startBrowserBookingAlert();
+    const remaining = 30000;
+    if (bookingExpiryTimerRef.current != null) window.clearTimeout(bookingExpiryTimerRef.current);
+    bookingExpiryTimerRef.current = window.setTimeout(() => {
+      stopTone(); stopVibration();
+      if (Capacitor.isNativePlatform()) void PartnerBackground.stopBookingAlert();
+      seenBookingAlerts.current.add(incomingBooking.id);
+      setIncomingBooking(null);
+      setError("Booking Expired");
+      window.setTimeout(() => setError(current => current === "Booking Expired" ? "" : current), 2000);
+    }, remaining);
+    return () => {
+      stopTone(); stopVibration();
+      if (bookingExpiryTimerRef.current != null) window.clearTimeout(bookingExpiryTimerRef.current);
+      bookingExpiryTimerRef.current = null;
+    };
+  }, [incomingBooking?.id, incomingBooking?.created_at, toneVolume, vibrationEnabled]);
+
+  useEffect(() => {
+    if (!incomingBooking?.id || !session?.user?.id) return;
+    const channel = supabase.channel("yrel-partner-alert-" + incomingBooking.id)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "bookings", filter: "id=eq." + incomingBooking.id }, payload => {
+        const row = payload.new as any;
+        const assignedElsewhere = !!row.assigned_driver_id && row.assigned_driver_id !== session.user.id;
+        if (row.status === "cancelled" || row.status === "expired" || row.status === "completed" || assignedElsewhere) {
+          stopTone(); stopVibration();
+          if (Capacitor.isNativePlatform()) void PartnerBackground.stopBookingAlert();
+          setIncomingBooking(null);
+        }
+      }).subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [incomingBooking?.id, session?.user?.id]);
+
+  useEffect(() => {
+    let listener: { remove: () => Promise<void> } | null = null;
+    if (!session?.user?.id) return;
+    if (Capacitor.isNativePlatform()) void PartnerBackground.setAppForeground({isActive:true});
+    void CapacitorApp.addListener("appStateChange", state => {
+      if (Capacitor.isNativePlatform()) void PartnerBackground.setAppForeground({isActive:state.isActive});
+      if (!state.isActive) {
+        stopTone(); stopVibration();
+        if (Capacitor.isNativePlatform()) void PartnerBackground.stopBookingAlert();
+      }
+    }).then(handle => { listener = handle; });
+    return () => { if (listener) void listener.remove(); };
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    const stopWhenHidden = () => {
+      if (Capacitor.isNativePlatform()) void PartnerBackground.setAppForeground({isActive:!document.hidden});
+      if (document.hidden) {
+        stopTone(); stopVibration();
+        if (Capacitor.isNativePlatform()) void PartnerBackground.stopBookingAlert();
+      }
+    };
+    document.addEventListener("visibilitychange", stopWhenHidden);
+    return () => document.removeEventListener("visibilitychange", stopWhenHidden);
+  }, []);
 
 
   function normalizedPhone(value: string) {
@@ -371,7 +450,7 @@ export default function PartnerPage() {
   }
 
   async function fillAddressFromGps() {
-    if (!navigator.geolocation) { setError("GPS is not available on this device."); return; }
+    if (!navigator.geolocation) { setError("Please turn on Location"); return; }
     setGpsAddressLoading(true); setError("");
     navigator.geolocation.getCurrentPosition(async position => {
       try {
@@ -603,7 +682,31 @@ export default function PartnerPage() {
     },5000);
     return()=>{navigator.geolocation.clearWatch(watchId);window.clearInterval(saveTimer);latestTripPosition.current=null;};
   },[activeTrip?.id,activeTrip?.status,session?.user?.id]);
-  useEffect(()=>{if(!profile?.is_online||!session?.user?.id||!navigator.geolocation)return;const watchId=navigator.geolocation.watchPosition(pos=>{const lat=pos.coords.latitude,lng=pos.coords.longitude;setDriverLocation({lat,lng});void supabase.from("driver_profiles").update({current_lat:lat,current_lng:lng,location_updated_at:new Date().toISOString(),last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);},err=>setError(err.code===1?"Location permission was removed.":err.message),{enableHighAccuracy:true,maximumAge:10000,timeout:20000});const heartbeat=window.setInterval(()=>{void supabase.from("driver_profiles").update({last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);},30000);return()=>{navigator.geolocation.clearWatch(watchId);window.clearInterval(heartbeat);};},[profile?.is_online,session?.user?.id]);
+  useEffect(() => {
+    if (!profile?.is_online || !session?.user?.id || !navigator.geolocation) return;
+    let saving = false;
+    const saveCurrentLocation = () => {
+      if (saving) return;
+      saving = true;
+      navigator.geolocation.getCurrentPosition(async position => {
+        const lat = position.coords.latitude, lng = position.coords.longitude;
+        const updatedAt = new Date().toISOString();
+        setDriverLocation({lat,lng});
+        try {
+          const {error: locationError} = await supabase.from("driver_profiles").update({
+            current_lat: lat, current_lng: lng, location_updated_at: updatedAt, last_seen_at: updatedAt
+          }).eq("user_id", session.user.id);
+          if (locationError) setError(locationError.message);
+        } finally { saving = false; }
+      }, error => {
+        saving = false;
+        setError(error.code === 1 ? "Please turn on Location" : "GPS signal unavailable. Please check Location.");
+      }, {enableHighAccuracy:true, maximumAge:0, timeout:12000});
+    };
+    saveCurrentLocation();
+    const timer = window.setInterval(saveCurrentLocation, 4000);
+    return () => window.clearInterval(timer);
+  }, [profile?.is_online, session?.user?.id]);
   useEffect(()=>{if(!profile?.is_online)return;const channel=supabase.channel("yrel-driver-open-bookings").on("postgres_changes",{event:"*",schema:"public",table:"bookings"},()=>{void loadPartner();}).subscribe();return()=>{void supabase.removeChannel(channel);};},[profile?.is_online,loadPartner]);
   useEffect(()=>{if(!profile?.is_online)return;const timer=window.setInterval(()=>void loadPartner(),10000);return()=>window.clearInterval(timer);},[profile?.is_online,loadPartner]);
   useEffect(() => {
@@ -625,15 +728,19 @@ export default function PartnerPage() {
     try { await PartnerBackground.showBooking({title:"New YREL Booking",pickup:b.pickup,drop:b.dropoff||"—",fare:String(b.estimated_fare||0),km:String(details.distance_km||details.distance||"—"),tone:ringtoneChoice,volume:toneVolume/100,vibration:vibrationEnabled}); } catch {}
   }
   async function stopBookingAlert() {
-    try { if (bookingAudioRef.current) { bookingAudioRef.current.pause(); bookingAudioRef.current.currentTime = 0; } } catch {}
+    stopTone();
+    stopVibration();
     if (Capacitor.isNativePlatform()) { try { await PartnerBackground.stopBookingAlert(); } catch {} }
   }
   async function rejectIncomingBooking() {
+    stopTone(); stopVibration();
     if (incomingBooking) seenBookingAlerts.current.add(incomingBooking.id);
     await stopBookingAlert();
     setIncomingBooking(null);
   }
   async function acceptNearbyBooking(b:Booking){
+    stopTone(); stopVibration();
+    if (Capacitor.isNativePlatform()) void PartnerBackground.stopBookingAlert();
     if(!profile?.is_online||!driverLocation){setError("Go online and enable GPS before accepting.");return;}
     setBusy(true);setError("");
     try {
@@ -666,6 +773,7 @@ export default function PartnerPage() {
     return()=>controller.abort();
   },[activeTrip?.id,driverLocation?.lat,driverLocation?.lng]);
   async function finishActiveTrip(b: Booking) {
+    stopTone(); stopVibration();
     if(!session?.user?.id||busy)return;
     setBusy(true);setError("");
     try{
@@ -860,7 +968,7 @@ export default function PartnerPage() {
       setDriverLocation(point);
       partnerMapRef.current?.contentWindow?.postMessage({type:"YREL_MAP_RECENTER",location:point,driver:point},window.location.origin);
       if (session?.user?.id) void supabase.from("driver_profiles").update({current_lat:point.lat,current_lng:point.lng,location_updated_at:new Date().toISOString(),last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);
-    },err=>setError(err.code===1?"Allow location permission to locate you.":"Could not read current GPS location."),{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+    },err=>setError(err.code===1||err.code===2?"Please turn on Location":"Could not read current GPS location."),{enableHighAccuracy:true,timeout:15000,maximumAge:0});
   }
 
   const renderTrip = (b:Booking, actions=true) => <article className="partner-trip" key={b.id}>
@@ -935,14 +1043,20 @@ export default function PartnerPage() {
       <nav className="partner-bottom-nav"><button className="active" onClick={()=>setTab("home")}><House/><span>Home</span></button><button onClick={()=>setError("Wallet balance: ₹"+Number(wallet?.balance||0).toFixed(2))}><Wallet/><span>Earnings</span></button><button onClick={()=>setTab("rewards")}><Trophy/><span>Rewards</span></button><button onClick={()=>setTab("trips")}><ClipboardList/><span>My Trips</span></button><button onClick={()=>setTab("account")}><UserRound/><span>Account</span></button></nav>
     </main>;
   }
-  return <main className="partner-app">
-    <header className="partner-header"><img className="partner-logo small" src="/yrel-partner-app-icon.png" alt="YREL Partner" /><div><b>YREL PARTNER</b><small>{profile.driver_type==="cab_driver"?"CAB DRIVER":"SPARE DRIVER"} · PARTNER HUB</small></div><button onClick={()=>{setTab("account");setAccountPage("notifications");}} aria-label="Notifications"><Bell/><i>2</i></button></header>
+  return <main className={"partner-app "+(tab==="home"?"partner-home-active":"partner-dashboard-screen")}>
+    <header className="partner-header partner-header-v2">
+      <button className="partner-header-menu" type="button" aria-label="Open menu" onClick={()=>{setTab("account");setAccountPage("menu");}}><Menu/></button>
+      <button type="button" className={"partner-header-duty "+(profile.is_online?"online":"offline")} onClick={()=>void toggleOnline()} disabled={presenceBusy}>
+        {presenceBusy?"PLEASE WAIT":profile.is_online?"ONLINE":"OFFLINE"}
+      </button>
+      <button className="partner-header-bell" onClick={()=>{setTab("account");setAccountPage("notifications");}} aria-label="Notifications"><Bell/><i>2</i></button>
+    </header>
     <div className="partner-shell">
       {tab==="home"&&<>
         <section className="partner-greeting"><div><span>WELCOME BACK</span><h1>Hello, {profile.full_name?.split(" ")[0]||"Partner"} 👋</h1><p>Your next ride starts with one tap.</p></div><div className="partner-avatar">{(profile.full_name||"Y").slice(0,1).toUpperCase()}</div></section>
         
-        <section className={"partner-presence "+(profile.is_online?"is-online":"is-offline")}><div><span className="presence-pulse"/><div><b>{profile.is_online?"YOU’RE ONLINE":"YOU’RE OFFLINE"}</b><small>{profile.is_online?"Visible for nearby trip requests":"Switch on to start receiving nearby trips"}</small></div></div><button onClick={()=>void toggleOnline()} disabled={presenceBusy} className={profile.is_online?"presence-off":"presence-on"}><Power size={17}/>{presenceBusy?"Please wait…":profile.is_online?"Go Offline":"Go Online"}</button></section>
-        <section className="partner-map-card"><div className="partner-map-top"><div><span className="partner-kicker">LIVE DRIVER MAP</span><h2>Your location</h2></div><button onClick={locateMe}><LocateFixed size={17}/> Locate me</button></div><iframe ref={partnerMapRef} title="YREL driver map" src={mapSrc} loading="lazy" onLoad={sendPartnerMapState}/><div className="partner-map-caption"><span className={profile.is_online?"map-live-dot":""}/>{driverLocation?"GPS active · "+driverLocation.lat.toFixed(4)+", "+driverLocation.lng.toFixed(4):"Allow location access to share your live position"}<a href="https://www.openstreetmap.org/" target="_blank" rel="noreferrer">Open map ↗</a></div></section>
+        
+        <section className="partner-map-card partner-home-map"><iframe ref={partnerMapRef} title="YREL driver map" src={mapSrc} onLoad={sendPartnerMapState}/><button className="partner-map-recenter" type="button" onClick={locateMe} aria-label="Locate me"><LocateFixed size={21}/></button></section>
         {walletAmount<0&&<button className="partner-wallet-alert" onClick={()=>setTab("earnings")}><Wallet/><span><b>Wallet balance ₹{walletAmount.toFixed(2)}</b><small>{walletAmount< -200?"Recharge required to go online":"Within your credit limit"}</small></span><ChevronRight/></button>}
         <section className="partner-quick-stats"><article><span>Today’s trips</span><b>{completed.filter(b=>new Date(b.created_at).toDateString()===today.toDateString()).length}</b><small>Completed</small></article><article><span>This month</span><b>₹{monthFare.toLocaleString("en-IN")}</b><small>Trip estimate*</small></article><article><span>Active trips</span><b>{active.length}</b><small>In progress</small></article></section>
         <section className="partner-panel partner-nearby"><div className="partner-panel-head"><div><span className="partner-kicker">NEW OPPORTUNITIES</span><h2><RadioTower/> Nearby requests</h2><p>Registered vehicle match · 5 km radius, nearest eligible fallback</p></div><span className="partner-count">{nearby.length}</span></div>{!profile.is_online?<div className="partner-empty"><Power/><b>You’re offline</b><span>Go online to see nearby bookings.</span></div>:nearby.length===0?<div className="partner-empty"><CarFront/><b>No requests nearby</b><span>New eligible bookings will appear here.</span></div>:nearby.map(b=><article className="partner-trip" key={b.id}><div className="partner-trip-top"><b>{b.booking_code}</b><span className="partner-status">{b.distance_km.toFixed(1)} km away</span></div><div className="partner-route"><p><MapPin/><span><small>PICKUP</small>{b.pickup}</span></p><p><MapPin/><span><small>DROP</small>{b.dropoff||"—"}</span></p></div><div className="partner-trip-meta"><span>{b.vehicle_type||b.service_type}</span><b>₹{Number(b.estimated_fare||0).toLocaleString("en-IN")}</b></div><div className="partner-actions"><button onClick={()=>void acceptNearbyBooking(b)} disabled={busy}><CheckCircle2/> Accept trip</button></div></article>)}</section>
@@ -955,8 +1069,8 @@ export default function PartnerPage() {
       {tab==="account"&&<><section className="partner-account-head"><div className="partner-avatar large">{(profile.full_name||"Y").slice(0,1).toUpperCase()}</div><div><h1>{profile.full_name||"YREL Partner"}</h1><p>{profile.driver_type==="cab_driver"?"Cab Driver":"Spare Driver"} · <span>Approved partner</span></p><small>{profile.phone||session.user.phone||"Mobile number"}</small></div></section>{accountPage==="menu"?<section className="partner-panel partner-account-menu">{[["profile","Personal profile","Name, mobile and licence details"],["vehicle","Vehicle & work details","Vehicle type, registration and gear"],["documents","Documents & verification","Licence and approval status"],["notifications","Notifications","Booking and account updates"],["help","Help & support","Get help with trips and payments"],["settings","Settings","App preferences and permissions"]].map(item=><button key={item[0]} onClick={()=>setAccountPage(item[0] as any)}><span><b>{item[1]}</b><small>{item[2]}</small></span><ChevronRight/></button>)}<button className="partner-logout" onClick={()=>void supabase.auth.signOut()}><span><b>Sign out</b><small>Securely log out of YREL Partner</small></span><LogOut/></button></section>:<section className="partner-panel"><div className="partner-panel-head"><button className="partner-back" onClick={()=>setAccountPage("menu")}>← Back</button><span className="partner-kicker">ACCOUNT</span></div>{accountPage==="profile"&&<><h2>Personal profile</h2><div className="partner-detail-row"><small>Full name</small><b>{profile.full_name||"—"}</b></div><div className="partner-detail-row"><small>Mobile number</small><b>{profile.phone||session.user.phone||"—"}</b></div><div className="partner-detail-row"><small>Email</small><b>{session.user.email||"—"}</b></div></>}{accountPage==="vehicle"&&<><h2>Vehicle & work details</h2><div className="partner-detail-row"><small>Vehicle type</small><b>{profile.vehicle_type||"Not applicable"}</b></div><div className="partner-detail-row"><small>Registration</small><b>{profile.vehicle_number||"—"}</b></div><div className="partner-detail-row"><small>Transmission</small><b>{profile.gear_type||"—"}</b></div></>}{accountPage==="documents"&&<><h2>Documents & verification</h2><div className="partner-detail-row"><small>Driving licence</small><b>{profile.license_number||"—"}</b></div><div className="partner-detail-row"><small>Approval status</small><b>{profile.approval_status}</b></div></>}{accountPage==="notifications"&&<><h2>Notifications</h2><div className="partner-empty"><Bell/><b>You’re all caught up</b><span>New booking and account updates appear here.</span></div></>}{accountPage==="help"&&<><h2>Help & support</h2><a className="partner-help-link" href="mailto:support@aviswa.in">Email support</a><div className="partner-help-topic"><b>Can’t go online?</b><p>Enable GPS permission and ensure wallet balance is not below −₹200.</p></div><div className="partner-help-topic"><b>Booking not appearing?</b><p>Keep the app open, enable GPS and switch status to Online.</p></div></>}{accountPage==="settings"&&<><h2>Settings</h2>
           <label className="partner-setting-label">Ringtone</label>
           <select className="partner-setting-select" value={ringtoneChoice} onChange={e=>setRingtoneChoice(e.target.value as any)}>
-            <option value="yrel_default">YREL Default Tone - Tone 23 Marimba</option>
-            <option value="phone_default">Phone Default Tone</option>
+            <option value="yrel_default">YREL Echo Alert Tone</option>
+            
             <option value="custom">Choose from Phone</option>
           </select>
           {ringtoneChoice==="custom"&&<label className="partner-setting-file">Choose audio file<input type="file" accept="audio/*" onChange={e=>{const file=e.target.files?.[0];if(file){setCustomToneUrl(URL.createObjectURL(file));if(Capacitor.isNativePlatform()){const reader=new FileReader();reader.onload=()=>{const dataUrl=String(reader.result||"");void PartnerBackground.setCustomBookingTone({dataUrl}).catch(err=>setError(err instanceof Error?err.message:"Could not save custom ringtone."));};reader.readAsDataURL(file);}}}}/></label>}
@@ -965,7 +1079,7 @@ export default function PartnerPage() {
           <input className="partner-setting-range" type="range" min="0" max="100" value={toneVolume} onChange={e=>setToneVolume(Number(e.target.value))}/>
           <button type="button" className="partner-outline" style={{width:"100%",marginTop:12}} onClick={()=>{if(Capacitor.isNativePlatform())void PartnerBackground.openDoNotDisturbSettings();else setError("Do Not Disturb access is available in Android app settings.");}}>Allow Booking Alerts During Do Not Disturb</button>
           <small style={{display:"block",marginTop:6,color:"#806c60"}}>Android may still silence alarms unless you grant this system access and allow alarms in Do Not Disturb settings.</small>
-          <button type="button" className="partner-primary" onClick={()=>{const audio=bookingAudioRef.current;if(audio){audio.src=customToneUrl||"/sounds/yrel_booking_tone.mp3";audio.currentTime=0;audio.volume=toneVolume/100;void audio.play().catch(()=>setError("Tap again to allow audio playback."));if(vibrationEnabled&&typeof navigator.vibrate==="function")navigator.vibrate([650,350,650]);window.setTimeout(()=>{audio.pause();audio.currentTime=0;if(typeof navigator.vibrate==="function")navigator.vibrate(0);},5000);}if(Capacitor.isNativePlatform()){void showPartnerNativeBooking({id:"preview",booking_code:"PREVIEW",pickup:"YREL Tone Preview",dropoff:"",estimated_fare:0,booking_details:{distance_km:"—"}} as unknown as Booking);window.setTimeout(()=>void stopBookingAlert(),5000);}}}>Play Tone Preview</button>
+          <button type="button" className="partner-primary" onClick={()=>{const audio=bookingAudioRef.current;if(audio){audio.src=customToneUrl||"/sounds/yrel_alert_echo.wav";audio.currentTime=0;audio.volume=toneVolume/100;void audio.play().catch(()=>setError("Tap again to allow audio playback."));if(vibrationEnabled&&typeof navigator.vibrate==="function")navigator.vibrate([0,400,200,400]);window.setTimeout(()=>{audio.pause();audio.currentTime=0;if(typeof navigator.vibrate==="function")navigator.vibrate(0);},5000);}if(Capacitor.isNativePlatform()){void showPartnerNativeBooking({id:"preview",booking_code:"PREVIEW",pickup:"YREL Tone Preview",dropoff:"",estimated_fare:0,booking_details:{distance_km:"—"}} as unknown as Booking);window.setTimeout(()=>void stopBookingAlert(),5000);}}}>Play Tone Preview</button>
           <div className="partner-detail-row"><small>Location permission</small><b>Required while online</b></div><div className="partner-detail-row"><small>Map provider</small><b>OpenStreetMap</b></div><div className="partner-detail-row"><small>Language</small><b>English</b></div></>}</section>}</>}
     </div>
     <nav className="partner-bottom-nav"><button className={tab==="home"?"active":""} onClick={()=>setTab("home")}><House/><span>Home</span></button><button className={tab==="earnings"?"active":""} onClick={()=>setTab("earnings")}><Wallet/><span>Earnings</span></button><button className={tab==="rewards"?"active":""} onClick={()=>setTab("rewards")}><Trophy/><span>Rewards</span></button><button className={tab==="trips"?"active":""} onClick={()=>setTab("trips")}><ClipboardList/><span>My Trips</span></button><button className={tab==="account"?"active":""} onClick={()=>setTab("account")}><UserRound/><span>Account</span></button></nav>
@@ -979,7 +1093,7 @@ export default function PartnerPage() {
         <small style={{display:"block",marginTop:12,textAlign:"center"}}>The alert continues until you accept or reject.</small>
       </section>
     </div>}
-    <audio ref={bookingAudioRef} src="/sounds/yrel_booking_tone.mp3" preload="auto" loop />
+    <audio ref={bookingAudioRef} src="/sounds/yrel_alert_echo.wav" preload="auto" loop />
     <footer className="partner-footer">YREL Partner App · Safe rides. Better journeys.</footer>{error&&<div className="partner-toast">{error}<button onClick={()=>setError("")}>×</button></div>}
   </main>;
 }
