@@ -40,7 +40,7 @@ export default function VerifyPhonePage() {
   return (
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "#fff8ed" }}>
       <section style={{ width: "100%", maxWidth: 420, padding: 28, borderRadius: 22, background: "#fff", boxShadow: "0 12px 40px rgba(80,45,10,.10)", textAlign: "center" }}>
-        <div style={{ width: 58, height: 58, margin: "0 auto 18px", borderRadius: 18, display: "grid", placeItems: "center", background: "#fff0df", color: "#ef6c24", fontSize: 28, fontWeight: 800 }}>Y</div>
+        <img src="/logo/yrel_logo_new.png" alt="YREL" style={{ width: 170, height: 110, objectFit: "contain", display: "block", margin: "0 auto 18px", background: "transparent" }}/>
         <h1 style={{ margin: "0 0 12px", color: "#30251d" }}>YREL Mobile Verification</h1>
         <p style={{ color: "#6d6258", lineHeight: 1.6 }}>{message}</p>
         {done && <p style={{ color: "#287a45", fontWeight: 700 }}>Redirecting to login…</p>}
