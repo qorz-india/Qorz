@@ -363,7 +363,7 @@ html:has(.partner-app),body:has(.partner-app){
 
 
 /* Active booking: keep pickup/drop full-width and prevent address clipping on phones */
-.partner-active-route{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important;width:100%;min-width:0;margin:16px 0!important;padding:0 0 0 12px!important;}
+.partner-active-route{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important;gap:12px!important;width:100%;min-width:0;margin:16px 0!important;padding:0!important;border:0!important;}
 .partner-active-route p{display:flex!important;align-items:flex-start!important;width:100%;min-width:0;margin:0!important;gap:10px!important;line-height:1.45!important;}
 .partner-active-route p span{display:block!important;flex:1 1 auto!important;min-width:0!important;overflow-wrap:anywhere!important;word-break:normal!important;white-space:normal!important;font-size:13px!important;font-weight:600!important;}
 .partner-active-route p span strong{display:block;font-size:13px;line-height:1.45;font-weight:700;overflow-wrap:anywhere;}
