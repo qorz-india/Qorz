@@ -55,7 +55,7 @@ body{font-family:Arial,sans-serif;overflow:hidden}
    hasCentered=true;
   }
  }
- window.addEventListener("message",event=>{if(event.origin===location.origin&&event.data&&event.data.type==="YREL_MAP_UPDATE")update(event.data);});
+ window.addEventListener("message",event=>{if(event.origin!==location.origin||!event.data)return;if(event.data.type==="YREL_MAP_UPDATE")update(event.data);if(event.data.type==="YREL_MAP_RECENTER"){const p=event.data.location||event.data.driver;if(p&&Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng))){update({driver:p});map.setView([Number(p.lat),Number(p.lng)],16,{animate:true});hasCentered=true;}}});
  window.addEventListener("resize",()=>map.invalidateSize());
  setTimeout(()=>map.invalidateSize(),250);
 })();
