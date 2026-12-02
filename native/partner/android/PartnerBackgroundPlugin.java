@@ -4,6 +4,9 @@ import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.util.Base64;
+import java.io.File;
+import java.io.FileOutputStream;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -90,6 +93,20 @@ public class PartnerBackgroundPlugin extends Plugin {
         intent.setAction(PartnerOnlineService.ACTION_STOP);
         getContext().startService(intent);
         call.resolve();
+    }
+
+    @PluginMethod public void setCustomBookingTone(PluginCall call) {
+        String dataUrl=call.getString("dataUrl");
+        if(dataUrl==null || !dataUrl.startsWith("data:audio/") || !dataUrl.contains(",")) {
+            call.reject("Choose a valid audio file."); return;
+        }
+        try {
+            byte[] bytes=Base64.decode(dataUrl.substring(dataUrl.indexOf(",")+1),Base64.DEFAULT);
+            if(bytes.length==0 || bytes.length>8*1024*1024) { call.reject("Audio file must be smaller than 8 MB."); return; }
+            File file=new File(getContext().getFilesDir(),"yrel_booking_tone_custom");
+            try(FileOutputStream output=new FileOutputStream(file)){output.write(bytes);output.flush();}
+            call.resolve();
+        } catch(Exception e) { call.reject("Could not save the selected booking tone.",e); }
     }
 
     @PluginMethod public void setBookingAlertSettings(PluginCall call) {
