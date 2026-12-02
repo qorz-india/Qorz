@@ -1000,7 +1000,7 @@ export default function PartnerPage() {
       </div>
     </main>;
   }
-  if (activeTrip) {
+  if (activeTrip && tab === "trips") {
     const d=activeTrip.booking_details||{};
     const pLat=Number(d.pickup_lat),pLng=Number(d.pickup_lng),dLat=Number(d.drop_lat??d.dropoff_lat),dLng=Number(d.drop_lng??d.dropoff_lng);
     const arrivalMs=Date.parse(String(d.driver_arrived_at||""));
@@ -1040,7 +1040,7 @@ export default function PartnerPage() {
           {error&&<p className="partner-error">{error}</p>}
         </section>
       </div>
-      <nav className="partner-bottom-nav"><button className="active" onClick={()=>setTab("home")}><House/><span>Home</span></button><button onClick={()=>setError("Wallet balance: ₹"+Number(wallet?.balance||0).toFixed(2))}><Wallet/><span>Earnings</span></button><button onClick={()=>setTab("rewards")}><Trophy/><span>Rewards</span></button><button onClick={()=>setTab("trips")}><ClipboardList/><span>My Trips</span></button><button onClick={()=>setTab("account")}><UserRound/><span>Account</span></button></nav>
+      <nav className="partner-bottom-nav"><button className="active" onClick={()=>{setTab("home");window.setTimeout(locateMe,300);}}><House/><span>Home</span></button><button onClick={()=>setError("Wallet balance: ₹"+Number(wallet?.balance||0).toFixed(2))}><Wallet/><span>Earnings</span></button><button onClick={()=>setTab("rewards")}><Trophy/><span>Rewards</span></button><button onClick={()=>setTab("trips")}><ClipboardList/><span>My Trips</span></button><button onClick={()=>setTab("account")}><UserRound/><span>Account</span></button></nav>
     </main>;
   }
   return <main className={"partner-app "+(tab==="home"?"partner-home-active":"partner-dashboard-screen")}>
@@ -1090,7 +1090,7 @@ export default function PartnerPage() {
         <p><b>Matched partner type</b><br/>{profile?.driver_type==="spare_driver"?"Spare Driver":profile?.vehicle_type||"Registered vehicle"} · {Number((incomingBooking as any).distance_km||0).toFixed(1)} km from pickup<br/><small>Customer request: {incomingBooking.vehicle_type||incomingBooking.service_type}</small></p><p><b>Pickup</b><br/>{incomingBooking.pickup}</p><p><b>Drop</b><br/>{incomingBooking.dropoff||"—"}</p>
         <div style={{display:"flex",justifyContent:"space-between",fontSize:18,margin:"18px 0"}}><b>₹{Number(incomingBooking.estimated_fare||0).toLocaleString("en-IN")}</b><b>{String(incomingBooking.booking_details?.distance_km||incomingBooking.booking_details?.distance||"—")} km</b></div>
         <div style={{display:"flex",gap:10}}><button className="partner-outline" style={{flex:1}} onClick={()=>void rejectIncomingBooking()}>Reject</button><button className="partner-primary" style={{flex:1}} onClick={()=>void acceptNearbyBooking(incomingBooking)} disabled={busy}>ACCEPT</button></div>
-        <small style={{display:"block",marginTop:12,textAlign:"center"}}>The alert continues until you accept or reject.</small>
+        <small style={{display:"block",marginTop:12,textAlign:"center"}}>Alert auto-stops after 30 seconds if no action is taken.</small>
       </section>
     </div>}
     <audio ref={bookingAudioRef} src="/sounds/yrel_alert_echo.wav" preload="auto" loop />
