@@ -717,7 +717,7 @@ export default function PartnerPage() {
         <h2 style={{fontSize:25,margin:"12px 0"}}>{incomingBooking.booking_code}</h2>
         <p><b>Pickup</b><br/>{incomingBooking.pickup}</p><p><b>Drop</b><br/>{incomingBooking.dropoff||"—"}</p>
         <div style={{display:"flex",justifyContent:"space-between",fontSize:18,margin:"18px 0"}}><b>₹{Number(incomingBooking.estimated_fare||0).toLocaleString("en-IN")}</b><b>{String(incomingBooking.booking_details?.distance_km||incomingBooking.booking_details?.distance||"—")} km</b></div>
-        <div style={{display:"flex",gap:10}}><button className="partner-outline" style={{flex:1}} onClick={()=>setIncomingBooking(null)}>Reject</button><button className="partner-primary" style={{flex:1}} onClick={()=>{void acceptNearbyBooking(incomingBooking);setIncomingBooking(null);}}>ACCEPT</button></div>
+        <div style={{display:"flex",gap:10}}><button className="partner-outline" style={{flex:1}} onClick={()=>setIncomingBooking(null)}>Reject</button><button className="partner-primary" style={{flex:1}} onClick={()=>void acceptNearbyBooking(incomingBooking)} disabled={busy}>ACCEPT</button></div>
         <small style={{display:"block",marginTop:12,textAlign:"center"}}>Request closes automatically when the timer ends.</small>
       </section>
     </div>}
