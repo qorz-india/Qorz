@@ -529,10 +529,36 @@ export default function PartnerPage() {
       actualKm=Number(actualKm.toFixed(2));
       const d=b.booking_details||{};
       const estimatedKm=Number(d.distance_km??d.distance??0);
-      const rateMap:Record<string,number>={auto:14,hatchback:18,sedan:23,ertiga:23,mpv:23,crysta:31,suv:31};
       const vehicle=String(b.vehicle_type||"").toLowerCase();
-      const rate=Object.entries(rateMap).find(([key])=>vehicle.includes(key))?.[1]??18;
-      const baseFare=Math.round(Number(d.base_fare??d.trip_base_fare??Math.max(0,Number(b.estimated_fare||0)-estimatedKm*rate)));
+      const service=String(d.service||b.service_type||"cab").toLowerCase();
+      const area=String(d.area||b.service_type||"city").toLowerCase();
+      let rate=0;
+      let baseFare=Math.round(Number(b.estimated_fare||0));
+      let estimatedFareDistance=estimatedKm;
+      if(service==="cab"&&area.includes("outstation")){
+        const rates:Record<string,{rate:number;bata:number}>={hatchback:{rate:15,bata:300},sedan:{rate:16,bata:350},ertiga:{rate:18,bata:400},mpv:{rate:18,bata:400},crysta:{rate:25,bata:500},suv:{rate:25,bata:500}};
+        const item=Object.entries(rates).find(([key])=>vehicle.includes(key))?.[1]||{rate:16,bata:350};
+        rate=item.rate;baseFare=item.bata;
+      }else if(service==="cab"){
+        const ac=String(d.ac_preference||"").toLowerCase()==="ac";
+        const nightDate=new Date(b.scheduled_at||b.created_at);
+        const night=Number.isFinite(nightDate.getTime())&&(vehicle.includes("auto")?(nightDate.getHours()>=22||nightDate.getHours()<5):(nightDate.getHours()>=23||nightDate.getHours()<5));
+        if(vehicle.includes("auto")){rate=night?27:18;baseFare=36*(night?1.5:1)-2*rate;}
+        else{
+          const cityRates:Record<string,{min:number;day:number;ac:number}>={hatchback:{min:105,day:18,ac:22},sedan:{min:119,day:20,ac:24},ertiga:{min:159,day:22,ac:25},mpv:{min:159,day:22,ac:25},crysta:{min:179,day:26,ac:28},suv:{min:179,day:26,ac:28}};
+          const item=Object.entries(cityRates).find(([key])=>vehicle.includes(key))?.[1]||{min:119,day:20,ac:24};
+          rate=ac?item.ac:item.day;baseFare=item.min-4*rate+(night?50:0);
+        }
+      }else if(service==="driver"&&area.includes("outstation")&&String(d.trip_type||"").toLowerCase()==="one-way"){
+        rate=2;baseFare=1000-estimatedKm*rate;
+      }else if(service==="rental"&&area.includes("outstation")){
+        const rates:Record<string,{rate:number;bata:number}>={hatchback:{rate:12,bata:300},sedan:{rate:13,bata:350},ertiga:{rate:16,bata:400},mpv:{rate:16,bata:400},crysta:{rate:20,bata:500},suv:{rate:20,bata:500}};
+        const item=Object.entries(rates).find(([key])=>vehicle.includes(key))?.[1]||{rate:13,bata:350};
+        rate=item.rate;estimatedFareDistance=Math.max(estimatedKm*2,Number(d.days||1)*300);baseFare=Number(b.estimated_fare||0)-estimatedFareDistance*rate;
+      }else{
+        rate=0;baseFare=Number(b.estimated_fare||0);
+      }
+      if(!Number.isFinite(baseFare))baseFare=0;
       const kmFare=Math.round(actualKm*rate);
       const arrived=Date.parse(String(d.driver_arrived_at||""));
       const started=Date.parse(String(d.trip_started_at||""));
