@@ -875,7 +875,7 @@ export default function PartnerPage() {
   if (completedBill) {
     const b=completedBill.booking,d=completedBill.details;
     return <main className="partner-app">
-      <header className="partner-header"><img className="partner-logo small" src="/YREL_Partner_App_Icon_New.png" alt="YREL Partner"/><div><b>YREL PARTNER · BILL</b><small>{b.booking_code}</small></div></header>
+      <header className="partner-header"><img className="partner-logo small" src="/yrel-partner-app-icon.png" alt="YREL Partner"/><div><b>YREL PARTNER · BILL</b><small>{b.booking_code}</small></div></header>
       <div className="partner-shell">
         <section className="partner-panel" style={{marginTop:16}}>
           <span className="partner-kicker">TRIP COMPLETED</span><h2>Bill Information</h2>
@@ -903,7 +903,7 @@ export default function PartnerPage() {
     const waitingCharge=Number((extraWaitingMinutes*1.5).toFixed(2));
     const sendTripMap=()=>partnerMapRef.current?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:Number.isFinite(pLat)&&d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:Number.isFinite(dLat)&&(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dLat,lng:dLng}:null,route:tripGpsPath.map(x=>[x.lng,x.lat])},window.location.origin);
     return <main className="partner-app">
-      <header className="partner-header"><img className="partner-logo small" src="/YREL_Partner_App_Icon_New.png" alt="YREL Partner"/><div><b>YREL PARTNER · ACTIVE BOOKING</b><small>{activeTrip.booking_code}</small></div></header>
+      <header className="partner-header"><img className="partner-logo small" src="/yrel-partner-app-icon.png" alt="YREL Partner"/><div><b>YREL PARTNER · ACTIVE BOOKING</b><small>{activeTrip.booking_code}</small></div></header>
       <div className="partner-shell">
         <section className="partner-panel" style={{marginTop:12}}>
           <div className="partner-trip-top"><b>{activeTrip.booking_code}</b><span className={"partner-status status-"+activeTrip.status}>{activeTrip.status.replaceAll("_"," ")}</span></div>
@@ -938,7 +938,7 @@ export default function PartnerPage() {
     </main>;
   }
   return <main className="partner-app">
-    <header className="partner-header"><img className="partner-logo small" src="/YREL_Partner_App_Icon_New.png" alt="YREL Partner" /><div><b>YREL PARTNER</b><small>{profile.driver_type==="cab_driver"?"CAB DRIVER":"SPARE DRIVER"} · PARTNER HUB</small></div><button onClick={()=>{setTab("account");setAccountPage("notifications");}} aria-label="Notifications"><Bell/><i>2</i></button></header>
+    <header className="partner-header"><img className="partner-logo small" src="/yrel-partner-app-icon.png" alt="YREL Partner" /><div><b>YREL PARTNER</b><small>{profile.driver_type==="cab_driver"?"CAB DRIVER":"SPARE DRIVER"} · PARTNER HUB</small></div><button onClick={()=>{setTab("account");setAccountPage("notifications");}} aria-label="Notifications"><Bell/><i>2</i></button></header>
     <div className="partner-shell">
       {tab==="home"&&<>
         <section className="partner-greeting"><div><span>WELCOME BACK</span><h1>Hello, {profile.full_name?.split(" ")[0]||"Partner"} 👋</h1><p>Your next ride starts with one tap.</p></div><div className="partner-avatar">{(profile.full_name||"Y").slice(0,1).toUpperCase()}</div></section>
