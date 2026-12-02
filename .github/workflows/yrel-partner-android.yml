@@ -5,6 +5,11 @@ on:
   push:
     paths:
       - 'app/partner/**'
+      - 'app/page.tsx'
+      - 'public/partner-map.html'
+      - 'scripts/generate-booking-tone.mjs'
+      - 'supabase/migrations/**'
+      - 'supabase/functions/notify-partner-booking/**'
       - 'native/partner/**'
       - 'public/yrel-partner-app-icon.png'
       - 'capacitor.partner.config.ts'
@@ -27,6 +32,8 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Type-check YREL web and Partner app
+        run: npx tsc --noEmit --pretty false
       - name: Patch Firebase messaging for locked-screen booking alerts
         run: |
           python - <<'PY'
