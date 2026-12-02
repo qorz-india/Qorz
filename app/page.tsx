@@ -2276,6 +2276,7 @@ export default function Home() {
     }
 
     if (schedule === "now") {
+      void supabase.functions.invoke("notify-partner-booking", { body: { booking_id: (data as Booking).id } }).then(({error:pushError}) => { if (pushError) console.warn("YREL Partner push dispatch:", pushError.message); });
       const startedAt = new Date().toISOString();
       const searchingBooking = { ...(data as Booking), booking_details: { ...((data as Booking).booking_details || {}), search_started_at: startedAt } };
       try { localStorage.setItem("yrel_search_started_" + searchingBooking.id, startedAt); } catch {}
