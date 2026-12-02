@@ -369,3 +369,7 @@ html:has(.partner-app),body:has(.partner-app){
 .partner-active-route p span strong{display:block;font-size:13px;line-height:1.45;font-weight:700;overflow-wrap:anywhere;}
 .partner-active-route p small{display:block;margin-bottom:4px;font-size:9px!important;letter-spacing:1.2px;color:#929ba4;font-weight:800;}
 .partner-google-nav{grid-column:1/-1!important;width:100%!important;min-height:48px!important;display:flex!important;align-items:center;justify-content:center;gap:8px!important;background:#fff0e5!important;color:#c6531d!important;border:1px solid #f4d5bf!important;border-radius:12px!important;font-size:12px!important;font-weight:800!important;}
+
+/* Unified YREL brand logo: transparent image, preserve source proportions. */
+.partner-logo{display:block;width:150px;height:110px;object-fit:contain;object-position:center;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;margin:0 auto 12px!important;color:transparent!important;font-size:0!important}
+.partner-logo.small,.partner-header .partner-logo{width:54px!important;height:48px!important;object-fit:contain!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;margin:0!important}
