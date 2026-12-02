@@ -115,7 +115,7 @@ export default function PartnerPage() {
 
 
   useEffect(() => {
-    try { const saved=JSON.parse(localStorage.getItem("yrel_partner_alert_settings")||"{}"); if(saved.ringtoneChoice) setRingtoneChoice(saved.ringtoneChoice); if(typeof saved.vibrationEnabled==="boolean") setVibrationEnabled(saved.vibrationEnabled); if(typeof saved.toneVolume==="number") setToneVolume(Math.max(0,Math.min(100,saved.toneVolume))); } catch {}
+    try { const saved=JSON.parse(localStorage.getItem("yrel_partner_alert_settings")||"{}"); if(saved.ringtoneChoice==="custom") setRingtoneChoice("custom"); else setRingtoneChoice("yrel_default"); if(typeof saved.vibrationEnabled==="boolean") setVibrationEnabled(saved.vibrationEnabled); if(typeof saved.toneVolume==="number") setToneVolume(Math.max(0,Math.min(100,saved.toneVolume))); } catch {}
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true); });
     const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
     return () => data.subscription.unsubscribe();
@@ -332,6 +332,17 @@ export default function PartnerPage() {
     }).then(handle => { listener = handle; });
     return () => { if (listener) void listener.remove(); };
   }, [session?.user?.id]);
+
+  useEffect(() => {
+    const stopWhenHidden = () => {
+      if (document.hidden) {
+        stopTone(); stopVibration();
+        void PartnerBackground.stopBookingAlert();
+      }
+    };
+    document.addEventListener("visibilitychange", stopWhenHidden);
+    return () => document.removeEventListener("visibilitychange", stopWhenHidden);
+  }, []);
 
 
   function normalizedPhone(value: string) {
@@ -1055,7 +1066,7 @@ export default function PartnerPage() {
           <label className="partner-setting-label">Ringtone</label>
           <select className="partner-setting-select" value={ringtoneChoice} onChange={e=>setRingtoneChoice(e.target.value as any)}>
             <option value="yrel_default">YREL Echo Alert Tone</option>
-            <option value="phone_default">Phone Default Tone</option>
+            
             <option value="custom">Choose from Phone</option>
           </select>
           {ringtoneChoice==="custom"&&<label className="partner-setting-file">Choose audio file<input type="file" accept="audio/*" onChange={e=>{const file=e.target.files?.[0];if(file){setCustomToneUrl(URL.createObjectURL(file));if(Capacitor.isNativePlatform()){const reader=new FileReader();reader.onload=()=>{const dataUrl=String(reader.result||"");void PartnerBackground.setCustomBookingTone({dataUrl}).catch(err=>setError(err instanceof Error?err.message:"Could not save custom ringtone."));};reader.readAsDataURL(file);}}}}/></label>}
