@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "YREL Partner",
   manifest: "/partner/manifest.webmanifest",
   appleWebApp: { capable: true, title: "YREL Partner", statusBarStyle: "default" },
-  icons: { icon: "/YREL_Partner_App_Icon_New.png", apple: "/YREL_Partner_App_Icon_New.png" }
+  icons: { icon: "/yrel-partner-app-icon.png", apple: "/yrel-partner-app-icon.png" }
 };
 
 export default function PartnerLayout({ children }: Readonly<{ children: React.ReactNode }>) {
