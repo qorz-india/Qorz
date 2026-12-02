@@ -892,14 +892,22 @@ export default function Home() {
       cancellation_fee: arrived ? 30 : 0,
       cancelled_at: new Date().toISOString(),
     };
-    const { error } = await supabase
+    const { data: cancelled, error } = await supabase
       .from("bookings")
       .update({ status: "cancelled", booking_details: details })
       .eq("id", booking.id)
-      .eq("user_id", session.user.id);
+      .eq("user_id", session.user.id)
+      .eq("status", booking.status)
+      .select("id")
+      .maybeSingle();
     setCancellingBookingId(null);
     if (error) {
       setNotice("Booking cancellation failed. Please try again or contact YREL Support.");
+      return;
+    }
+    if (!cancelled) {
+      setNotice("This booking changed while you were cancelling it. Refresh your bookings to see the latest status.");
+      await loadBookings(session.user.id);
       return;
     }
     await loadBookings(session.user.id);
