@@ -592,47 +592,111 @@ export default function PartnerPage() {
 
   async function toggleOnline() {
     if (!profile || !session?.user) return;
-    if (!profile.is_active) { setError(profile.deactivation_reason ? `Your YREL account is inactive: ${profile.deactivation_reason}. Contact YREL support.` : "Your YREL account is inactive. Contact YREL support."); return; }
+    if (!profile.is_active) {
+      setError(profile.deactivation_reason ? `Your YREL account is inactive: ${profile.deactivation_reason}. Contact YREL support.` : "Your YREL account is inactive. Contact YREL support.");
+      return;
+    }
+    setPresenceBusy(true);
+    setError("");
     if (profile.is_online) {
-      setPresenceBusy(true);
-      const {error:e}=await supabase.from("driver_profiles").update({is_online:false,last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);
-      if(e) setError(e.message);
+      const {error:offlineError} = await supabase.from("driver_profiles")
+        .update({is_online:false,last_seen_at:new Date().toISOString()})
+        .eq("user_id",session.user.id);
+      if (offlineError) setError(offlineError.message);
       else {
         setProfile({...profile,is_online:false});
-        if (Capacitor.isNativePlatform()) { try { await PartnerBackground.stopOnline(); } catch { setError("You are offline, but Android could not stop the background bubble. Reopen the app."); } }
+        if (Capacitor.isNativePlatform()) {
+          try { await PartnerBackground.stopOnline(); }
+          catch { setError("You are offline, but Android could not stop the background bubble. Reopen the app."); }
+        }
       }
-      setPresenceBusy(false); return;
+      setPresenceBusy(false);
+      return;
     }
     if (Capacitor.isNativePlatform()) {
       await refreshNativePermissions();
-      const p = await PartnerBackground.status();
-      if (!p.location || !p.backgroundLocation || !p.notifications || !p.batteryUnrestricted || !p.overlay || !p.fullScreenIntent) {
-        setNativePermissions(p); setError("Complete all YREL Partner background permissions before going online."); return;
+      const permissions = await PartnerBackground.status();
+      if (!permissions.location || !permissions.backgroundLocation || !permissions.notifications || !permissions.batteryUnrestricted || !permissions.overlay || !permissions.fullScreenIntent) {
+        setNativePermissions(permissions);
+        setError("Complete all YREL Partner background permissions before going online.");
+        setPresenceBusy(false);
+        return;
       }
     }
-    if (wallet?.is_online_blocked || Number(wallet?.balance ?? 0)<-200) {setError("Wallet limit reached. Recharge before going online.");return;}
-    if (!navigator.geolocation) {setError("This device does not support GPS location.");return;}
-    if (Capacitor.isNativePlatform()) { try { const permission = await Geolocation.checkPermissions(); if (permission.location !== "granted" && permission.coarseLocation !== "granted") { setError("Location permission is required to go online. Enable it in Android Settings."); return; } } catch { setError("Could not check GPS permission. Check Android App permissions."); return; } }
-    setPresenceBusy(true);
-    navigator.geolocation.getCurrentPosition(async pos=>{
-      const lat=pos.coords.latitude,lng=pos.coords.longitude;
-      const {error:e}=await supabase.from("driver_profiles").update({is_online:true,current_lat:lat,current_lng:lng,location_updated_at:new Date().toISOString(),last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);
-      if(e) setError(e.message);
-      else {
-        setDriverLocation({lat,lng}); setProfile({...profile,is_online:true,current_lat:lat,current_lng:lng});
-        if (Capacitor.isNativePlatform()) {
-          try { await PartnerBackground.startOnline(); }
-          catch (serviceError) {
-            await supabase.from("driver_profiles").update({is_online:false,last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);
-            setProfile({...profile,is_online:false});
-            setError(serviceError instanceof Error ? "Could not start YREL background service: "+serviceError.message : "Could not start YREL background service.");
-            setPresenceBusy(false); return;
-          }
-        }
-        await loadPartner();
-      }
+    if (wallet?.is_online_blocked || Number(wallet?.balance ?? 0) < -200) {
+      setError("Wallet limit reached. Recharge before going online.");
       setPresenceBusy(false);
-    },err=>{setError(err.code===1?"Allow location permission to go online.":"Could not get GPS location.");setPresenceBusy(false);},{enableHighAccuracy:true,timeout:15000,maximumAge:5000});
+      return;
+    }
+    if (!navigator.geolocation) {
+      setError("Please turn on Location");
+      setPresenceBusy(false);
+      return;
+    }
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const permission = await Geolocation.checkPermissions();
+        if (permission.location !== "granted" && permission.coarseLocation !== "granted") {
+          setError("Please turn on Location");
+          setPresenceBusy(false);
+          return;
+        }
+      } catch {
+        setError("Please turn on Location");
+        setPresenceBusy(false);
+        return;
+      }
+    }
+
+    // Persist duty status first so the header toggle responds immediately.
+    const {error:onlineError} = await supabase.from("driver_profiles")
+      .update({is_online:true,last_seen_at:new Date().toISOString()})
+      .eq("user_id",session.user.id);
+    if (onlineError) {
+      setError(onlineError.message);
+      setPresenceBusy(false);
+      return;
+    }
+    const onlineProfile = {...profile,is_online:true};
+    setProfile(onlineProfile);
+
+    if (Capacitor.isNativePlatform()) {
+      try { await PartnerBackground.startOnline(); }
+      catch (serviceError) {
+        await supabase.from("driver_profiles").update({is_online:false,last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);
+        setProfile({...onlineProfile,is_online:false});
+        setError(serviceError instanceof Error ? "Could not start YREL background service: "+serviceError.message : "Could not start YREL background service.");
+        setPresenceBusy(false);
+        return;
+      }
+    }
+
+    // The continuous 4-second tracker starts as soon as is_online is set.
+    navigator.geolocation.getCurrentPosition(async position => {
+      const lat = position.coords.latitude, lng = position.coords.longitude;
+      const updatedAt = new Date().toISOString();
+      const {error:locationError} = await supabase.from("driver_profiles").update({
+        current_lat:lat,current_lng:lng,location_updated_at:updatedAt,last_seen_at:updatedAt
+      }).eq("user_id",session.user.id);
+      if (locationError) {
+        await supabase.from("driver_profiles").update({is_online:false,last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);
+        setProfile({...onlineProfile,is_online:false});
+        if (Capacitor.isNativePlatform()) { try { await PartnerBackground.stopOnline(); } catch {} }
+        setError(locationError.message);
+        setPresenceBusy(false);
+        return;
+      }
+      setDriverLocation({lat,lng});
+      setProfile({...onlineProfile,current_lat:lat,current_lng:lng});
+      await loadPartner();
+      setPresenceBusy(false);
+    }, async () => {
+      await supabase.from("driver_profiles").update({is_online:false,last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);
+      setProfile({...onlineProfile,is_online:false});
+      if (Capacitor.isNativePlatform()) { try { await PartnerBackground.stopOnline(); } catch {} }
+      setError("Please turn on Location");
+      setPresenceBusy(false);
+    }, {enableHighAccuracy:true,timeout:15000,maximumAge:0});
   }
   useEffect(() => {
     if(!activeTrip?.id) return;
