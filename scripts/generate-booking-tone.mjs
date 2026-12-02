@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const lamejs = require("lamejs");
+const lamejs = require("@breezystack/lamejs");
 const sampleRate = 44100, seconds = 12, total = sampleRate * seconds;
 const samples = new Float32Array(total);
 const frequencies = [659, 784, 1046, 1318, 1046];
