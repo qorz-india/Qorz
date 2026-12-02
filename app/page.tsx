@@ -2490,7 +2490,25 @@ export default function Home() {
         .rental-package-info{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;margin:14px 0!important}.rental-package-info>div{display:grid!important;gap:4px!important;padding:12px 8px!important;text-align:center!important;background:#FFF8F0!important;border:1px solid #F1E2D5!important;border-radius:12px!important}.rental-package-info strong{font-size:14px!important;color:#111!important}.rental-package-info small{font-size:10px!important;color:#5A5A5A!important}
         @media(max-width:640px){.yrel-sticky-bookbar{padding:9px 12px!important}.yrel-sticky-bookbar .book-button{font-size:13px!important;max-width:none!important}.yrel-sticky-fare strong{font-size:16px!important}}
 
-      `}</style>
+      
+        /* Full-screen menu subpages and card-based information layout. */
+        .app-panel-backdrop:not(.bottom-panel-backdrop){position:fixed!important;inset:0!important;display:flex!important;align-items:stretch!important;padding:0!important;background:#FFF8F0!important;backdrop-filter:none!important}
+        .app-panel-backdrop:not(.bottom-panel-backdrop) .app-menu-panel{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;margin:0!important;border-radius:0!important;padding:24px 18px calc(28px + env(safe-area-inset-bottom))!important;background:#FFF8F0!important;box-shadow:none!important}
+        .app-menu-detail h3{display:flex!important;align-items:center!important;gap:10px!important;margin:14px 0 0!important;padding:14px 14px 6px!important;border:1px solid #F1E2D5!important;border-bottom:0!important;border-radius:14px 14px 0 0!important;background:#fff!important;color:#111!important;font-size:15px!important}
+        .app-menu-detail h3:before{content:"";width:9px;height:9px;flex:0 0 9px;border-radius:3px;background:#FF6B00;box-shadow:0 0 0 4px #FFF1E6}
+        .app-menu-detail h3+p{margin:0!important;padding:0 14px 14px!important;border:1px solid #F1E2D5!important;border-top:0!important;border-radius:0 0 14px 14px!important;background:#fff!important;color:#5A5A5A!important;font-size:13px!important;line-height:1.6!important}
+        .app-menu-detail>p:first-child{padding:14px!important;margin:0 0 10px!important;border-radius:14px!important;background:#fff!important;border:1px solid #F1E2D5!important;color:#5A5A5A!important}
+        .app-menu-options button{min-height:58px!important;background:#fff!important;border:1px solid #F1E2D5!important;border-radius:14px!important;box-shadow:0 3px 12px rgba(60,35,15,.04)!important}
+        .app-menu-options button:active{transform:scale(.985)!important}
+        .fare-panel .book-button{position:fixed!important;left:14px!important;right:14px!important;bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;z-index:55!important;width:calc(100% - 28px)!important}
+        .yrel-sticky-bookbar{position:fixed!important;left:0!important;right:0!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;z-index:55!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;padding:10px 14px!important;background:rgba(255,255,255,.98)!important;border-top:1px solid #F1E2D5!important;box-shadow:0 -6px 20px rgba(60,35,15,.10)!important}
+        .yrel-sticky-fare{display:grid!important;gap:2px!important;min-width:78px!important}.yrel-sticky-fare small{font-size:10px!important;color:#5A5A5A!important}.yrel-sticky-fare strong{font-size:18px!important;color:#111!important}.yrel-sticky-bookbar .book-button{flex:1!important;max-width:280px!important}
+        .vehicle-row.selected{border:1.5px solid #FF6B00!important;background:#FFF5EC!important}
+        .rental-package-info{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;margin:14px 0!important}.rental-package-info>div{display:grid!important;gap:4px!important;padding:12px 8px!important;text-align:center!important;background:#FFF8F0!important;border:1px solid #F1E2D5!important;border-radius:12px!important}.rental-package-info strong{font-size:14px!important;color:#111!important}.rental-package-info small{font-size:10px!important;color:#5A5A5A!important}
+        .vehicle-row-fare{transition:transform .2s ease,color .2s ease!important}.vehicle-row-meta{font-size:11px!important;color:#5A5A5A!important;font-weight:600!important}
+        @media(max-width:640px){.yrel-sticky-bookbar{padding:9px 12px!important}.yrel-sticky-bookbar .book-button{font-size:13px!important;max-width:none!important}.yrel-sticky-fare strong{font-size:16px!important}.app-menu-panel{padding:20px 16px!important}}
+
+        `}</style>
 
       {splashVisible && (
         <div className="yrel-splash-screen" role="status" aria-label="YREL loading">
