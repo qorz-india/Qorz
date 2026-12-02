@@ -901,7 +901,7 @@ export default function PartnerPage() {
       await supabase.from("driver_profiles").update({is_online:true,last_seen_at:finishedAt}).eq("user_id",session.user.id);
       setProfile(current=>current?{...current,is_online:true}:current);
       const doc=new jsPDF({unit:"mm",format:"a4"});
-      try{const logo=new Image();logo.crossOrigin="anonymous";logo.src="https://raw.githubusercontent.com/samratsihimoge-eng/YREL/main/Yrel_logo_png.png";await new Promise<void>((resolve,reject)=>{logo.onload=()=>resolve();logo.onerror=()=>reject(new Error("logo"));});doc.addImage(logo,"PNG",16,8,30,13);}catch{doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("YREL",16,20);}
+      try{const logo=new Image();logo.crossOrigin="anonymous";logo.src="/logo/yrel_logo_new.png";await new Promise<void>((resolve,reject)=>{logo.onload=()=>resolve();logo.onerror=()=>reject(new Error("logo"));});doc.addImage(logo,"PNG",16,8,30,13);}catch{doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("YREL",16,20);}
       doc.setTextColor(40,40,40);doc.setFontSize(16);doc.text("Trip Bill",16,31);doc.setFont("helvetica","normal");doc.setFontSize(10);
       const billRows=["Booking ID: "+b.booking_code,"Date: "+new Date(finishedAt).toLocaleString("en-IN"),"Pickup: "+b.pickup,"Drop: "+(b.dropoff||"—"),"Estimated KM: "+estimatedKm.toFixed(2)+" km","Actual Travelled KM: "+actualKm.toFixed(2)+" km","Base Fare: ₹"+baseFare,"Billable distance: "+billableKm.toFixed(2)+" km × ₹"+rate+" = ₹"+kmFare,"Waiting: "+waitingMinutes+" min × ₹1.50 = ₹"+waitingFare,"Payment mode: "+String(finalDetails.payment_mode)];
       let y=42;for(const row of billRows){const lines=doc.splitTextToSize(row,178);doc.text(lines,16,y);y+=lines.length*6+2;}
@@ -944,7 +944,7 @@ export default function PartnerPage() {
     ];
     return <main className="partner-auth" style={{minHeight:"100dvh",padding:"24px 16px",boxSizing:"border-box",display:"grid",placeItems:"center"}}>
       <section className="partner-card" style={{width:"100%",maxWidth:520,boxSizing:"border-box"}}>
-        <div className="partner-logo">Y</div><span className="partner-eyebrow">YREL PARTNER SETUP</span>
+        <img className="partner-logo" src="/logo/yrel_logo_new.png" alt="YREL"/><span className="partner-eyebrow">YREL PARTNER SETUP</span>
         <h1>Welcome to YREL Partner</h1><p>Allow these permissions to receive booking alerts while you are online. Complete each step before opening the Partner home screen.</p>
         {steps.map(step=><div key={step.id} style={{padding:"14px 0",borderBottom:"1px solid #eee"}}>
           <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><b>{step.title}</b><span style={{fontWeight:700,color:step.ok?"#16834a":"#b65b18"}}>{step.ok?"Allowed":"Required"}</span></div>
@@ -960,7 +960,7 @@ export default function PartnerPage() {
       </section>
     </main>;
   }
-  if (!session) return <main className="partner-auth"><section className="partner-card"><div className="partner-logo">Y</div><span className="partner-eyebrow">YREL DRIVER & PARTNER APP</span>
+  if (!session) return <main className="partner-auth"><section className="partner-card"><img className="partner-logo" src="/logo/yrel_logo_new.png" alt="YREL"/><span className="partner-eyebrow">YREL DRIVER & PARTNER APP</span>
       {registrationPending ? <>
         <h1>Verify Mobile Number</h1><p>Your Partner account has been created. Enter the SMS OTP sent to your mobile number to continue.</p>
         {!otpSent ? <button className="partner-primary" disabled={busy} onClick={() => void sendPartnerRegistrationOtp()}>{busy ? "Please wait…" : "Send Verification OTP by SMS"}</button> : <>
@@ -987,7 +987,7 @@ export default function PartnerPage() {
       {error && <p className="partner-error">{error}</p>}</section></main>;
 
   const partnerKycIncomplete = !!profile && (!profile.profile_photo_path || !profile.license_front_path || !profile.license_back_path || (profile.driver_type === "cab_driver" && (!profile.rc_document_path || !profile.bank_proof_path)));
-  if (!profile || (profile.approval_status !== "approved" && partnerKycIncomplete)) return <main className="partner-auth"><section className="partner-card partner-form"><div className="partner-logo">Y</div><span className="partner-eyebrow">PARTNER KYC REGISTRATION</span><h1>Complete your profile</h1><p>Submit your details and documents. YREL Admin will review your application before activation.</p>
+  if (!profile || (profile.approval_status !== "approved" && partnerKycIncomplete)) return <main className="partner-auth"><section className="partner-card partner-form"><img className="partner-logo" src="/logo/yrel_logo_new.png" alt="YREL"/><span className="partner-eyebrow">PARTNER KYC REGISTRATION</span><h1>Complete your profile</h1><p>Submit your details and documents. YREL Admin will review your application before activation.</p>
     <label>Partner type</label><div className="partner-choice"><button className={driverType === "cab_driver" ? "active" : ""} onClick={() => setDriverType("cab_driver")}>🚕 Cab Driver</button><button className={driverType === "spare_driver" ? "active" : ""} onClick={() => setDriverType("spare_driver")}>🧑‍✈️ Spare Driver</button></div>
     <label>Full name (as per driving licence)</label><input value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Full legal name" autoComplete="name"/>
     <label>Date of birth</label><input type="date" value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)}/>
@@ -1045,7 +1045,7 @@ export default function PartnerPage() {
   if (completedBill) {
     const b=completedBill.booking,d=completedBill.details;
     return <main className="partner-app">
-      <header className="partner-header"><img className="partner-logo small" src="/yrel-partner-app-icon.png" alt="YREL Partner"/><div><b>YREL PARTNER · BILL</b><small>{b.booking_code}</small></div></header>
+      <header className="partner-header"><img className="partner-logo small" src="/logo/yrel_logo_new.png" alt="YREL Partner"/><div><b>YREL PARTNER · BILL</b><small>{b.booking_code}</small></div></header>
       <div className="partner-shell">
         <section className="partner-panel" style={{marginTop:16}}>
           <span className="partner-kicker">TRIP COMPLETED</span><h2>Bill Information</h2>
@@ -1073,7 +1073,7 @@ export default function PartnerPage() {
     const waitingCharge=Number((extraWaitingMinutes*1.5).toFixed(2));
     const sendTripMap=()=>partnerMapRef.current?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:Number.isFinite(pLat)&&d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:Number.isFinite(dLat)&&(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dLat,lng:dLng}:null,route:tripGpsPath.map(x=>[x.lng,x.lat])},window.location.origin);
     return <main className="partner-app">
-      <header className="partner-header"><img className="partner-logo small" src="/yrel-partner-app-icon.png" alt="YREL Partner"/><div><b>YREL PARTNER · ACTIVE BOOKING</b><small>{activeTrip.booking_code}</small></div></header>
+      <header className="partner-header"><img className="partner-logo small" src="/logo/yrel_logo_new.png" alt="YREL Partner"/><div><b>YREL PARTNER · ACTIVE BOOKING</b><small>{activeTrip.booking_code}</small></div></header>
       <div className="partner-shell">
         <section className="partner-panel" style={{marginTop:12}}>
           <div className="partner-trip-top"><b>{activeTrip.booking_code}</b><span className={"partner-status status-"+activeTrip.status}>{activeTrip.status.replaceAll("_"," ")}</span></div>
