@@ -5,7 +5,7 @@ on:
   push:
     paths:
       - 'app/admin/**'
-      - 'public/yrel-admin-icon.png'
+      - 'public/yrel-hero-app-icon.png'
       - 'capacitor.admin.config.ts'
       - 'package.json'
       - '.github/workflows/yrel-hero-android.yml'
@@ -56,7 +56,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
-          src = Image.open("public/yrel-admin-icon.png").convert("RGBA")
+          src = Image.open("public/yrel-hero-app-icon.png").convert("RGBA")
           res = Path("android/app/src/main/res")
           for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
               d = res / ("mipmap-" + density)
