@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 import { PushNotifications } from "@capacitor/push-notifications";
+import { jsPDF } from "jspdf";
 import { supabase } from "@/lib/supabase";
 import Msg91WidgetButton from "@/app/components/Msg91WidgetButton";
 import { CarFront, ClipboardList, Clock3, LogOut, MapPin, Phone, ShieldCheck, UserRound, Wallet, RefreshCw, CheckCircle2, Power, Navigation, LocateFixed, RadioTower, Bell, ChevronRight, House, Trophy } from "lucide-react";
@@ -429,6 +430,15 @@ export default function PartnerPage() {
     });
     return()=>{alive=false;};
   },[activeTrip?.id]);
+  useEffect(()=>{
+    const onRouteMetrics=(event:MessageEvent)=>{
+      if(event.origin!==window.location.origin||event.data?.type!=="YREL_ROUTE_METRICS")return;
+      if(Number.isFinite(Number(event.data.etaMinutes)))setTripEta(Math.max(1,Math.ceil(Number(event.data.etaMinutes))));
+      if(Number.isFinite(Number(event.data.distanceKm)))setTripDistance(Number(event.data.distanceKm));
+    };
+    window.addEventListener("message",onRouteMetrics);
+    return()=>window.removeEventListener("message",onRouteMetrics);
+  },[]);
   useEffect(() => {
     if (!activeTrip || activeTrip.status !== "in_progress" || !session?.user?.id || !navigator.geolocation) return;
     let latestPoint:{lat:number;lng:number;at:string}|null=null;
@@ -596,16 +606,7 @@ export default function PartnerPage() {
       setActiveTrip(null);setTripGpsPath([]);
       await supabase.from("driver_profiles").update({is_online:true,last_seen_at:finishedAt}).eq("user_id",session.user.id);
       setProfile(current=>current?{...current,is_online:true}:current);
-      const w=window as any;
-      if(!w.jspdf?.jsPDF){
-        await new Promise<void>((resolve,reject)=>{
-          const existing=document.querySelector('script[data-yrel-jspdf="1"]') as HTMLScriptElement|null;
-          if(existing){existing.addEventListener("load",()=>resolve(),{once:true});existing.addEventListener("error",()=>reject(new Error("PDF library failed to load")),{once:true});return;}
-          const script=document.createElement("script");script.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";script.dataset.yrelJspdf="1";script.onload=()=>resolve();script.onerror=()=>reject(new Error("PDF library failed to load"));document.head.appendChild(script);
-        });
-      }
-      const Pdf=w.jspdf.jsPDF;
-      const doc=new Pdf({unit:"mm",format:"a4"});
+      const doc=new jsPDF({unit:"mm",format:"a4"});
       doc.setTextColor(238,105,14);doc.setFontSize(25);doc.setFont("helvetica","bold");doc.text("YREL",16,20);
       doc.setTextColor(35,35,35);doc.setFontSize(16);doc.text("Trip Bill",16,31);
       doc.setFontSize(10);doc.setFont("helvetica","normal");
