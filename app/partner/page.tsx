@@ -458,9 +458,9 @@ export default function PartnerPage() {
         if(e) throw e;
         updated=(Array.isArray(data)?data[0]:data) as Booking;
       } else if (status === "in_progress") {
-        const entered=window.prompt("Enter the 6-digit OTP shown in the customer's YREL app:");
+        const entered=tripOtpInput;
         if (!entered) { setBusy(false); return; }
-        if (!/^\\d{6}$/.test(entered.trim())) throw new Error("Enter the customer's 6-digit OTP.");
+        if (!/^\d{6}$/.test(entered.trim())) throw new Error("Enter the customer 6-digit OTP.");
         const {data,error:e}=await supabase.rpc("yrel_partner_start_trip",{p_booking_id:b.id,p_otp:entered.trim()});
         if(e) throw e;
         updated=(Array.isArray(data)?data[0]:data) as Booking;
@@ -912,7 +912,7 @@ export default function PartnerPage() {
           {activeTrip.status==="driver_arrived"&&<>
             <div className="partner-waiting-card"><b>Customer waiting time</b><strong>{Math.floor(waitingSeconds/60)}:{String(waitingSeconds%60).padStart(2,"0")}</strong><small>First 5 minutes free · Extra waiting: ₹{waitingCharge.toFixed(2)}</small></div>
             <label className="partner-otp-label">Customer trip OTP</label>
-            <input className="partner-otp-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={tripOtpInput} onChange={e=>setTripOtpInput(e.target.value.replace(/\\D/g,"").slice(0,6))} placeholder="Enter 6-digit customer OTP"/>
+            <input className="partner-otp-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={tripOtpInput} onChange={e=>setTripOtpInput(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="Enter 6-digit customer OTP"/>
             <button className="partner-primary" style={{width:"100%",marginTop:12}} disabled={busy||tripOtpInput.length!==6} onClick={()=>void updateStatus(activeTrip,"in_progress")}>START TRIP</button>
           </>}
           {activeTrip.status==="in_progress"&&<>
