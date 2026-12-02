@@ -65,17 +65,22 @@ export default function PartnerManagement() {
       if (!window.confirm("All mandatory documents are verified. Approve this partner and allow online trips?")) return;
     }
     setSaving(driver.user_id);
-    const { error } = await supabase.from("driver_profiles").update({ approval_status: status }).eq("user_id", driver.user_id);
-    if (error) setMessage(error.message);
-    else {
-      const { error: appError } = await supabase.from("partner_applications").update({ approval_status: status, rejection_reason: reason, updated_at: new Date().toISOString() }).eq("user_id", driver.user_id);
-      if (appError) setMessage(appError.message);
-      else {
-        setMessage(status === "approved" ? "Partner approved successfully." : "Application rejected.");
-        await refresh();
-      }
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const response = await fetch("/api/admin/partner-approval", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session?.access_token || ""}` },
+        body: JSON.stringify({ userId: driver.user_id, status, reason })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Partner approval update failed.");
+      setMessage(result.message || (status === "approved" ? "Partner approved successfully." : "Application rejected."));
+      await refresh();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Could not update partner approval.");
+    } finally {
+      setSaving("");
     }
-    setSaving("");
   }
 
   async function toggleActive(driver: Driver) {
