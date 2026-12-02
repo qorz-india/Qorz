@@ -15,6 +15,7 @@ permissions:
 
 jobs:
   android:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout YREL
