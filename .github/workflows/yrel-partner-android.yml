@@ -104,7 +104,7 @@ jobs:
         run: npx cap add android
       - name: Generate YREL booking tone MP3
         run: npm run generate:booking-tone
-      - name: Install YREL Partner native background service and permissions
+      - name: Verify bundled Android ringtone resource\n        run: test -s android/app/src/main/res/raw/yrel_booking_tone.mp3 && file android/app/src/main/res/raw/yrel_booking_tone.mp3 && xxd -l 4 android/app/src/main/res/raw/yrel_booking_tone.mp3\n      - name: Install YREL Partner native background service and permissions
         run: |
           mkdir -p android/app/src/main/java/com/yrel/partner
           cp native/partner/android/PartnerBackgroundPlugin.java android/app/src/main/java/com/yrel/partner/
