@@ -113,7 +113,7 @@ public class PartnerBackgroundPlugin extends Plugin {
         SharedPreferences prefs=getContext().getSharedPreferences("yrel_partner_alert_settings",Context.MODE_PRIVATE);
         prefs.edit()
             .putString("tone",call.getString("tone","yrel_default"))
-            .putFloat("volume",(float)call.getDouble("volume",1.0))
+            .putFloat("volume",call.getDouble("volume",1.0).floatValue())
             .putBoolean("vibration",call.getBoolean("vibration",true))
             .apply();
         call.resolve();
