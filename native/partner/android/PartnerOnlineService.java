@@ -87,7 +87,11 @@ public class PartnerOnlineService extends Service {
     }
 
     private void startBookingAlert(Intent intent) {
-        stopBookingAlert();
+        try { if (alertPlayer != null) { if (alertPlayer.isPlaying()) alertPlayer.stop(); alertPlayer.release(); } } catch (Exception ignored) { }
+        alertPlayer = null;
+        try { Vibrator oldVibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE); if (oldVibrator != null) oldVibrator.cancel(); } catch (Exception ignored) { }
+        try { if (alertWakeLock != null && alertWakeLock.isHeld()) alertWakeLock.release(); } catch (Exception ignored) { }
+        alertWakeLock = null;
         try {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
             if (pm != null) {
