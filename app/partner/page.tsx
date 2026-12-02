@@ -1043,7 +1043,7 @@ export default function PartnerPage() {
       <nav className="partner-bottom-nav"><button className="active" onClick={()=>setTab("home")}><House/><span>Home</span></button><button onClick={()=>setError("Wallet balance: ₹"+Number(wallet?.balance||0).toFixed(2))}><Wallet/><span>Earnings</span></button><button onClick={()=>setTab("rewards")}><Trophy/><span>Rewards</span></button><button onClick={()=>setTab("trips")}><ClipboardList/><span>My Trips</span></button><button onClick={()=>setTab("account")}><UserRound/><span>Account</span></button></nav>
     </main>;
   }
-  return <main className="partner-app">
+  return <main className={"partner-app "+(tab==="home"?"partner-home-active":"partner-dashboard-screen")}>
     <header className="partner-header partner-header-v2">
       <button className="partner-header-menu" type="button" aria-label="Open menu" onClick={()=>{setTab("account");setAccountPage("menu");}}><Menu/></button>
       <button type="button" className={"partner-header-duty "+(profile.is_online?"online":"offline")} onClick={()=>void toggleOnline()} disabled={presenceBusy}>
