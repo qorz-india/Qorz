@@ -14,15 +14,12 @@ type Driver = {
   full_name: string | null; phone: string | null; vehicle_type: string | null;
   vehicle_number: string | null; gear_type: string | null; license_number: string | null;
   is_blocked: boolean; is_online: boolean; is_active: boolean;
+  date_of_birth?: string | null; license_name?: string | null; license_classes?: string[] | null;
+  present_address?: string | null; address_pincode?: string | null; family_contacts?: any;
+  profile_photo_path?: string | null; license_front_path?: string | null; license_back_path?: string | null;
+  rc_document_path?: string | null; bank_proof_path?: string | null; document_review?: Record<string, any> | null;
 };
 type View = "applications" | "approved" | "rejected" | "blocked";
-
-function maskPhone(value?: string | null) {
-  if (!value) return "—";
-  const digits = value.replace(/\D/g, "");
-  if (digits.length < 7) return "••••••";
-  return digits.slice(0,5) + "XXXXX" + digits.slice(-2);
-}
 
 export default function PartnerManagement() {
   const [applications, setApplications] = useState<Application[]>([]);
@@ -36,7 +33,7 @@ export default function PartnerManagement() {
     setLoading(true);
     const [a, d] = await Promise.all([
       supabase.from("partner_applications").select("user_id,full_name,phone,email,partner_type,application_status,approval_status,profile_details,rejection_reason,created_at").order("created_at", { ascending: false }).limit(500),
-      supabase.from("driver_profiles").select("user_id,driver_type,approval_status,created_at,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active").order("created_at", { ascending: false }).limit(500)
+      supabase.from("driver_profiles").select("user_id,driver_type,approval_status,created_at,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active,date_of_birth,license_name,license_classes,present_address,address_pincode,family_contacts,profile_photo_path,license_front_path,license_back_path,rc_document_path,bank_proof_path,document_review").order("created_at", { ascending: false }).limit(500)
     ]);
     if (a.error || d.error) setMessage(a.error?.message || d.error?.message || "Could not load partner records.");
     setApplications((a.data || []) as Application[]);
@@ -51,9 +48,22 @@ export default function PartnerManagement() {
     if (status === "rejected") {
       const entered = window.prompt("Reason for rejecting this application (optional):", "");
       if (entered === null) return;
-      if (!entered.trim()) { setMessage("Please enter a rejection reason."); return; }
-      reason = entered.trim();
-    } else if (!window.confirm("Approve this partner? They will be allowed to go online and receive eligible trips.")) return;
+      reason = entered.trim() || null;
+    } else {
+      const { data: kyc, error: kycError } = await supabase.from("driver_profiles")
+        .select("driver_type,profile_photo_path,license_front_path,license_back_path,rc_document_path,bank_proof_path,document_review")
+        .eq("user_id", driver.user_id).maybeSingle();
+      if (kycError || !kyc) { setMessage(kycError?.message || "Partner KYC record not found."); return; }
+      const fields = (kyc.document_review as any)?.fields || {};
+      const required = ["profilePhoto", "licenseFront", "licenseBack"];
+      if (kyc.driver_type === "cab_driver") required.push("rcDocument", "bankProof");
+      const missing = required.filter(key => {
+        const path = key === "profilePhoto" ? kyc.profile_photo_path : key === "licenseFront" ? kyc.license_front_path : key === "licenseBack" ? kyc.license_back_path : key === "rcDocument" ? kyc.rc_document_path : kyc.bank_proof_path;
+        return !path || fields[key] !== "verified";
+      });
+      if (missing.length) { setMessage("Cannot approve yet. Upload and verify all mandatory KYC documents first: " + missing.join(", ")); return; }
+      if (!window.confirm("All mandatory documents are verified. Approve this partner and allow online trips?")) return;
+    }
     setSaving(driver.user_id);
     const { error } = await supabase.from("driver_profiles").update({ approval_status: status }).eq("user_id", driver.user_id);
     if (error) setMessage(error.message);
@@ -141,7 +151,7 @@ export default function PartnerManagement() {
   }
 
   async function manualTestApprove(app: Application, existing?: Driver) {
-    const defaultType = existing?.driver_type || (app.partner_type === "spare_driver" ? "spare_driver" : "cab_driver");
+    const defaultType = existing?.driver_type || app.partner_type || "cab_driver";
     const enteredType = window.prompt("Partner type: cab_driver or spare_driver", defaultType);
     if (enteredType === null) return;
     const driverType = enteredType.trim().toLowerCase();
@@ -173,6 +183,50 @@ export default function PartnerManagement() {
       else { setMessage(result.message || "Partner manually approved for testing."); await refresh(); }
     } catch { setMessage("Could not contact the manual approval service."); }
     setSaving("");
+  }
+
+  async function reviewKyc(driver: Driver) {
+    setSaving(driver.user_id);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const response = await fetch("/api/admin/partner-documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session?.access_token || ""}` },
+        body: JSON.stringify({ userId: driver.user_id })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not load KYC documents.");
+      const p = result.profile || {};
+      const docs = result.documents || {};
+      const details = [
+        `Name: ${p.full_name || "—"}`,
+        `DOB: ${p.date_of_birth || "—"}`,
+        `DL name: ${p.license_name || "—"}`,
+        `DL number: ${p.license_number || "—"}`,
+        `DL classes: ${(p.license_classes || []).join(", ") || "—"}`,
+        `Address: ${p.present_address || "—"}`,
+        `PIN: ${p.address_pincode || "—"}`,
+        `Family contacts: ${JSON.stringify(p.family_contacts || [])}`,
+        `Vehicle: ${p.vehicle_type || p.gear_type || "—"} / ${p.vehicle_number || "—"}`
+      ].join("\\n");
+      window.alert(details + "\\n\\nDocument links will open in new tabs. Review each file before marking it verified.");
+      const labels: Record<string,string> = { profilePhoto:"Profile photo", licenseFront:"DL front", licenseBack:"DL back", rcDocument:"RC / mParivahan", bankProof:"Bank proof", policeVerification:"Police verification (optional)", medicalFitness:"Medical fitness (optional)" };
+      for (const [key,label] of Object.entries(labels)) if (docs[key]) window.open(docs[key], "_blank", "noopener,noreferrer");
+      const review: Record<string, any> = { ...(p.document_review || {}), fields: { ...((p.document_review || {}).fields || {}) }, last_reviewed_at: new Date().toISOString() };
+      for (const [key,label] of Object.entries(labels)) {
+        if (key.startsWith("police") || key.startsWith("medical")) continue;
+        const choice = window.prompt(`${label}: enter verified, rejected, or pending`, review.fields[key] || "pending");
+        if (choice === null) return;
+        const normalized = choice.trim().toLowerCase();
+        if (!["verified","rejected","pending"].includes(normalized)) { setMessage("Use only verified, rejected, or pending."); return; }
+        review.fields[key] = normalized;
+      }
+      const { error } = await supabase.from("driver_profiles").update({ document_review: review }).eq("user_id", driver.user_id);
+      if (error) throw error;
+      setMessage("KYC review statuses saved. Use Approve only after all mandatory documents are verified.");
+      await refresh();
+    } catch (e) { setMessage(e instanceof Error ? e.message : "KYC review failed."); }
+    finally { setSaving(""); }
   }
 
   async function deletePartnerAccount(userId: string, displayName: string) {
@@ -214,7 +268,7 @@ export default function PartnerManagement() {
         const driver = drivers.find(d => d.user_id === app.user_id);
         return <tr key={app.user_id}>
           <td><b>{app.full_name || "Partner applicant"}</b><small className="admin-subcell">{app.user_id.slice(0, 12)}…</small></td>
-          <td>{maskPhone(app.phone)}<small className="admin-subcell">{app.email || "Email unavailable"}</small></td>
+          <td>{app.phone || "—"}<small className="admin-subcell">{app.email || "Email unavailable"}</small></td>
           <td>{app.partner_type === "cab_driver" ? "Cab Driver" : app.partner_type === "spare_driver" ? "Spare Driver" : "Not selected yet"}</td>
           <td>{new Date(app.created_at).toLocaleDateString("en-IN")}</td>
           <td><span className={ "admin-status " + (app.application_status === "profile_submitted" ? "status-approved" : "status-pending")}>{app.application_status === "profile_submitted" ? "Profile submitted" : "Account created · Profile pending"}</span></td>
@@ -226,13 +280,13 @@ export default function PartnerManagement() {
       <thead><tr><th>Driver</th><th>Mobile</th><th>Partner type</th><th>Vehicle / Gear</th><th>Joined</th><th>Availability</th><th>Controls</th></tr></thead>
       <tbody>{visibleDrivers.map(driver => <tr key={driver.user_id}>
         <td><b>{driver.full_name || "YREL Partner"}</b><small className="admin-subcell">{driver.user_id.slice(0, 12)}…</small></td>
-        <td>{maskPhone(driver.phone)}</td><td>{driver.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"}</td>
+        <td>{driver.phone || "—"}</td><td>{driver.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"}</td>
         <td>{driver.vehicle_type || driver.gear_type || "—"} {driver.vehicle_number || ""}</td>
         <td>{new Date(driver.created_at).toLocaleDateString("en-IN")}</td>
         <td><span className={"admin-status " + (driver.is_online ? "status-approved" : "status-pending")}>{driver.is_online ? "Online" : "Offline"}</span></td>
         <td><div className="admin-actions">
           {driver.approval_status !== "approved" && <button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved")}>Approve</button>}
-          <button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void editDriver(driver)}>Edit</button>
+          <button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void reviewKyc(driver)}>Review KYC</button><button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void editDriver(driver)}>Edit</button>
           <button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void toggleActive(driver)}>{driver.is_active ? "Set inactive" : "Activate account"}</button>
           <button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void toggleBlock(driver)}>{driver.is_blocked ? "Unblock" : "Block"}</button>
           <button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void deletePartnerAccount(driver.user_id, driver.full_name || driver.phone || "this partner")}>Delete account</button>
@@ -241,7 +295,7 @@ export default function PartnerManagement() {
     </table>{visibleDrivers.length === 0 && <div className="admin-empty">No partners in this list yet.</div>}</div>}
     <div className="admin-panel-head" style={{ padding: "24px 22px 12px" }}><div><h3>All submitted driver profiles</h3><p>Full partner roster with approval status.</p></div><span className="admin-count">{drivers.length} profiles</span></div>
     <div className="admin-table-wrap"><table><thead><tr><th>Driver</th><th>Type</th><th>Vehicle</th><th>Licence</th><th>Approval</th><th>Documents</th><th>Account status</th><th>Account controls</th></tr></thead><tbody>
-      {drivers.map(d => <tr key={d.user_id}><td><b>{d.full_name || "Driver"}</b><small className="admin-subcell">{d.phone || d.user_id.slice(0, 12) + "…"}</small></td><td>{d.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"}</td><td>{d.vehicle_type || d.gear_type || "—"} {d.vehicle_number || ""}</td><td>{d.license_number || "Not supplied"}</td><td><span className="admin-status">{d.approval_status}</span></td><td>{!d.license_number ? "Licence missing" : d.driver_type === "cab_driver" && (!d.vehicle_type || !d.vehicle_number) ? "Vehicle details incomplete" : "Documents entered"}</td><td><span className={"admin-status " + (d.is_active ? "status-approved" : "status-blocked")}>{d.is_active ? "Active" : "Inactive"}</span>{d.is_blocked ? <small className="admin-subcell">Blocked</small> : null}</td><td><div className="admin-actions"><button className="admin-outline" disabled={saving === d.user_id} onClick={() => void editDriver(d)}>Edit</button><button className="admin-outline" disabled={saving === d.user_id} onClick={() => void toggleActive(d)}>{d.is_active ? "Set inactive" : "Activate"}</button><button className="admin-outline" disabled={saving === d.user_id} onClick={() => void deletePartnerAccount(d.user_id, d.full_name || d.phone || "this partner")}>Delete account</button></div></td></tr>)}
+      {drivers.map(d => <tr key={d.user_id}><td><b>{d.full_name || "Driver"}</b><small className="admin-subcell">{d.phone || d.user_id.slice(0, 12) + "…"}</small></td><td>{d.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"}</td><td>{d.vehicle_type || d.gear_type || "—"} {d.vehicle_number || ""}</td><td>{d.license_number || "Not supplied"}</td><td><span className="admin-status">{d.approval_status}</span></td><td>{!d.license_number ? "Licence missing" : d.driver_type === "cab_driver" && (!d.vehicle_type || !d.vehicle_number) ? "Vehicle details incomplete" : "Documents entered"}</td><td><span className={"admin-status " + (d.is_active ? "status-approved" : "status-blocked")}>{d.is_active ? "Active" : "Inactive"}</span>{d.is_blocked ? <small className="admin-subcell">Blocked</small> : null}</td><td><div className="admin-actions"><button className="admin-outline" disabled={saving === d.user_id} onClick={() => void reviewKyc(d)}>Review KYC</button><button className="admin-outline" disabled={saving === d.user_id} onClick={() => void editDriver(d)}>Edit</button><button className="admin-outline" disabled={saving === d.user_id} onClick={() => void toggleActive(d)}>{d.is_active ? "Set inactive" : "Activate"}</button><button className="admin-outline" disabled={saving === d.user_id} onClick={() => void deletePartnerAccount(d.user_id, d.full_name || d.phone || "this partner")}>Delete account</button></div></td></tr>)}
     </tbody></table>{drivers.length === 0 && <div className="admin-empty">No driver profiles submitted. Partner account signups still appear above until they complete their profile.</div>}</div>
   </div>;
 }
