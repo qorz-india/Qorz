@@ -99,7 +99,7 @@ public class PartnerBackgroundPlugin extends Plugin {
     }
 
     @PluginMethod public void showBooking(PluginCall call) {
-        PartnerOnlineService.showBooking(getContext(), call.getString("title", "New YREL Booking"), call.getString("pickup", "Pickup"), call.getString("drop", "Drop"), call.getString("fare", "—"), call.getString("km", "—"));
+        PartnerOnlineService.showBooking(getContext(), call.getString("title", "New YREL Booking"), call.getString("pickup", "Pickup"), call.getString("drop", "Drop"), call.getString("fare", "—"), call.getString("km", "—"), call.getString("tone", "yrel_default"), (float) call.getDouble("volume", 1.0), call.getBoolean("vibration", true));
         call.resolve();
     }
 }
