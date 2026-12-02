@@ -380,11 +380,13 @@ export default function PartnerPage() {
     const normalizePersonName = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
     if (normalizePersonName(fullName) !== normalizePersonName(licenseName)) { setError("Partner name must match the name printed on the driving licence."); return; }
     if (!familyOne.trim() || !familyTwo.trim()) { setError("Enter two family emergency contact numbers."); return; }
-    if (!profilePhoto || !licenseFront || !licenseBack) { setError("Profile photo and both sides of your driving licence are required."); return; }
-    if (driverType === "cab_driver" && (!vehicleNumber.trim() || !rcDocument || !bankProof)) {
+    if ((!profilePhoto && !profile?.profile_photo_path) || (!licenseFront && !profile?.license_front_path) || (!licenseBack && !profile?.license_back_path)) {
+      setError("Profile photo and both sides of your driving licence are required."); return;
+    }
+    if (driverType === "cab_driver" && (!vehicleNumber.trim() || (!rcDocument && !profile?.rc_document_path) || (!bankProof && !profile?.bank_proof_path))) {
       setError("Cab partners must add vehicle registration, RC/mParivahan proof and bank proof."); return;
     }
-    const files = [profilePhoto, licenseFront, licenseBack, ...(rcDocument ? [rcDocument] : []), ...(bankProof ? [bankProof] : [])];
+    const files = [profilePhoto, licenseFront, licenseBack, rcDocument, bankProof].filter((file): file is File => !!file);
     if (files.some(file => file.size > 10 * 1024 * 1024 || !["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type))) {
       setError("Documents must be JPG, PNG, WEBP or PDF and each under 10 MB."); return;
     }
@@ -399,11 +401,11 @@ export default function PartnerPage() {
         uploadedPaths.push(path);
         return path;
       };
-      const photoPath = await upload(profilePhoto, "profile");
-      const dlFrontPath = await upload(licenseFront, "dl-front");
-      const dlBackPath = await upload(licenseBack, "dl-back");
-      const rcPath = rcDocument ? await upload(rcDocument, "rc") : null;
-      const bankPath = bankProof ? await upload(bankProof, "bank-proof") : null;
+      const photoPath = profilePhoto ? await upload(profilePhoto, "profile") : profile?.profile_photo_path || null;
+      const dlFrontPath = licenseFront ? await upload(licenseFront, "dl-front") : profile?.license_front_path || null;
+      const dlBackPath = licenseBack ? await upload(licenseBack, "dl-back") : profile?.license_back_path || null;
+      const rcPath = driverType === "cab_driver" ? (rcDocument ? await upload(rcDocument, "rc") : profile?.rc_document_path || null) : null;
+      const bankPath = driverType === "cab_driver" ? (bankProof ? await upload(bankProof, "bank-proof") : profile?.bank_proof_path || null) : null;
       const familyContacts = [
         { label: "Family contact 1", phone: familyOne.replace(/\D/g, "").slice(-10) },
         { label: "Family contact 2", phone: familyTwo.replace(/\D/g, "").slice(-10) }
