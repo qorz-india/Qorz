@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 
 
-const YREL_SHORTBREAD_STYLE = "https://vector.openstreetmap.org/styles/shortbread/colorful.json";
+const YREL_SHORTBREAD_STYLE = "https://vector.openstreetmap.org/styles/shortbread/neutrino.json";
 async function ensureYrelShortbread(L: any, map: any) {
   const addLink = (href: string, key: string) => {
     if (document.querySelector('link[data-yrel-maplibre="'+key+'"]')) return;
@@ -1175,7 +1175,7 @@ export default function Home() {
       if (!L || !el || cancelled) return;
       const map = L.map(el, { minZoom: 1 }).setView(pinMapCoords, 14);
       void ensureYrelShortbread(L, map).catch(error => console.error("YREL Shortbread map:", error));
-      const pinColor = pinMapTarget === "pickup" ? "#E53935" : "#2EAD62";
+      const pinColor = pinMapTarget === "pickup" ? "#16A34A" : "#D32F2F";
       const marker = L.marker(pinMapCoords, { draggable: true, icon: L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:'+pinColor+';border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]}) }).addTo(map);
       const update = (latlng: any) => setPinMapCoords([latlng.lat, latlng.lng]);
       map.on("click", (event: any) => { marker.setLatLng(event.latlng); update(event.latlng); });
@@ -1507,9 +1507,10 @@ export default function Home() {
           }).addTo(map).bindTooltip("Your current location");
         }
         if (showRoute && hasRoute && routeGeometry.length > 1) {
-          const line = L.polyline(routeGeometry, { color: "#FF6B00", weight: 6, opacity: 0.98 }).addTo(map);
-          const pickupIcon = L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:#E53935;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]});
-          const dropIcon = L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:#2EAD62;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]});
+          L.polyline(routeGeometry, { color: "#FFFFFF", weight: 9, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(map);
+          const line = L.polyline(routeGeometry, { color: "#FF6B00", weight: 5, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(map);
+          const pickupIcon = L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:#16A34A;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]});
+          const dropIcon = L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:#D32F2F;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]});
           L.marker([pickupPoint!.lat, pickupPoint!.lon], {icon:pickupIcon}).addTo(map);
           L.marker([dropPoint!.lat, dropPoint!.lon], {icon:dropIcon}).addTo(map);
           map.fitBounds(line.getBounds(), { padding: [24, 24] });
@@ -2476,6 +2477,7 @@ export default function Home() {
         @keyframes yrel-logo-enter{0%{opacity:0;transform:scale(.86)}100%{opacity:1;transform:scale(1)}}@keyframes yrel-text-enter{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}
         @media(max-width:640px){.yrel-fixed-service-actions .yrel-service-tile,.yrel-fixed-service-actions .yrel-service-tile.active{height:128px!important;min-height:128px!important;padding:8px 5px!important}.yrel-fixed-service-actions .yrel-service-image{height:82px!important;min-height:82px!important}.vehicle-row{grid-template-columns:80px minmax(0,1fr) auto!important}.support-icon-actions{gap:8px!important}.footer{font-size:10px!important}.yrel-login-content{padding:28px 20px!important}}
         @media(prefers-reduced-motion:reduce){.yrel-splash-screen img,.yrel-splash-screen>span{animation:none!important}}
+        .yrel-real-map,.yrel-pin-map{background:linear-gradient(110deg,#FFF8F0 20%,#FFFDF9 40%,#FFF8F0 60%)!important;background-size:220% 100%!important;animation:yrel-map-shimmer 1.4s ease-in-out infinite}.yrel-real-map .leaflet-tile-pane,.yrel-pin-map .leaflet-tile-pane{background:#FFF8F0!important}.yrel-real-map .leaflet-control-attribution{position:absolute!important;right:4px!important;bottom:4px!important;max-width:75%!important;white-space:normal!important}@keyframes yrel-map-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}.yrel-tagline-colors strong{color:#8B1E1E!important}
         .yrel-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.12),rgba(255,248,240,.04)),url('/yrel-assets/yrel-background.jpg')!important;background-position:center!important;background-size:cover!important;border:0!important;box-shadow:none!important}.yrel-tagline-colors strong{color:#8B1E1E!important}.compact-profile-row:nth-child(2)>b{text-transform:capitalize!important}.yrel-profile-install-options{margin-top:18px!important}.yrel-login-content:focus-within{background:#fff!important}
 
       </style>
