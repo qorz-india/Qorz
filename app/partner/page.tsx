@@ -1078,7 +1078,7 @@ export default function PartnerPage() {
         <section className="partner-panel" style={{marginTop:12}}>
           <div className="partner-trip-top"><b>{activeTrip.booking_code}</b><span className={"partner-status status-"+activeTrip.status}>{activeTrip.status.replaceAll("_"," ")}</span></div>
           <div className="partner-detail-row"><small>Customer</small><b>{d.customer_name||"YREL Customer"} {d.customer_phone?"· "+d.customer_phone:""}</b></div>
-          <div className="partner-route"><p><MapPin/><span><small>PICKUP</small>{activeTrip.pickup}</span></p><p><MapPin/><span><small>DROP</small>{activeTrip.dropoff||"—"}</span></p></div>
+          <div className="partner-route partner-active-route"><p><MapPin/><span><small>PICKUP LOCATION</small><strong>{activeTrip.pickup}</strong></span></p><p><MapPin/><span><small>DROP LOCATION</small><strong>{activeTrip.dropoff||"—"}</strong></span></p></div>
           <div className="partner-trip-meta"><span>{profile?.vehicle_type||activeTrip.vehicle_type||"Registered vehicle"}</span><b>₹{Number(activeTrip.estimated_fare||0).toLocaleString("en-IN")}</b></div>
           <div className="partner-map-card" style={{marginTop:14}}>
             <div className="partner-map-top"><b>LIVE MAP · OPENSTREETMAP</b><button type="button" onClick={locateMe}><LocateFixed size={16}/> Locate Me</button></div>
@@ -1089,7 +1089,7 @@ export default function PartnerPage() {
           <div className="partner-active-actions">
             <button type="button" className="partner-outline" onClick={()=>{window.location.href="mailto:support@aviswa.in";}}>Help</button>
             <button type="button" className="partner-outline" onClick={()=>setError("Wallet balance: ₹"+Number(wallet?.balance||0).toFixed(2))}>Wallet</button>
-            <button type="button" className="partner-outline" onClick={locateMe}>Navigation</button>
+            <button type="button" className="partner-outline partner-google-nav" onClick={()=>{const target=activeTrip.status==="accepted"?activeTrip.pickup:(activeTrip.dropoff||"");if(!target){setError("Trip destination is not available yet.");return;}const url="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(target)+"&travelmode=driving";window.location.assign(url);}}><Navigation size={16}/> {activeTrip.status==="accepted"?"Navigate to Pickup":"Navigate to Drop"}</button>
           </div>
           {activeTrip.status==="accepted"&&<button className="partner-primary" style={{width:"100%",marginTop:14}} disabled={busy} onClick={()=>void updateStatus(activeTrip,"driver_arrived")}>ARRIVED</button>}
           {activeTrip.status==="driver_arrived"&&<>
