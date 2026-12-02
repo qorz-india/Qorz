@@ -6,6 +6,8 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
 import android.content.Intent;
 import android.graphics.PixelFormat;
 import android.media.AudioAttributes;
@@ -43,8 +45,21 @@ public class PartnerOnlineService extends Service {
     private PowerManager.WakeLock alertWakeLock;
     private final Handler alertHandler = new Handler(Looper.getMainLooper());
     private final Runnable bookingAlertTimeout = () -> stopBookingAlert();
+    private final BroadcastReceiver screenOffReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) stopBookingAlert();
+        }
+    };
 
-    @Override public void onCreate() { super.onCreate(); createChannels(); }
+    @Override public void onCreate() {
+        super.onCreate();
+        createChannels();
+        try {
+            IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOffReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(screenOffReceiver, filter);
+        } catch (Exception ignored) { }
+    }
 
     private void createChannels() {
         NotificationManager manager = getSystemService(NotificationManager.class);
@@ -107,6 +122,12 @@ public class PartnerOnlineService extends Service {
 
     private void startBookingAlert(Intent intent) {
         alertHandler.removeCallbacks(bookingAlertTimeout);
+        android.content.SharedPreferences foregroundPrefs = getSharedPreferences("yrel_partner_alert_settings", MODE_PRIVATE);
+        PowerManager screenPower = (PowerManager) getSystemService(POWER_SERVICE);
+        if (!foregroundPrefs.getBoolean("app_foreground", false) || (screenPower != null && !screenPower.isInteractive())) {
+            stopBookingAlert();
+            return;
+        }
         android.content.SharedPreferences prefs=getSharedPreferences("yrel_partner_alert_settings",MODE_PRIVATE);
         String selectedTone=intent==null?prefs.getString("tone","yrel_default"):intent.getStringExtra("tone");
         float selectedVolume=intent==null?prefs.getFloat("volume",1.0f):intent.getFloatExtra("volume",1.0f);
@@ -265,6 +286,7 @@ public class PartnerOnlineService extends Service {
     }
 
     @Override public void onDestroy(){
+        try { unregisterReceiver(screenOffReceiver); } catch (Exception ignored) { }
         removeBubble();
         try { if(alertPlayer!=null){if(alertPlayer.isPlaying())alertPlayer.stop();alertPlayer.release();} } catch(Exception ignored) { }
         alertPlayer=null;
