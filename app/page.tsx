@@ -464,6 +464,7 @@ export default function Home() {
   useEffect(() => {
     const closeTopScreen = () => {
       if (receiptData) { setReceiptData(null); return true; }
+      if (trackingBookingId) { setTrackingBookingId(null); return true; }
       if (bottomPanel) { setBottomPanel(null); return true; }
       if (menuOpen) { if (menuSection !== "list") setMenuSection("list"); else setMenuOpen(false); return true; }
       if (authOpen) { setAuthOpen(false); return true; }
@@ -472,7 +473,7 @@ export default function Home() {
     };
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") closeTopScreen(); };
     window.addEventListener("keydown", onKeyDown);
-    const hasOpenScreen = Boolean(receiptData || bottomPanel || menuOpen || authOpen || instantSearchBooking);
+    const hasOpenScreen = Boolean(receiptData || trackingBookingId || bottomPanel || menuOpen || authOpen || instantSearchBooking);
     const onPopState = () => { closeTopScreen(); };
     if (hasOpenScreen) {
       window.history.pushState({ yrelScreen: true }, "", window.location.href);
@@ -483,7 +484,7 @@ export default function Home() {
       CapacitorApp.addListener("backButton", () => { if (!closeTopScreen()) window.history.back(); }).then(handle => { listener = handle; });
     }
     return () => { window.removeEventListener("keydown", onKeyDown); window.removeEventListener("popstate", onPopState); void listener?.remove(); };
-  }, [receiptData, bottomPanel, menuOpen, authOpen, instantSearchBooking]);
+  }, [receiptData, trackingBookingId, bottomPanel, menuOpen, authOpen, instantSearchBooking]);
   const activeServiceBookings = useMemo(() => {
     const active = bookings.filter((b) => !["completed", "cancelled", "rejected", "expired"].includes(String(b.status || "").toLowerCase()));
     return {
