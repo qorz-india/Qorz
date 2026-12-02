@@ -186,6 +186,9 @@ export default function PartnerManagement() {
   }
 
   async function reviewKyc(driver: Driver) {
+    // Open one review tab synchronously from the button click so mobile browsers
+    // do not block signed-document links after the asynchronous API request.
+    const reviewWindow = window.open("", "_blank");
     setSaving(driver.user_id);
     try {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -198,20 +201,26 @@ export default function PartnerManagement() {
       if (!response.ok) throw new Error(result.error || "Could not load KYC documents.");
       const p = result.profile || {};
       const docs = result.documents || {};
-      const details = [
-        `Name: ${p.full_name || "—"}`,
-        `DOB: ${p.date_of_birth || "—"}`,
-        `DL name: ${p.license_name || "—"}`,
-        `DL number: ${p.license_number || "—"}`,
-        `DL classes: ${(p.license_classes || []).join(", ") || "—"}`,
-        `Address: ${p.present_address || "—"}`,
-        `PIN: ${p.address_pincode || "—"}`,
-        `Family contacts: ${JSON.stringify(p.family_contacts || [])}`,
-        `Vehicle: ${p.vehicle_type || p.gear_type || "—"} / ${p.vehicle_number || "—"}`
-      ].join("\\n");
-      window.alert(details + "\\n\\nDocument links will open in new tabs. Review each file before marking it verified.");
       const labels: Record<string,string> = { profilePhoto:"Profile photo", licenseFront:"DL front", licenseBack:"DL back", rcDocument:"RC / mParivahan", bankProof:"Bank proof", policeVerification:"Police verification (optional)", medicalFitness:"Medical fitness (optional)" };
-      for (const [key,label] of Object.entries(labels)) if (docs[key]) window.open(docs[key], "_blank", "noopener,noreferrer");
+      const escapeHtml = (value: unknown) => String(value ?? "—").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char] || char));
+      const details = [
+        ["Name", p.full_name], ["DOB", p.date_of_birth], ["DL name", p.license_name],
+        ["DL number", p.license_number], ["DL classes", (p.license_classes || []).join(", ")],
+        ["Address", p.present_address], ["PIN", p.address_pincode],
+        ["Family contacts", JSON.stringify(p.family_contacts || [])],
+        ["Vehicle / gear", p.vehicle_type || p.gear_type], ["Vehicle number", p.vehicle_number]
+      ];
+      const detailRows = details.map(([label,value]) => `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join("");
+      const documentRows = Object.entries(labels).map(([key,label]) => {
+        const href = docs[key];
+        return `<tr><th>${escapeHtml(label)}</th><td>${href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">Open document</a>` : "Not uploaded"}</td></tr>`;
+      }).join("");
+      if (reviewWindow && !reviewWindow.closed) {
+        reviewWindow.document.write(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>YREL Partner KYC Review</title><style>body{font:16px Arial,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;color:#29231f}h1{color:#f47716}table{width:100%;border-collapse:collapse;margin:16px 0 28px}th,td{text-align:left;padding:12px;border-bottom:1px solid #eadfd5;vertical-align:top}th{width:38%;color:#66564a}a{color:#b94b00;font-weight:600}</style></head><body><h1>YREL Partner KYC Review</h1><p>Review each document link below. Return to the Admin tab to mark each mandatory document as verified, rejected, or pending.</p><h2>Partner details</h2><table>${detailRows}</table><h2>Uploaded documents</h2><table>${documentRows}</table></body></html>`);
+        reviewWindow.document.close();
+      } else {
+        setMessage("Your browser blocked the KYC review tab. Allow pop-ups for the YREL Admin site and try again.");
+      }
       const review: Record<string, any> = { ...(p.document_review || {}), fields: { ...((p.document_review || {}).fields || {}) }, last_reviewed_at: new Date().toISOString() };
       for (const [key,label] of Object.entries(labels)) {
         if (key.startsWith("police") || key.startsWith("medical")) continue;
@@ -225,8 +234,10 @@ export default function PartnerManagement() {
       if (error) throw error;
       setMessage("KYC review statuses saved. Use Approve only after all mandatory documents are verified.");
       await refresh();
-    } catch (e) { setMessage(e instanceof Error ? e.message : "KYC review failed."); }
-    finally { setSaving(""); }
+    } catch (e) {
+      if (reviewWindow && !reviewWindow.closed) reviewWindow.close();
+      setMessage(e instanceof Error ? e.message : "KYC review failed.");
+    } finally { setSaving(""); }
   }
 
   async function deletePartnerAccount(userId: string, displayName: string) {
