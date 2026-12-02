@@ -264,6 +264,13 @@ public class PartnerOnlineService extends Service {
         if(Build.VERSION.SDK_INT>=26) context.startForegroundService(alert); else context.startService(alert);
     }
 
-    @Override public void onDestroy(){stopBookingAlert();removeBubble();super.onDestroy();}
+    @Override public void onDestroy(){
+        removeBubble();
+        try { if(alertPlayer!=null){if(alertPlayer.isPlaying())alertPlayer.stop();alertPlayer.release();} } catch(Exception ignored) { }
+        alertPlayer=null;
+        try { Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE); if(v!=null)v.cancel(); } catch(Exception ignored) { }
+        try { if(alertWakeLock!=null && alertWakeLock.isHeld())alertWakeLock.release(); } catch(Exception ignored) { }
+        super.onDestroy();
+    }
     @Override public IBinder onBind(Intent intent){return null;}
 }
