@@ -34,9 +34,12 @@ const block=1152;
 for(let i=0;i<total;i+=block){const l=left.subarray(i,Math.min(i+block,total)),r=right.subarray(i,Math.min(i+block,total));const out=encoder.encodeBuffer(l,r);if(out.length)chunks.push(Buffer.from(out));}
 const end=encoder.flush();if(end.length)chunks.push(Buffer.from(end));
 const mp3=Buffer.concat(chunks);
-if(mp3.length<1000 || mp3[0]===0x3c && mp3.subarray(0,5).toString()==="<html") throw new Error("Generated ringtone is not a valid MP3 payload");
+const hasId3 = mp3.subarray(0,3).toString("ascii") === "ID3";
+const hasMpegFrame = mp3.length > 2 && mp3[0] === 0xff && (mp3[1] & 0xe0) === 0xe0;
+if(mp3.length<1000 || (!hasId3 && !hasMpegFrame) || mp3.subarray(0,5).toString().toLowerCase()==="<html") throw new Error("Generated ringtone is not a valid MP3 audio stream");
+
 const root=process.cwd(), publicPath=path.join(root,"public","sounds","yrel_booking_tone.mp3");
 fs.mkdirSync(path.dirname(publicPath),{recursive:true});fs.writeFileSync(publicPath,mp3);
 const androidRaw=path.join(root,"android","app","src","main","res","raw","yrel_booking_tone.mp3");
 if(fs.existsSync(path.dirname(androidRaw))){fs.mkdirSync(path.dirname(androidRaw),{recursive:true});fs.writeFileSync(androidRaw,mp3);}
-console.log("Generated YREL booking MP3:",mp3.length,"bytes; MPEG Layer III; 12 seconds.");
+console.log("Generated YREL booking MP3:",mp3.length,"bytes; MPEG Layer III; 12 seconds; header:",mp3.subarray(0,4).toString("hex"));
