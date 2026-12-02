@@ -96,7 +96,6 @@ export default function PartnerPage() {
   const [vibrationEnabled, setVibrationEnabled] = useState(true);
   const [toneVolume, setToneVolume] = useState(100);
   const [customToneUrl, setCustomToneUrl] = useState("");
-  const [bookingAlertSeconds, setBookingAlertSeconds] = useState(30);
   const seenBookingAlerts = useRef<Set<string>>(new Set());
   const [nativePermissions, setNativePermissions] = useState<PartnerNativePermissions | null>(null);
   const [nativePermissionLoading, setNativePermissionLoading] = useState(false);
@@ -219,7 +218,7 @@ export default function PartnerPage() {
             const {data:booking} = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("id",bookingId).maybeSingle();
             if (booking && active) {
               const item=booking as Booking;
-              setIncomingBooking(item); setBookingAlertSeconds(30);
+              setIncomingBooking(item);
               const details=item.booking_details||{};
               await showPartnerNativeBooking(item);
             }
@@ -232,7 +231,7 @@ export default function PartnerPage() {
           if (bookingId) {
             setTab("home");
             const {data:booking} = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("id",bookingId).maybeSingle();
-            if (booking && active) { setIncomingBooking(booking as Booking); setBookingAlertSeconds(30); }
+            if (booking && active) { setIncomingBooking(booking as Booking); }
           }
           void loadPartner();
         });
@@ -608,7 +607,7 @@ export default function PartnerPage() {
     if (!fresh) return;
     seenBookingAlerts.current.add(fresh.id);
     setIncomingBooking(fresh);
-    setBookingAlertSeconds(30);
+   
     const details=fresh.booking_details||{};
     if (Capacitor.isNativePlatform()) {
       void showPartnerNativeBooking(fresh);
