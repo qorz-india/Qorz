@@ -292,7 +292,7 @@ export default function PartnerPage() {
     if (bookingExpiryTimerRef.current != null) window.clearTimeout(bookingExpiryTimerRef.current);
     bookingExpiryTimerRef.current = window.setTimeout(() => {
       stopTone(); stopVibration();
-      void PartnerBackground.stopBookingAlert();
+      if (Capacitor.isNativePlatform()) void PartnerBackground.stopBookingAlert();
       seenBookingAlerts.current.add(incomingBooking.id);
       setIncomingBooking(null);
       setError("Booking Expired");
@@ -313,7 +313,7 @@ export default function PartnerPage() {
         const assignedElsewhere = !!row.assigned_driver_id && row.assigned_driver_id !== session.user.id;
         if (row.status === "cancelled" || row.status === "expired" || row.status === "completed" || assignedElsewhere) {
           stopTone(); stopVibration();
-          void PartnerBackground.stopBookingAlert();
+          if (Capacitor.isNativePlatform()) void PartnerBackground.stopBookingAlert();
           setIncomingBooking(null);
         }
       }).subscribe();
@@ -326,7 +326,7 @@ export default function PartnerPage() {
     void CapacitorApp.addListener("appStateChange", state => {
       if (!state.isActive) {
         stopTone(); stopVibration();
-        void PartnerBackground.stopBookingAlert();
+        if (Capacitor.isNativePlatform()) void PartnerBackground.stopBookingAlert();
       }
     }).then(handle => { listener = handle; });
     return () => { if (listener) void listener.remove(); };
@@ -336,7 +336,7 @@ export default function PartnerPage() {
     const stopWhenHidden = () => {
       if (document.hidden) {
         stopTone(); stopVibration();
-        void PartnerBackground.stopBookingAlert();
+        if (Capacitor.isNativePlatform()) void PartnerBackground.stopBookingAlert();
       }
     };
     document.addEventListener("visibilitychange", stopWhenHidden);
@@ -736,7 +736,7 @@ export default function PartnerPage() {
   }
   async function acceptNearbyBooking(b:Booking){
     stopTone(); stopVibration();
-    void PartnerBackground.stopBookingAlert();
+    if (Capacitor.isNativePlatform()) void PartnerBackground.stopBookingAlert();
     if(!profile?.is_online||!driverLocation){setError("Go online and enable GPS before accepting.");return;}
     setBusy(true);setError("");
     try {
