@@ -9,6 +9,7 @@ on:
       - 'app/partner/page.tsx'
       - 'app/layout.tsx'
       - 'public/yrel-customer-app-icon.png'
+      - 'public/Yrel_customer_app_icon_new.png'
       - 'public/yrel-favicon.png'
       - 'public/manifest.json'
       - 'public/images/yrel-background.webp'
@@ -23,7 +24,7 @@ permissions:
 
 jobs:
   android:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/work/yrel-partner-final-dec02' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/work/yrel-partner-final-dec02' || github.ref == 'refs/heads/work/yrel-customer-brand-refresh-final-dec03' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout YREL
@@ -126,7 +127,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
-          source = Image.open("public/yrel-customer-app-icon.png").convert("RGBA")
+          source = Image.open("public/Yrel_customer_app_icon_new.png").convert("RGBA")
           res = Path("android/app/src/main/res")
           for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
               folder = res / ("mipmap-" + density)
@@ -137,7 +138,7 @@ jobs:
           # Keep the launch screen background cream and use the exact supplied car artwork.
           splash = res / "drawable" / "splash.png"
           splash.parent.mkdir(parents=True, exist_ok=True)
-          canvas = Image.new("RGBA", (1080, 1920), "#FFF4EC")
+          canvas = Image.new("RGBA", (1080, 1920), "#FFF8F0")
           splash_icon = source.resize((600, 600), Image.Resampling.LANCZOS)
           canvas.alpha_composite(splash_icon, ((1080-600)//2, (1920-600)//2))
           canvas.convert("RGB").save(splash)
