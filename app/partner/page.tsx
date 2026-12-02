@@ -441,6 +441,18 @@ export default function PartnerPage() {
   async function updateStatus(b: Booking, status: string) {
     setBusy(true); setError("");
     const patch:any = { status };
+    if (status === "accepted") {
+      const acceptedAt = new Date().toISOString();
+      const lat = driverLocation?.lat ?? profile?.current_lat ?? null;
+      const lng = driverLocation?.lng ?? profile?.current_lng ?? null;
+      patch.booking_details = {
+        ...(b.booking_details || {}),
+        driver_name: profile?.full_name || "YREL Driver",
+        driver_phone: profile?.phone || session.user.phone || null,
+        vehicle_number: profile?.vehicle_number || b.vehicle_type || null,
+        ...(lat != null && lng != null ? { driver_latitude: Number(lat), driver_longitude: Number(lng), driver_location_updated_at: acceptedAt } : {})
+      };
+    }
     if (status === "driver_arrived") patch.booking_details = { ...(b.booking_details || {}), driver_arrived_at: new Date().toISOString() };
     if (status === "in_progress") patch.booking_details = { ...(b.booking_details || {}), trip_started_at: new Date().toISOString(), trip_base_fare: Number(b.booking_details?.base_fare ?? b.booking_details?.trip_base_fare ?? 0), trip_payment_mode: b.booking_details?.payment_mode || "Cash" };
     if (status === "completed" || status === "cancelled") patch.booking_details = { ...(b.booking_details || {}), trip_finished_at: new Date().toISOString() };
