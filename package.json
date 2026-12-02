@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "generate:booking-tone": "node scripts/generate-booking-tone.mjs",
+    "prebuild": "node scripts/generate-booking-tone.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
@@ -24,7 +26,8 @@
     "@capacitor/local-notifications": "^7.0.2",
     "@capacitor/app": "^7.0.1",
     "@capacitor/browser": "^7.0.1",
-    "jspdf": "^3.0.1"
+    "jspdf": "^3.0.1",
+    "lamejs": "1.2.1"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
