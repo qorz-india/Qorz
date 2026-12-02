@@ -27,7 +27,7 @@
     "@capacitor/app": "^7.0.1",
     "@capacitor/browser": "^7.0.1",
     "jspdf": "^3.0.1",
-    "lamejs": "1.2.1"
+    "@breezystack/lamejs": "1.2.7"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
