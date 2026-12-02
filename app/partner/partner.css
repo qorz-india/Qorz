@@ -360,3 +360,12 @@ html:has(.partner-app),body:has(.partner-app){
   .partner-app.partner-home-active { --partner-map-height: calc(100dvh - env(safe-area-inset-top) - 58px - 62px - 30dvh); }
   .partner-app.partner-home-active > .partner-shell { top: calc(env(safe-area-inset-top) + 58px + var(--partner-map-height)) !important; }
 }
+
+
+/* Active booking: keep pickup/drop full-width and prevent address clipping on phones */
+.partner-active-route{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important;width:100%;min-width:0;margin:16px 0!important;padding:0 0 0 12px!important;}
+.partner-active-route p{display:flex!important;align-items:flex-start!important;width:100%;min-width:0;margin:0!important;gap:10px!important;line-height:1.45!important;}
+.partner-active-route p span{display:block!important;flex:1 1 auto!important;min-width:0!important;overflow-wrap:anywhere!important;word-break:normal!important;white-space:normal!important;font-size:13px!important;font-weight:600!important;}
+.partner-active-route p span strong{display:block;font-size:13px;line-height:1.45;font-weight:700;overflow-wrap:anywhere;}
+.partner-active-route p small{display:block;margin-bottom:4px;font-size:9px!important;letter-spacing:1.2px;color:#929ba4;font-weight:800;}
+.partner-google-nav{grid-column:1/-1!important;width:100%!important;min-height:48px!important;display:flex!important;align-items:center;justify-content:center;gap:8px!important;background:#fff0e5!important;color:#c6531d!important;border:1px solid #f4d5bf!important;border-radius:12px!important;font-size:12px!important;font-weight:800!important;}
