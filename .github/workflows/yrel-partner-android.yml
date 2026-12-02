@@ -102,6 +102,19 @@ jobs:
           printf '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>' > www/index.html
       - name: Add dedicated Partner Android project
         run: npx cap add android
+      - name: Add Google Maven Central mirror
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
+          for name in ["android/build.gradle", "android/settings.gradle"]:
+              path = Path(name)
+              if path.exists():
+                  content = path.read_text()
+                  if mirror not in content:
+                      content = content.replace("mavenCentral()", mirror + "\\n        mavenCentral()")
+                      path.write_text(content)
+          PY
       - name: Generate YREL booking tone MP3
         run: npm run generate:booking-tone
       - name: Verify bundled Android ringtone resource
@@ -190,13 +203,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Set up Gradle dependency cache
+        uses: gradle/actions/setup-gradle@v4
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - name: Build Partner APK
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon --max-workers=2 assembleDebug
       - name: Upload Partner APK
         uses: actions/upload-artifact@v4
         with:
