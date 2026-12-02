@@ -435,6 +435,7 @@ export default function Home() {
   const [readNotificationKeys, setReadNotificationKeys] = useState<string[]>([]);
   const [bookingFilter, setBookingFilter] = useState<"all" | "active" | "completed" | "cancelled">("active");
   const [trackingBookingId, setTrackingBookingId] = useState<string | null>(null);
+  const dismissedTrackingBookingIdRef = useRef<string | null>(null);
   const [trackingRoute, setTrackingRoute] = useState<{lat:number;lng:number}[]>([]);
   const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -467,7 +468,7 @@ export default function Home() {
   useEffect(() => {
     const closeTopScreen = () => {
       if (receiptData) { setReceiptData(null); return true; }
-      if (trackingBookingId) { setTrackingBookingId(null); return true; }
+      if (trackingBookingId) { dismissedTrackingBookingIdRef.current = trackingBookingId; setTrackingBookingId(null); return true; }
       if (bottomPanel) { setBottomPanel(null); return true; }
       if (menuOpen) { if (menuSection !== "list") setMenuSection("list"); else setMenuOpen(false); return true; }
       if (authOpen) { setAuthOpen(false); return true; }
@@ -774,9 +775,12 @@ export default function Home() {
       if (acceptedTrip) {
         setInstantSearchBooking(null);
         setSearchScreenMinimized(false);
-        setTrackingBookingId(acceptedTrip.id);
+        // Open tracking once when a driver accepts. If the customer closes it,
+        // periodic booking refreshes must not force the customer back into it.
+        if (dismissedTrackingBookingIdRef.current !== acceptedTrip.id) setTrackingBookingId(acceptedTrip.id);
       } else if (trackingBookingId && rows.some(booking => booking.id === trackingBookingId && ["completed","cancelled","rejected","expired"].includes(String(booking.status||"").toLowerCase()))) {
         setTrackingBookingId(null);
+        dismissedTrackingBookingIdRef.current = null;
       }
       const activeSearch = rows.find((booking) => {
         const status = String(booking.status || "").toLowerCase();
@@ -3347,7 +3351,7 @@ export default function Home() {
         const pLat=Number(d.pickup_lat),pLng=Number(d.pickup_lng),dropLat=Number(d.drop_lat??d.dropoff_lat),dropLng=Number(d.drop_lng??d.dropoff_lng);
         const sendMap=()=>document.getElementById("yrel-customer-live-map")?.querySelector("iframe")?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:Number.isFinite(lat)&&Number.isFinite(lng)?{lat,lng}:null,pickup:d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dropLat,lng:dropLng}:null,route:trackingRoute.map(p=>[p.lng,p.lat])},window.location.origin);
         return <div role="dialog" aria-modal="true" aria-label="Live trip tracking" style={{position:"fixed",inset:0,zIndex:12000,background:"#fff",display:"flex",flexDirection:"column",overflowY:"auto"}}>
-          <div style={{display:"flex",alignItems:"center",gap:12,padding:"14px 16px",borderBottom:"1px solid #eee"}}><button type="button" onClick={()=>setTrackingBookingId(null)} aria-label="Back" style={{border:0,background:"transparent",fontSize:26}}>←</button><div><b>Live Trip Tracking</b><small style={{display:"block"}}>{trip.booking_code}</small></div></div>
+          <div style={{display:"flex",alignItems:"center",gap:12,padding:"14px 16px",borderBottom:"1px solid #eee"}}><button type="button" onClick={()=>{dismissedTrackingBookingIdRef.current=trip.id;setTrackingBookingId(null);}} aria-label="Back" style={{border:0,background:"transparent",fontSize:26}}>←</button><div><b>Live Trip Tracking</b><small style={{display:"block"}}>{trip.booking_code}</small></div></div>
           <div style={{padding:16}}>
             <div id="yrel-customer-live-map" style={{height:300,borderRadius:18,overflow:"hidden",background:"#fff"}}><iframe title="YREL customer live map" src="/partner-map.html" onLoad={sendMap} style={{width:"100%",height:"100%",border:0}}/></div>
             <div style={{padding:"14px 0",display:"flex",alignItems:"center",gap:12}}>{typeof d.driver_photo_url==="string"&&d.driver_photo_url.startsWith("http")&&<img src={d.driver_photo_url} alt="Driver" style={{width:54,height:54,borderRadius:"50%",objectFit:"cover"}}/>}<div><b>{String(d.driver_name||"YREL Driver")}</b><span style={{display:"block"}}>{String(d.vehicle_number||trip.vehicle_type||"Vehicle details pending")}</span></div>{typeof d.driver_phone==="string"&&d.driver_phone.length>0&&<div style={{display:"flex",gap:10,marginTop:12}}><a className="book-button" href={"tel:"+String(d.driver_phone)}><Phone size={16}/> Call</a><a className="book-button" href={"https://wa.me/91"+String(d.driver_phone).replace(/\D/g,"")} target="_blank" rel="noreferrer"><MessageCircle size={16}/> Chat</a></div>}</div>
