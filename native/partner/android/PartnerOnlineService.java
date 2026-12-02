@@ -17,6 +17,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import java.io.File;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.Gravity;
@@ -125,10 +126,16 @@ public class PartnerOnlineService extends Service {
         try {
             String toneChoice = selectedTone;
             Uri defaultTone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-            alertPlayer = "phone_default".equals(toneChoice)
-                ? MediaPlayer.create(this, defaultTone)
-                : MediaPlayer.create(this, R.raw.yrel_booking_tone);
-            if (alertPlayer == null) throw new IllegalStateException("Selected YREL booking tone is unavailable");
+            if ("phone_default".equals(toneChoice)) {
+                alertPlayer = MediaPlayer.create(this, defaultTone);
+            } else if ("custom".equals(toneChoice)) {
+                File customTone = new File(getFilesDir(), "yrel_booking_tone_custom");
+                alertPlayer = customTone.exists() ? MediaPlayer.create(this, Uri.fromFile(customTone)) : MediaPlayer.create(this, defaultTone);
+            } else {
+                alertPlayer = MediaPlayer.create(this, R.raw.yrel_booking_tone);
+            }
+            if (alertPlayer == null && !"phone_default".equals(toneChoice)) alertPlayer = MediaPlayer.create(this, defaultTone);
+            if (alertPlayer == null) throw new IllegalStateException("Selected booking tone is unavailable");
             if (Build.VERSION.SDK_INT >= 21) {
                 alertPlayer.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ALARM)
