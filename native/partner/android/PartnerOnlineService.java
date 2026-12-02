@@ -42,6 +42,7 @@ public class PartnerOnlineService extends Service {
     private MediaPlayer alertPlayer;
     private PowerManager.WakeLock alertWakeLock;
     private final Handler alertHandler = new Handler(Looper.getMainLooper());
+    private final Runnable bookingAlertTimeout = () -> stopBookingAlert();
 
     @Override public void onCreate() { super.onCreate(); createChannels(); }
 
@@ -105,6 +106,7 @@ public class PartnerOnlineService extends Service {
     }
 
     private void startBookingAlert(Intent intent) {
+        alertHandler.removeCallbacks(bookingAlertTimeout);
         android.content.SharedPreferences prefs=getSharedPreferences("yrel_partner_alert_settings",MODE_PRIVATE);
         String selectedTone=intent==null?prefs.getString("tone","yrel_default"):intent.getStringExtra("tone");
         float selectedVolume=intent==null?prefs.getFloat("volume",1.0f):intent.getFloatExtra("volume",1.0f);
@@ -132,10 +134,10 @@ public class PartnerOnlineService extends Service {
                 File customTone = new File(getFilesDir(), "yrel_booking_tone_custom");
                 alertPlayer = customTone.exists() ? MediaPlayer.create(this, Uri.fromFile(customTone)) : MediaPlayer.create(this, defaultTone);
             } else {
-                alertPlayer = MediaPlayer.create(this, R.raw.yrel_booking_tone);
+                alertPlayer = MediaPlayer.create(this, R.raw.yrel_alert_echo);
             }
             if (alertPlayer == null) alertPlayer = MediaPlayer.create(this, defaultTone);
-            if (alertPlayer == null) alertPlayer = MediaPlayer.create(this, R.raw.yrel_booking_tone);
+            if (alertPlayer == null) alertPlayer = MediaPlayer.create(this, R.raw.yrel_alert_echo);
             if (alertPlayer == null) throw new IllegalStateException("Selected booking tone is unavailable");
             if (Build.VERSION.SDK_INT >= 21) {
                 alertPlayer.setAudioAttributes(new AudioAttributes.Builder()
@@ -164,11 +166,12 @@ public class PartnerOnlineService extends Service {
         try {
             Vibrator vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
             if (vibrationEnabled && vibrator != null && vibrator.hasVibrator()) {
-                long[] pattern = new long[]{0, 650, 350, 650, 350};
+                long[] pattern = new long[]{0, 400, 200, 400};
                 if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0));
                 else vibrator.vibrate(pattern, 0);
             }
         } catch (Exception ignored) { }
+        alertHandler.postDelayed(bookingAlertTimeout, 30000);
         if (bubble instanceof ImageView) {
             ((ImageView) bubble).setBackground(makeCircle(0xffd71920));
             bubble.setAlpha(1f);
@@ -176,6 +179,7 @@ public class PartnerOnlineService extends Service {
     }
 
     public void stopBookingAlert() {
+        alertHandler.removeCallbacks(bookingAlertTimeout);
         getSharedPreferences("yrel_partner_alert_settings",MODE_PRIVATE).edit().putBoolean("alert_active",false).apply();
         try { if (alertPlayer != null) { if (alertPlayer.isPlaying()) alertPlayer.stop(); alertPlayer.release(); } } catch (Exception ignored) { }
         alertPlayer = null;
