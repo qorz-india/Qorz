@@ -1176,7 +1176,7 @@ export default function Home() {
       const map = L.map(el, { minZoom: 1 }).setView(pinMapCoords, 14);
       void ensureYrelShortbread(L, map).catch(error => console.error("YREL Shortbread map:", error));
       const pinColor = pinMapTarget === "pickup" ? "#16A34A" : "#D32F2F";
-      const marker = L.marker(pinMapCoords, { draggable: true, icon: L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:'+pinColor+';border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]}) }).addTo(map);
+      const marker = L.marker(pinMapCoords, { draggable: true, icon: L.divIcon({className:"",html:'<span style="display:block;width:32px;height:32px;background:'+pinColor+';border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[38,38],iconAnchor:[19,36]}) }).addTo(map);
       const update = (latlng: any) => setPinMapCoords([latlng.lat, latlng.lng]);
       map.on("click", (event: any) => { marker.setLatLng(event.latlng); update(event.latlng); });
       marker.on("dragend", () => update(marker.getLatLng()));
@@ -1509,16 +1509,17 @@ export default function Home() {
         if (showRoute && hasRoute && routeGeometry.length > 1) {
           L.polyline(routeGeometry, { color: "#FFFFFF", weight: 9, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(map);
           const line = L.polyline(routeGeometry, { color: "#FF6B00", weight: 5, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(map);
-          const pickupIcon = L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:#16A34A;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]});
-          const dropIcon = L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:#D32F2F;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]});
+          const pickupIcon = L.divIcon({className:"",html:'<span style="display:block;width:32px;height:32px;background:#16A34A;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[38,38],iconAnchor:[19,36]});
+          const dropIcon = L.divIcon({className:"",html:'<span style="display:block;width:32px;height:32px;background:#D32F2F;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[38,38],iconAnchor:[19,36]});
           L.marker([pickupPoint!.lat, pickupPoint!.lon], {icon:pickupIcon}).addTo(map);
           L.marker([dropPoint!.lat, dropPoint!.lon], {icon:dropIcon}).addTo(map);
           map.fitBounds(line.getBounds(), { padding: [24, 24] });
         } else if (showRoute && hasRoute) {
           const points = [[pickupPoint!.lat, pickupPoint!.lon], [dropPoint!.lat, dropPoint!.lon]];
-          L.polyline(points, { color: "#FF6B00", weight: 5 }).addTo(map);
-          const pickupIcon = L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:#E53935;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]});
-          const dropIcon = L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:#2EAD62;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]});
+          L.polyline(points, { color: "#FFFFFF", weight: 9, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(map);
+          L.polyline(points, { color: "#FF6B00", weight: 5, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(map);
+          const pickupIcon = L.divIcon({className:"",html:'<span style="display:block;width:32px;height:32px;background:#16A34A;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[38,38],iconAnchor:[19,36]});
+          const dropIcon = L.divIcon({className:"",html:'<span style="display:block;width:32px;height:32px;background:#D32F2F;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[38,38],iconAnchor:[19,36]});
           L.marker(points[0], {icon:pickupIcon}).addTo(map); L.marker(points[1], {icon:dropIcon}).addTo(map);
           map.fitBounds(points, { padding: [24, 24] });
         } else {
