@@ -743,12 +743,6 @@ export default function PartnerPage() {
         const {error:alertError}=await supabase.rpc("yrel_report_route_deviation",{p_booking_id:b.id,p_actual_km:actualKm,p_estimated_km:estimatedKm});
         setError(alertError?"Route deviated. Bill saved; Admin alert could not be queued: "+alertError.message:"Route deviated by more than 20%. Bill generated and Admin alerted.");
       }
-      if(window.confirm("Share the bill on WhatsApp?")){
-        const file=new File([blob],fileName,{type:"application/pdf"});const nav=navigator as any;
-        const message="YREL Trip Bill "+b.booking_code+" · Actual KM "+actualKm.toFixed(2)+" · Total ₹"+totalFare;
-        if(nav.share&&nav.canShare?.({files:[file]})){try{await nav.share({files:[file],title:"YREL Trip Bill",text:message});}catch{}}
-        else window.open("https://wa.me/?text="+encodeURIComponent(message),"_blank");
-      }
       setCompletedBill({booking:b,details:finalDetails});
     }catch(e){setError(e instanceof Error?e.message:"Could not complete trip and generate bill.");}
     finally{setBusy(false);}
