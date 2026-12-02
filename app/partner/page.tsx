@@ -263,8 +263,9 @@ export default function PartnerPage() {
     void audio.play().catch(() => {
       setError("Tap the booking alert once to enable sound in this browser.");
     });
-    if (vibrationEnabled && typeof navigator.vibrate === "function") navigator.vibrate([650,350,650,350]);
-    return () => { audio.pause(); audio.currentTime = 0; if (typeof navigator.vibrate === "function") navigator.vibrate(0); };
+    let vibrationTimer:number|undefined;
+    if (vibrationEnabled && typeof navigator.vibrate === "function") { navigator.vibrate([650,350,650,350]); vibrationTimer=window.setInterval(()=>navigator.vibrate([650,350,650,350]),2000); }
+    return () => { audio.pause(); audio.currentTime = 0; if (vibrationTimer) window.clearInterval(vibrationTimer); if (typeof navigator.vibrate === "function") navigator.vibrate(0); };
   }, [incomingBooking?.id,customToneUrl,toneVolume,vibrationEnabled]);
 
 
@@ -871,7 +872,7 @@ export default function PartnerPage() {
   const renderTrip = (b:Booking, actions=true) => <article className="partner-trip" key={b.id}>
     <div className="partner-trip-top"><b>{b.booking_code}</b><span className={"partner-status status-"+b.status}>{b.status.replaceAll("_"," ")}</span></div>
     <div className="partner-route"><p><MapPin/><span><small>PICKUP</small>{b.pickup}</span></p><p><MapPin/><span><small>DROP</small>{b.dropoff||"—"}</span></p></div>
-    <div className="partner-trip-meta"><span>{b.vehicle_type||b.service_type}</span><b>₹{Number(b.estimated_fare||0).toLocaleString("en-IN")}</b></div>
+    <div className="partner-trip-meta"><span>{profile?.driver_type==="spare_driver"?"Spare Driver":profile?.vehicle_type||"Registered vehicle"} · Request: {b.vehicle_type||b.service_type}</span><b>₹{Number(b.estimated_fare||0).toLocaleString("en-IN")}</b></div>
     {b.scheduled_at&&<small className="partner-date">Scheduled · {new Date(b.scheduled_at).toLocaleString("en-IN")}</small>}
     {actions&&<div className="partner-actions">{b.status==="assigned"&&<button onClick={()=>void updateStatus(b,"accepted")} disabled={busy}>Accept</button>}{["assigned","accepted"].includes(b.status)&&<button onClick={()=>void updateStatus(b,"in_progress")} disabled={busy}>Start trip</button>}{b.status==="in_progress"&&<button onClick={()=>void updateStatus(b,"completed")} disabled={busy}>Complete trip</button>}</div>}
   </article>;
@@ -978,7 +979,7 @@ export default function PartnerPage() {
       <section style={{background:"#fff",borderRadius:24,padding:22,width:"100%",maxWidth:440,boxSizing:"border-box",boxShadow:"0 18px 60px rgba(0,0,0,.35)"}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><b style={{color:"#e85b16",letterSpacing:1}}>NEW BOOKING</b><strong style={{color:"#c62828"}}>WAITING</strong></div>
         <h2 style={{fontSize:25,margin:"12px 0"}}>{incomingBooking.booking_code}</h2>
-        <p><b>Vehicle type</b><br/>{incomingBooking.vehicle_type||incomingBooking.service_type} · {Number((incomingBooking as any).distance_km||0).toFixed(1)} km from pickup</p><p><b>Pickup</b><br/>{incomingBooking.pickup}</p><p><b>Drop</b><br/>{incomingBooking.dropoff||"—"}</p>
+        <p><b>Matched partner type</b><br/>{profile?.driver_type==="spare_driver"?"Spare Driver":profile?.vehicle_type||"Registered vehicle"} · {Number((incomingBooking as any).distance_km||0).toFixed(1)} km from pickup<br/><small>Customer request: {incomingBooking.vehicle_type||incomingBooking.service_type}</small></p><p><b>Pickup</b><br/>{incomingBooking.pickup}</p><p><b>Drop</b><br/>{incomingBooking.dropoff||"—"}</p>
         <div style={{display:"flex",justifyContent:"space-between",fontSize:18,margin:"18px 0"}}><b>₹{Number(incomingBooking.estimated_fare||0).toLocaleString("en-IN")}</b><b>{String(incomingBooking.booking_details?.distance_km||incomingBooking.booking_details?.distance||"—")} km</b></div>
         <div style={{display:"flex",gap:10}}><button className="partner-outline" style={{flex:1}} onClick={()=>void rejectIncomingBooking()}>Reject</button><button className="partner-primary" style={{flex:1}} onClick={()=>void acceptNearbyBooking(incomingBooking)} disabled={busy}>ACCEPT</button></div>
         <small style={{display:"block",marginTop:12,textAlign:"center"}}>The alert continues until you accept or reject.</small>
