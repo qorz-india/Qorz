@@ -770,7 +770,7 @@ export default function Home() {
       if (acceptedTrip) {
         setInstantSearchBooking(null);
         setSearchScreenMinimized(false);
-        setTrackingBookingId(current => current || acceptedTrip.id);
+        setTrackingBookingId(acceptedTrip.id);
       } else if (trackingBookingId && rows.some(booking => booking.id === trackingBookingId && ["completed","cancelled","rejected","expired"].includes(String(booking.status||"").toLowerCase()))) {
         setTrackingBookingId(null);
       }
@@ -1015,6 +1015,14 @@ export default function Home() {
     const timer=window.setInterval(()=>void refreshRoute(),5000);
     return()=>{active=false;window.clearInterval(timer);};
   },[trackingBookingId]);
+  useEffect(() => {
+    if(!trackingBookingId)return;
+    const trip=bookings.find(item=>item.id===trackingBookingId);
+    const d=trip?.booking_details||{};
+    const message={type:"YREL_MAP_UPDATE",driver:Number.isFinite(Number(d.driver_latitude))&&Number.isFinite(Number(d.driver_longitude))?{lat:Number(d.driver_latitude),lng:Number(d.driver_longitude)}:null,pickup:d.pickup_lat!=null?{lat:Number(d.pickup_lat),lng:Number(d.pickup_lng)}:null,drop:(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:Number(d.drop_lat??d.dropoff_lat),lng:Number(d.drop_lng??d.dropoff_lng)}:null,route:trackingRoute.map(p=>[p.lng,p.lat])};
+    document.getElementById("yrel-customer-live-map")?.querySelector("iframe")?.contentWindow?.postMessage(message,window.location.origin);
+  },[trackingBookingId,bookings,trackingRoute]);
+
 
   // Keep notification read/unread state per signed-in customer on this device.
   useEffect(() => {
