@@ -2482,6 +2482,14 @@ export default function Home() {
         .yrel-real-map,.yrel-pin-map{background:linear-gradient(110deg,#FFF8F0 20%,#FFFDF9 40%,#FFF8F0 60%)!important;background-size:220% 100%!important;animation:yrel-map-shimmer 1.4s ease-in-out infinite}.yrel-real-map .leaflet-tile-pane,.yrel-pin-map .leaflet-tile-pane{background:#FFF8F0!important}.yrel-real-map .leaflet-control-attribution{position:absolute!important;right:4px!important;bottom:4px!important;max-width:75%!important;white-space:normal!important}@keyframes yrel-map-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}.yrel-tagline-colors strong{color:#8B1E1E!important}
         .yrel-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.12),rgba(255,248,240,.04)),url('/yrel-assets/yrel-background.jpg')!important;background-position:center!important;background-size:cover!important;border:0!important;box-shadow:none!important}.yrel-tagline-colors strong{color:#8B1E1E!important}.compact-profile-row:nth-child(2)>b{text-transform:capitalize!important}.yrel-profile-install-options{margin-top:18px!important}.yrel-login-content:focus-within{background:#fff!important}
         .location-shortcuts .pin-location-link:not(.saved-location-link){min-height:38px!important;padding:0 14px!important;border-radius:11px!important;background:#FF6B00!important;color:#fff!important;text-decoration:none!important;display:inline-flex!important;align-items:center!important;gap:6px!important}.location-shortcuts .saved-location-link{padding:7px 0!important;background:transparent!important;color:#5A5A5A!important}.vehicle-row-meta{font-size:11px!important;color:#5A5A5A!important;font-weight:600!important}.yrel-login-screen:has(.phone-number-input:focus){backdrop-filter:blur(8px)!important}.yrel-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.10),rgba(255,248,240,.02)),url('/yrel-assets/yrel-background.jpg')!important}
+        .app-panel-backdrop:not(.bottom-panel-backdrop){position:fixed!important;inset:0!important;align-items:stretch!important;justify-content:stretch!important;padding:0!important;background:#FFF8F0!important;backdrop-filter:none!important}
+        .app-panel-backdrop:not(.bottom-panel-backdrop) .app-menu-panel{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;margin:0!important;border-radius:0!important;padding:24px 18px calc(28px + env(safe-area-inset-bottom))!important;background:#FFF8F0!important;box-shadow:none!important}
+        .yrel-sticky-bookbar{position:fixed!important;left:0!important;right:0!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;z-index:55!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;padding:10px 14px!important;background:rgba(255,255,255,.98)!important;border-top:1px solid #F1E2D5!important;box-shadow:0 -6px 20px rgba(60,35,15,.10)!important}
+        .yrel-sticky-fare{display:grid!important;gap:2px!important;min-width:78px!important}.yrel-sticky-fare small{font-size:10px!important;color:#5A5A5A!important}.yrel-sticky-fare strong{font-size:18px!important;color:#111!important}.yrel-sticky-bookbar .book-button{flex:1!important;max-width:280px!important}
+        .vehicle-row.selected{border:1.5px solid #FF6B00!important;background:#FFF5EC!important}
+        .rental-package-info{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;margin:14px 0!important}.rental-package-info>div{display:grid!important;gap:4px!important;padding:12px 8px!important;text-align:center!important;background:#FFF8F0!important;border:1px solid #F1E2D5!important;border-radius:12px!important}.rental-package-info strong{font-size:14px!important;color:#111!important}.rental-package-info small{font-size:10px!important;color:#5A5A5A!important}
+        @media(max-width:640px){.yrel-sticky-bookbar{padding:9px 12px!important}.yrel-sticky-bookbar .book-button{font-size:13px!important;max-width:none!important}.yrel-sticky-fare strong{font-size:16px!important}}
+
       `}</style>
 
       {splashVisible && (
@@ -2805,7 +2813,7 @@ export default function Home() {
                     return (
                       <div
                         key={v}
-                        className="vehicle-row"
+                        className={ride === v ? "vehicle-row selected" : "vehicle-row"}
                         role="button"
                         tabIndex={0}
                         onClick={() => { void book(v as Ride); }}
@@ -2827,6 +2835,10 @@ export default function Home() {
                       </div>
                     );
                   })}
+                </div>
+                <div className="yrel-sticky-bookbar">
+                  <div className="yrel-sticky-fare"><small>Estimated fare</small><strong>{money(getVehicleFare(ride) || 0)}</strong></div>
+                  <button type="button" className="book-button" disabled={busy || routeLoading || profileLoading} onClick={() => void book(ride)}>Book Now · {money(getVehicleFare(ride) || 0)} <ArrowRight size={17} /></button>
                 </div>
               )}
             </>
@@ -3080,7 +3092,7 @@ export default function Home() {
                   );
                 })}
               </div>
-              {rentalBookingArea === "city" && <p className="hint">Package: {RENTAL_CITY_PACKAGES[packageIndex].hours} hours / {RENTAL_CITY_PACKAGES[packageIndex].km} km. Extra time: {money(RENTAL_CITY[(ride === "Ertiga" ? "MPV" : ride === "Crysta" ? "SUV" : ride)]?.extraHour || 0)} per hour. Extra distance is charged by the selected vehicle rate card.</p>}
+              {rentalBookingArea === "city" && <div className="rental-package-info"><div><strong>{RENTAL_CITY_PACKAGES[packageIndex].hours} Hrs</strong><small>Package</small></div><div><strong>{RENTAL_CITY_PACKAGES[packageIndex].km} KM</strong><small>Included</small></div><div><strong>{money(RENTAL_CITY[(ride === "Ertiga" ? "MPV" : ride === "Crysta" ? "SUV" : ride)]?.extraHour || 0)}/Hr</strong><small>Extra hour</small></div></div>}
             </div>
           )}
 
