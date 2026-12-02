@@ -19,6 +19,7 @@ type PartnerBackgroundPlugin = {
  stopOnline(): Promise<void>;
  stopBookingAlert(): Promise<void>;
  setBookingAlertSettings(options:{tone:string;volume:number;vibration:boolean}): Promise<void>;
+ setCustomBookingTone(options:{dataUrl:string}): Promise<void>;
  openDoNotDisturbSettings(): Promise<void>;
  showBooking(options:{title:string;pickup:string;drop:string;fare:string;km:string;tone?:string;volume?:number;vibration?:boolean}): Promise<void>;
 };
@@ -963,7 +964,7 @@ export default function PartnerPage() {
             <option value="phone_default">Phone Default Tone</option>
             <option value="custom">Choose from Phone</option>
           </select>
-          {ringtoneChoice==="custom"&&<label className="partner-setting-file">Choose audio file<input type="file" accept="audio/*" onChange={e=>{const file=e.target.files?.[0];if(file){setCustomToneUrl(URL.createObjectURL(file));}}}/></label>}
+          {ringtoneChoice==="custom"&&<label className="partner-setting-file">Choose audio file<input type="file" accept="audio/*" onChange={e=>{const file=e.target.files?.[0];if(file){setCustomToneUrl(URL.createObjectURL(file));if(Capacitor.isNativePlatform()){const reader=new FileReader();reader.onload=()=>{const dataUrl=String(reader.result||"");void PartnerBackground.setCustomBookingTone({dataUrl}).catch(err=>setError(err instanceof Error?err.message:"Could not save custom ringtone."));};reader.readAsDataURL(file);}}}}/></label>}
           <div className="partner-setting-row"><b>Vibration</b><button type="button" className={vibrationEnabled?"active":""} onClick={()=>setVibrationEnabled(v=>!v)}>{vibrationEnabled?"ON":"OFF"}</button></div>
           <label className="partner-setting-label">Volume · {toneVolume}%</label>
           <input className="partner-setting-range" type="range" min="0" max="100" value={toneVolume} onChange={e=>setToneVolume(Number(e.target.value))}/>
