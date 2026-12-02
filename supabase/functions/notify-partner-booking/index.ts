@@ -102,7 +102,9 @@ Deno.serve(async (req) => {
     .select("user_id,token")
     .in("user_id", targetIds);
   if (tokenError) return json({ error: "Could not load Partner push tokens: " + tokenError.message }, 500);
-  const uniqueTokens = Array.from(new Set((tokens || []).map((row: any) => String(row.token || "")).filter(Boolean)));
+  const distanceByUser = new Map((targets || []).map((row: any) => [row.user_id, Number(row.distance_km)]));
+  const tokenRows = (tokens || []).map((row: any) => ({ user_id: row.user_id, token: String(row.token || "") })).filter((row: any) => row.token);
+  const uniqueTokens = Array.from(new Map(tokenRows.map((row: any) => [row.token, row])).values());
   if (!uniqueTokens.length) return json({ message: "Eligible Partners are online but have not registered an FCM token", targets: targetIds.length, sent: 0 });
 
   let serviceAccount: any;
@@ -126,14 +128,14 @@ Deno.serve(async (req) => {
       km: Number.isFinite(km) ? km.toFixed(1) : "—",
       vehicle_type: booking.vehicle_type || "",
     };
-    const results = await Promise.all(uniqueTokens.map(async (token) => {
+    const results = await Promise.all(uniqueTokens.map(async (tokenRow: any) => {
       const response = await fetch(`https://fcm.googleapis.com/v1/projects/${serviceAccount.project_id}/messages:send`, {
         method: "POST",
         headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
         body: JSON.stringify({
           message: {
-            token,
-            data,
+            token: tokenRow.token,
+            data: { ...data, pickup_distance_km: Number.isFinite(distanceByUser.get(tokenRow.user_id)) ? Number(distanceByUser.get(tokenRow.user_id)).toFixed(1) : "—" },
             android: { priority: "HIGH", ttl: "60s" },
           },
         }),
