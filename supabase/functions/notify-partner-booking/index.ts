@@ -94,8 +94,18 @@ Deno.serve(async (req) => {
 
   const { data: targets, error: targetsError } = await admin.rpc("yrel_partner_dispatch_targets", { p_booking_id: bookingId });
   if (targetsError) return json({ error: "Could not calculate eligible Partner targets: " + targetsError.message }, 500);
-  const targetIds = Array.from(new Set((targets || []).map((row: any) => row.user_id).filter(Boolean)));
-  if (!targetIds.length) return json({ message: "No eligible online Partner within 5 km; nearest matching Partner not available", sent: 0 });
+  const calculatedTargetIds = Array.from(new Set((targets || []).map((row: any) => row.user_id).filter(Boolean)));
+  if (!calculatedTargetIds.length) return json({ message: "No eligible online Partner within 5 km; nearest matching Partner not available", sent: 0 });
+  // A Partner who manually rejected or timed out this booking must not be notified again.
+  const { data: declines, error: declineLookupError } = await admin
+    .from("partner_booking_responses")
+    .select("partner_user_id")
+    .eq("booking_id", bookingId)
+    .in("partner_user_id", calculatedTargetIds);
+  if (declineLookupError) return json({ error: "Could not filter previously declined Partners: " + declineLookupError.message }, 500);
+  const declinedIds = new Set((declines || []).map((row: any) => String(row.partner_user_id)));
+  const targetIds = calculatedTargetIds.filter((id: string) => !declinedIds.has(String(id)));
+  if (!targetIds.length) return json({ message: "All eligible Partners have already declined this booking", eligible_partners: 0, sent: 0 });
 
   const { data: tokens, error: tokenError } = await admin
     .from("partner_push_tokens")
