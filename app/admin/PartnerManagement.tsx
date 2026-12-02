@@ -192,6 +192,7 @@ export default function PartnerManagement() {
         reviewWindow.document.close();
       } else {
         setMessage("Your browser blocked the KYC review tab. Allow pop-ups for the YREL Admin site and try again.");
+        return;
       }
       const review: Record<string, any> = { ...(p.document_review || {}), fields: { ...((p.document_review || {}).fields || {}) }, last_reviewed_at: new Date().toISOString() };
       for (const [key,label] of Object.entries(labels)) {
