@@ -43,7 +43,7 @@ jobs:
           import android.content.SharedPreferences;
           import android.os.Build;
           import java.util.Map;""")
-              s = s.replace("PushNotificationsPlugin.sendRemoteMessage(remoteMessage);", """Map<String, String> yrelData = remoteMessage.getData();
+              s = s.replace("PushNotificationsPlugin.sendRemoteMessage(remoteMessage);", """// YREL_BACKGROUND_BOOKING_ALERT\n                  Map<String, String> yrelData = remoteMessage.getData();
                   String yrelType = yrelData.get("type");
                   if (yrelData.containsKey("booking_id") && ("new_booking".equals(yrelType) || "booking_request".equals(yrelType) || yrelData.containsKey("yrel_booking"))) {
                       android.content.Context context = getApplicationContext();
