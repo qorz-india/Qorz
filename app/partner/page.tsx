@@ -134,9 +134,25 @@ export default function PartnerPage() {
   const loadPartner = useCallback(async () => {
     if (!session?.user) return;
     setLoading(true); setError("");
-    const { data: p, error: pe } = await supabase.from("driver_profiles").select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,profile_photo_path,is_online,is_active,deactivation_reason,current_lat,current_lng,location_updated_at").eq("user_id", session.user.id).maybeSingle();
+    const { data: p, error: pe } = await supabase.from("driver_profiles").select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,profile_photo_path,date_of_birth,license_name,license_classes,license_front_path,license_back_path,present_address,address_pincode,family_contacts,rc_document_path,bank_proof_path,police_verification_path,medical_fitness_path,document_review,is_online,is_active,deactivation_reason,current_lat,current_lng,location_updated_at").eq("user_id", session.user.id).maybeSingle();
     if (pe) setError(pe.message);
     setProfile(p as DriverProfile | null);
+    if (p) {
+      setDriverType(p.driver_type === "spare_driver" ? "spare_driver" : "cab_driver");
+      setFullName(p.full_name || "");
+      setVehicleType(p.vehicle_type || "Sedan");
+      setVehicleNumber(p.vehicle_number || "");
+      setGearType(p.gear_type || "Manual");
+      setLicenseNumber(p.license_number || "");
+      setDateOfBirth(p.date_of_birth || "");
+      setLicenseName(p.license_name || p.full_name || "");
+      setLicenseClasses(Array.isArray(p.license_classes) ? p.license_classes.join(", ") : "LMV");
+      setPresentAddress(p.present_address || "");
+      setAddressPincode(p.address_pincode || "");
+      const contacts = Array.isArray(p.family_contacts) ? p.family_contacts : [];
+      setFamilyOne(contacts[0]?.phone || "");
+      setFamilyTwo(contacts[1]?.phone || "");
+    }
     if (p?.current_lat != null && p?.current_lng != null) setDriverLocation({lat:Number(p.current_lat),lng:Number(p.current_lng)});
     const { data: b, error: be } = await supabase.from("bookings").select("id,user_id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("assigned_driver_id", session.user.id).order("created_at", { ascending: false }).limit(200);
     if (be) setError(be.message);
