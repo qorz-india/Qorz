@@ -1,0 +1,149 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+}
+function base64Url(bytes: Uint8Array) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+function encodeText(value: string) {
+  return base64Url(new TextEncoder().encode(value));
+}
+function pemBytes(pem: string) {
+  const body = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
+  const binary = atob(body);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+async function firebaseAccessToken(serviceAccount: any) {
+  const issued = Math.floor(Date.now() / 1000);
+  const header = encodeText(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claims = encodeText(JSON.stringify({
+    iss: serviceAccount.client_email,
+    scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: issued,
+    exp: issued + 3600,
+  }));
+  const unsigned = header + "." + claims;
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    pemBytes(serviceAccount.private_key),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned)));
+  const assertion = unsigned + "." + base64Url(signature);
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion,
+    }),
+  });
+  const result = await response.json();
+  if (!response.ok || !result.access_token) throw new Error("Firebase OAuth token exchange failed: " + JSON.stringify(result));
+  return result.access_token as string;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "POST required" }, 405);
+
+  const authorization = req.headers.get("Authorization") || "";
+  if (!authorization.startsWith("Bearer ")) return json({ error: "Authentication required" }, 401);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const serviceAccountRaw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
+  if (!supabaseUrl || !anonKey || !serviceRoleKey) return json({ error: "Supabase function environment is incomplete" }, 500);
+  if (!serviceAccountRaw) return json({ error: "FIREBASE_SERVICE_ACCOUNT_JSON secret is not configured" }, 503);
+
+  let body: any;
+  try { body = await req.json(); } catch { return json({ error: "Invalid JSON body" }, 400); }
+  const bookingId = String(body?.booking_id || "");
+  if (!bookingId) return json({ error: "booking_id is required" }, 400);
+
+  const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authorization } } });
+  const { data: userResult, error: userError } = await userClient.auth.getUser();
+  if (userError || !userResult.user) return json({ error: "Invalid customer session" }, 401);
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: booking, error: bookingError } = await admin
+    .from("bookings")
+    .select("id,user_id,booking_code,service_type,vehicle_type,pickup,dropoff,estimated_fare,booking_details,status,assigned_driver_id,scheduled_at,created_at")
+    .eq("id", bookingId)
+    .eq("user_id", userResult.user.id)
+    .maybeSingle();
+  if (bookingError || !booking) return json({ error: "Booking not found for this customer" }, 404);
+  if (booking.assigned_driver_id || !["requested", "searching"].includes(String(booking.status).toLowerCase()) || booking.scheduled_at) {
+    return json({ message: "Booking is not an immediate open request", sent: 0 });
+  }
+
+  const { data: targets, error: targetsError } = await admin.rpc("yrel_partner_dispatch_targets", { p_booking_id: bookingId });
+  if (targetsError) return json({ error: "Could not calculate eligible Partner targets: " + targetsError.message }, 500);
+  const targetIds = Array.from(new Set((targets || []).map((row: any) => row.user_id).filter(Boolean)));
+  if (!targetIds.length) return json({ message: "No eligible online Partner within 5 km; nearest matching Partner not available", sent: 0 });
+
+  const { data: tokens, error: tokenError } = await admin
+    .from("partner_push_tokens")
+    .select("user_id,token")
+    .in("user_id", targetIds);
+  if (tokenError) return json({ error: "Could not load Partner push tokens: " + tokenError.message }, 500);
+  const uniqueTokens = Array.from(new Set((tokens || []).map((row: any) => String(row.token || "")).filter(Boolean)));
+  if (!uniqueTokens.length) return json({ message: "Eligible Partners are online but have not registered an FCM token", targets: targetIds.length, sent: 0 });
+
+  let serviceAccount: any;
+  try { serviceAccount = JSON.parse(serviceAccountRaw); } catch { return json({ error: "FIREBASE_SERVICE_ACCOUNT_JSON must contain valid service-account JSON" }, 500); }
+  if (!serviceAccount.project_id || !serviceAccount.client_email || !serviceAccount.private_key) {
+    return json({ error: "Firebase service account is missing project_id, client_email or private_key" }, 500);
+  }
+
+  try {
+    const accessToken = await firebaseAccessToken(serviceAccount);
+    const km = Number(booking.booking_details?.distance_km ?? booking.booking_details?.distance ?? 0);
+    const data = {
+      type: "new_booking",
+      yrel_booking: "true",
+      booking_id: booking.id,
+      booking_code: booking.booking_code || "",
+      title: "New YREL Booking",
+      pickup: booking.pickup || "Pickup",
+      drop: booking.dropoff || "Drop",
+      fare: String(booking.estimated_fare || 0),
+      km: Number.isFinite(km) ? km.toFixed(1) : "—",
+      vehicle_type: booking.vehicle_type || "",
+    };
+    const results = await Promise.all(uniqueTokens.map(async (token) => {
+      const response = await fetch(`https://fcm.googleapis.com/v1/projects/${serviceAccount.project_id}/messages:send`, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: {
+            token,
+            data,
+            android: { priority: "HIGH", ttl: "60s" },
+          },
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      return { ok: response.ok, result };
+    }));
+    const sent = results.filter((result) => result.ok).length;
+    return json({ booking_id: bookingId, eligible_partners: targetIds.length, registered_tokens: uniqueTokens.length, sent, failed: uniqueTokens.length - sent });
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : "FCM delivery failed" }, 502);
+  }
+});
