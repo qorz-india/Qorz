@@ -122,8 +122,10 @@ jobs:
           PY
       - name: Generate YREL booking tone MP3
         run: npm run generate:booking-tone
-      - name: Verify bundled Android ringtone resource
-        run: test -s android/app/src/main/res/raw/yrel_booking_tone.mp3 && file android/app/src/main/res/raw/yrel_booking_tone.mp3 && xxd -l 4 android/app/src/main/res/raw/yrel_booking_tone.mp3
+      - name: Verify bundled YREL Echo Alert WAV
+        run: test -s android/app/src/main/res/raw/yrel_alert_echo.wav && file android/app/src/main/res/raw/yrel_alert_echo.wav && xxd -l 4 android/app/src/main/res/raw/yrel_alert_echo.wav
+      - name: Verify legacy ringtone compatibility
+        run: test -s android/app/src/main/res/raw/yrel_booking_tone.mp3
       - name: Install YREL Partner native background service and permissions
         run: |
           mkdir -p android/app/src/main/java/com/yrel/partner
@@ -203,6 +205,19 @@ jobs:
           PY
       - name: Sync Capacitor Partner app
         run: npx cap sync android
+      - name: Set YREL Partner Android version 2.0
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          s, count_code = re.subn(r'versionCode\\s+\\d+', 'versionCode 2', s, count=1)
+          s, count_name = re.subn(r'versionName\\s+"[^"]+"', 'versionName "2.0.0"', s, count=1)
+          if count_code != 1 or count_name != 1:
+              raise SystemExit("Could not set Android versionCode/versionName")
+          p.write_text(s)
+          PY
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
