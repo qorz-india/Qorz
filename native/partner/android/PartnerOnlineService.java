@@ -60,6 +60,13 @@ public class PartnerOnlineService extends Service {
                 booking.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
                 manager.createNotificationChannel(booking);
             }
+            try {
+                NotificationChannel current=manager.getNotificationChannel(BOOKING_CHANNEL);
+                if (current != null && manager.isNotificationPolicyAccessGranted() && !current.canBypassDnd()) {
+                    current.setBypassDnd(true);
+                    manager.createNotificationChannel(current);
+                }
+            } catch(Exception ignored) { }
         }
     }
 
@@ -72,6 +79,16 @@ public class PartnerOnlineService extends Service {
         startOnlineForeground();
         showBubble();
         if (ACTION_BOOKING_ALERT.equals(action)) startBookingAlert(intent);
+        else if (intent == null) {
+            android.content.SharedPreferences prefs=getSharedPreferences("yrel_partner_alert_settings",MODE_PRIVATE);
+            if(prefs.getBoolean("alert_active",false)){
+                Intent restored=new Intent();
+                restored.putExtra("tone",prefs.getString("active_tone","yrel_default"));
+                restored.putExtra("volume",prefs.getFloat("active_volume",1.0f));
+                restored.putExtra("vibration",prefs.getBoolean("active_vibration",true));
+                startBookingAlert(restored);
+            }
+        }
         return START_STICKY;
     }
 
@@ -87,6 +104,11 @@ public class PartnerOnlineService extends Service {
     }
 
     private void startBookingAlert(Intent intent) {
+        android.content.SharedPreferences prefs=getSharedPreferences("yrel_partner_alert_settings",MODE_PRIVATE);
+        String selectedTone=intent==null?prefs.getString("tone","yrel_default"):intent.getStringExtra("tone");
+        float selectedVolume=intent==null?prefs.getFloat("volume",1.0f):intent.getFloatExtra("volume",1.0f);
+        boolean selectedVibration=intent==null?prefs.getBoolean("vibration",true):intent.getBooleanExtra("vibration",true);
+        prefs.edit().putBoolean("alert_active",true).putString("active_tone",selectedTone).putFloat("active_volume",selectedVolume).putBoolean("active_vibration",selectedVibration).apply();
         try { if (alertPlayer != null) { if (alertPlayer.isPlaying()) alertPlayer.stop(); alertPlayer.release(); } } catch (Exception ignored) { }
         alertPlayer = null;
         try { Vibrator oldVibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE); if (oldVibrator != null) oldVibrator.cancel(); } catch (Exception ignored) { }
@@ -101,7 +123,7 @@ public class PartnerOnlineService extends Service {
             }
         } catch (Exception ignored) { }
         try {
-            String toneChoice = intent == null ? "yrel_default" : intent.getStringExtra("tone");
+            String toneChoice = selectedTone;
             Uri defaultTone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
             alertPlayer = "phone_default".equals(toneChoice)
                 ? MediaPlayer.create(this, defaultTone)
@@ -114,7 +136,7 @@ public class PartnerOnlineService extends Service {
                     .build());
             }
             alertPlayer.setLooping(true);
-            float requestedVolume = intent == null ? 1.0f : intent.getFloatExtra("volume", 1.0f);
+            float requestedVolume = selectedVolume;
             float volume = Math.max(0.0f, Math.min(1.0f, requestedVolume));
             alertPlayer.setVolume(volume, volume);
             alertPlayer.setOnErrorListener((mp, what, extra) -> { stopBookingAlert(); return true; });
@@ -130,7 +152,7 @@ public class PartnerOnlineService extends Service {
                 }
             } catch (Exception ignored) { }
         }
-        boolean vibrationEnabled = intent == null || intent.getBooleanExtra("vibration", true);
+        boolean vibrationEnabled = selectedVibration;
         try {
             Vibrator vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
             if (vibrationEnabled && vibrator != null && vibrator.hasVibrator()) {
@@ -146,6 +168,7 @@ public class PartnerOnlineService extends Service {
     }
 
     public void stopBookingAlert() {
+        getSharedPreferences("yrel_partner_alert_settings",MODE_PRIVATE).edit().putBoolean("alert_active",false).apply();
         try { if (alertPlayer != null) { if (alertPlayer.isPlaying()) alertPlayer.stop(); alertPlayer.release(); } } catch (Exception ignored) { }
         alertPlayer = null;
         try { Vibrator vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE); if (vibrator != null) vibrator.cancel(); } catch (Exception ignored) { }
