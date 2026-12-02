@@ -399,9 +399,9 @@ export default function PartnerPage() {
         uploadedPaths.push(path);
         return path;
       };
-      const [photoPath, dlFrontPath, dlBackPath] = await Promise.all([
-        upload(profilePhoto, "profile"), upload(licenseFront, "dl-front"), upload(licenseBack, "dl-back")
-      ]);
+      const photoPath = await upload(profilePhoto, "profile");
+      const dlFrontPath = await upload(licenseFront, "dl-front");
+      const dlBackPath = await upload(licenseBack, "dl-back");
       const rcPath = rcDocument ? await upload(rcDocument, "rc") : null;
       const bankPath = bankProof ? await upload(bankProof, "bank-proof") : null;
       const familyContacts = [
