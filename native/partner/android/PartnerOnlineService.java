@@ -134,7 +134,8 @@ public class PartnerOnlineService extends Service {
             } else {
                 alertPlayer = MediaPlayer.create(this, R.raw.yrel_booking_tone);
             }
-            if (alertPlayer == null && !"phone_default".equals(toneChoice)) alertPlayer = MediaPlayer.create(this, defaultTone);
+            if (alertPlayer == null) alertPlayer = MediaPlayer.create(this, defaultTone);
+            if (alertPlayer == null) alertPlayer = MediaPlayer.create(this, R.raw.yrel_booking_tone);
             if (alertPlayer == null) throw new IllegalStateException("Selected booking tone is unavailable");
             if (Build.VERSION.SDK_INT >= 21) {
                 alertPlayer.setAudioAttributes(new AudioAttributes.Builder()
