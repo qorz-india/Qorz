@@ -8,10 +8,15 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.PixelFormat;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.Gravity;
@@ -24,74 +29,120 @@ import androidx.core.app.NotificationCompat;
 public class PartnerOnlineService extends Service {
     public static final String ACTION_START = "com.yrel.partner.START_ONLINE";
     public static final String ACTION_STOP = "com.yrel.partner.STOP_ONLINE";
+    public static final String ACTION_BOOKING_ALERT = "com.yrel.partner.BOOKING_ALERT";
+    public static final String ACTION_STOP_BOOKING_ALERT = "com.yrel.partner.STOP_BOOKING_ALERT";
     private static final String STATUS_CHANNEL = "yrel_partner_status";
+    private static final String BOOKING_CHANNEL = "yrel_partner_booking_alert_v2";
+    private static final int FOREGROUND_ID = 7101;
+    private static final int BOOKING_NOTIFICATION_ID = 7102;
     private WindowManager windowManager;
     private View bubble;
     private WindowManager.LayoutParams bubbleParams;
-    private android.media.Ringtone alertTone;
+    private MediaPlayer alertPlayer;
+    private PowerManager.WakeLock alertWakeLock;
     private final Handler alertHandler = new Handler(Looper.getMainLooper());
-    private Runnable stopAlert;
 
-    @Override public void onCreate() { super.onCreate(); createStatusChannel(); }
+    @Override public void onCreate() { super.onCreate(); createChannels(); }
 
-    private void createStatusChannel() {
+    private void createChannels() {
         NotificationManager manager = getSystemService(NotificationManager.class);
-        if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(STATUS_CHANNEL) == null) {
-            NotificationChannel channel = new NotificationChannel(STATUS_CHANNEL, "YREL Online Status", NotificationManager.IMPORTANCE_LOW);
-            channel.setSound(null, null);
-            channel.enableVibration(false);
-            manager.createNotificationChannel(channel);
+        if (Build.VERSION.SDK_INT >= 26) {
+            if (manager.getNotificationChannel(STATUS_CHANNEL) == null) {
+                NotificationChannel status = new NotificationChannel(STATUS_CHANNEL, "YREL Online Status", NotificationManager.IMPORTANCE_LOW);
+                status.setSound(null, null); status.enableVibration(false); manager.createNotificationChannel(status);
+            }
+            NotificationChannel booking = manager.getNotificationChannel(BOOKING_CHANNEL);
+            if (booking == null) {
+                booking = new NotificationChannel(BOOKING_CHANNEL, "YREL Booking Alerts", NotificationManager.IMPORTANCE_HIGH);
+                booking.setDescription("Continuous YREL booking alert tone and vibration");
+                booking.setSound(null, null);
+                booking.enableVibration(true);
+                booking.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                manager.createNotificationChannel(booking);
+            }
         }
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? ACTION_START : intent.getAction();
+        if (ACTION_STOP_BOOKING_ALERT.equals(action)) { stopBookingAlert(); return START_STICKY; }
         if (ACTION_STOP.equals(action)) {
             stopBookingAlert(); removeBubble(); stopForeground(true); stopSelf(); return START_NOT_STICKY;
         }
-        Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
-        PendingIntent pendingOpen = PendingIntent.getActivity(this, 7101, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification ongoing = new NotificationCompat.Builder(this, STATUS_CHANNEL)
-            .setSmallIcon(getApplicationInfo().icon).setContentTitle("YREL Partner - Online")
-            .setContentText("Ready to receive nearby booking requests").setOngoing(true)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE).setContentIntent(pendingOpen).build();
-        startForeground(7101, ongoing);
+        startOnlineForeground();
         showBubble();
-        if ("BOOKING_ALERT".equals(action)) startBookingAlert();
+        if (ACTION_BOOKING_ALERT.equals(action)) startBookingAlert();
         return START_STICKY;
     }
 
+    private void startOnlineForeground() {
+        Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        PendingIntent pendingOpen = open == null ? null : PendingIntent.getActivity(this, 7101, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, STATUS_CHANNEL)
+            .setSmallIcon(getApplicationInfo().icon).setContentTitle("YREL Partner - Online")
+            .setContentText("Ready to receive nearby booking requests").setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE);
+        if (pendingOpen != null) builder.setContentIntent(pendingOpen);
+        startForeground(FOREGROUND_ID, builder.build());
+    }
+
     private void startBookingAlert() {
-        if (bubble instanceof ImageView) {
-            ((ImageView) bubble).setBackground(makeCircle(0xffd71920));
-            bubble.animate().cancel();
-            bubble.animate().alpha(0.25f).setDuration(350).withEndAction(() -> {
-                if (bubble != null) bubble.animate().alpha(1f).setDuration(350).start();
-            }).start();
-        }
+        stopBookingAlert();
         try {
-            android.net.Uri uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE);
-            alertTone = android.media.RingtoneManager.getRingtone(this, uri);
-            if (alertTone != null) alertTone.play();
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            if (pm != null) {
+                alertWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "YRELPartner:BookingAlert");
+                alertWakeLock.setReferenceCounted(false);
+                alertWakeLock.acquire();
+            }
         } catch (Exception ignored) { }
+        try {
+            alertPlayer = MediaPlayer.create(this, R.raw.yrel_booking_tone);
+            if (alertPlayer == null) throw new IllegalStateException("Bundled YREL booking tone is unavailable");
+            if (Build.VERSION.SDK_INT >= 21) {
+                alertPlayer.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build());
+            }
+            alertPlayer.setLooping(true);
+            alertPlayer.setVolume(1.0f, 1.0f);
+            alertPlayer.setOnErrorListener((mp, what, extra) -> { stopBookingAlert(); return true; });
+            alertPlayer.start();
+        } catch (Exception missingTone) {
+            try {
+                Uri fallback = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+                alertPlayer = MediaPlayer.create(this, fallback);
+                if (alertPlayer != null) {
+                    alertPlayer.setLooping(true);
+                    alertPlayer.setVolume(1.0f, 1.0f);
+                    alertPlayer.start();
+                }
+            } catch (Exception ignored) { }
+        }
         try {
             Vibrator vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
             if (vibrator != null && vibrator.hasVibrator()) {
-                if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(VibrationEffect.createWaveform(new long[]{0, 500, 300, 500}, 0));
-                else vibrator.vibrate(new long[]{0, 500, 300, 500}, 0);
+                long[] pattern = new long[]{0, 650, 350, 650, 350};
+                if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0));
+                else vibrator.vibrate(pattern, 0);
             }
         } catch (Exception ignored) { }
-        if (stopAlert != null) alertHandler.removeCallbacks(stopAlert);
-        stopAlert = this::stopBookingAlert;
-        alertHandler.postDelayed(stopAlert, 30000);
+        if (bubble instanceof ImageView) {
+            ((ImageView) bubble).setBackground(makeCircle(0xffd71920));
+            bubble.setAlpha(1f);
+        }
     }
 
-    private void stopBookingAlert() {
-        if (stopAlert != null) { alertHandler.removeCallbacks(stopAlert); stopAlert = null; }
-        try { if (alertTone != null && alertTone.isPlaying()) alertTone.stop(); } catch (Exception ignored) { }
-        alertTone = null;
+    public void stopBookingAlert() {
+        try { if (alertPlayer != null) { if (alertPlayer.isPlaying()) alertPlayer.stop(); alertPlayer.release(); } } catch (Exception ignored) { }
+        alertPlayer = null;
         try { Vibrator vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE); if (vibrator != null) vibrator.cancel(); } catch (Exception ignored) { }
-        if (bubble instanceof ImageView) { ((ImageView) bubble).setBackground(makeCircle(0xfff47716)); bubble.setAlpha(1f); }
+        try { if (alertWakeLock != null && alertWakeLock.isHeld()) alertWakeLock.release(); } catch (Exception ignored) { }
+        alertWakeLock = null;
+        if (bubble instanceof ImageView) { bubble.setBackground(makeCircle(0xfff47716)); bubble.setAlpha(1f); }
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager != null) manager.cancel(BOOKING_NOTIFICATION_ID);
     }
 
     private void showBubble() {
@@ -102,8 +153,7 @@ public class PartnerOnlineService extends Service {
         view.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
         view.setScaleType(ImageView.ScaleType.FIT_CENTER);
         view.setPadding(dp(8), dp(8), dp(8), dp(8));
-        view.setBackground(makeCircle(0xfff47716));
-        view.setElevation(12);
+        view.setBackground(makeCircle(0xfff47716)); view.setElevation(12);
         bubbleParams = new WindowManager.LayoutParams(dp(58), dp(58),
             Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
@@ -112,68 +162,65 @@ public class PartnerOnlineService extends Service {
             int startX, startY, initialX, initialY;
             @Override public boolean onTouch(View v, MotionEvent event) {
                 if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                    startX = (int) event.getRawX(); startY = (int) event.getRawY();
-                    initialX = bubbleParams.x; initialY = bubbleParams.y; return true;
+                    startX=(int)event.getRawX(); startY=(int)event.getRawY(); initialX=bubbleParams.x; initialY=bubbleParams.y; return true;
                 }
                 if (event.getAction() == MotionEvent.ACTION_MOVE) {
-                    bubbleParams.x = initialX + (int) event.getRawX() - startX;
-                    bubbleParams.y = initialY + (int) event.getRawY() - startY;
-                    windowManager.updateViewLayout(view, bubbleParams); return true;
+                    bubbleParams.x=initialX+(int)event.getRawX()-startX; bubbleParams.y=initialY+(int)event.getRawY()-startY;
+                    windowManager.updateViewLayout(view,bubbleParams); return true;
                 }
                 if (event.getAction() == MotionEvent.ACTION_UP) {
-                    if (Math.abs(event.getRawX() - startX) < 12 && Math.abs(event.getRawY() - startY) < 12) {
-                        Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
-                        if (launch != null) { launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP); startActivity(launch); }
+                    if (Math.abs(event.getRawX()-startX)<12 && Math.abs(event.getRawY()-startY)<12) {
+                        Intent launch=getPackageManager().getLaunchIntentForPackage(getPackageName());
+                        if(launch!=null){launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);startActivity(launch);}
                     } else {
-                        int width = getResources().getDisplayMetrics().widthPixels;
-                        bubbleParams.x = bubbleParams.x + dp(29) < width / 2 ? dp(4) : width - dp(62);
-                        windowManager.updateViewLayout(view, bubbleParams);
+                        int width=getResources().getDisplayMetrics().widthPixels;
+                        bubbleParams.x=bubbleParams.x+dp(29)<width/2?dp(4):width-dp(62);
+                        windowManager.updateViewLayout(view,bubbleParams);
                     }
                     return true;
                 }
                 return true;
             }
         });
-        bubble = view;
-        try { windowManager.addView(bubble, bubbleParams); } catch (Exception ignored) { bubble = null; }
+        bubble=view;
+        try { windowManager.addView(bubble,bubbleParams); } catch(Exception ignored) { bubble=null; }
     }
 
     private android.graphics.drawable.GradientDrawable makeCircle(int color) {
-        android.graphics.drawable.GradientDrawable drawable = new android.graphics.drawable.GradientDrawable();
-        drawable.setShape(android.graphics.drawable.GradientDrawable.OVAL); drawable.setColor(color); drawable.setStroke(dp(2), 0xffffffff);
-        return drawable;
+        android.graphics.drawable.GradientDrawable drawable=new android.graphics.drawable.GradientDrawable();
+        drawable.setShape(android.graphics.drawable.GradientDrawable.OVAL); drawable.setColor(color); drawable.setStroke(dp(2),0xffffffff); return drawable;
     }
-    private int dp(int value) { return (int) (value * getResources().getDisplayMetrics().density + 0.5f); }
-    private void removeBubble() {
-        if (windowManager != null && bubble != null) { try { windowManager.removeView(bubble); } catch (Exception ignored) { } }
-        bubble = null; windowManager = null;
+    private int dp(int value){return (int)(value*getResources().getDisplayMetrics().density+0.5f);}
+    private void removeBubble(){
+        if(windowManager!=null&&bubble!=null){try{windowManager.removeView(bubble);}catch(Exception ignored){}}
+        bubble=null;windowManager=null;
     }
 
-    public static void showBooking(Context context, String title, String pickup, String drop, String fare, String km) {
-        String channelId = "yrel-bookings";
-        NotificationManager manager = context.getSystemService(NotificationManager.class);
-        if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(channelId) == null) {
-            NotificationChannel channel = new NotificationChannel(channelId, "Booking Alerts", NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("Urgent new YREL trip requests"); channel.enableVibration(true);
-            channel.setVibrationPattern(new long[]{0, 500, 250, 500, 250, 700});
-            channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC); manager.createNotificationChannel(channel);
+    public static void showBooking(Context context,String title,String pickup,String drop,String fare,String km) {
+        NotificationManager manager=context.getSystemService(NotificationManager.class);
+        if(Build.VERSION.SDK_INT>=26 && manager.getNotificationChannel(BOOKING_CHANNEL)==null){
+            NotificationChannel channel=new NotificationChannel(BOOKING_CHANNEL,"YREL Booking Alerts",NotificationManager.IMPORTANCE_HIGH);
+            channel.setDescription("Continuous YREL booking alert tone and vibration");channel.setSound(null,null);channel.enableVibration(true);
+            channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);manager.createNotificationChannel(channel);
         }
-        Intent open = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
-        if (open == null) return;
-        open.putExtra("yrel_booking_alert", true);
-        PendingIntent pendingOpen = PendingIntent.getActivity(context, 7102, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification notification = new NotificationCompat.Builder(context, channelId)
+        Intent open=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+        PendingIntent pendingOpen=null;
+        if(open!=null){
+            open.putExtra("yrel_booking_alert",true);
+            pendingOpen=PendingIntent.getActivity(context,7102,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        }
+        NotificationCompat.Builder builder=new NotificationCompat.Builder(context,BOOKING_CHANNEL)
             .setSmallIcon(context.getApplicationInfo().icon).setContentTitle(title)
-            .setContentText("Pickup: " + pickup + " · Drop: " + drop + " · ₹" + fare + " · " + km + " km")
-            .setStyle(new NotificationCompat.BigTextStyle().bigText("Pickup: " + pickup + "\nDrop: " + drop + "\nFare: ₹" + fare + "\nDistance: " + km + " km"))
-            .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_CALL)
-            .setFullScreenIntent(pendingOpen, true).setContentIntent(pendingOpen).setAutoCancel(true)
-            .setTimeoutAfter(30000).setVibrate(new long[]{0, 500, 250, 500, 250, 700}).build();
-        manager.notify((int) (System.currentTimeMillis() % 100000), notification);
-        Intent alert = new Intent(context, PartnerOnlineService.class).setAction("BOOKING_ALERT");
-        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(alert); else context.startService(alert);
+            .setContentText("Pickup: "+pickup+" · Drop: "+drop+" · ₹"+fare+" · "+km+" km")
+            .setStyle(new NotificationCompat.BigTextStyle().bigText("Pickup: "+pickup+"\nDrop: "+drop+"\nFare: ₹"+fare+"\nDistance: "+km+" km"))
+            .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setOngoing(true).setAutoCancel(false).setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
+        if(pendingOpen!=null) builder.setFullScreenIntent(pendingOpen,true).setContentIntent(pendingOpen);
+        manager.notify(BOOKING_NOTIFICATION_ID,builder.build());
+        Intent alert=new Intent(context,PartnerOnlineService.class).setAction(ACTION_BOOKING_ALERT);
+        if(Build.VERSION.SDK_INT>=26) context.startForegroundService(alert); else context.startService(alert);
     }
 
-    @Override public void onDestroy() { stopBookingAlert(); removeBubble(); super.onDestroy(); }
-    @Override public IBinder onBind(Intent intent) { return null; }
+    @Override public void onDestroy(){stopBookingAlert();removeBubble();super.onDestroy();}
+    @Override public IBinder onBind(Intent intent){return null;}
 }
