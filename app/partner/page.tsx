@@ -300,18 +300,16 @@ export default function PartnerPage() {
           try { await PartnerBackground.stopBookingAlert(); } catch {}
         }
         seenBookingAlerts.current.add(expiredBookingId);
-        // Auto-reject only for this partner. Never expire or reject the shared customer booking.
-        const { data: latestBooking } = await supabase
-          .from("bookings")
-          .select("id,status,assigned_driver_id")
-          .eq("id", expiredBookingId)
-          .maybeSingle();
-        const stillAvailable = !!latestBooking &&
-          !latestBooking.assigned_driver_id &&
-          ["requested", "searching"].includes(String(latestBooking.status));
+        // Record a partner-only decline; the customer's booking remains open for other eligible Partners.
+        const { data: declined, error: declineError } = await supabase.rpc(
+          "yrel_partner_decline_booking",
+          { p_booking_id: expiredBookingId }
+        );
         setIncomingBooking(current => current?.id === expiredBookingId ? null : current);
         setNearbyBookings(rows => rows.filter(row => row.id !== expiredBookingId));
-        if (stillAvailable || !latestBooking) {
+        if (declineError) {
+          setError("Could not record booking timeout. Please refresh.");
+        } else if (declined) {
           setError("Booking Expired");
           window.setTimeout(() => setError(current => current === "Booking Expired" ? "" : current), 2000);
         }
@@ -815,10 +813,20 @@ export default function PartnerPage() {
     if (Capacitor.isNativePlatform()) { try { await PartnerBackground.stopBookingAlert(); } catch {} }
   }
   async function rejectIncomingBooking() {
+    const rejectedId = incomingBooking?.id;
     stopTone(); stopVibration();
-    if (incomingBooking) seenBookingAlerts.current.add(incomingBooking.id);
     await stopBookingAlert();
-    setIncomingBooking(null);
+    if (rejectedId) {
+      seenBookingAlerts.current.add(rejectedId);
+      try {
+        const { error: declineError } = await supabase.rpc("yrel_partner_decline_booking", { p_booking_id: rejectedId });
+        if (declineError) throw declineError;
+        setNearbyBookings(rows => rows.filter(row => row.id !== rejectedId));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Could not reject this booking.");
+      }
+    }
+    setIncomingBooking(current => current?.id === rejectedId ? null : current);
   }
   async function acceptNearbyBooking(b:Booking){
     stopTone(); stopVibration();
