@@ -762,7 +762,7 @@ export default function PartnerPage() {
   }
 
   if (!authReady) return <main className="partner-auth"><p>Loading YREL Partner…</p></main>;
-  if (isNativePartner && !!session && !allNativePermissionsReady) {
+  if (isNativePartner && !allNativePermissionsReady) {
     const steps = [
       {id:"location",title:"1. Location — Allow all the time",detail:"First allow precise location. Then choose Allow all the time in Android app permissions (if Android asks separately).",ok:!!nativePermissions?.location && !!nativePermissions?.backgroundLocation},
       {id:"notifications",title:"2. Notifications — Allow",detail:"Allow notifications so booking alerts can reach you.",ok:!!nativePermissions?.notifications},
