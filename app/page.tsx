@@ -1358,7 +1358,8 @@ export default function Home() {
             lon: f.geometry.coordinates[0],
           };
         })
-        .filter((p: Place) => isIndia(p.lat, p.lon));
+        .filter((p: Place) => isIndia(p.lat, p.lon))
+        .filter((p: Place, index: number, all: Place[]) => all.findIndex(item => item.label.trim().toLowerCase() === p.label.trim().toLowerCase()) === index);
 
       if (kind === "pickup") setPickupOptions(options);
       else setDropOptions(options);
@@ -2482,6 +2483,9 @@ export default function Home() {
         .yrel-real-map,.yrel-pin-map{background:linear-gradient(110deg,#FFF8F0 20%,#FFFDF9 40%,#FFF8F0 60%)!important;background-size:220% 100%!important;animation:yrel-map-shimmer 1.4s ease-in-out infinite}.yrel-real-map .leaflet-tile-pane,.yrel-pin-map .leaflet-tile-pane{background:#FFF8F0!important}.yrel-real-map .leaflet-control-attribution{position:absolute!important;right:4px!important;bottom:4px!important;max-width:75%!important;white-space:normal!important}@keyframes yrel-map-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}.yrel-tagline-colors strong{color:#8B1E1E!important}
         .yrel-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.12),rgba(255,248,240,.04)),url('/yrel-assets/yrel-background.jpg')!important;background-position:center!important;background-size:cover!important;border:0!important;box-shadow:none!important}.yrel-tagline-colors strong{color:#8B1E1E!important}.compact-profile-row:nth-child(2)>b{text-transform:capitalize!important}.yrel-profile-install-options{margin-top:18px!important}.yrel-login-content:focus-within{background:#fff!important}
         .location-shortcuts .pin-location-link:not(.saved-location-link){min-height:38px!important;padding:0 14px!important;border-radius:11px!important;background:#FF6B00!important;color:#fff!important;text-decoration:none!important;display:inline-flex!important;align-items:center!important;gap:6px!important}.location-shortcuts .saved-location-link{padding:7px 0!important;background:transparent!important;color:#5A5A5A!important}.vehicle-row-meta{font-size:11px!important;color:#5A5A5A!important;font-weight:600!important}.yrel-login-screen:has(.phone-number-input:focus){backdrop-filter:blur(8px)!important}.yrel-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.10),rgba(255,248,240,.02)),url('/yrel-assets/yrel-background.jpg')!important}
+        .yrel-info-card-grid{display:grid!important;gap:10px!important;margin:12px 0!important}.yrel-info-card,.yrel-service-info-card{display:flex!important;align-items:center!important;gap:12px!important;padding:14px!important;border:1px solid #F1E2D5!important;border-radius:16px!important;background:#fff!important;box-shadow:0 4px 14px rgba(60,35,15,.05)!important}.yrel-info-card>span,.yrel-service-info-card>span{width:42px!important;height:42px!important;flex:0 0 42px!important;display:grid!important;place-items:center!important;border-radius:13px!important;background:#FFF1E6!important;color:#FF6B00!important}.yrel-info-card>div,.yrel-service-info-card>div{flex:1!important;min-width:0!important;display:grid!important;gap:5px!important}.yrel-info-card b,.yrel-service-info-card b{font-size:14px!important;color:#111!important}.yrel-info-card small,.yrel-service-info-card small{font-size:12px!important;color:#5A5A5A!important;line-height:1.45!important}.yrel-service-info-card>button{display:inline-flex!important;align-items:center!important;gap:5px!important;padding:8px 10px!important;border:0!important;border-radius:10px!important;background:#FFF1E6!important;color:#E85D00!important;font-size:11px!important;font-weight:800!important;white-space:nowrap!important}
+        @media(max-width:380px){.yrel-service-info-card{flex-wrap:wrap!important}.yrel-service-info-card>button{margin-left:54px!important}}
+
         .app-panel-backdrop:not(.bottom-panel-backdrop){position:fixed!important;inset:0!important;align-items:stretch!important;justify-content:stretch!important;padding:0!important;background:#FFF8F0!important;backdrop-filter:none!important}
         .app-panel-backdrop:not(.bottom-panel-backdrop) .app-menu-panel{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;margin:0!important;border-radius:0!important;padding:24px 18px calc(28px + env(safe-area-inset-bottom))!important;background:#FFF8F0!important;box-shadow:none!important}
         .yrel-sticky-bookbar{position:fixed!important;left:0!important;right:0!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;z-index:55!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;padding:10px 14px!important;background:rgba(255,255,255,.98)!important;border-top:1px solid #F1E2D5!important;box-shadow:0 -6px 20px rgba(60,35,15,.10)!important}
@@ -2553,7 +2557,7 @@ export default function Home() {
                 how: "How it works", services: "Services", privacy: "Privacy Policy",
                 terms: "Terms & Conditions", cancellation: "Cancellation Policy", saved: "Saved Locations"
               } as const)[menuSection]}</h2>
-              <button className="app-panel-close" onClick={() => { if (menuSection !== "list") setMenuSection("list"); else setMenuOpen(false); }} aria-label={menuSection !== "list" ? "Back to menu" : "Close menu"}>{menuSection !== "list" ? <ArrowLeft size={20} /> : <X size={20} />}</button>
+              <button className="app-panel-close" onClick={() => { setMenuOpen(false); setMenuSection("list"); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label={menuSection !== "list" ? "Back to menu" : "Close menu"}>{menuSection !== "list" ? <ArrowLeft size={20} /> : <X size={20} />}</button>
             </div>
             {menuSection === "list" ? (
               <div className="app-menu-options">
@@ -2570,17 +2574,22 @@ export default function Home() {
             ) : (
               <div className="app-menu-detail">
                 {menuSection === "how" && <>
-                  <p>Book a ride or driver service easily with YREL.</p>
-                  <h3>1. Choose a service</h3><p>Select Cab, Driver or Cab Rentals.</p>
-                  <h3>2. Enter locations</h3><p>Choose Pickup and Destination. Review the distance and estimated fare.</p>
-                  <h3>3. Choose a time</h3><p>Select instant or advance booking.</p>
-                  <h3>4. Confirm your booking</h3><p>Tap Book Now. View booking status and updates in My Bookings.</p>
+                  <p>Four simple steps to get moving with YREL.</p>
+                  <div className="yrel-info-card-grid">
+                    <article className="yrel-info-card"><span><CarFront size={21}/></span><div><b>1. Choose a service</b><small>Select Cab, Driver or Cab Rentals.</small></div></article>
+                    <article className="yrel-info-card"><span><MapPin size={21}/></span><div><b>2. Add your locations</b><small>Enter pickup and destination, then review the route.</small></div></article>
+                    <article className="yrel-info-card"><span><CalendarDays size={21}/></span><div><b>3. Choose your time</b><small>Book instantly or schedule your trip in advance.</small></div></article>
+                    <article className="yrel-info-card"><span><Check size={21}/></span><div><b>4. Confirm your booking</b><small>Confirm your request and follow updates in My Bookings.</small></div></article>
+                  </div>
                 </>}
                 {menuSection === "services" && <>
-                  <h3>Cab</h3><p>Choose a suitable vehicle for city and outstation trips.</p>
-                  <h3>Driver</h3><p>Book a professional driver to drive your own vehicle.</p>
-                  <h3>Cab Rentals</h3><p>Rent a cab by the hour or by the day.</p>
-                  <h3>Seat Sharing</h3><p>Book a seat when available on eligible outstation or airport routes.</p>
+                  <p>Choose the YREL service that fits your journey.</p>
+                  <div className="yrel-info-card-grid">
+                    <article className="yrel-service-info-card"><span><CarFront size={22}/></span><div><b>Book a Cab</b><small>City and outstation rides with clear fare estimates.</small></div><button type="button" onClick={()=>{changeService("cab");setMenuOpen(false);setMenuSection("list");window.scrollTo({top:0,behavior:"smooth"});}}>Book Now <ArrowRight size={16}/></button></article>
+                    <article className="yrel-service-info-card"><span><UserRound size={22}/></span><div><b>Book a Driver</b><small>A professional driver for your own vehicle.</small></div><button type="button" onClick={()=>{changeService("driver");setMenuOpen(false);setMenuSection("list");window.scrollTo({top:0,behavior:"smooth"});}}>Book Now <ArrowRight size={16}/></button></article>
+                    <article className="yrel-service-info-card"><span><BusFront size={22}/></span><div><b>Cab Rentals</b><small>Flexible hourly and daily rental packages.</small></div><button type="button" onClick={()=>{changeService("rental");setMenuOpen(false);setMenuSection("list");window.scrollTo({top:0,behavior:"smooth"});}}>Book Now <ArrowRight size={16}/></button></article>
+                    <article className="yrel-info-card"><span><Users size={22}/></span><div><b>Seat Sharing</b><small>Reserve a seat on eligible outstation and airport routes.</small></div><ArrowRight size={17}/></article>
+                  </div>
                 </>}
                 {menuSection === "privacy" && <>
                   <p>YREL uses information needed to provide bookings and customer support.</p>
