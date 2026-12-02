@@ -655,12 +655,12 @@ export default function PartnerPage() {
   const activeMapDetails = active[0]?.booking_details || {};
   const mapParams = new URLSearchParams();
   if (driverLocation) { mapParams.set("lat", String(driverLocation.lat)); mapParams.set("lng", String(driverLocation.lng)); }
-  const pickupLat = Number(activeMapDetails.pickup_lat), pickupLng = Number(activeMapDetails.pickup_lng);
+  const activePickupLatitude = Number(activeMapDetails.pickup_lat), activePickupLongitude = Number(activeMapDetails.pickup_lng);
   const dropLat = Number(activeMapDetails.drop_lat ?? activeMapDetails.dropoff_lat), dropLng = Number(activeMapDetails.drop_lng ?? activeMapDetails.dropoff_lng);
-  if (Number.isFinite(pickupLat) && Number.isFinite(pickupLng) && activeMapDetails.pickup_lat != null) { mapParams.set("pickupLat", String(pickupLat)); mapParams.set("pickupLng", String(pickupLng)); }
+  if (Number.isFinite(activePickupLatitude) && Number.isFinite(activePickupLongitude) && activeMapDetails.pickup_lat != null) { mapParams.set("pickupLat", String(activePickupLatitude)); mapParams.set("pickupLng", String(activePickupLongitude)); }
   if (Number.isFinite(dropLat) && Number.isFinite(dropLng) && (activeMapDetails.drop_lat != null || activeMapDetails.dropoff_lat != null)) { mapParams.set("dropLat", String(dropLat)); mapParams.set("dropLng", String(dropLng)); }
   const mapSrc = "/partner-map.html";
-  const sendPartnerMapState = () => partnerMapRef.current?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:activeMapDetails.pickup_lat!=null?{lat:pickupLat,lng:pickupLng}:null,drop:(activeMapDetails.drop_lat!=null||activeMapDetails.dropoff_lat!=null)?{lat:dropLat,lng:dropLng}:null},window.location.origin);
+  const sendPartnerMapState = () => partnerMapRef.current?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:activeMapDetails.pickup_lat!=null?{lat:activePickupLatitude,lng:activePickupLongitude}:null,drop:(activeMapDetails.drop_lat!=null||activeMapDetails.dropoff_lat!=null)?{lat:dropLat,lng:dropLng}:null},window.location.origin);
 
   const renderTrip = (b:Booking, actions=true) => <article className="partner-trip" key={b.id}>
     <div className="partner-trip-top"><b>{b.booking_code}</b><span className={"partner-status status-"+b.status}>{b.status.replaceAll("_"," ")}</span></div>
