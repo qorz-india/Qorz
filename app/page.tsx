@@ -3093,6 +3093,10 @@ export default function Home() {
                 })}
               </div>
               {rentalBookingArea === "city" && <div className="rental-package-info"><div><strong>{RENTAL_CITY_PACKAGES[packageIndex].hours} Hrs</strong><small>Package</small></div><div><strong>{RENTAL_CITY_PACKAGES[packageIndex].km} KM</strong><small>Included</small></div><div><strong>{money(RENTAL_CITY[(ride === "Ertiga" ? "MPV" : ride === "Crysta" ? "SUV" : ride)]?.extraHour || 0)}/Hr</strong><small>Extra hour</small></div></div>}
+              <div className="yrel-sticky-bookbar yrel-sticky-rental">
+                <div className="yrel-sticky-fare"><small>Estimated fare</small><strong>{money(getVehicleFare(ride) || 0)}</strong></div>
+                <button type="button" className="book-button" disabled={busy || routeLoading || profileLoading} onClick={() => void book(ride)}>Book Now · {money(getVehicleFare(ride) || 0)} <ArrowRight size={17} /></button>
+              </div>
             </div>
           )}
 
