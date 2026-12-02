@@ -1,8 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url);
-const lamejs = require("@breezystack/lamejs");
+import { Mp3Encoder } from "@breezystack/lamejs";
 const sampleRate = 44100, seconds = 12, total = sampleRate * seconds;
 const samples = new Float32Array(total);
 const frequencies = [659, 784, 1046, 1318, 1046];
@@ -29,7 +27,7 @@ let peak=0;
 for (let i=0;i<samples.length;i++) { samples[i]=Math.tanh(samples[i]*1.25); peak=Math.max(peak,Math.abs(samples[i])); }
 const left=new Int16Array(total), right=new Int16Array(total);
 for(let i=0;i<total;i++){const v=Math.max(-1,Math.min(1,samples[i]*(.92/Math.max(peak,1e-9))));left[i]=right[i]=Math.round(v*32767);}
-const encoder=new lamejs.Mp3Encoder(2,sampleRate,192), chunks=[];
+const encoder=new Mp3Encoder(2,sampleRate,192), chunks=[];
 const block=1152;
 for(let i=0;i<total;i+=block){const l=left.subarray(i,Math.min(i+block,total)),r=right.subarray(i,Math.min(i+block,total));const out=encoder.encodeBuffer(l,r);if(out.length)chunks.push(Buffer.from(out));}
 const end=encoder.flush();if(end.length)chunks.push(Buffer.from(end));
