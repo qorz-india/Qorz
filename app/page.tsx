@@ -2489,6 +2489,7 @@ export default function Home() {
         <header className={`topbar yrel-fixed-header${splashVisible || authOpen ? " yrel-chrome-hidden" : ""}`}>
           <button className="header-menu-button header-menu-left" onClick={() => { if (menuOpen) { setMenuOpen(false); setMenuSection("list"); } else { setBottomPanel(null); setMenuOpen(true); setMenuSection("list"); } }} aria-label="Toggle menu"><Menu size={23} /></button>
           <div className="yrel-header-customer yrel-header-customer-clean">
+            <img className="yrel-header-app-icon" src="/yrel-customer-app-icon.png" alt="YREL Customer"/>
             <div className="yrel-header-identity"><strong>{customer?.full_name || "Welcome to YREL"}</strong><small>{customer?.customer_code || "Your ride, your fun"}</small></div>
           </div>
           <button className="yrel-header-notifications" type="button" aria-label="Open notifications" onClick={() => { setMenuOpen(false); markCurrentNotificationsAsRead(); setBottomPanel("notifications"); }}>
