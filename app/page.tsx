@@ -2443,7 +2443,8 @@ export default function Home() {
         .yrel-real-map .leaflet-container,.yrel-pin-map .leaflet-container,.yrel-hero-real-map .leaflet-container{position:relative!important;z-index:0!important}
         .yrel-real-map .leaflet-pane,.yrel-pin-map .leaflet-pane,.yrel-hero-real-map .leaflet-pane{z-index:1!important}
         .yrel-real-map .leaflet-top,.yrel-real-map .leaflet-bottom,.yrel-pin-map .leaflet-top,.yrel-pin-map .leaflet-bottom{z-index:2!important}
-      `}
+      `}</style>
+      <style jsx global>{`
         /* YREL Customer App brand refresh: visual styles only. */
         :root{--yrel-orange:#FF6B00;--yrel-orange-deep:#E85D00;--yrel-yellow:#FFC107;--yrel-red:#D32F2F;--yrel-cream:#FFF8F0;--yrel-ink:#111;--yrel-muted:#5A5A5A;--yrel-border:#F1E2D5;--yrel-shadow-soft:0 4px 16px rgba(60,35,15,.07)}
         html,body,.site-shell{background:#FFF8F0!important;color:#111!important}body{font-family:Manrope,'Plus Jakarta Sans',Arial,sans-serif!important}.site-shell{background-image:none!important}
@@ -2481,8 +2482,7 @@ export default function Home() {
         .yrel-real-map,.yrel-pin-map{background:linear-gradient(110deg,#FFF8F0 20%,#FFFDF9 40%,#FFF8F0 60%)!important;background-size:220% 100%!important;animation:yrel-map-shimmer 1.4s ease-in-out infinite}.yrel-real-map .leaflet-tile-pane,.yrel-pin-map .leaflet-tile-pane{background:#FFF8F0!important}.yrel-real-map .leaflet-control-attribution{position:absolute!important;right:4px!important;bottom:4px!important;max-width:75%!important;white-space:normal!important}@keyframes yrel-map-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}.yrel-tagline-colors strong{color:#8B1E1E!important}
         .yrel-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.12),rgba(255,248,240,.04)),url('/yrel-assets/yrel-background.jpg')!important;background-position:center!important;background-size:cover!important;border:0!important;box-shadow:none!important}.yrel-tagline-colors strong{color:#8B1E1E!important}.compact-profile-row:nth-child(2)>b{text-transform:capitalize!important}.yrel-profile-install-options{margin-top:18px!important}.yrel-login-content:focus-within{background:#fff!important}
         .location-shortcuts .pin-location-link:not(.saved-location-link){min-height:38px!important;padding:0 14px!important;border-radius:11px!important;background:#FF6B00!important;color:#fff!important;text-decoration:none!important;display:inline-flex!important;align-items:center!important;gap:6px!important}.location-shortcuts .saved-location-link{padding:7px 0!important;background:transparent!important;color:#5A5A5A!important}.vehicle-row-meta{font-size:11px!important;color:#5A5A5A!important;font-weight:600!important}.yrel-login-screen:has(.phone-number-input:focus){backdrop-filter:blur(8px)!important}.yrel-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.10),rgba(255,248,240,.02)),url('/yrel-assets/yrel-background.jpg')!important}
-
-      </style>
+      `}</style>
 
       {splashVisible && (
         <div className="yrel-splash-screen" role="status" aria-label="YREL loading">
