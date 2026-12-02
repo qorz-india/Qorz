@@ -336,7 +336,7 @@ export default function PartnerPage() {
     if (e) setError(e.message);
     else {
       setBookings(rows => rows.map(row => row.id === b.id ? { ...row, status, booking_details: patch.booking_details || row.booking_details } : row));
-      if (status === "accepted" || status === "in_progress") { setActiveTrip({ ...b, status, booking_details: patch.booking_details || b.booking_details }); setIncomingBooking(null); }
+      if (["accepted","driver_arrived","in_progress"].includes(status)) { setActiveTrip({ ...b, status, booking_details: patch.booking_details || b.booking_details }); setIncomingBooking(null); }
       if (status === "completed" || status === "cancelled") {
         setActiveTrip(null); setTripGpsPath([]); setTripEta(null); setTripDistance(null);
         await supabase.from("driver_profiles").update({ is_online: true, last_seen_at: new Date().toISOString() }).eq("user_id", session.user.id);
@@ -431,27 +431,26 @@ export default function PartnerPage() {
   },[activeTrip?.id]);
   useEffect(() => {
     if (!activeTrip || activeTrip.status !== "in_progress" || !session?.user?.id || !navigator.geolocation) return;
-    let lastSaved = 0;
+    let latestPoint:{lat:number;lng:number;at:string}|null=null;
     let lastEtaFetch = 0;
-    const watchId = navigator.geolocation.watchPosition(async pos => {
-      const now = Date.now();
-      const point = { lat: pos.coords.latitude, lng: pos.coords.longitude, at: new Date(now).toISOString() };
+    const watchId = navigator.geolocation.watchPosition(pos => {
+      const point = { lat: pos.coords.latitude, lng: pos.coords.longitude, at: new Date().toISOString() };
+      latestPoint=point;
       setDriverLocation({lat:point.lat,lng:point.lng});
       setTripGpsPath(path => [...path, point]);
-      if (now - lastSaved < 5000) return;
-      lastSaved = now;
-      const { error: gpsError } = await supabase.from("trip_locations").insert({ trip_id: activeTrip.id, driver_user_id: session.user.id, lat: point.lat, lng: point.lng, recorded_at: point.at });
-      if (gpsError) setError("Trip GPS point could not be saved: " + gpsError.message);
-      let updatedDetails:any={...(activeTrip.booking_details || {}),driver_latitude:point.lat,driver_longitude:point.lng,driver_location_updated_at:point.at};
-      const nowForEta=Date.now();
-      const targetLat=Number(updatedDetails.drop_lat??updatedDetails.dropoff_lat),targetLng=Number(updatedDetails.drop_lng??updatedDetails.dropoff_lng);
-      if(nowForEta-lastEtaFetch>=15000&&Number.isFinite(targetLat)&&Number.isFinite(targetLng)){
-        lastEtaFetch=nowForEta;
-        try{const routeResponse=await fetch("https://router.project-osrm.org/route/v1/driving/"+point.lng+","+point.lat+";"+targetLng+","+targetLat+"?overview=false");const routeJson=await routeResponse.json();const route=routeJson.routes?.[0];if(route){updatedDetails.driver_distance_km=Number((Number(route.distance)/1000).toFixed(1));updatedDetails.driver_eta_minutes=Math.max(1,Math.ceil(Number(route.duration)/60));}}catch{}
-      }
-      await supabase.from("bookings").update({ booking_details: updatedDetails }).eq("id", activeTrip.id).eq("assigned_driver_id", session.user.id);
     }, err => setError(err.code === 1 ? "Location permission is required during the trip." : err.message), { enableHighAccuracy:true, maximumAge:1000, timeout:20000 });
-    return () => navigator.geolocation.clearWatch(watchId);
+    const saveTimer=window.setInterval(async()=>{
+      const point=latestPoint;if(!point)return;
+      const {error:gpsError}=await supabase.from("trip_locations").insert({trip_id:activeTrip.id,driver_user_id:session.user.id,lat:point.lat,lng:point.lng,recorded_at:point.at});
+      if(gpsError){setError("Trip GPS point could not be saved: "+gpsError.message);return;}
+      let updatedDetails:any={...(activeTrip.booking_details||{}),driver_latitude:point.lat,driver_longitude:point.lng,driver_location_updated_at:point.at};
+      if(Date.now()-lastEtaFetch>=15000){
+        const targetLat=Number(updatedDetails.drop_lat??updatedDetails.dropoff_lat),targetLng=Number(updatedDetails.drop_lng??updatedDetails.dropoff_lng);
+        if(Number.isFinite(targetLat)&&Number.isFinite(targetLng)){lastEtaFetch=Date.now();try{const rr=await fetch("https://router.project-osrm.org/route/v1/driving/"+point.lng+","+point.lat+";"+targetLng+","+targetLat+"?overview=false");const jj=await rr.json();const rt=jj.routes?.[0];if(rt){updatedDetails.driver_distance_km=Number((Number(rt.distance)/1000).toFixed(1));updatedDetails.driver_eta_minutes=Math.max(1,Math.ceil(Number(rt.duration)/60));}}catch{}}
+      }
+      await supabase.from("bookings").update({booking_details:updatedDetails}).eq("id",activeTrip.id).eq("assigned_driver_id",session.user.id);
+    },5000);
+    return () => {navigator.geolocation.clearWatch(watchId);window.clearInterval(saveTimer);};
   }, [activeTrip?.id, activeTrip?.status, session?.user?.id]);
   useEffect(()=>{if(!profile?.is_online||!session?.user?.id||!navigator.geolocation)return;const watchId=navigator.geolocation.watchPosition(pos=>{const lat=pos.coords.latitude,lng=pos.coords.longitude;setDriverLocation({lat,lng});void supabase.from("driver_profiles").update({current_lat:lat,current_lng:lng,location_updated_at:new Date().toISOString(),last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);},err=>setError(err.code===1?"Location permission was removed.":err.message),{enableHighAccuracy:true,maximumAge:10000,timeout:20000});const heartbeat=window.setInterval(()=>{void supabase.from("driver_profiles").update({last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);},30000);return()=>{navigator.geolocation.clearWatch(watchId);window.clearInterval(heartbeat);};},[profile?.is_online,session?.user?.id]);
   useEffect(()=>{if(!profile?.is_online)return;const channel=supabase.channel("yrel-driver-open-bookings").on("postgres_changes",{event:"*",schema:"public",table:"bookings"},()=>{void loadPartner();}).subscribe();return()=>{void supabase.removeChannel(channel);};},[profile?.is_online,loadPartner]);
