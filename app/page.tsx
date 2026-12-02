@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 
 
-const YREL_SHORTBREAD_STYLE = "https://vector.openstreetmap.org/styles/shortbread/colorful.json";
+const YREL_SHORTBREAD_STYLE = "https://vector.openstreetmap.org/styles/shortbread/neutrino.json";
 async function ensureYrelShortbread(L: any, map: any) {
   const addLink = (href: string, key: string) => {
     if (document.querySelector('link[data-yrel-maplibre="'+key+'"]')) return;
@@ -1209,8 +1209,8 @@ export default function Home() {
       if (!L || !el || cancelled) return;
       const map = L.map(el, { minZoom: 1 }).setView(pinMapCoords, 14);
       void ensureYrelShortbread(L, map).catch(error => console.error("YREL Shortbread map:", error));
-      const pinColor = pinMapTarget === "pickup" ? "#E53935" : "#2EAD62";
-      const marker = L.marker(pinMapCoords, { draggable: true, icon: L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:'+pinColor+';border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]}) }).addTo(map);
+      const pinColor = pinMapTarget === "pickup" ? "#16A34A" : "#D32F2F";
+      const marker = L.marker(pinMapCoords, { draggable: true, icon: L.divIcon({className:"",html:'<span style="display:block;width:32px;height:32px;background:'+pinColor+';border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[38,38],iconAnchor:[19,36]}) }).addTo(map);
       const update = (latlng: any) => setPinMapCoords([latlng.lat, latlng.lng]);
       map.on("click", (event: any) => { marker.setLatLng(event.latlng); update(event.latlng); });
       marker.on("dragend", () => update(marker.getLatLng()));
@@ -1392,7 +1392,8 @@ export default function Home() {
             lon: f.geometry.coordinates[0],
           };
         })
-        .filter((p: Place) => isIndia(p.lat, p.lon));
+        .filter((p: Place) => isIndia(p.lat, p.lon))
+        .filter((p: Place, index: number, all: Place[]) => all.findIndex(item => item.label.trim().toLowerCase() === p.label.trim().toLowerCase()) === index);
 
       if (kind === "pickup") setPickupOptions(options);
       else setDropOptions(options);
@@ -1541,17 +1542,19 @@ export default function Home() {
           }).addTo(map).bindTooltip("Your current location");
         }
         if (showRoute && hasRoute && routeGeometry.length > 1) {
-          const line = L.polyline(routeGeometry, { color: "#FF6B00", weight: 6, opacity: 0.98 }).addTo(map);
-          const pickupIcon = L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:#E53935;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]});
-          const dropIcon = L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:#2EAD62;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]});
+          L.polyline(routeGeometry, { color: "#FFFFFF", weight: 9, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(map);
+          const line = L.polyline(routeGeometry, { color: "#FF6B00", weight: 5, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(map);
+          const pickupIcon = L.divIcon({className:"",html:'<span style="display:block;width:32px;height:32px;background:#16A34A;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[38,38],iconAnchor:[19,36]});
+          const dropIcon = L.divIcon({className:"",html:'<span style="display:block;width:32px;height:32px;background:#D32F2F;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[38,38],iconAnchor:[19,36]});
           L.marker([pickupPoint!.lat, pickupPoint!.lon], {icon:pickupIcon}).addTo(map);
           L.marker([dropPoint!.lat, dropPoint!.lon], {icon:dropIcon}).addTo(map);
           map.fitBounds(line.getBounds(), { padding: [24, 24] });
         } else if (showRoute && hasRoute) {
           const points = [[pickupPoint!.lat, pickupPoint!.lon], [dropPoint!.lat, dropPoint!.lon]];
-          L.polyline(points, { color: "#FF6B00", weight: 5 }).addTo(map);
-          const pickupIcon = L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:#E53935;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]});
-          const dropIcon = L.divIcon({className:"",html:'<span style="display:block;width:22px;height:22px;background:#2EAD62;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[28,28],iconAnchor:[14,26]});
+          L.polyline(points, { color: "#FFFFFF", weight: 9, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(map);
+          L.polyline(points, { color: "#FF6B00", weight: 5, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(map);
+          const pickupIcon = L.divIcon({className:"",html:'<span style="display:block;width:32px;height:32px;background:#16A34A;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[38,38],iconAnchor:[19,36]});
+          const dropIcon = L.divIcon({className:"",html:'<span style="display:block;width:32px;height:32px;background:#D32F2F;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[38,38],iconAnchor:[19,36]});
           L.marker(points[0], {icon:pickupIcon}).addTo(map); L.marker(points[1], {icon:dropIcon}).addTo(map);
           map.fitBounds(points, { padding: [24, 24] });
         } else {
@@ -2477,6 +2480,74 @@ export default function Home() {
         .yrel-real-map .leaflet-pane,.yrel-pin-map .leaflet-pane,.yrel-hero-real-map .leaflet-pane{z-index:1!important}
         .yrel-real-map .leaflet-top,.yrel-real-map .leaflet-bottom,.yrel-pin-map .leaflet-top,.yrel-pin-map .leaflet-bottom{z-index:2!important}
       `}</style>
+      <style jsx global>{`
+        /* YREL Customer App brand refresh: visual styles only. */
+        :root{--yrel-orange:#FF6B00;--yrel-orange-deep:#E85D00;--yrel-yellow:#FFC107;--yrel-red:#D32F2F;--yrel-cream:#FFF8F0;--yrel-ink:#111;--yrel-muted:#5A5A5A;--yrel-border:#F1E2D5;--yrel-shadow-soft:0 4px 16px rgba(60,35,15,.07)}
+        html,body,.site-shell{background:#FFF8F0!important;color:#111!important}body{font-family:Manrope,'Plus Jakarta Sans',Arial,sans-serif!important}.site-shell{background-image:none!important}
+        .topbar,.yrel-fixed-header{background:rgba(255,248,240,.94)!important;border-color:#F1E2D5!important}
+        .booking-card,.auth-modal,.app-menu-panel,.pin-map-panel,.advance-confirmation-card,.fare-panel,.seat-share-panel,.history-item,.notification-card,.route-summary-card,.dashboard-brand-banner,.trust-strip{background:#fff!important;border:1px solid #F1E2D5!important;border-radius:16px!important;box-shadow:0 6px 22px rgba(70,42,20,.08)!important}
+        .booking-card{border:0!important;outline:0!important;backdrop-filter:none!important;padding:16px!important}
+        .location-input{height:56px!important;min-height:56px!important;border:1px solid #E8D9CC!important;border-radius:12px!important;background:#fff!important;box-shadow:none!important}.location-input input{font-size:14px!important;color:#111!important}
+        .location-shortcuts{gap:14px!important}.pin-location-link{color:#E85D00!important;text-decoration:none!important}.saved-location-link{color:#5A5A5A!important}.gps-button{background:#FF6B00!important;color:#fff!important;border-radius:12px!important}
+        .yrel-fixed-service-actions{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+        .yrel-fixed-service-actions .yrel-service-tile,.yrel-fixed-service-actions .yrel-service-tile.active{height:140px!important;min-height:140px!important;padding:10px!important;gap:8px!important;border:1px solid #F1E2D5!important;border-radius:16px!important;background:#fff!important;box-shadow:0 4px 16px rgba(60,35,15,.07)!important}
+        .yrel-fixed-service-actions .yrel-service-image{width:120px!important;height:90px!important;min-height:90px!important;max-width:100%!important;object-fit:contain!important;object-position:center!important}.yrel-fixed-service-actions .yrel-service-tile>span:last-child{font-size:14px!important;font-weight:800!important;color:#111!important;text-align:center!important;white-space:normal!important}
+        .yrel-fixed-service-actions .yrel-service-tile.active{border:1.5px solid #FF6B00!important;background:#FFF5EC!important}.yrel-fixed-service-actions .yrel-service-tile.active:after{display:none!important}
+        .book-button,.advance-confirmation-gotit,.pin-map-confirm{height:52px!important;min-height:52px!important;border-radius:14px!important;background:#FF6B00!important;color:#fff!important;box-shadow:none!important;font-size:15px!important;font-weight:800!important;transition:transform .15s ease!important}.book-button:active,.advance-confirmation-gotit:active,.pin-map-confirm:active{transform:scale(.97)!important}
+        .yrel-secondary-action{height:48px!important;min-height:48px!important;border:1px solid #FF6B00!important;border-radius:14px!important;background:#fff!important;color:#E85D00!important}
+        .schedule-row,.choice-row{background:#FFF8F0!important;border:1px solid #F1E2D5!important;border-radius:14px!important}.pill,.choice{height:44px!important;min-height:44px!important;border-radius:12px!important;color:#5A5A5A!important}.pill.active,.choice.active{background:#FF6B00!important;color:#fff!important}
+        .vehicle-list{gap:10px!important}.vehicle-row{min-height:88px!important;grid-template-columns:80px minmax(0,1fr) auto!important;gap:12px!important;padding:12px!important;border:1px solid #F1E2D5!important;border-radius:16px!important;background:#fff!important;box-shadow:0 3px 12px rgba(60,35,15,.05)!important}.vehicle-row-image{width:80px!important;height:60px!important;object-fit:contain!important}.vehicle-row-middle{gap:5px!important}.vehicle-row-middle>strong{font-size:15px!important;font-weight:800!important}.vehicle-row-ac{display:none!important}.vehicle-row-fare{font-size:18px!important;color:#111!important}.vehicle-row-arrow{color:#FF6B00!important}
+        .yrel-bottom-nav-redesign{background:rgba(255,255,255,.97)!important;box-shadow:0 -4px 18px rgba(50,30,15,.10)!important;border-top:1px solid #F1E2D5!important}.yrel-bottom-nav-redesign>button{color:#777!important}.yrel-bottom-nav-redesign>button.active{color:#FF6B00!important;background:#FFF1E6!important}.yrel-bottom-profile-photo,.yrel-profile-default-icon,.yrel-profile-initial{border-color:#FF6B00!important}
+        .app-panel-backdrop{background:rgba(255,248,240,.98)!important;backdrop-filter:none!important}.bottom-info-panel{background:#FFF8F0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+        .notification-topline{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:3px!important}.notification-topline time{font-size:12px!important;color:#777!important}.notification-status{display:inline-flex!important;width:max-content!important;padding:5px 10px!important;border-radius:999px!important;background:#FFF1E6!important;color:#9A4B00!important;font-size:11px!important}.status-completed{background:#E8F5E9!important;color:#237A35!important}.status-cancelled{background:#FDECEC!important;color:#D32F2F!important}.notification-content p{display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;overflow:hidden!important;color:#5A5A5A!important}
+        .compact-profile-panel{color:#111!important}.compact-profile-row{border-color:#F1E2D5!important}.compact-profile-row small,.compact-profile-hint{color:#5A5A5A!important}.yrel-profile-default-icon{border:2px solid #FF6B00!important}
+        .support-call-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px;margin:14px 0;border:1px solid #F1E2D5;border-radius:16px;background:#fff}.support-call-card strong{font-size:17px;color:#111}.support-call-card a{height:44px;padding:0 16px;border-radius:12px;background:#FF6B00;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800}
+        .support-icon-actions a{min-height:78px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:7px!important;color:#FF6B00!important;background:#fff!important;border:1px solid #F1E2D5!important;border-radius:14px!important}.support-icon-actions a:after{font-size:11px;font-weight:800;color:#5A5A5A}.support-call:after{content:'Call Now'}.support-whatsapp:after{content:'WhatsApp'}.support-chat:after{content:'Help'}.support-email:after{content:'Mail Us'}
+        .yrel-emergency-sos{background:#D32F2F!important;border:1px solid #D32F2F!important;color:#fff!important;border-radius:14px!important;min-height:52px!important}
+        .yrel-login-screen{background:#FFF8F0!important;background-image:none!important}.yrel-login-content{background:#fff!important;border:1px solid #F1E2D5!important;border-radius:24px!important;box-shadow:0 12px 34px rgba(60,35,15,.12)!important;backdrop-filter:none!important}.yrel-login-brandline h1{font-size:22px!important;color:#111!important}.yrel-login-brandline p{color:#5A5A5A!important}.yrel-login-install-options,.yrel-home-install-options{display:none!important}.yrel-terms-note a{color:#E85D00!important;text-decoration:underline!important;text-underline-offset:3px}
+        .yrel-custom-otp input{height:56px!important;min-height:56px!important;border:1px solid #E8D9CC!important;border-radius:12px!important;background:#fff!important;color:#111!important}.yrel-custom-otp button:not(.book-button){color:#E85D00!important}
+        .yrel-splash-screen{background:#FFF8F0!important;background-image:none!important}.yrel-splash-screen img{animation:yrel-logo-enter 1.5s ease both!important}.yrel-splash-screen>span{animation:yrel-text-enter 1.1s ease .45s both!important;color:#8B1E1E!important}.yrel-splash-loader{background:#FF6B00!important}
+        .footer{min-height:42px;margin:0!important;padding:12px 16px!important;background:#fff!important;color:#5A5A5A!important;border-top:1px solid #F1E2D5!important;display:flex!important;justify-content:space-between!important;gap:8px!important}.footer .yrel-footer-logo{display:none!important}.footer .yrel-app-version{margin-left:auto!important;color:#5A5A5A!important}.dashboard-brand-banner-bottom{display:none!important}
+        .instant-search-screen{background:#FFF8F0!important}.instant-search-screen h2.instant-search-title{color:#E85D00!important}
+        .leaflet-control-attribution{font-size:9px!important;line-height:1.2!important;padding:2px 5px!important;right:4px!important;bottom:4px!important;border-radius:4px!important}.leaflet-control-attribution a{color:#5A5A5A!important}
+        .route-distance{color:#111!important}.route-addresses span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .service-tab,.vehicle-option{transition:transform .18s ease,box-shadow .18s ease!important}.service-tab:active,.vehicle-option:active{transform:scale(.97)!important}
+        @keyframes yrel-logo-enter{0%{opacity:0;transform:scale(.86)}100%{opacity:1;transform:scale(1)}}@keyframes yrel-text-enter{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}
+        @media(max-width:640px){.yrel-fixed-service-actions .yrel-service-tile,.yrel-fixed-service-actions .yrel-service-tile.active{height:128px!important;min-height:128px!important;padding:8px 5px!important}.yrel-fixed-service-actions .yrel-service-image{height:82px!important;min-height:82px!important}.vehicle-row{grid-template-columns:80px minmax(0,1fr) auto!important}.support-icon-actions{gap:8px!important}.footer{font-size:10px!important}.yrel-login-content{padding:28px 20px!important}}
+        @media(prefers-reduced-motion:reduce){.yrel-splash-screen img,.yrel-splash-screen>span{animation:none!important}}
+        .yrel-real-map,.yrel-pin-map{background:linear-gradient(110deg,#FFF8F0 20%,#FFFDF9 40%,#FFF8F0 60%)!important;background-size:220% 100%!important;animation:yrel-map-shimmer 1.4s ease-in-out infinite}.yrel-real-map .leaflet-tile-pane,.yrel-pin-map .leaflet-tile-pane{background:#FFF8F0!important}.yrel-real-map .leaflet-control-attribution{position:absolute!important;right:4px!important;bottom:4px!important;max-width:75%!important;white-space:normal!important}@keyframes yrel-map-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}.yrel-tagline-colors strong{color:#8B1E1E!important}
+        .yrel-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.12),rgba(255,248,240,.04)),url('/yrel-assets/yrel-background.jpg')!important;background-position:center!important;background-size:cover!important;border:0!important;box-shadow:none!important}.yrel-tagline-colors strong{color:#8B1E1E!important}.compact-profile-row:nth-child(2)>b{text-transform:capitalize!important}.yrel-profile-install-options{margin-top:18px!important}.yrel-login-content:focus-within{background:#fff!important}
+        .location-shortcuts .pin-location-link:not(.saved-location-link){min-height:38px!important;padding:0 14px!important;border-radius:11px!important;background:#FF6B00!important;color:#fff!important;text-decoration:none!important;display:inline-flex!important;align-items:center!important;gap:6px!important}.location-shortcuts .saved-location-link{padding:7px 0!important;background:transparent!important;color:#5A5A5A!important}.vehicle-row-meta{font-size:11px!important;color:#5A5A5A!important;font-weight:600!important}.yrel-login-screen:has(.phone-number-input:focus){backdrop-filter:blur(8px)!important}.yrel-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.10),rgba(255,248,240,.02)),url('/yrel-assets/yrel-background.jpg')!important}
+        .yrel-info-card-grid{display:grid!important;gap:10px!important;margin:12px 0!important}.quick-searches{position:absolute;z-index:25;top:calc(100% + 8px);left:0;right:0;display:grid;gap:6px;padding:12px;background:#fff;border:1px solid #F1E2D5;border-radius:14px;box-shadow:0 8px 22px rgba(60,35,15,.12)}.quick-searches>b{padding:4px 8px;color:#5A5A5A;font-size:11px;letter-spacing:.04em}.quick-searches button{display:flex;align-items:center;gap:9px;padding:10px;border:0;border-radius:9px;background:#fff;color:#111;text-align:left;font-size:12px}.quick-searches button svg{color:#FF6B00}.quick-searches button:active{background:#FFF1E6}.yrel-info-card,.yrel-service-info-card{display:flex!important;align-items:center!important;gap:12px!important;padding:14px!important;border:1px solid #F1E2D5!important;border-radius:16px!important;background:#fff!important;box-shadow:0 4px 14px rgba(60,35,15,.05)!important}.yrel-info-card>span,.yrel-service-info-card>span{width:42px!important;height:42px!important;flex:0 0 42px!important;display:grid!important;place-items:center!important;border-radius:13px!important;background:#FFF1E6!important;color:#FF6B00!important}.yrel-info-card>div,.yrel-service-info-card>div{flex:1!important;min-width:0!important;display:grid!important;gap:5px!important}.yrel-info-card b,.yrel-service-info-card b{font-size:14px!important;color:#111!important}.yrel-info-card small,.yrel-service-info-card small{font-size:12px!important;color:#5A5A5A!important;line-height:1.45!important}.yrel-service-info-card>button{display:inline-flex!important;align-items:center!important;gap:5px!important;padding:8px 10px!important;border:0!important;border-radius:10px!important;background:#FFF1E6!important;color:#E85D00!important;font-size:11px!important;font-weight:800!important;white-space:nowrap!important}
+        @media(max-width:380px){.yrel-service-info-card{flex-wrap:wrap!important}.yrel-service-info-card>button{margin-left:54px!important}}
+
+        .app-panel-backdrop:not(.bottom-panel-backdrop){position:fixed!important;inset:0!important;align-items:stretch!important;justify-content:stretch!important;padding:0!important;background:#FFF8F0!important;backdrop-filter:none!important}
+        .app-panel-backdrop:not(.bottom-panel-backdrop) .app-menu-panel{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;margin:0!important;border-radius:0!important;padding:24px 18px calc(28px + env(safe-area-inset-bottom))!important;background:#FFF8F0!important;box-shadow:none!important}
+        .yrel-sticky-bookbar{position:fixed!important;left:0!important;right:0!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;z-index:55!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;padding:10px 14px!important;background:rgba(255,255,255,.98)!important;border-top:1px solid #F1E2D5!important;box-shadow:0 -6px 20px rgba(60,35,15,.10)!important}
+        .yrel-sticky-fare{display:grid!important;gap:2px!important;min-width:78px!important}.yrel-sticky-fare small{font-size:10px!important;color:#5A5A5A!important}.yrel-sticky-fare strong{font-size:18px!important;color:#111!important}.yrel-sticky-bookbar .book-button{flex:1!important;max-width:280px!important}
+        .vehicle-row.selected{border:1.5px solid #FF6B00!important;background:#FFF5EC!important}
+        .rental-package-info{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;margin:14px 0!important}.rental-package-info>div{display:grid!important;gap:4px!important;padding:12px 8px!important;text-align:center!important;background:#FFF8F0!important;border:1px solid #F1E2D5!important;border-radius:12px!important}.rental-package-info strong{font-size:14px!important;color:#111!important}.rental-package-info small{font-size:10px!important;color:#5A5A5A!important}
+        @media(max-width:640px){.yrel-sticky-bookbar{padding:9px 12px!important}.yrel-sticky-bookbar .book-button{font-size:13px!important;max-width:none!important}.yrel-sticky-fare strong{font-size:16px!important}}
+
+      
+        /* Full-screen menu subpages and card-based information layout. */
+        .app-panel-backdrop:not(.bottom-panel-backdrop){position:fixed!important;inset:0!important;display:flex!important;align-items:stretch!important;padding:0!important;background:#FFF8F0!important;backdrop-filter:none!important}
+        .app-panel-backdrop:not(.bottom-panel-backdrop) .app-menu-panel{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;margin:0!important;border-radius:0!important;padding:24px 18px calc(28px + env(safe-area-inset-bottom))!important;background:#FFF8F0!important;box-shadow:none!important}
+        .app-menu-detail h3{display:flex!important;align-items:center!important;gap:10px!important;margin:14px 0 0!important;padding:14px 14px 6px!important;border:1px solid #F1E2D5!important;border-bottom:0!important;border-radius:14px 14px 0 0!important;background:#fff!important;color:#111!important;font-size:15px!important}
+        .app-menu-detail h3:before{content:"";width:9px;height:9px;flex:0 0 9px;border-radius:3px;background:#FF6B00;box-shadow:0 0 0 4px #FFF1E6}
+        .app-menu-detail h3+p{margin:0!important;padding:0 14px 14px!important;border:1px solid #F1E2D5!important;border-top:0!important;border-radius:0 0 14px 14px!important;background:#fff!important;color:#5A5A5A!important;font-size:13px!important;line-height:1.6!important}
+        .app-menu-detail>p:first-child{padding:14px!important;margin:0 0 10px!important;border-radius:14px!important;background:#fff!important;border:1px solid #F1E2D5!important;color:#5A5A5A!important}
+        .app-menu-options button{min-height:58px!important;background:#fff!important;border:1px solid #F1E2D5!important;border-radius:14px!important;box-shadow:0 3px 12px rgba(60,35,15,.04)!important}
+        .app-menu-options button:active{transform:scale(.985)!important}
+        .fare-panel .book-button{position:fixed!important;left:14px!important;right:14px!important;bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;z-index:55!important;width:calc(100% - 28px)!important}
+        .yrel-sticky-bookbar{position:fixed!important;left:0!important;right:0!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;z-index:55!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;padding:10px 14px!important;background:rgba(255,255,255,.98)!important;border-top:1px solid #F1E2D5!important;box-shadow:0 -6px 20px rgba(60,35,15,.10)!important}
+        .yrel-sticky-fare{display:grid!important;gap:2px!important;min-width:78px!important}.yrel-sticky-fare small{font-size:10px!important;color:#5A5A5A!important}.yrel-sticky-fare strong{font-size:18px!important;color:#111!important}.yrel-sticky-bookbar .book-button{flex:1!important;max-width:280px!important}
+        .vehicle-row.selected{border:1.5px solid #FF6B00!important;background:#FFF5EC!important}
+        .rental-package-info{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;margin:14px 0!important}.rental-package-info>div{display:grid!important;gap:4px!important;padding:12px 8px!important;text-align:center!important;background:#FFF8F0!important;border:1px solid #F1E2D5!important;border-radius:12px!important}.rental-package-info strong{font-size:14px!important;color:#111!important}.rental-package-info small{font-size:10px!important;color:#5A5A5A!important}
+        .vehicle-row-fare{transition:transform .2s ease,color .2s ease!important}.vehicle-row-meta{font-size:11px!important;color:#5A5A5A!important;font-weight:600!important}
+        @media(max-width:640px){.yrel-sticky-bookbar{padding:9px 12px!important}.yrel-sticky-bookbar .book-button{font-size:13px!important;max-width:none!important}.yrel-sticky-fare strong{font-size:16px!important}.app-menu-panel{padding:20px 16px!important}}
+
+        `}</style>
 
       {splashVisible && (
         <div className="yrel-splash-screen" role="status" aria-label="YREL loading">
@@ -2493,7 +2564,7 @@ export default function Home() {
             <div className="yrel-header-identity"><strong>{customer?.full_name || "Welcome to YREL"}</strong><small>{customer?.customer_code || "Your ride, your fun"}</small></div>
           </div>
           <button className="yrel-header-notifications" type="button" aria-label="Open notifications" onClick={() => { setMenuOpen(false); markCurrentNotificationsAsRead(); setBottomPanel("notifications"); }}>
-            <img className="yrel-bell-gif" src="/yrel-assets/notification_bell_fast.gif" alt="" />
+            <Bell size={23} strokeWidth={2} aria-hidden="true" />
             {unreadNotificationCount > 0 && <span className="yrel-notification-count">{Math.min(unreadNotificationCount,99)}</span>}
           </button>
         </header>
@@ -2522,7 +2593,7 @@ export default function Home() {
                 how: "How it works", services: "Services", privacy: "Privacy Policy",
                 terms: "Terms & Conditions", cancellation: "Cancellation Policy", saved: "Saved Locations"
               } as const)[menuSection]}</h2>
-              <button className="app-panel-close" onClick={() => { if (menuSection !== "list") setMenuSection("list"); else setMenuOpen(false); }} aria-label={menuSection !== "list" ? "Back to menu" : "Close menu"}>{menuSection !== "list" ? <ArrowLeft size={20} /> : <X size={20} />}</button>
+              <button className="app-panel-close" onClick={() => { setMenuOpen(false); setMenuSection("list"); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label={menuSection !== "list" ? "Back to menu" : "Close menu"}>{menuSection !== "list" ? <ArrowLeft size={20} /> : <X size={20} />}</button>
             </div>
             {menuSection === "list" ? (
               <div className="app-menu-options">
@@ -2539,17 +2610,22 @@ export default function Home() {
             ) : (
               <div className="app-menu-detail">
                 {menuSection === "how" && <>
-                  <p>Book a ride or driver service easily with YREL.</p>
-                  <h3>1. Choose a service</h3><p>Select Cab, Driver or Cab Rentals.</p>
-                  <h3>2. Enter locations</h3><p>Choose Pickup and Destination. Review the distance and estimated fare.</p>
-                  <h3>3. Choose a time</h3><p>Select instant or advance booking.</p>
-                  <h3>4. Confirm your booking</h3><p>Tap Book Now. View booking status and updates in My Bookings.</p>
+                  <p>Four simple steps to get moving with YREL.</p>
+                  <div className="yrel-info-card-grid">
+                    <article className="yrel-info-card"><span><CarFront size={21}/></span><div><b>1. Choose a service</b><small>Select Cab, Driver or Cab Rentals.</small></div></article>
+                    <article className="yrel-info-card"><span><MapPin size={21}/></span><div><b>2. Add your locations</b><small>Enter pickup and destination, then review the route.</small></div></article>
+                    <article className="yrel-info-card"><span><CalendarDays size={21}/></span><div><b>3. Choose your time</b><small>Book instantly or schedule your trip in advance.</small></div></article>
+                    <article className="yrel-info-card"><span><Check size={21}/></span><div><b>4. Confirm your booking</b><small>Confirm your request and follow updates in My Bookings.</small></div></article>
+                  </div>
                 </>}
                 {menuSection === "services" && <>
-                  <h3>Cab</h3><p>Choose a suitable vehicle for city and outstation trips.</p>
-                  <h3>Driver</h3><p>Book a professional driver to drive your own vehicle.</p>
-                  <h3>Cab Rentals</h3><p>Rent a cab by the hour or by the day.</p>
-                  <h3>Seat Sharing</h3><p>Book a seat when available on eligible outstation or airport routes.</p>
+                  <p>Choose the YREL service that fits your journey.</p>
+                  <div className="yrel-info-card-grid">
+                    <article className="yrel-service-info-card"><span><CarFront size={22}/></span><div><b>Book a Cab</b><small>City and outstation rides with clear fare estimates.</small></div><button type="button" onClick={()=>{changeService("cab");setMenuOpen(false);setMenuSection("list");window.scrollTo({top:0,behavior:"smooth"});}}>Book Now <ArrowRight size={16}/></button></article>
+                    <article className="yrel-service-info-card"><span><UserRound size={22}/></span><div><b>Book a Driver</b><small>A professional driver for your own vehicle.</small></div><button type="button" onClick={()=>{changeService("driver");setMenuOpen(false);setMenuSection("list");window.scrollTo({top:0,behavior:"smooth"});}}>Book Now <ArrowRight size={16}/></button></article>
+                    <article className="yrel-service-info-card"><span><BusFront size={22}/></span><div><b>Cab Rentals</b><small>Flexible hourly and daily rental packages.</small></div><button type="button" onClick={()=>{changeService("rental");setMenuOpen(false);setMenuSection("list");window.scrollTo({top:0,behavior:"smooth"});}}>Book Now <ArrowRight size={16}/></button></article>
+                    <article className="yrel-info-card"><span><Users size={22}/></span><div><b>Seat Sharing</b><small>Reserve a seat on eligible outstation and airport routes.</small></div><ArrowRight size={17}/></article>
+                  </div>
                 </>}
                 {menuSection === "privacy" && <>
                   <p>YREL uses information needed to provide bookings and customer support.</p>
@@ -2652,6 +2728,10 @@ export default function Home() {
                 <button type="button" className="pin-location-link" onClick={() => { setPinMapCoords(pickupPoint ? [pickupPoint.lat, pickupPoint.lon] : [12.9716,77.5946]); setPinMapTarget("pickup"); }}><img className="pin-location-gif" src="/yrel-assets/location_pin.gif" alt="" /> Pin location</button>
                 <button type="button" className="pin-location-link saved-location-link" onClick={() => setSavedLocationTarget(savedLocationTarget === "pickup" ? null : "pickup")}>Saved Locations</button>
               </div>
+              {activeSearch === "pickup" && pickup.trim().length < 3 && <div className="quick-searches">
+                {(pickupPoint || dropPoint) && <><b>Recent Searches</b>{[pickupPoint,dropPoint].filter((place): place is Place => Boolean(place)).map((place,index)=><button type="button" key={place.label+index} onMouseDown={e=>e.preventDefault()} onClick={()=>choosePlace(place,"pickup")}><Clock3 size={14}/>{place.label}</button>)}</>}
+                <b>Popular Places</b>{["Airport","Railway Station","Bus Stand"].map(place=><button type="button" key={place} onMouseDown={e=>e.preventDefault()} onClick={()=>void searchPlaces(place,"pickup")}><MapPin size={14}/>{place}</button>)}
+              </div>}
               {savedLocationTarget === "pickup" && <div className="field-saved-locations">{savedLocations.length ? savedLocations.map((place,index)=><button type="button" key={place.label+index} onClick={()=>{useSavedLocation(place,"pickup");setSavedLocationTarget(null);}}><MapPin size={14}/>{place.label}</button>) : <small>No saved locations yet. Use “Save Location” to add one.</small>}</div>}
 
               {activeSearch === "pickup" &&
@@ -2705,6 +2785,10 @@ export default function Home() {
                 <button type="button" className="pin-location-link" onClick={() => { setPinMapCoords(dropPoint ? [dropPoint.lat,dropPoint.lon] : pickupPoint ? [pickupPoint.lat,pickupPoint.lon] : [12.9716,77.5946]); setPinMapTarget("drop"); }}><img className="pin-location-gif" src="/yrel-assets/location_pin.gif" alt="" /> Pin location</button>
                 <button type="button" className="pin-location-link saved-location-link" onClick={() => setSavedLocationTarget(savedLocationTarget === "drop" ? null : "drop")}>Saved Locations</button>
               </div>
+              {activeSearch === "drop" && drop.trim().length < 3 && <div className="quick-searches">
+                {(pickupPoint || dropPoint) && <><b>Recent Searches</b>{[pickupPoint,dropPoint].filter((place): place is Place => Boolean(place)).map((place,index)=><button type="button" key={place.label+index} onMouseDown={e=>e.preventDefault()} onClick={()=>choosePlace(place,"drop")}><Clock3 size={14}/>{place.label}</button>)}</>}
+                <b>Popular Places</b>{["Airport","Railway Station","Bus Stand"].map(place=><button type="button" key={place} onMouseDown={e=>e.preventDefault()} onClick={()=>void searchPlaces(place,"drop")}><MapPin size={14}/>{place}</button>)}
+              </div>}
               {savedLocationTarget === "drop" && <div className="field-saved-locations">{savedLocations.length ? savedLocations.map((place,index)=><button type="button" key={place.label+index} onClick={()=>{useSavedLocation(place,"drop");setSavedLocationTarget(null);}}><MapPin size={14}/>{place.label}</button>) : <small>No saved locations yet. Use “Save Location” to add one.</small>}</div>}
 
               {activeSearch === "drop" &&
@@ -2800,7 +2884,7 @@ export default function Home() {
                     return (
                       <div
                         key={v}
-                        className="vehicle-row"
+                        className={ride === v ? "vehicle-row selected" : "vehicle-row"}
                         role="button"
                         tabIndex={0}
                         onClick={() => { void book(v as Ride); }}
@@ -2810,6 +2894,7 @@ export default function Home() {
                         <img className="vehicle-row-image" src={vehicleAsset[v]} alt={`${vehicleName} vehicle`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} />
                         <div className="vehicle-row-middle">
                           <strong>{vehicleName}</strong>
+                          <small className="vehicle-row-meta">{String(v).trim().toLowerCase() === "auto" ? "3 Seats" : "4 Seats"} • {ac} • {distance !== null ? `${distance.toFixed(0)} km` : "Distance pending"}</small>
                           {String(v).trim().toLowerCase() !== "auto" && (
                             <div className="vehicle-row-ac" role="group" aria-label={`${vehicleName} AC preference`}>
                               <button type="button" className={ac === "AC" ? "active" : ""} onClick={(event) => { event.stopPropagation(); setAc("AC"); }}>AC</button>
@@ -2821,6 +2906,10 @@ export default function Home() {
                       </div>
                     );
                   })}
+                  <div className="yrel-sticky-bookbar">
+                    <div className="yrel-sticky-fare"><small>Estimated fare</small><strong>{money(getVehicleFare(ride) || 0)}</strong></div>
+                    <button type="button" className="book-button" disabled={busy || routeLoading || profileLoading} onClick={() => void book(ride)}>Book Now · {money(getVehicleFare(ride) || 0)} <ArrowRight size={17} /></button>
+                  </div>
                 </div>
               )}
             </>
@@ -3074,7 +3163,11 @@ export default function Home() {
                   );
                 })}
               </div>
-              {rentalBookingArea === "city" && <p className="hint">Package: {RENTAL_CITY_PACKAGES[packageIndex].hours} hours / {RENTAL_CITY_PACKAGES[packageIndex].km} km. Extra time: {money(RENTAL_CITY[(ride === "Ertiga" ? "MPV" : ride === "Crysta" ? "SUV" : ride)]?.extraHour || 0)} per hour. Extra distance is charged by the selected vehicle rate card.</p>}
+              {rentalBookingArea === "city" && <div className="rental-package-info"><div><strong>{RENTAL_CITY_PACKAGES[packageIndex].hours} Hrs</strong><small>Package</small></div><div><strong>{RENTAL_CITY_PACKAGES[packageIndex].km} KM</strong><small>Included</small></div><div><strong>{money(RENTAL_CITY[(ride === "Ertiga" ? "MPV" : ride === "Crysta" ? "SUV" : ride)]?.extraHour || 0)}/Hr</strong><small>Extra hour</small></div></div>}
+              <div className="yrel-sticky-bookbar yrel-sticky-rental">
+                <div className="yrel-sticky-fare"><small>Estimated fare</small><strong>{money(getVehicleFare(ride) || 0)}</strong></div>
+                <button type="button" className="book-button" disabled={busy || routeLoading || profileLoading} onClick={() => void book(ride)}>Book Now · {money(getVehicleFare(ride) || 0)} <ArrowRight size={17} /></button>
+              </div>
             </div>
           )}
 
@@ -3335,13 +3428,15 @@ export default function Home() {
             </div>
             {bottomPanel === "support" ? (
               <div className="app-menu-detail support-actions">
-                <p>Contact us for help with YREL.</p>
+                <p>Our support team is here to help with your YREL ride.</p>
+                <div className="support-call-card"><div><small>YREL Customer Support</small><strong>Call us: 011 6965 2687</strong></div><a href="tel:01169652687">Call</a></div>
                 <div className="support-icon-actions" aria-label="Support contact options">
                   <a className="support-call" href="tel:01169652687" aria-label="Call YREL Support" title="Call"><Phone size={22} /></a>
                   <a className="support-whatsapp" href="https://wa.me/911169652687" target="_blank" rel="noreferrer" aria-label="WhatsApp Support" title="WhatsApp"><MessageCircle size={22} /></a>
                   <a className="support-chat" href="https://wa.me/911169652687?text=Hello%20YREL%20Support" target="_blank" rel="noreferrer" aria-label="Chat with YREL" title="Chat"><Headphones size={22} /></a>
                   <a className="support-email" href="mailto:yrelcabs@gmail.com" aria-label="Email YREL Support" title="Email"><Mail size={22} /></a>
                 </div>
+                <button type="button" className="yrel-emergency-sos" onClick={() => { if (window.confirm("Call India emergency services 112 now? Use this only for an immediate safety emergency.")) window.location.href = "tel:112"; }}><ShieldCheck size={17} /> Emergency SOS · Call 112</button>
               </div>
             ) : bottomPanel === "bookings" ? (
               <div className="app-menu-detail">
@@ -3360,9 +3455,10 @@ export default function Home() {
                 {customer && session ? <>
                   <div className="compact-profile-row"><small><BadgeCheck size={15} /> Customer ID</small><b>{customer.customer_code}</b></div>
                   <div className="compact-profile-row"><small><UserRound size={15} /> Full name</small>{profileEditMode ? <input className="email-input" value={profileNameDraft} onChange={(e) => setProfileNameDraft(e.target.value)} placeholder="Full name" /> : <b>{customer.full_name}</b>}</div>
-                  <div className="compact-profile-row"><small><Phone size={15} /> Mobile number</small>{profileEditMode ? <div className="location-input profile-phone-input"><span>+91</span><input className="phone-number-input" type="tel" inputMode="numeric" maxLength={10} value={profilePhoneDraft} onChange={(e) => setProfilePhoneDraft(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="10-digit mobile number" /></div> : <b>{customer.phone || "Not provided"} · {customer.phone_verified ? "Verified" : "Not verified"}</b>}</div>
+                  <div className="compact-profile-row"><small><Phone size={15} /> Mobile number</small>{profileEditMode ? <div className="location-input profile-phone-input"><span>+91</span><input className="phone-number-input" type="tel" inputMode="numeric" maxLength={10} value={profilePhoneDraft} onChange={(e) => setProfilePhoneDraft(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="10-digit mobile number" /></div> : <b>{customer.phone ? ("+91 " + customer.phone.replace(/^\+?91/, "").replace(/(\d{5})(\d{5})$/, "$1 $2")) : "Not provided"} · {customer.phone_verified ? "Verified" : "Not verified"}</b>}</div>
                   <div className="compact-profile-row"><small><Mail size={15} /> Email ID</small>{session.user.email ? <b className="profile-email">{session.user.email}</b> : <button type="button" className="profile-add-email" onClick={() => setProfileEditMode(true)}>Add Email</button>}</div>
-                  <p className="compact-profile-hint">Your Google account email is shown here. To change it, update your Google account.</p>
+                  <p className="compact-profile-hint">We will send your bills to this email.</p>
+                  <PlatformInstallOptions className="yrel-profile-install-options" />
                   {profileEditMode ? <button className="book-button full compact-profile-action" onClick={saveCustomerProfile} disabled={busy}>{busy && <Loader2 className="spin" />} Save changes <ArrowRight size={18} /></button> : <button className="book-button full compact-profile-action" onClick={() => { setProfileNameDraft(customer.full_name); setProfilePhoneDraft((customer.phone || "").replace(/^\+91/, "")); setProfileEditMode(true); setNotice(""); }}>Edit profile</button>}
                   <button className="profile-signout-button" onClick={signOut}><LogOut size={17} /> Sign out</button>
                   {notice && <div className="notice">{notice}</div>}
@@ -3404,8 +3500,8 @@ export default function Home() {
       )}
 
       <footer className={`footer ${authOpen ? "yrel-login-footer" : "yrel-app-footer"}`}>
-        <span>© {new Date().getFullYear()} YREL Technologies Private Limited</span>
-        <span className="yrel-app-version">App Version 1.0</span>
+        <span>© {new Date().getFullYear()} YREL Technologies</span>
+        <span className="yrel-app-version">Version 1.0</span>
         <img
           className="yrel-footer-logo"
           src="https://raw.githubusercontent.com/samratsihimoge-eng/YREL/main/Yrel_logo_png.png"
@@ -3439,19 +3535,11 @@ export default function Home() {
                   <div style={{ textAlign: "center", color: "#555", fontSize: 15 }}>
                     Enter the 6-digit OTP sent to <strong>+91 {phone}</strong>
                   </div>
-                  <input
-                    aria-label="6-digit OTP"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    value={customerOtp}
-                    onChange={e => setCustomerOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    placeholder="•  •  •  •  •  •"
-                    style={{ width: "100%", minHeight: 60, textAlign: "center", letterSpacing: 12, fontSize: 24, fontWeight: 700, border: "1px solid #dfc5b1", borderRadius: 16, background: "#fffdfb", color: "#333", boxSizing: "border-box" }}
-                  />
+                  <div className="yrel-otp-boxes" role="group" aria-label="Enter 6-digit OTP" style={{display:"grid",gridTemplateColumns:"repeat(6,minmax(0,1fr))",gap:8}}>
+                    {Array.from({length:6},(_,index)=><input key={index} id={`yrel-otp-${index}`} aria-label={`OTP digit ${index+1}`} type="text" inputMode="numeric" autoComplete={index===0?"one-time-code":"off"} maxLength={1} value={customerOtp[index]||""} onChange={e=>{const digit=e.target.value.replace(/\D/g,"").slice(-1);const next=customerOtp.split("");next[index]=digit;setCustomerOtp(next.join(""));if(digit&&index<5)document.getElementById(`yrel-otp-${index+1}`)?.focus();}} onKeyDown={e=>{if(e.key==="Backspace"&&!customerOtp[index]&&index>0)document.getElementById(`yrel-otp-${index-1}`)?.focus();}} onPaste={e=>{if(index===0){const digits=e.clipboardData.getData("text").replace(/\D/g,"").slice(0,6);if(digits){e.preventDefault();setCustomerOtp(digits);document.getElementById(`yrel-otp-${Math.min(digits.length,5)}`)?.focus();}}}} style={{width:"100%",minWidth:0,height:56,minHeight:56,textAlign:"center",fontSize:22,fontWeight:800,border:"1px solid #E8D9CC",borderRadius:12,background:"#fff",color:"#111",boxSizing:"border-box"}} />)}
+                  </div>
                   <button type="button" className="book-button full" disabled={busy || customerOtp.length !== 6} onClick={() => void verifyCustomerOtp()}>
-                    {busy ? "Verifying…" : "Verify OTP"}
+                    {busy ? <><Loader2 className="spin" size={17} /> Verifying...</> : "Verify OTP"}
                   </button>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, fontSize: 14 }}>
                     <button type="button" onClick={() => { setCustomerOtpSent(false); setCustomerOtp(""); setCustomerOtpReqId(""); setOtpResendSeconds(0); setNotice(""); }} disabled={busy} style={{ border: 0, background: "transparent", color: "#a65a2a", fontWeight: 700, padding: 4 }}>
