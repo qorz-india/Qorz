@@ -1,5 +1,9 @@
 name: Build YREL Partner Android APK
 
+concurrency:
+  group: yrel-partner-android-${{ github.ref_name }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
