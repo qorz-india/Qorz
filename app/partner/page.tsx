@@ -19,6 +19,7 @@ type PartnerBackgroundPlugin = {
  startOnline(): Promise<void>;
  stopOnline(): Promise<void>;
  stopBookingAlert(): Promise<void>;
+ setAppForeground(options:{isActive:boolean}): Promise<void>;
  setBookingAlertSettings(options:{tone:string;volume:number;vibration:boolean}): Promise<void>;
  setCustomBookingTone(options:{dataUrl:string}): Promise<void>;
  openDoNotDisturbSettings(): Promise<void>;
@@ -323,7 +324,9 @@ export default function PartnerPage() {
   useEffect(() => {
     let listener: { remove: () => Promise<void> } | null = null;
     if (!session?.user?.id) return;
+    if (Capacitor.isNativePlatform()) void PartnerBackground.setAppForeground({isActive:true});
     void CapacitorApp.addListener("appStateChange", state => {
+      if (Capacitor.isNativePlatform()) void PartnerBackground.setAppForeground({isActive:state.isActive});
       if (!state.isActive) {
         stopTone(); stopVibration();
         if (Capacitor.isNativePlatform()) void PartnerBackground.stopBookingAlert();
@@ -334,6 +337,7 @@ export default function PartnerPage() {
 
   useEffect(() => {
     const stopWhenHidden = () => {
+      if (Capacitor.isNativePlatform()) void PartnerBackground.setAppForeground({isActive:!document.hidden});
       if (document.hidden) {
         stopTone(); stopVibration();
         if (Capacitor.isNativePlatform()) void PartnerBackground.stopBookingAlert();
