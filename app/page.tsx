@@ -437,6 +437,8 @@ export default function Home() {
   const [trackingBookingId, setTrackingBookingId] = useState<string | null>(null);
   const dismissedTrackingBookingIdRef = useRef<string | null>(null);
   const [trackingRoute, setTrackingRoute] = useState<{lat:number;lng:number}[]>([]);
+  const [customerTripOtp, setCustomerTripOtp] = useState("");
+  const [customerWaitingClock, setCustomerWaitingClock] = useState(Date.now());
   const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [instantSearchBooking, setInstantSearchBooking] = useState<Booking | null>(null);
@@ -1056,6 +1058,26 @@ export default function Home() {
       .subscribe();
     return () => { window.clearInterval(timer); void supabase.removeChannel(channel); };
   }, [session?.user?.id]);
+
+  useEffect(() => {
+    if (!trackingBookingId) { setCustomerTripOtp(""); return; }
+    let active=true;
+    const refreshOtp=async()=>{
+      const {data}=await supabase.from("booking_trip_otps").select("otp_code").eq("booking_id",trackingBookingId).maybeSingle();
+      if(active)setCustomerTripOtp(String(data?.otp_code||""));
+    };
+    void refreshOtp();
+    const timer=window.setInterval(()=>void refreshOtp(),5000);
+    return()=>{active=false;window.clearInterval(timer);};
+  },[trackingBookingId]);
+
+  useEffect(() => {
+    if (!trackingBookingId) return;
+    const trip=bookings.find(item=>item.id===trackingBookingId);
+    if (String(trip?.status||"").toLowerCase()!=="driver_arrived") return;
+    const timer=window.setInterval(()=>setCustomerWaitingClock(Date.now()),1000);
+    return()=>window.clearInterval(timer);
+  },[trackingBookingId,bookings.find(item=>item.id===trackingBookingId)?.status]);
 
   useEffect(() => {
     if (!trackingBookingId) { setTrackingRoute([]); return; }
@@ -3365,6 +3387,8 @@ export default function Home() {
             <div style={{padding:"14px 0",display:"flex",alignItems:"center",gap:12}}>{typeof d.driver_photo_url==="string"&&d.driver_photo_url.startsWith("http")&&<img src={d.driver_photo_url} alt="Driver" style={{width:54,height:54,borderRadius:"50%",objectFit:"cover"}}/>}<div><b>{String(d.driver_name||"YREL Driver")}</b><span style={{display:"block"}}>{String(d.vehicle_number||trip.vehicle_type||"Vehicle details pending")}</span></div>{typeof d.driver_phone==="string"&&d.driver_phone.length>0&&<div style={{display:"flex",gap:10,marginTop:12}}><a className="book-button" href={"tel:"+String(d.driver_phone)}><Phone size={16}/> Call</a><a className="book-button" href={"https://wa.me/91"+String(d.driver_phone).replace(/\D/g,"")} target="_blank" rel="noreferrer"><MessageCircle size={16}/> Chat</a></div>}</div>
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}><div><small>ETA</small><b style={{display:"block"}}>{typeof d.driver_eta_minutes==="number"?d.driver_eta_minutes+" min":"Updating…"}</b></div><div><small>Distance</small><b style={{display:"block"}}>{typeof d.driver_distance_km==="number"?d.driver_distance_km.toFixed(1)+" km":"Updating…"}</b></div></div>
             <div style={{marginTop:14}}><small>Status</small><b style={{display:"block"}}>{trip.status.replaceAll("_"," ")}</b><small style={{display:"block",marginTop:8}}>Pickup: {trip.pickup}</small><small style={{display:"block"}}>Drop: {trip.dropoff||"—"}</small></div>
+            {trip.status.toLowerCase()==="driver_arrived"&&customerTripOtp&&<div style={{marginTop:16,padding:16,borderRadius:16,background:"#fff2e8",border:"1px solid #f0d2bc",textAlign:"center"}}><small style={{display:"block",fontWeight:800,letterSpacing:1,color:"#a84d25"}}>YOUR TRIP START OTP</small><strong style={{display:"block",fontSize:32,letterSpacing:10,color:"#b92d3c",margin:"8px 0"}}>{customerTripOtp}</strong><span style={{fontSize:12,color:"#755548"}}>Show this OTP to your YREL Partner driver to start the trip.</span></div>}
+            {trip.status.toLowerCase()==="driver_arrived"&&d.driver_arrived_at&&(()=>{const elapsed=Math.max(0,Math.floor((customerWaitingClock-new Date(String(d.driver_arrived_at)).getTime())/1000));const extra=Math.max(0,Math.ceil((elapsed-300)/60));return <div style={{marginTop:12,padding:13,borderRadius:14,background:"#fffaf4",border:"1px solid #eadccd"}}><b>Driver waiting</b><strong style={{display:"block",fontSize:22,color:"#d95619"}}>{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,"0")}</strong><small>First 5 minutes free · Extra waiting charge ₹{(extra*1.5).toFixed(2)}</small></div>;})()}
             {["requested","accepted","assigned","driver_assigned","driver_arrived","ongoing","in_progress"].includes(trip.status.toLowerCase())&&<button type="button" className="history-action-cancel" style={{marginTop:18}} disabled={cancellingBookingId===trip.id} onClick={()=>void cancelCustomerBooking(trip)}>{cancellingBookingId===trip.id?"Cancelling…":"Cancel Booking"}</button>}
             <button type="button" className="yrel-emergency-sos" style={{width:"100%",marginTop:12}} onClick={()=>{if(window.confirm("Call India emergency services 112 now?"))window.location.href="tel:112";}}><ShieldCheck size={17}/> Emergency SOS · Call 112</button>
           </div>
