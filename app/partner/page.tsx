@@ -288,8 +288,7 @@ export default function PartnerPage() {
   useEffect(() => {
     if (!incomingBooking) { stopTone(); stopVibration(); return; }
     if (!Capacitor.isNativePlatform()) startBrowserBookingAlert();
-    const elapsed = Math.max(0, Date.now() - Date.parse(incomingBooking.created_at || new Date().toISOString()));
-    const remaining = Math.max(0, 30000 - elapsed);
+    const remaining = 30000;
     if (bookingExpiryTimerRef.current != null) window.clearTimeout(bookingExpiryTimerRef.current);
     bookingExpiryTimerRef.current = window.setTimeout(() => {
       stopTone(); stopVibration();
@@ -737,6 +736,7 @@ export default function PartnerPage() {
   }
   async function acceptNearbyBooking(b:Booking){
     stopTone(); stopVibration();
+    void PartnerBackground.stopBookingAlert();
     if(!profile?.is_online||!driverLocation){setError("Go online and enable GPS before accepting.");return;}
     setBusy(true);setError("");
     try {
