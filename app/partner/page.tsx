@@ -91,6 +91,7 @@ export default function PartnerPage() {
   const [endTripSwipe, setEndTripSwipe] = useState(0);
   const [completedBill, setCompletedBill] = useState<{booking:Booking;details:Record<string,any>} | null>(null);
   const [tripOtpInput, setTripOtpInput] = useState("");
+  const [waitingClock, setWaitingClock] = useState(Date.now());
   const [bookingAlertSeconds, setBookingAlertSeconds] = useState(30);
   const seenBookingAlerts = useRef<Set<string>>(new Set());
   const [nativePermissions, setNativePermissions] = useState<PartnerNativePermissions | null>(null);
@@ -177,6 +178,11 @@ export default function PartnerPage() {
   }, [session]);
 
   useEffect(() => { void loadPartner(); }, [loadPartner]);
+  useEffect(() => {
+    if (activeTrip?.status !== "driver_arrived") return;
+    const timer=window.setInterval(()=>setWaitingClock(Date.now()),1000);
+    return()=>window.clearInterval(timer);
+  },[activeTrip?.id,activeTrip?.status]);
 
   useEffect(() => {
     if (!session?.user?.id || !Capacitor.isNativePlatform()) return;
@@ -445,35 +451,41 @@ export default function PartnerPage() {
   async function updateStatus(b: Booking, status: string) {
     if (status === "accepted") await stopBookingAlert();
     setBusy(true); setError("");
-    const patch:any = { status };
-    if (status === "accepted") {
-      const acceptedAt = new Date().toISOString();
-      const lat = driverLocation?.lat ?? profile?.current_lat ?? null;
-      const lng = driverLocation?.lng ?? profile?.current_lng ?? null;
-      patch.booking_details = {
-        ...(b.booking_details || {}),
-        driver_name: profile?.full_name || "YREL Driver",
-        driver_phone: profile?.phone || session.user.phone || null,
-        vehicle_number: profile?.vehicle_number || b.vehicle_type || null,
-        ...(lat != null && lng != null ? { driver_latitude: Number(lat), driver_longitude: Number(lng), driver_location_updated_at: acceptedAt } : {})
-      };
-    }
-    if (status === "driver_arrived") patch.booking_details = { ...(b.booking_details || {}), driver_arrived_at: new Date().toISOString() };
-    if (status === "in_progress") patch.booking_details = { ...(b.booking_details || {}), trip_started_at: new Date().toISOString(), trip_base_fare: Number(b.booking_details?.base_fare ?? b.booking_details?.trip_base_fare ?? 0), trip_payment_mode: b.booking_details?.payment_mode || "Cash" };
-    if (status === "completed" || status === "cancelled") patch.booking_details = { ...(b.booking_details || {}), trip_finished_at: new Date().toISOString() };
-    const { error: e } = await supabase.from("bookings").update(patch).eq("id", b.id).eq("assigned_driver_id", session.user.id);
-    if (e) setError(e.message);
-    else {
-      setBookings(rows => rows.map(row => row.id === b.id ? { ...row, status, booking_details: patch.booking_details || row.booking_details } : row));
-      if (["accepted","driver_arrived","in_progress"].includes(status)) { setActiveTrip({ ...b, status, booking_details: patch.booking_details || b.booking_details }); setIncomingBooking(null); }
-      if (status === "completed" || status === "cancelled") {
-        setActiveTrip(null); setTripGpsPath([]); setTripEta(null); setTripDistance(null);
-        await supabase.from("driver_profiles").update({ is_online: true, last_seen_at: new Date().toISOString() }).eq("user_id", session.user.id);
-        setProfile(current => current ? { ...current, is_online: true } : current);
+    try {
+      let updated: Booking | null = null;
+      if (status === "driver_arrived") {
+        const {data,error:e}=await supabase.rpc("yrel_partner_mark_arrived",{p_booking_id:b.id});
+        if(e) throw e;
+        updated=(Array.isArray(data)?data[0]:data) as Booking;
+      } else if (status === "in_progress") {
+        const entered=window.prompt("Enter the 6-digit OTP shown in the customer's YREL app:");
+        if (!entered) { setBusy(false); return; }
+        if (!/^\\d{6}$/.test(entered.trim())) throw new Error("Enter the customer's 6-digit OTP.");
+        const {data,error:e}=await supabase.rpc("yrel_partner_start_trip",{p_booking_id:b.id,p_otp:entered.trim()});
+        if(e) throw e;
+        updated=(Array.isArray(data)?data[0]:data) as Booking;
+        setTripOtpInput("");
+      } else {
+        const patch:any={status};
+        if(status==="cancelled") patch.booking_details={...(b.booking_details||{}),trip_finished_at:new Date().toISOString()};
+        const {data,error:e}=await supabase.from("bookings").update(patch).eq("id",b.id).eq("assigned_driver_id",session.user.id).select("*").maybeSingle();
+        if(e) throw e;
+        updated=(data||{...b,status}) as Booking;
+      }
+      if(!updated) throw new Error("The booking status could not be updated.");
+      setBookings(rows=>rows.map(row=>row.id===b.id?{...row,...updated}:row));
+      if(["accepted","driver_arrived","in_progress"].includes(status)){
+        setActiveTrip({...b,...updated});
+        setIncomingBooking(null);
+      }
+      if(status==="cancelled"){
+        setActiveTrip(null);setTripGpsPath([]);setTripEta(null);setTripDistance(null);
+        await supabase.from("driver_profiles").update({is_online:true,last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);
+        setProfile(current=>current?{...current,is_online:true}:current);
         await loadPartner();
       }
-    }
-    setBusy(false);
+    } catch(e) { setError(e instanceof Error?e.message:"Could not update booking status."); }
+    finally { setBusy(false); }
   }
 
   const distanceKm = (a:{lat:number;lng:number}, b:{lat:number;lng:number}) => {
@@ -688,8 +700,8 @@ export default function PartnerPage() {
       const arrived=Date.parse(String(d.driver_arrived_at||""));
       const started=Date.parse(String(d.trip_started_at||""));
       const waitingMinutes=Number.isFinite(arrived)&&Number.isFinite(started)?Math.max(0,Math.ceil((started-arrived)/60000)-5):0;
-      const waitingFare=Math.round(waitingMinutes*1.5);
-      const totalFare=Math.round(baseFare+kmFare+waitingFare);
+      const waitingFare=Number((waitingMinutes*1.5).toFixed(2));
+      const totalFare=Number((baseFare+kmFare+waitingFare).toFixed(2));
       const deviated=estimatedKm>0&&actualKm>estimatedKm*1.2;
       const finishedAt=new Date().toISOString();
       const finalDetails={...d,estimated_km_at_booking:estimatedKm,actual_travelled_km:actualKm,billable_km:billableKm,base_fare:baseFare,per_km_rate:rate,km_fare:kmFare,waiting_minutes:waitingMinutes,waiting_charge:waitingFare,total_fare:totalFare,payment_mode:d.payment_mode||"Cash",route_deviated:deviated,trip_finished_at:finishedAt,gps_points_count:gps.length};
@@ -720,7 +732,7 @@ export default function PartnerPage() {
         if(nav.share&&nav.canShare?.({files:[file]})){try{await nav.share({files:[file],title:"YREL Trip Bill",text:message});}catch{}}
         else window.open("https://wa.me/?text="+encodeURIComponent(message),"_blank");
       }
-      await loadPartner();
+      setCompletedBill({booking:b,details:finalDetails});
     }catch(e){setError(e instanceof Error?e.message:"Could not complete trip and generate bill.");}
     finally{setBusy(false);}
   }
@@ -847,26 +859,69 @@ export default function PartnerPage() {
     {b.scheduled_at&&<small className="partner-date">Scheduled · {new Date(b.scheduled_at).toLocaleString("en-IN")}</small>}
     {actions&&<div className="partner-actions">{b.status==="assigned"&&<button onClick={()=>void updateStatus(b,"accepted")} disabled={busy}>Accept</button>}{["assigned","accepted"].includes(b.status)&&<button onClick={()=>void updateStatus(b,"in_progress")} disabled={busy}>Start trip</button>}{b.status==="in_progress"&&<button onClick={()=>void updateStatus(b,"completed")} disabled={busy}>Complete trip</button>}</div>}
   </article>;
+  if (completedBill) {
+    const b=completedBill.booking,d=completedBill.details;
+    return <main className="partner-app">
+      <header className="partner-header"><img className="partner-logo small" src="/YREL_Partner_App_Icon_New.png" alt="YREL Partner"/><div><b>YREL PARTNER · BILL</b><small>{b.booking_code}</small></div></header>
+      <div className="partner-shell">
+        <section className="partner-panel" style={{marginTop:16}}>
+          <span className="partner-kicker">TRIP COMPLETED</span><h2>Bill Information</h2>
+          <div className="partner-detail-row"><small>Booking ID</small><b>{b.booking_code}</b></div>
+          <div className="partner-detail-row"><small>Pickup</small><b>{b.pickup}</b></div>
+          <div className="partner-detail-row"><small>Drop</small><b>{b.dropoff||"—"}</b></div>
+          <div className="partner-detail-row"><small>Total KM run</small><b>{Number(d.actual_travelled_km||0).toFixed(2)} km</b></div>
+          <div className="partner-detail-row"><small>Trip start time</small><b>{d.trip_started_at?new Date(d.trip_started_at).toLocaleString("en-IN"):"—"}</b></div>
+          <div className="partner-detail-row"><small>Trip end time</small><b>{d.trip_finished_at?new Date(d.trip_finished_at).toLocaleString("en-IN"):"—"}</b></div>
+          <div className="partner-detail-row"><small>Waiting time</small><b>{Number(d.waiting_minutes||0)} min</b></div>
+          <div className="partner-detail-row"><small>Waiting charge</small><b>₹{Number(d.waiting_charge||0).toFixed(2)}</b></div>
+          <div className="partner-detail-row"><small>Base fare</small><b>₹{Number(d.base_fare||0).toFixed(2)}</b></div>
+          <div className="partner-detail-row"><small>Total Fare</small><b style={{fontSize:24,color:"#d95619"}}>₹{Number(d.total_fare||0).toFixed(2)}</b></div>
+          <button className="partner-primary" style={{width:"100%",marginTop:20}} onClick={()=>{setCompletedBill(null);setTab("home");void loadPartner();}}>FARE COLLECTED</button>
+        </section>
+      </div>
+    </main>;
+  }
   if (activeTrip) {
     const d=activeTrip.booking_details||{};
     const pLat=Number(d.pickup_lat),pLng=Number(d.pickup_lng),dLat=Number(d.drop_lat??d.dropoff_lat),dLng=Number(d.drop_lng??d.dropoff_lng);
+    const arrivalMs=Date.parse(String(d.driver_arrived_at||""));
+    const waitingSeconds=Number.isFinite(arrivalMs)?Math.max(0,Math.floor((waitingClock-arrivalMs)/1000)):0;
+    const extraWaitingMinutes=Math.max(0,Math.ceil((waitingSeconds-300)/60));
+    const waitingCharge=Number((extraWaitingMinutes*1.5).toFixed(2));
     const sendTripMap=()=>partnerMapRef.current?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:Number.isFinite(pLat)&&d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:Number.isFinite(dLat)&&(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dLat,lng:dLng}:null,route:tripGpsPath.map(x=>[x.lng,x.lat])},window.location.origin);
-    return <main className="partner-app" style={{minHeight:"100dvh"}}>
-      <header className="partner-header"><img className="partner-logo small" src="/YREL_Partner_App_Icon_New.png" alt="YREL Partner" /><div><b>YREL PARTNER · ACTIVE TRIP</b><small>{activeTrip.booking_code}</small></div></header>
-      <section style={{padding:16,paddingBottom:28}}>
-        <div className="partner-trip-top"><b>{activeTrip.booking_code}</b><span className={"partner-status status-"+activeTrip.status}>{activeTrip.status.replaceAll("_"," ")}</span></div>
-        <div className="partner-route" style={{userSelect:"none"}}><p><MapPin/><span style={{userSelect:"none"}}><small>PICKUP</small>{activeTrip.pickup}</span><button type="button" className="partner-outline" onClick={()=>void navigator.clipboard.writeText(activeTrip.pickup)}>Copy pickup</button></p><p><MapPin/><span style={{userSelect:"none"}}><small>DROP</small>{activeTrip.dropoff||"—"}</span><button type="button" className="partner-outline" onClick={()=>void navigator.clipboard.writeText(activeTrip.dropoff||"")}>Copy drop</button></p></div>
-        <div className="partner-detail-row"><small>Customer</small><b>{d.customer_name||"YREL Customer"}</b></div>
-        {d.customer_phone&&<a className="partner-primary" style={{display:"block",textAlign:"center",textDecoration:"none",padding:14}} href={"tel:"+d.customer_phone}>Call Customer</a>}
-        <div className="partner-map-card" style={{marginTop:14}}><div className="partner-map-top"><b>LIVE NAVIGATION · OPENSTREETMAP</b></div><iframe ref={partnerMapRef} title="YREL active trip live map" src="/partner-map.html" onLoad={sendTripMap} style={{width:"100%",height:340,border:0}}/><div className="partner-map-caption">{driverLocation?"GPS active":"Waiting for GPS"} · {tripGpsPath.length} GPS points</div></div>
-        <div className="partner-quick-stats"><article><span>ETA</span><b>{tripEta==null?"—":tripEta+" min"}</b></article><article><span>Distance</span><b>{tripDistance==null?"—":tripDistance.toFixed(1)+" km"}</b></article></div>
-        {activeTrip.status==="accepted"&&<button className="partner-primary" style={{width:"100%",marginTop:16}} disabled={busy} onClick={()=>void updateStatus(activeTrip,"driver_arrived")}>Arrived</button>}
-        {activeTrip.status==="driver_arrived"&&<button className="partner-primary" style={{width:"100%",marginTop:16}} disabled={busy} onClick={()=>void updateStatus(activeTrip,"in_progress")}>Start Trip</button>}
-        {activeTrip.status==="in_progress"&&<label style={{display:"block",marginTop:14}}>Payment mode<select value={String(d.payment_mode||"Cash")} onChange={e=>{const details={...(activeTrip.booking_details||{}),payment_mode:e.target.value};setActiveTrip({...activeTrip,booking_details:details});void supabase.from("bookings").update({booking_details:details}).eq("id",activeTrip.id).eq("assigned_driver_id",session.user.id);}} style={{display:"block",width:"100%",padding:12,borderRadius:12,border:"1px solid #ddd",marginTop:6}}><option>Cash</option><option>UPI</option></select></label>}
-        {activeTrip.status==="in_progress"&&<button className="partner-primary" style={{width:"100%",marginTop:16}} disabled={busy} onClick={()=>void finishActiveTrip(activeTrip)}>Complete Trip</button>}
-        <button className="partner-outline" style={{width:"100%",marginTop:10}} disabled={busy} onClick={()=>void cancelActiveTrip(activeTrip)}>Cancel Trip · Reason required</button>
-        {error&&<p className="partner-error">{error}</p>}
-      </section>
+    return <main className="partner-app">
+      <header className="partner-header"><img className="partner-logo small" src="/YREL_Partner_App_Icon_New.png" alt="YREL Partner"/><div><b>YREL PARTNER · ACTIVE BOOKING</b><small>{activeTrip.booking_code}</small></div></header>
+      <div className="partner-shell">
+        <section className="partner-panel" style={{marginTop:12}}>
+          <div className="partner-trip-top"><b>{activeTrip.booking_code}</b><span className={"partner-status status-"+activeTrip.status}>{activeTrip.status.replaceAll("_"," ")}</span></div>
+          <div className="partner-detail-row"><small>Customer</small><b>{d.customer_name||"YREL Customer"} {d.customer_phone?"· "+d.customer_phone:""}</b></div>
+          <div className="partner-route"><p><MapPin/><span><small>PICKUP</small>{activeTrip.pickup}</span></p><p><MapPin/><span><small>DROP</small>{activeTrip.dropoff||"—"}</span></p></div>
+          <div className="partner-trip-meta"><span>{profile?.vehicle_type||activeTrip.vehicle_type||"Registered vehicle"}</span><b>₹{Number(activeTrip.estimated_fare||0).toLocaleString("en-IN")}</b></div>
+          <div className="partner-map-card" style={{marginTop:14}}>
+            <div className="partner-map-top"><b>LIVE MAP · OPENSTREETMAP</b><button type="button" onClick={locateMe}><LocateFixed size={16}/> Locate Me</button></div>
+            <iframe ref={partnerMapRef} title="YREL active trip live map" src="/partner-map.html" onLoad={sendTripMap} style={{width:"100%",height:300,border:0}}/>
+            <div className="partner-map-caption">{driverLocation?"GPS active":"Waiting for GPS"} · {tripGpsPath.length} GPS points</div>
+          </div>
+          <div className="partner-quick-stats"><article><span>ETA</span><b>{tripEta==null?"—":tripEta+" min"}</b></article><article><span>Distance</span><b>{tripDistance==null?"—":tripDistance.toFixed(1)+" km"}</b></article></div>
+          <div className="partner-active-actions">
+            <button type="button" className="partner-outline" onClick={()=>{window.location.href="mailto:support@aviswa.in";}}>Help</button>
+            <button type="button" className="partner-outline" onClick={()=>setError("Wallet balance: ₹"+Number(wallet?.balance||0).toFixed(2))}>Wallet</button>
+            <button type="button" className="partner-outline" onClick={locateMe}>Navigation</button>
+          </div>
+          {activeTrip.status==="accepted"&&<button className="partner-primary" style={{width:"100%",marginTop:14}} disabled={busy} onClick={()=>void updateStatus(activeTrip,"driver_arrived")}>ARRIVED</button>}
+          {activeTrip.status==="driver_arrived"&&<>
+            <div className="partner-waiting-card"><b>Customer waiting time</b><strong>{Math.floor(waitingSeconds/60)}:{String(waitingSeconds%60).padStart(2,"0")}</strong><small>First 5 minutes free · Extra waiting: ₹{waitingCharge.toFixed(2)}</small></div>
+            <label className="partner-otp-label">Customer trip OTP</label>
+            <input className="partner-otp-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={tripOtpInput} onChange={e=>setTripOtpInput(e.target.value.replace(/\\D/g,"").slice(0,6))} placeholder="Enter 6-digit customer OTP"/>
+            <button className="partner-primary" style={{width:"100%",marginTop:12}} disabled={busy||tripOtpInput.length!==6} onClick={()=>void updateStatus(activeTrip,"in_progress")}>START TRIP</button>
+          </>}
+          {activeTrip.status==="in_progress"&&<>
+            <div className="partner-end-trip-control"><b>Swipe to end trip</b><input aria-label="Swipe to end trip" type="range" min="0" max="100" value={endTripSwipe} onChange={e=>{const value=Number(e.target.value);setEndTripSwipe(value);if(value>=95){setEndTripSwipe(0);void finishActiveTrip(activeTrip);}}}/><small>Slide fully to the right when you reach the drop location.</small></div>
+          </>}
+          {error&&<p className="partner-error">{error}</p>}
+        </section>
+      </div>
+      <nav className="partner-bottom-nav"><button className="active" onClick={()=>setTab("home")}><House/><span>Home</span></button><button onClick={()=>setError("Wallet balance: ₹"+Number(wallet?.balance||0).toFixed(2))}><Wallet/><span>Earnings</span></button><button onClick={()=>setTab("rewards")}><Trophy/><span>Rewards</span></button><button onClick={()=>setTab("trips")}><ClipboardList/><span>My Trips</span></button><button onClick={()=>setTab("account")}><UserRound/><span>Account</span></button></nav>
     </main>;
   }
   return <main className="partner-app">
