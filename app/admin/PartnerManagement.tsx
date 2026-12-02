@@ -150,40 +150,6 @@ export default function PartnerManagement() {
     setSaving("");
   }
 
-  async function manualTestApprove(app: Application, existing?: Driver) {
-    const defaultType = existing?.driver_type || app.partner_type || "cab_driver";
-    const enteredType = window.prompt("Partner type: cab_driver or spare_driver", defaultType);
-    if (enteredType === null) return;
-    const driverType = enteredType.trim().toLowerCase();
-    if (!["cab_driver", "spare_driver"].includes(driverType)) { setMessage("Enter cab_driver or spare_driver."); return; }
-    const fullName = window.prompt("Partner full name", existing?.full_name || app.full_name || "");
-    if (fullName === null) return;
-    const phone = window.prompt("Partner mobile number", existing?.phone || app.phone || "");
-    if (phone === null) return;
-    const vehicleType = driverType === "cab_driver" ? window.prompt("Vehicle type (can be blank for testing)", existing?.vehicle_type || "") : "";
-    if (vehicleType === null) return;
-    const vehicleNumber = driverType === "cab_driver" ? window.prompt("Vehicle registration number (can be blank for testing)", existing?.vehicle_number || "") : "";
-    if (vehicleNumber === null) return;
-    const gearType = driverType === "spare_driver" ? window.prompt("Gear type (Manual / Automatic; optional)", existing?.gear_type || "Manual") : "";
-    if (gearType === null) return;
-    const licenseNumber = window.prompt("Driving licence number (can be blank for testing)", existing?.license_number || "");
-    if (licenseNumber === null) return;
-    const confirmed = window.confirm("TEST MODE OVERRIDE: approve all document fields even if no files/details are uploaded, create/update the driver profile, and activate the account? This is for controlled testing only.");
-    if (!confirmed) return;
-    setSaving(app.user_id);
-    try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const response = await fetch("/api/admin/partner-approval", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session?.access_token || ""}` },
-        body: JSON.stringify({ userId: app.user_id, driverType, fullName: fullName.trim(), phone: phone.trim(), vehicleType: vehicleType || "", vehicleNumber: vehicleNumber || "", gearType: gearType || "", licenseNumber: licenseNumber.trim() })
-      });
-      const result = await response.json();
-      if (!response.ok) setMessage(result.error || "Manual test approval failed.");
-      else { setMessage(result.message || "Partner manually approved for testing."); await refresh(); }
-    } catch { setMessage("Could not contact the manual approval service."); }
-    setSaving("");
-  }
 
   async function reviewKyc(driver: Driver) {
     // Open one review tab synchronously from the button click so mobile browsers
@@ -284,7 +250,7 @@ export default function PartnerManagement() {
           <td>{app.partner_type === "cab_driver" ? "Cab Driver" : app.partner_type === "spare_driver" ? "Spare Driver" : "Not selected yet"}</td>
           <td>{new Date(app.created_at).toLocaleDateString("en-IN")}</td>
           <td><span className={ "admin-status " + (driver || app.application_status === "profile_submitted" ? "status-approved" : "status-pending")}>{driver || app.application_status === "profile_submitted" ? "Profile submitted" : "Account created · Profile pending"}</span></td>
-          <td><div className="admin-actions"><button className="admin-outline" disabled={saving === app.user_id} onClick={() => void editApplication(app)}>Edit application</button>{driver ? <><button className="admin-primary" disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved")}><Check size={15}/> Approve</button><button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "rejected")}>Reject</button></> : <small className="admin-subcell">Profile not submitted — manual test approval is available.</small>}<button className="admin-primary" disabled={saving === app.user_id} onClick={() => void manualTestApprove(app, driver)}>Manual approve (test)</button><button className="admin-outline" disabled={saving === app.user_id} onClick={() => void deletePartnerAccount(app.user_id, app.full_name || app.phone || "this applicant")}>Delete account</button></div></td>
+          <td><div className="admin-actions"><button className="admin-outline" disabled={saving === app.user_id} onClick={() => void editApplication(app)}>Edit application</button>{driver ? <><button className="admin-primary" disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved")}><Check size={15}/> Approve</button><button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "rejected")}>Reject</button></> : <small className="admin-subcell">Profile not submitted — partner must complete KYC before approval.</small>}<button className="admin-outline" disabled={saving === app.user_id} onClick={() => void deletePartnerAccount(app.user_id, app.full_name || app.phone || "this applicant")}>Delete account</button></div></td>
         </tr>;
       })}</tbody>
     </table>{pending.length === 0 && <div className="admin-empty">No pending partner signups.</div>}</div> :
