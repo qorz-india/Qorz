@@ -660,8 +660,6 @@ export default function PartnerPage() {
   if (Number.isFinite(pickupLat) && Number.isFinite(pickupLng) && activeMapDetails.pickup_lat != null) { mapParams.set("pickupLat", String(pickupLat)); mapParams.set("pickupLng", String(pickupLng)); }
   if (Number.isFinite(dropLat) && Number.isFinite(dropLng) && (activeMapDetails.drop_lat != null || activeMapDetails.dropoff_lat != null)) { mapParams.set("dropLat", String(dropLat)); mapParams.set("dropLng", String(dropLng)); }
   const mapSrc = "/partner-map.html";
-  const pickupLat = Number(activeMapDetails.pickup_lat), pickupLng = Number(activeMapDetails.pickup_lng);
-  const dropLat = Number(activeMapDetails.drop_lat ?? activeMapDetails.dropoff_lat), dropLng = Number(activeMapDetails.drop_lng ?? activeMapDetails.dropoff_lng);
   const sendPartnerMapState = () => partnerMapRef.current?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:activeMapDetails.pickup_lat!=null?{lat:pickupLat,lng:pickupLng}:null,drop:(activeMapDetails.drop_lat!=null||activeMapDetails.dropoff_lat!=null)?{lat:dropLat,lng:dropLng}:null},window.location.origin);
 
   const renderTrip = (b:Booking, actions=true) => <article className="partner-trip" key={b.id}>
