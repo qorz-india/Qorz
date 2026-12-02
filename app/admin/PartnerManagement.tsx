@@ -202,7 +202,8 @@ export default function PartnerManagement() {
       const p = result.profile || {};
       const docs = result.documents || {};
       const labels: Record<string,string> = { profilePhoto:"Profile photo", licenseFront:"DL front", licenseBack:"DL back", rcDocument:"RC / mParivahan", bankProof:"Bank proof", policeVerification:"Police verification (optional)", medicalFitness:"Medical fitness (optional)" };
-      const escapeHtml = (value: unknown) => String(value ?? "—").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char] || char));
+      const htmlEscapes: Record<string, string> = { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" };
+      const escapeHtml = (value: unknown) => String(value ?? "—").replace(/[&<>"']/g, char => htmlEscapes[char] || char);
       const details = [
         ["Name", p.full_name], ["DOB", p.date_of_birth], ["DL name", p.license_name],
         ["DL number", p.license_number], ["DL classes", (p.license_classes || []).join(", ")],
