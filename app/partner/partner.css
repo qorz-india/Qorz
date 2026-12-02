@@ -301,12 +301,14 @@ html:has(.partner-app),body:has(.partner-app){
   padding-bottom: calc(7px + env(safe-area-inset-bottom)) !important;
   background: #fff !important;
 }
+.partner-app:has(.partner-home-map) {
+  --partner-map-height: calc(100dvh - env(safe-area-inset-top) - 58px - 62px - 34dvh);
+}
 .partner-app:has(.partner-home-map) > .partner-shell {
   top: calc(env(safe-area-inset-top) + 58px + var(--partner-map-height)) !important;
   padding-top: 0 !important;
 }
 .partner-home-map {
-  --partner-map-height: calc(100dvh - env(safe-area-inset-top) - 58px - 62px - 34dvh);
   position: fixed !important;
   top: calc(env(safe-area-inset-top) + 58px) !important;
   left: 0 !important;
@@ -355,6 +357,6 @@ html:has(.partner-app),body:has(.partner-app){
 .partner-app > .partner-shell > .partner-greeting { padding-top: 16px; }
 .partner-app .partner-toast { position: fixed !important; left: 12px; right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)) !important; z-index: 10000 !important; }
 @media(max-height:680px) {
-  .partner-home-map { --partner-map-height: calc(100dvh - env(safe-area-inset-top) - 58px - 62px - 30dvh); }
+  .partner-app:has(.partner-home-map) { --partner-map-height: calc(100dvh - env(safe-area-inset-top) - 58px - 62px - 30dvh); }
   .partner-app:has(.partner-home-map) > .partner-shell { top: calc(env(safe-area-inset-top) + 58px + var(--partner-map-height)) !important; }
 }
