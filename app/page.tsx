@@ -68,6 +68,8 @@ type Booking = {
   estimated_fare: number;
   status: string;
   created_at: string;
+  payment_amount?: number | null;
+  payment_method?: string | null;
   booking_details?: Record<string, unknown>;
 };
 
