@@ -130,6 +130,13 @@ public class PartnerBackgroundPlugin extends Plugin {
         } catch(Exception e) { call.reject("Could not open Android Do Not Disturb settings.",e); }
     }
 
+    @PluginMethod public void setAppForeground(PluginCall call) {
+        boolean isActive = call.getBoolean("isActive", false);
+        getContext().getSharedPreferences("yrel_partner_alert_settings", Context.MODE_PRIVATE)
+            .edit().putBoolean("app_foreground", isActive).apply();
+        call.resolve();
+    }
+
     @PluginMethod public void stopBookingAlert(PluginCall call) {
         Intent intent = new Intent(getContext(), PartnerOnlineService.class);
         intent.setAction(PartnerOnlineService.ACTION_STOP_BOOKING_ALERT);
