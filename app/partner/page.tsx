@@ -954,6 +954,7 @@ export default function PartnerPage() {
         <small style={{display:"block",marginTop:12,textAlign:"center"}}>The alert continues until you accept or reject.</small>
       </section>
     </div>}
-    <audio ref={bookingAudioRef} src="/sounds/yrel_booking_tone.mp3" preload="auto" loop />\n    <footer className="partner-footer">YREL Partner App · Safe rides. Better journeys.</footer>{error&&<div className="partner-toast">{error}<button onClick={()=>setError("")}>×</button></div>}
+    <audio ref={bookingAudioRef} src="/sounds/yrel_booking_tone.mp3" preload="auto" loop />
+    <footer className="partner-footer">YREL Partner App · Safe rides. Better journeys.</footer>{error&&<div className="partner-toast">{error}<button onClick={()=>setError("")}>×</button></div>}
   </main>;
 }
