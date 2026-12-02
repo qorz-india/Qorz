@@ -128,15 +128,12 @@ public class PartnerOnlineService extends Service {
         try {
             String toneChoice = selectedTone;
             Uri defaultTone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-            if ("phone_default".equals(toneChoice)) {
-                alertPlayer = MediaPlayer.create(this, defaultTone);
-            } else if ("custom".equals(toneChoice)) {
+            if ("custom".equals(toneChoice)) {
                 File customTone = new File(getFilesDir(), "yrel_booking_tone_custom");
-                alertPlayer = customTone.exists() ? MediaPlayer.create(this, Uri.fromFile(customTone)) : MediaPlayer.create(this, defaultTone);
+                alertPlayer = customTone.exists() ? MediaPlayer.create(this, Uri.fromFile(customTone)) : MediaPlayer.create(this, R.raw.yrel_alert_echo);
             } else {
                 alertPlayer = MediaPlayer.create(this, R.raw.yrel_alert_echo);
             }
-            if (alertPlayer == null) alertPlayer = MediaPlayer.create(this, defaultTone);
             if (alertPlayer == null) alertPlayer = MediaPlayer.create(this, R.raw.yrel_alert_echo);
             if (alertPlayer == null) throw new IllegalStateException("Selected booking tone is unavailable");
             if (Build.VERSION.SDK_INT >= 21) {
@@ -153,8 +150,7 @@ public class PartnerOnlineService extends Service {
             alertPlayer.start();
         } catch (Exception missingTone) {
             try {
-                Uri fallback = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-                alertPlayer = MediaPlayer.create(this, fallback);
+                alertPlayer = MediaPlayer.create(this, R.raw.yrel_alert_echo);
                 if (alertPlayer != null) {
                     alertPlayer.setLooping(true);
                     alertPlayer.setVolume(1.0f, 1.0f);
