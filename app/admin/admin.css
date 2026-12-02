@@ -69,3 +69,8 @@
 .admin-stat-clickable{cursor:pointer;transition:transform .16s ease,box-shadow .16s ease}.admin-stat-clickable:hover{transform:translateY(-2px);box-shadow:0 12px 28px #202b3a14}.admin-stat-clickable:focus-visible{outline:2px solid #f36b21;outline-offset:3px}
 
 .admin-brand-heading{display:flex;align-items:center;gap:10px;min-width:0}.admin-header-app-icon{width:32px;height:32px;object-fit:contain;flex:0 0 32px;border-radius:9px}
+
+/* Unified YREL logo on Admin/Hero surfaces. */
+.admin-mark,.admin-brand-icon{display:block;width:150px!important;height:100px!important;object-fit:contain!important;object-position:center!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;color:transparent!important;font-size:0!important}
+.admin-brand-icon{width:56px!important;height:48px!important;flex:0 0 56px!important}
+.admin-header-app-icon{width:48px!important;height:48px!important;flex:0 0 48px!important;object-fit:contain!important;background:transparent!important;border-radius:0!important}
