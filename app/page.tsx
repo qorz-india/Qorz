@@ -432,6 +432,7 @@ export default function Home() {
   const [readNotificationKeys, setReadNotificationKeys] = useState<string[]>([]);
   const [bookingFilter, setBookingFilter] = useState<"all" | "active" | "completed" | "cancelled">("active");
   const [trackingBookingId, setTrackingBookingId] = useState<string | null>(null);
+  const [trackingRoute, setTrackingRoute] = useState<{lat:number;lng:number}[]>([]);
   const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [instantSearchBooking, setInstantSearchBooking] = useState<Booking | null>(null);
@@ -765,6 +766,14 @@ export default function Home() {
     if (!error && data) {
       const rows = data as Booking[];
       setBookings(rows);
+      const acceptedTrip = rows.find(booking => ["accepted","assigned","driver_assigned","driver_arrived","in_progress","ongoing"].includes(String(booking.status||"").toLowerCase()) && !isAdvanceBooking(booking));
+      if (acceptedTrip) {
+        setInstantSearchBooking(null);
+        setSearchScreenMinimized(false);
+        setTrackingBookingId(current => current || acceptedTrip.id);
+      } else if (trackingBookingId && rows.some(booking => booking.id === trackingBookingId && ["completed","cancelled","rejected","expired"].includes(String(booking.status||"").toLowerCase()))) {
+        setTrackingBookingId(null);
+      }
       const activeSearch = rows.find((booking) => {
         const status = String(booking.status || "").toLowerCase();
         return status === "requested" && !isAdvanceBooking(booking);
@@ -982,6 +991,30 @@ export default function Home() {
       listener.subscription.unsubscribe();
     };
   }, []);
+
+  // Live booking status sync: acceptance closes the search overlay and opens tracking.
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId) return;
+    const refresh = () => { void loadBookings(userId); };
+    const timer = window.setInterval(refresh, 5000);
+    const channel = supabase.channel("yrel-customer-booking-live-"+userId)
+      .on("postgres_changes", {event:"*",schema:"public",table:"bookings",filter:"user_id=eq."+userId}, refresh)
+      .subscribe();
+    return () => { window.clearInterval(timer); void supabase.removeChannel(channel); };
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    if (!trackingBookingId) { setTrackingRoute([]); return; }
+    let active = true;
+    const refreshRoute = async () => {
+      const {data} = await supabase.from("trip_locations").select("lat,lng").eq("trip_id",trackingBookingId).order("recorded_at",{ascending:true}).limit(2500);
+      if(active && data) setTrackingRoute(data.map((p:any)=>({lat:Number(p.lat),lng:Number(p.lng)})));
+    };
+    void refreshRoute();
+    const timer=window.setInterval(()=>void refreshRoute(),5000);
+    return()=>{active=false;window.clearInterval(timer);};
+  },[trackingBookingId]);
 
   // Keep notification read/unread state per signed-in customer on this device.
   useEffect(() => {
@@ -3263,7 +3296,7 @@ export default function Home() {
         const trip=bookings.find(item=>item.id===trackingBookingId); if(!trip) return null;
         const d=trip.booking_details||{}; const lat=Number(d.driver_latitude),lng=Number(d.driver_longitude);
         const pLat=Number(d.pickup_lat),pLng=Number(d.pickup_lng),dropLat=Number(d.drop_lat??d.dropoff_lat),dropLng=Number(d.drop_lng??d.dropoff_lng);
-        const sendMap=()=>document.getElementById("yrel-customer-live-map")?.querySelector("iframe")?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:Number.isFinite(lat)&&Number.isFinite(lng)?{lat,lng}:null,pickup:d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dropLat,lng:dropLng}:null},window.location.origin);
+        const sendMap=()=>document.getElementById("yrel-customer-live-map")?.querySelector("iframe")?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:Number.isFinite(lat)&&Number.isFinite(lng)?{lat,lng}:null,pickup:d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dropLat,lng:dropLng}:null,route:trackingRoute.map(p=>[p.lng,p.lat])},window.location.origin);
         return <div role="dialog" aria-modal="true" aria-label="Live trip tracking" style={{position:"fixed",inset:0,zIndex:12000,background:"#fff",display:"flex",flexDirection:"column",overflowY:"auto"}}>
           <div style={{display:"flex",alignItems:"center",gap:12,padding:"14px 16px",borderBottom:"1px solid #eee"}}><button type="button" onClick={()=>setTrackingBookingId(null)} aria-label="Back" style={{border:0,background:"transparent",fontSize:26}}>←</button><div><b>Live Trip Tracking</b><small style={{display:"block"}}>{trip.booking_code}</small></div></div>
           <div style={{padding:16}}>
