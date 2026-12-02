@@ -1,19 +1,56 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>YREL Live Map</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>YREL Live Map</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<style>html,body,#map{width:100%;height:100%;margin:0;background:#fff}body{font-family:Arial,sans-serif}.driver{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#ff6b00;border:3px solid #fff;box-shadow:0 2px 10px #0005;color:white;font-size:19px}.pin{width:22px;height:22px;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004}.pickup{background:#e53935}.drop{background:#2e7d32}.leaflet-control-attribution{font-size:9px!important}</style></head>
-<body><div id="map"></div><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
-const map=L.map('map',{zoomControl:true}).setView([12.9716,77.5946],13);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
-let driver=null,pickup=null,drop=null,route=null,routeCoords=[],lastRouteKey='';
-const icon=(cls,html)=>L.divIcon({className:'',html:'<div class="'+cls+'">'+html+'</div>',iconSize:[36,36],iconAnchor:[18,18]});
-function marker(old,point,cls,html){if(old)map.removeLayer(old);return point?L.marker([point.lat,point.lng],{icon:icon(cls,html)}).addTo(map):null;}
-async function routeFor(a,b){if(!a||!b)return;const key=[a.lat,a.lng,b.lat,b.lng].join(',');if(key===lastRouteKey)return;lastRouteKey=key;try{const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+a.lng+','+a.lat+';'+b.lng+','+b.lat+'?overview=full&geometries=geojson');const j=await r.json();const rt=j.routes&&j.routes[0];if(!rt)return;routeCoords=rt.geometry.coordinates.map(x=>[x[1],x[0]]);if(route)map.removeLayer(route);route=L.polyline(routeCoords,{color:'#ff6b00',weight:6,opacity:.9}).addTo(map);parent.postMessage({type:'YREL_ROUTE_METRICS',distanceKm:rt.distance/1000,etaMinutes:Math.ceil(rt.duration/60),route:rt.geometry.coordinates},location.origin);}catch(e){lastRouteKey='';}}
-function update(d){if(d.pickup){pickup=d.pickup;pickupMarker=marker(pickupMarker,pickup,'pin pickup','');}if(d.drop){drop=d.drop;dropMarker=marker(dropMarker,drop,'pin drop','');}
-if(d.driver){driver=d.driver;driverMarker=marker(driverMarker,driver,'driver','🚕');if(d.follow!==false)map.panTo([driver.lat,driver.lng],{animate:true,duration:.35});}
-if(d.route&&d.route.length>1){const pts=d.route.map(x=>[x[1],x[0]]);if(route)map.removeLayer(route);route=L.polyline(pts,{color:'#ff6b00',weight:6,opacity:.9}).addTo(map);routeCoords=pts;}
-if(d.pickup&&d.drop)routeFor(d.pickup,d.drop);else if(driver&&!map.getBounds().contains([driver.lat,driver.lng]))map.setView([driver.lat,driver.lng],15);
-}
-let driverMarker=null,pickupMarker=null,dropMarker=null;
-window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data?.type==='YREL_MAP_UPDATE')update(e.data);});
-</script></body></html>
+<style>
+html,body,#map{width:100%;height:100%;margin:0;background:#fff}
+body{font-family:Arial,sans-serif;overflow:hidden}
+.leaflet-container{background:#fff;font:12px Arial,sans-serif}
+.yrel-driver{width:38px;height:38px;border:3px solid #fff;border-radius:50%;background:#ff6b00;box-shadow:0 2px 12px #0005;display:grid;place-items:center;color:#fff;font-size:20px}
+.yrel-pin{width:22px;height:22px;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0005}
+.yrel-pickup{background:#e53935}.yrel-drop{background:#2e9d57}
+.leaflet-control-attribution{font-size:9px!important}
+</style>
+</head>
+<body>
+<div id="map" aria-label="YREL live trip map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+ if(!window.L)return;
+ const map=L.map("map",{zoomControl:true,scrollWheelZoom:true}).setView([12.9716,77.5946],13);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+ let driver=null,pickup=null,drop=null,route=null,hasCentered=false,lastDriver=null;
+ const driverIcon=L.divIcon({className:"",html:'<div class="yrel-driver">🚕</div>',iconSize:[44,44],iconAnchor:[22,22]});
+ const pickupIcon=L.divIcon({className:"",html:'<div class="yrel-pin yrel-pickup"></div>',iconSize:[28,28],iconAnchor:[14,22]});
+ const dropIcon=L.divIcon({className:"",html:'<div class="yrel-pin yrel-drop"></div>',iconSize:[28,28],iconAnchor:[14,22]});
+ function setMarker(current,point,icon){if(!point)return current? (map.removeLayer(current),null):null;if(current){current.setLatLng([point.lat,point.lng]);return current;}return L.marker([point.lat,point.lng],{icon}).addTo(map);}
+ function update(data){
+  const d=data&&data.driver&&Number.isFinite(Number(data.driver.lat))&&Number.isFinite(Number(data.driver.lng))?{lat:Number(data.driver.lat),lng:Number(data.driver.lng)}:null;
+  const p=data&&data.pickup&&Number.isFinite(Number(data.pickup.lat))&&Number.isFinite(Number(data.pickup.lng))?{lat:Number(data.pickup.lat),lng:Number(data.pickup.lng)}:null;
+  const q=data&&data.drop&&Number.isFinite(Number(data.drop.lat))&&Number.isFinite(Number(data.drop.lng))?{lat:Number(data.drop.lat),lng:Number(data.drop.lng)}:null;
+  driver=setMarker(driver,d,driverIcon);pickup=setMarker(pickup,p,pickupIcon);drop=setMarker(drop,q,dropIcon);
+  const points=Array.isArray(data&&data.route)?data.route.map(x=>Array.isArray(x)&&x.length>=2?[Number(x[1]),Number(x[0])]:null).filter(x=>x&&Number.isFinite(x[0])&&Number.isFinite(x[1])):[];
+  if(points.length>1){if(route)route.setLatLngs(points);else route=L.polyline(points,{color:"#ff6b00",weight:6,opacity:.95,lineCap:"round",lineJoin:"round"}).addTo(map);}
+  else if(p&&q){const line=[[p.lat,p.lng],[q.lat,q.lng]];if(route)route.setLatLngs(line);else route=L.polyline(line,{color:"#ff6b00",weight:5,opacity:.9}).addTo(map);}
+  if(d){
+   const moved=!lastDriver||Math.abs(lastDriver.lat-d.lat)+Math.abs(lastDriver.lng-d.lng)>0.00001;
+   if(moved&&hasCentered)map.panTo([d.lat,d.lng],{animate:true,duration:.35});
+   lastDriver=d;
+  }
+  if(!hasCentered){
+   const bounds=[];if(d)bounds.push([d.lat,d.lng]);if(p)bounds.push([p.lat,p.lng]);if(q)bounds.push([q.lat,q.lng]);if(points.length)bounds.push(...points);
+   if(bounds.length>1)map.fitBounds(bounds,{padding:[28,28],maxZoom:16});else if(bounds.length)map.setView(bounds[0],15);
+   hasCentered=true;
+  }
+ }
+ window.addEventListener("message",event=>{if(event.origin===location.origin&&event.data&&event.data.type==="YREL_MAP_UPDATE")update(event.data);});
+ window.addEventListener("resize",()=>map.invalidateSize());
+ setTimeout(()=>map.invalidateSize(),250);
+})();
+</script>
+</body>
+</html>
