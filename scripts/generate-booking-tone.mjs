@@ -42,3 +42,18 @@ const androidRaw=path.join(root,"android","app","src","main","res","raw","yrel_b
 const androidMain=path.join(root,"android","app","src","main");
 if(fs.existsSync(androidMain)){fs.mkdirSync(path.dirname(androidRaw),{recursive:true});fs.writeFileSync(androidRaw,mp3);}
 console.log("Generated YREL booking MP3:",mp3.length,"bytes; MPEG Layer III; 12 seconds; header:",mp3.subarray(0,4).toString("hex"));
+
+const wav = Buffer.alloc(44 + total * 2);
+wav.write("RIFF", 0); wav.writeUInt32LE(36 + total * 2, 4); wav.write("WAVE", 8);
+wav.write("fmt ", 12); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20);
+wav.writeUInt16LE(1, 22); wav.writeUInt32LE(sampleRate, 24);
+wav.writeUInt32LE(sampleRate * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34);
+wav.write("data", 36); wav.writeUInt32LE(total * 2, 40);
+for (let i = 0; i < total; i++) wav.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(samples[i] * 32767))), 44 + i * 2);
+const echoPublicPath = path.join(root, "public", "sounds", "yrel_alert_echo.wav");
+fs.mkdirSync(path.dirname(echoPublicPath), { recursive: true });
+fs.writeFileSync(echoPublicPath, wav);
+const echoAndroidPath = path.join(root, "android", "app", "src", "main", "res", "raw", "yrel_alert_echo.wav");
+if (fs.existsSync(androidMain)) { fs.mkdirSync(path.dirname(echoAndroidPath), { recursive: true }); fs.writeFileSync(echoAndroidPath, wav); }
+console.log("Generated YREL Echo Alert WAV:", wav.length, "bytes; PCM 16-bit mono; 12 seconds.");
+
