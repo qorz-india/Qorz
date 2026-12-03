@@ -7,10 +7,10 @@ export const preferredRegion = "bom1";
 
 const TOKEN_TTL_MINUTES = 15;
 const RESEND_COOLDOWN_SECONDS = 60;
-const YREL_WHATSAPP_TEMPLATE = "yrel_otp_auth";
-const YREL_WHATSAPP_LANGUAGE = "en_US";
-const YREL_WHATSAPP_NUMBER = "918147004744";
-const YREL_WHATSAPP_NAMESPACE = "f898de91_17cd_423e_b0eb_f516cf30ac35";
+const YREL_WHATSAPP_TEMPLATE = "yrel";
+const YREL_WHATSAPP_LANGUAGE = "en";
+const YREL_WHATSAPP_NUMBER = "15558395656";
+const YREL_WHATSAPP_NAMESPACE = "98371fe7_c4d9_4280_bc98_6b660d97e0bc";
 
 export async function POST(request: NextRequest) {
   try {
