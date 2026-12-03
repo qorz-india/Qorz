@@ -43,12 +43,14 @@ export default function PartnerManagement() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  async function decide(driver: Driver, status: "approved" | "rejected") {
+  async function decide(driver: Driver, status: "approved" | "rejected", directOverride = false) {
     let reason: string | null = null;
     if (status === "rejected") {
       const entered = window.prompt("Reason for rejecting this application (optional):", "");
       if (entered === null) return;
       reason = entered.trim() || null;
+    } else if (directOverride) {
+      if (!window.confirm("ADMIN DIRECT APPROVAL\n\nApprove this partner even if documents are missing or not verified? Their account will become ACTIVE and eligible to receive bookings. This override is recorded as an admin decision.")) return;
     } else {
       const { data: kyc, error: kycError } = await supabase.from("driver_profiles")
         .select("driver_type,profile_photo_path,license_front_path,license_back_path,rc_document_path,bank_proof_path,document_review")
@@ -61,7 +63,7 @@ export default function PartnerManagement() {
         const path = key === "profilePhoto" ? kyc.profile_photo_path : key === "licenseFront" ? kyc.license_front_path : key === "licenseBack" ? kyc.license_back_path : key === "rcDocument" ? kyc.rc_document_path : kyc.bank_proof_path;
         return !path || fields[key] !== "verified";
       });
-      if (missing.length) { setMessage("Cannot approve yet. Upload and verify all mandatory KYC documents first: " + missing.join(", ")); return; }
+      if (missing.length) { setMessage("Cannot approve yet. Use Admin Direct Approve only when you intentionally accept missing/unverified documents. Missing: " + missing.join(", ")); return; }
       if (!window.confirm("All mandatory documents are verified. Approve this partner and allow online trips?")) return;
     }
     setSaving(driver.user_id);
@@ -70,7 +72,7 @@ export default function PartnerManagement() {
       const response = await fetch("/api/admin/partner-approval", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session?.access_token || ""}` },
-        body: JSON.stringify({ userId: driver.user_id, status, reason })
+        body: JSON.stringify({ userId: driver.user_id, status, reason, directOverride })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Partner approval update failed.");
@@ -205,7 +207,7 @@ export default function PartnerManagement() {
       }
       const { error } = await supabase.from("driver_profiles").update({ document_review: review }).eq("user_id", driver.user_id);
       if (error) throw error;
-      setMessage("KYC review statuses saved. Use Approve only after all mandatory documents are verified.");
+      setMessage("KYC review statuses saved. Use standard Approve after verification, or Admin Direct Approve for an authorised exception.");
       await refresh();
     } catch (e) {
       if (reviewWindow && !reviewWindow.closed) reviewWindow.close();
@@ -256,7 +258,7 @@ export default function PartnerManagement() {
           <td>{app.partner_type === "cab_driver" ? "Cab Driver" : app.partner_type === "spare_driver" ? "Spare Driver" : "Not selected yet"}</td>
           <td>{new Date(app.created_at).toLocaleDateString("en-IN")}</td>
           <td><span className={ "admin-status " + (driver || app.application_status === "profile_submitted" ? "status-approved" : "status-pending")}>{driver || app.application_status === "profile_submitted" ? "Profile submitted" : "Account created · Profile pending"}</span></td>
-          <td><div className="admin-actions"><button className="admin-outline" disabled={saving === app.user_id} onClick={() => void editApplication(app)}>Edit application</button>{driver ? <><button className="admin-primary" disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved")}><Check size={15}/> Approve</button><button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "rejected")}>Reject</button></> : <small className="admin-subcell">Profile not submitted — partner must complete KYC before approval.</small>}<button className="admin-outline" disabled={saving === app.user_id} onClick={() => void deletePartnerAccount(app.user_id, app.full_name || app.phone || "this applicant")}>Delete account</button></div></td>
+          <td><div className="admin-actions"><button className="admin-outline" disabled={saving === app.user_id} onClick={() => void editApplication(app)}>Edit application</button>{driver ? <><button className="admin-primary" disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved")}><Check size={15}/> Approve (KYC)</button><button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved", true)}>Direct Approve (Admin)</button><button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "rejected")}>Reject</button></> : <small className="admin-subcell">Profile not submitted — partner must complete KYC before approval.</small>}<button className="admin-outline" disabled={saving === app.user_id} onClick={() => void deletePartnerAccount(app.user_id, app.full_name || app.phone || "this applicant")}>Delete account</button></div></td>
         </tr>;
       })}</tbody>
     </table>{pending.length === 0 && <div className="admin-empty">No pending partner signups.</div>}</div> :
