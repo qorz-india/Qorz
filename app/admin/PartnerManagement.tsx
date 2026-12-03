@@ -240,7 +240,7 @@ export default function PartnerManagement() {
 
   return <div className="admin-panel admin-full-panel">
     <div className="admin-panel-head">
-      <div><h3>Drivers & partners</h3><p>Review every partner signup, approve completed applications and manage active drivers.</p></div>
+      <div><h3>Drivers & partners</h3><p>Review partner signups. Use Manual Approve (Testing) to approve a profile even when documents are missing; use KYC verified approval only after all required documents are verified.</p></div>
       <span className="admin-count">{applications.length} signups</span>
     </div>
     {message && <p className="admin-message">{message}</p>}
@@ -258,7 +258,7 @@ export default function PartnerManagement() {
           <td>{app.partner_type === "cab_driver" ? "Cab Driver" : app.partner_type === "spare_driver" ? "Spare Driver" : "Not selected yet"}</td>
           <td>{new Date(app.created_at).toLocaleDateString("en-IN")}</td>
           <td><span className={ "admin-status " + (driver || app.application_status === "profile_submitted" ? "status-approved" : "status-pending")}>{driver || app.application_status === "profile_submitted" ? "Profile submitted" : "Account created · Profile pending"}</span></td>
-          <td><div className="admin-actions"><button className="admin-outline" disabled={saving === app.user_id} onClick={() => void editApplication(app)}>Edit application</button>{driver ? <><button className="admin-primary" disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved")}><Check size={15}/> Approve (KYC)</button><button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved", true)}>Direct Approve (Admin)</button><button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "rejected")}>Reject</button></> : <small className="admin-subcell">Profile not submitted — partner must complete KYC before approval.</small>}<button className="admin-outline" disabled={saving === app.user_id} onClick={() => void deletePartnerAccount(app.user_id, app.full_name || app.phone || "this applicant")}>Delete account</button></div></td>
+          <td><div className="admin-actions"><button className="admin-outline" disabled={saving === app.user_id} onClick={() => void editApplication(app)}>Edit application</button>{driver ? <><button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved")}><Check size={15}/> Approve (KYC verified)</button><button className="admin-primary" style={{fontWeight:800,border:"2px solid #b94b00"}} disabled={saving === driver.user_id} onClick={() => void decide(driver, "approved", true)}>Manual Approve (Testing)</button><button className="admin-outline" disabled={saving === driver.user_id} onClick={() => void decide(driver, "rejected")}>Reject</button></> : <small className="admin-subcell">Profile not submitted — partner must complete KYC before approval.</small>}<button className="admin-outline" disabled={saving === app.user_id} onClick={() => void deletePartnerAccount(app.user_id, app.full_name || app.phone || "this applicant")}>Delete account</button></div></td>
         </tr>;
       })}</tbody>
     </table>{pending.length === 0 && <div className="admin-empty">No pending partner signups.</div>}</div> :
