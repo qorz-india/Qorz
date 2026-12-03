@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
         phone_confirm: true,
         password: temporaryPassword,
         user_metadata: {
-          account_type: "customer",
+          account_type: "partner",
           phone,
           phone_verified: true
         }
@@ -107,6 +107,27 @@ export async function POST(request: NextRequest) {
       if (error) throw error;
       user = data.user;
     }
+
+    // Create a minimal pending Partner profile immediately after phone verification.
+    // Vehicle, licence, address and document fields remain optional until KYC is completed.
+    const { error: profileError } = await admin.from("driver_profiles").upsert({
+      user_id: user.id,
+      driver_type: "cab_driver",
+      approval_status: "pending",
+      phone,
+      is_online: false,
+      is_active: true
+    }, { onConflict: "user_id", ignoreDuplicates: true });
+    if (profileError) throw profileError;
+
+    const { error: applicationError } = await admin.from("partner_applications").upsert({
+      user_id: user.id,
+      phone,
+      partner_type: "cab_driver",
+      application_status: "account_created",
+      approval_status: "pending"
+    }, { onConflict: "user_id", ignoreDuplicates: true });
+    if (applicationError) throw applicationError;
 
     const { data: signedIn, error: signInError } = await anon.auth.signInWithPassword({
       phone,
