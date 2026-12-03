@@ -2561,6 +2561,8 @@ export default function Home() {
         .footer.yrel-app-footer .yrel-app-version{margin:0 0 0 4px!important;flex:0 0 auto!important}
         .footer.yrel-app-footer>span:first-child{flex:0 1 auto!important;min-width:0!important}
         @media(max-width:420px){.footer.yrel-app-footer{font-size:9px!important;padding:4px 8px!important}}
+
+        .yrel-single-location-flow{display:grid!important;grid-template-columns:1fr!important;gap:8px!important}.yrel-single-location-field{position:relative!important;grid-column:1/-1!important}.yrel-single-location-field .location-input{display:flex!important;gap:7px!important}.yrel-single-location-field .gps-button{flex:0 0 38px!important;width:38px!important;min-width:38px!important;padding:0!important}.yrel-location-chip{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:3px 10px!important;padding:9px 12px!important;border:1px solid #F1E2D5!important;border-radius:11px!important;background:#fff!important}.yrel-location-chip small{grid-column:1/-1!important;color:#9A4B00!important;font-size:10px!important;font-weight:800!important;text-transform:uppercase!important}.yrel-location-chip strong{min-width:0!important;overflow-wrap:anywhere!important;font-size:12px!important}.yrel-location-chip button,.selected-route-inline button{border:0!important;background:#FFF1E6!important;color:#E85D00!important;border-radius:8px!important;padding:6px 10px!important;font-weight:800!important}.yrel-single-location-flow .selected-route-inline{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 10px!important;border:1px solid #F1E2D5!important;border-radius:10px!important;background:#fff!important;font-size:11px!important}
         `}</style>
 
       {splashVisible && (
@@ -2706,121 +2708,32 @@ export default function Home() {
           {pickupPoint && dropPoint && !editingLocations ? (
             <div className="selected-route-inline"><div className="selected-route-text"><span>{pickupPoint.label}</span><b>→</b><span>{dropPoint.label}</span></div><button type="button" onClick={() => { setEditingLocations(true); setActiveSearch("pickup"); }}>Edit</button><button type="button" onClick={() => { setPickup(drop); setDrop(pickup); setPickupPoint(dropPoint); setDropPoint(pickupPoint); setDistance(null); setEta(null); setRouteGeometry([]); setSeatTrips([]); setSelectedSeatTrip(null); setSeatSearchDone(false); setSeatShareMode(false); }}>Swap</button></div>
           ) : (
-          <div className="location-grid">
-            <div className="field-wrap">
-              
-
-              <div className="location-input">
-                <MapPin size={23} aria-hidden="true" style={{ color: "#16a34a", flexShrink: 0 }} />
-                <input
-                  value={pickup}
-                  onChange={(e) => {
-                    setPickup(e.target.value);
-                    setPickupPoint(null);
-                    setSeatTrips([]);
-                    setSelectedSeatTrip(null);
-                    setSeatSearchDone(false);
-                  }}
-                  onFocus={() => setActiveSearch("pickup")}
-                  placeholder="Enter pickup area, street or village"
-                />
-
-                <button
-                  className="gps-button"
-                  onClick={useCurrentLocation}
-                  disabled={locating}
-                  title="Use current location"
-                >
-                  {locating ? (
-                    <Loader2 className="spin" />
-                  ) : (
-                    <Navigation size={17} />
-                  )}
-                </button>
+          <div className="location-grid yrel-single-location-flow">
+            {pickupPoint && <div className="yrel-location-chip"><small>Pickup</small><strong>{pickupPoint.label}</strong><button type="button" onClick={()=>{setActiveSearch("pickup");setEditingLocations(true);}}>Edit</button></div>}
+            {dropPoint && <div className="yrel-location-chip"><small>Destination</small><strong>{dropPoint.label}</strong><button type="button" onClick={()=>{setActiveSearch("drop");setEditingLocations(true);}}>Edit</button></div>}
+            {!(pickupPoint && dropPoint && !editingLocations) && (() => {
+              const target: "pickup" | "drop" = activeSearch || (pickupPoint ? "drop" : "pickup");
+              const value = target === "pickup" ? pickup : drop;
+              const options = target === "pickup" ? pickupOptions : dropOptions;
+              const setValue = target === "pickup" ? setPickup : setDrop;
+              const savedOpen = savedLocationTarget === target;
+              return <div className="field-wrap yrel-single-location-field">
+                <div className="location-input">
+                  <MapPin size={22} aria-hidden="true" style={{color:target === "pickup" ? "#FF6B00" : "#D32F2F",flexShrink:0}}/>
+                  <input value={value} onChange={e=>{setValue(e.target.value);if(target==="pickup")setPickupPoint(null);else setDropPoint(null);setSeatTrips([]);setSelectedSeatTrip(null);setSeatSearchDone(false);}} onFocus={()=>setActiveSearch(target)} placeholder={target==="pickup"?"Enter pickup area":"Enter destination"} />
+                  <button type="button" className="gps-button" onClick={()=>{setPinMapCoords(target==="pickup"?(pickupPoint?[pickupPoint.lat,pickupPoint.lon]:[12.9716,77.5946]):(dropPoint?[dropPoint.lat,dropPoint.lon]:pickupPoint?[pickupPoint.lat,pickupPoint.lon]:[12.9716,77.5946]));setPinMapTarget(target);}} aria-label="Pin location"><MapPin size={17}/></button>
+                  <button type="button" className="gps-button" onClick={()=>{if(pickupPoint&&dropPoint){setPickup(drop);setDrop(pickup);setPickupPoint(dropPoint);setDropPoint(pickupPoint);setDistance(null);setEta(null);setRouteGeometry([]);}else if(target==="pickup"){void useCurrentLocation();}}} aria-label={pickupPoint&&dropPoint?"Swap pickup and destination":"Use current location"} title={pickupPoint&&dropPoint?"Swap pickup and destination":"Use current location"}><ArrowDownUp size={17}/></button>
                 </div>
-              <div className="location-shortcuts">
-                <button type="button" className="pin-location-link" onClick={() => { setPinMapCoords(pickupPoint ? [pickupPoint.lat, pickupPoint.lon] : [12.9716,77.5946]); setPinMapTarget("pickup"); }}><img className="pin-location-gif" src="/yrel-assets/location_pin.gif" alt="" /> Pin location</button>
-                <button type="button" className="pin-location-link saved-location-link" onClick={() => setSavedLocationTarget(savedLocationTarget === "pickup" ? null : "pickup")}>Saved Locations</button>
-              </div>
-              {activeSearch === "pickup" && pickup.trim().length < 3 && <div className="quick-searches">
-                {(pickupPoint || dropPoint) && <><b>Recent Searches</b>{[pickupPoint,dropPoint].filter((place): place is Place => Boolean(place)).map((place,index)=><button type="button" key={place.label+index} onMouseDown={e=>e.preventDefault()} onClick={()=>choosePlace(place,"pickup")}><Clock3 size={14}/>{place.label}</button>)}</>}
-                <b>Popular Places</b>{["Airport","Railway Station","Bus Stand"].map(place=><button type="button" key={place} onMouseDown={e=>e.preventDefault()} onClick={()=>void searchPlaces(place,"pickup")}><MapPin size={14}/>{place}</button>)}
-              </div>}
-              {savedLocationTarget === "pickup" && <div className="field-saved-locations">{savedLocations.length ? savedLocations.map((place,index)=><button type="button" key={place.label+index} onClick={()=>{useSavedLocation(place,"pickup");setSavedLocationTarget(null);}}><MapPin size={14}/>{place.label}</button>) : <small>No saved locations yet. Use “Save Location” to add one.</small>}</div>}
-
-              {activeSearch === "pickup" &&
-                pickupOptions.length > 0 && (
-                  <div className="suggestions">
-                    {pickupOptions.map((p, i) => (
-                      <button
-                        key={`${p.label}-${i}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => choosePlace(p, "pickup")}
-                      >
-                        <MapPin size={15} />
-                        <span>{p.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-            </div>
-
-            <button type="button" className="location-swap-button"
-              onClick={() => {
-                setPickup(drop); setDrop(pickup);
-                setPickupPoint(dropPoint); setDropPoint(pickupPoint);
-                setPickupOptions([]); setDropOptions([]); setActiveSearch(null);
-                setDistance(null); setEta(null); setRouteGeometry([]); setSeatTrips([]); setSelectedSeatTrip(null);
-                setSeatSearchDone(false); setSeatShareMode(false);
-              }}
-              aria-label="Swap pickup and destination" title="Swap pickup and destination">
-              <ArrowDownUp size={18} />
-            </button>
-
-            <div className="field-wrap">
-              
-
-              <div className="location-input">
-                <MapPin size={23} aria-hidden="true" style={{ color: "#dc2626", flexShrink: 0 }} />
-                <input
-                  value={drop}
-                  onChange={(e) => {
-                    setDrop(e.target.value);
-                    setDropPoint(null);
-                    setSeatTrips([]);
-                    setSelectedSeatTrip(null);
-                    setSeatSearchDone(false);
-                  }}
-                  onFocus={() => setActiveSearch("drop")}
-                  placeholder="Enter destination"
-                />
+                <div className="location-shortcuts">
+                  <button type="button" className="pin-location-link" onClick={()=>{setPinMapCoords(target==="pickup"?(pickupPoint?[pickupPoint.lat,pickupPoint.lon]:[12.9716,77.5946]):(dropPoint?[dropPoint.lat,dropPoint.lon]:pickupPoint?[pickupPoint.lat,pickupPoint.lon]:[12.9716,77.5946]));setPinMapTarget(target);}}><img className="pin-location-gif" src="/yrel-assets/location_pin.gif" alt=""/> Pin location</button>
+                  <button type="button" className="pin-location-link saved-location-link" onClick={()=>setSavedLocationTarget(savedOpen?null:target)}>Saved Locations</button>
                 </div>
-              <div className="location-shortcuts">
-                <button type="button" className="pin-location-link" onClick={() => { setPinMapCoords(dropPoint ? [dropPoint.lat,dropPoint.lon] : pickupPoint ? [pickupPoint.lat,pickupPoint.lon] : [12.9716,77.5946]); setPinMapTarget("drop"); }}><img className="pin-location-gif" src="/yrel-assets/location_pin.gif" alt="" /> Pin location</button>
-                <button type="button" className="pin-location-link saved-location-link" onClick={() => setSavedLocationTarget(savedLocationTarget === "drop" ? null : "drop")}>Saved Locations</button>
-              </div>
-              {activeSearch === "drop" && drop.trim().length < 3 && <div className="quick-searches">
-                {(pickupPoint || dropPoint) && <><b>Recent Searches</b>{[pickupPoint,dropPoint].filter((place): place is Place => Boolean(place)).map((place,index)=><button type="button" key={place.label+index} onMouseDown={e=>e.preventDefault()} onClick={()=>choosePlace(place,"drop")}><Clock3 size={14}/>{place.label}</button>)}</>}
-                <b>Popular Places</b>{["Airport","Railway Station","Bus Stand"].map(place=><button type="button" key={place} onMouseDown={e=>e.preventDefault()} onClick={()=>void searchPlaces(place,"drop")}><MapPin size={14}/>{place}</button>)}
-              </div>}
-              {savedLocationTarget === "drop" && <div className="field-saved-locations">{savedLocations.length ? savedLocations.map((place,index)=><button type="button" key={place.label+index} onClick={()=>{useSavedLocation(place,"drop");setSavedLocationTarget(null);}}><MapPin size={14}/>{place.label}</button>) : <small>No saved locations yet. Use “Save Location” to add one.</small>}</div>}
-
-              {activeSearch === "drop" &&
-                dropOptions.length > 0 && (
-                  <div className="suggestions">
-                    {dropOptions.map((p, i) => (
-                      <button
-                        key={`${p.label}-${i}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => choosePlace(p, "drop")}
-                      >
-                        <MapPin size={15} />
-                        <span>{p.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-            </div>
+                {savedOpen && <div className="field-saved-locations">{savedLocations.length?savedLocations.map((place,index)=><button type="button" key={place.label+index} onClick={()=>{useSavedLocation(place,target);setSavedLocationTarget(null);}}><MapPin size={14}/>{place.label}</button>):<small>No saved locations yet.</small>}</div>}
+                {activeSearch===target && options.length>0 && <div className="suggestions">{options.map((place,index)=><button type="button" key={place.label+index} onMouseDown={e=>e.preventDefault()} onClick={()=>choosePlace(place,target)}><MapPin size={15}/><span>{place.label}</span></button>)}</div>}
+                {activeSearch===target && value.trim().length<3 && <div className="quick-searches"><b>Popular Places</b>{["Airport","Railway Station","Bus Stand"].map(place=><button type="button" key={place} onMouseDown={e=>e.preventDefault()} onClick={()=>void searchPlaces(place,target)}><MapPin size={14}/>{place}</button>)}</div>}
+              </div>;
+            })()}
+            {pickupPoint && dropPoint && <div className="selected-route-inline"><span>{pickupPoint.label} → {dropPoint.label}</span><button type="button" onClick={()=>{setPickup(drop);setDrop(pickup);setPickupPoint(dropPoint);setDropPoint(pickupPoint);setDistance(null);setEta(null);setRouteGeometry([]);}}>Swap</button></div>}
           </div>
           )}
 
