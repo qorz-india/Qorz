@@ -1216,9 +1216,9 @@ export default function Home() {
         setNotice("Map tiles are not available right now. Please check your internet connection.");
       });
       const pinColor = pinMapTarget === "pickup" ? "#16A34A" : "#D32F2F";
-      const marker = L.marker(pinMapCoords, { draggable: true, icon: L.divIcon({className:"",html:'<span style="display:block;width:32px;height:32px;background:'+pinColor+';border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[38,38],iconAnchor:[19,36]}) }).addTo(map);
+      const marker = L.marker(pinMapCoords, { draggable: true, icon: L.divIcon({className:"",html:'<span style="display:block;width:32px;height:32px;background:'+pinColor+';border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[38,38],iconAnchor:[19,36]}) }).addTo(mapInstance);
       const update = (latlng: any) => setPinMapCoords([latlng.lat, latlng.lng]);
-      map.on("click", (event: any) => { marker.setLatLng(event.latlng); update(event.latlng); });
+      mapInstance.on("click", (event: any) => { marker.setLatLng(event.latlng); update(event.latlng); });
       marker.on("dragend", () => update(marker.getLatLng()));
       window.setTimeout(() => mapInstance?.invalidateSize(), 180);
       (window as any).__yrelPinMap = mapInstance;
