@@ -10,6 +10,7 @@ const RESEND_COOLDOWN_SECONDS = 60;
 const YREL_WHATSAPP_TEMPLATE = "yrel";
 const YREL_WHATSAPP_LANGUAGE = "en";
 const YREL_WHATSAPP_NUMBER = "15558395656";
+const YREL_WHATSAPP_NAMESPACE = "98371fe7_c4d9_4280_bc98_6b660d97e0bc";
 
 export async function POST(request: NextRequest) {
   try {
@@ -31,6 +32,7 @@ export async function POST(request: NextRequest) {
     const integratedNumber = YREL_WHATSAPP_NUMBER;
     const templateName = YREL_WHATSAPP_TEMPLATE;
     const languageCode = YREL_WHATSAPP_LANGUAGE;
+    const namespace = YREL_WHATSAPP_NAMESPACE;
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -73,7 +75,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Customer OTP: use only the approved `yrel` WhatsApp template in `en`.
     const otp = String(randomInt(100000, 1000000));
     const tokenHash = createHash("sha256").update(otp).digest("hex");
     const expiresAt = new Date(
@@ -89,12 +90,11 @@ export async function POST(request: NextRequest) {
       });
     if (storeError) throw storeError;
 
-    // Safe diagnostic: records the exact Customer template configuration sent to MSG91.
-    // Never log the customer phone, OTP, auth key, or verification token.
     console.info("YREL Customer WhatsApp OTP template request", {
       template: templateName,
       language: languageCode,
-      integratedNumber
+      integratedNumber,
+      namespace
     });
 
     const upstream = await fetch(
@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
                 code: languageCode,
                 policy: "deterministic"
               },
-              namespace: "f898de91_17cd_423e_b0eb_f516cf30ac35",
+              namespace: namespace,
               to_and_components: [
                 {
                   to: [`91${digits}`],
@@ -127,7 +127,6 @@ export async function POST(request: NextRequest) {
                       type: "text",
                       value: otp
                     },
-                    // Authentication template's copy-code button uses the same OTP value.
                     button_1: {
                       subtype: "url",
                       type: "text",
