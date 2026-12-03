@@ -1198,7 +1198,7 @@ export default function Home() {
       const el = document.getElementById("yrel-pin-map");
       if (!L || !el || cancelled) return;
       const map = L.map(el, { minZoom: 1 }).setView(pinMapCoords, 14);
-      void ensureYrelShortbread(L, map).catch(error => console.error("YREL Shortbread map:", error));
+      void ensureYrelShortbread(L, map).catch((error: unknown) => console.error("YREL Shortbread map:", error));
       const pinColor = pinMapTarget === "pickup" ? "#16A34A" : "#D32F2F";
       const marker = L.marker(pinMapCoords, { draggable: true, icon: L.divIcon({className:"",html:'<span style="display:block;width:32px;height:32px;background:'+pinColor+';border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[38,38],iconAnchor:[19,36]}) }).addTo(map);
       const update = (latlng: any) => setPinMapCoords([latlng.lat, latlng.lng]);
