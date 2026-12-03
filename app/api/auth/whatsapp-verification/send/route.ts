@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 6-digit OTP - for yrel_otp_auth template
+    // Customer OTP: use only the approved `yrel` WhatsApp template in `en`.
     const otp = String(randomInt(100000, 1000000));
     const tokenHash = createHash("sha256").update(otp).digest("hex");
     const expiresAt = new Date(
@@ -88,6 +88,14 @@ export async function POST(request: NextRequest) {
         expires_at: expiresAt
       });
     if (storeError) throw storeError;
+
+    // Safe diagnostic: records the exact Customer template configuration sent to MSG91.
+    // Never log the customer phone, OTP, auth key, or verification token.
+    console.info("YREL Customer WhatsApp OTP template request", {
+      template: templateName,
+      language: languageCode,
+      integratedNumber
+    });
 
     const upstream = await fetch(
       "https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/",
