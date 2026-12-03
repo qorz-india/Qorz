@@ -1193,36 +1193,60 @@ export default function Home() {
   useEffect(() => {
     if (!pinMapTarget) return;
     let cancelled = false;
+    let mapInstance: any = null;
+    let script: HTMLScriptElement | null = null;
     const initMap = () => {
       const L = (window as any).L;
       const el = document.getElementById("yrel-pin-map");
-      if (!L || !el || cancelled) return;
-      const map = L.map(el, { minZoom: 1 }).setView(pinMapCoords, 14);
-      void ensureYrelShortbread(L, map).catch((error: unknown) => console.error("YREL Shortbread map:", error));
+      if (!L || typeof L.map !== "function" || !el || cancelled) return;
+      try {
+        if ((el as any)._leaflet_id) {
+          try { (window as any).__yrelPinMap?.remove(); } catch {}
+          el.replaceChildren();
+          delete (el as any)._leaflet_id;
+        }
+        mapInstance = L.map(el, { minZoom: 1 }).setView(pinMapCoords, 14);
+      } catch (error) {
+        console.error("YREL pin map initialization failed:", error);
+        setNotice("Map could not load. Please check your internet connection and try again.");
+        return;
+      }
+      void ensureYrelShortbread(L, mapInstance).catch((error: unknown) => {
+        console.error("YREL OpenStreetMap tiles:", error);
+        setNotice("Map tiles are not available right now. Please check your internet connection.");
+      });
       const pinColor = pinMapTarget === "pickup" ? "#16A34A" : "#D32F2F";
       const marker = L.marker(pinMapCoords, { draggable: true, icon: L.divIcon({className:"",html:'<span style="display:block;width:32px;height:32px;background:'+pinColor+';border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[38,38],iconAnchor:[19,36]}) }).addTo(map);
       const update = (latlng: any) => setPinMapCoords([latlng.lat, latlng.lng]);
       map.on("click", (event: any) => { marker.setLatLng(event.latlng); update(event.latlng); });
       marker.on("dragend", () => update(marker.getLatLng()));
-      window.setTimeout(() => map.invalidateSize(), 120);
-      (window as any).__yrelPinMap = map;
+      window.setTimeout(() => mapInstance?.invalidateSize(), 180);
+      (window as any).__yrelPinMap = mapInstance;
     };
-    if ((window as any).L) initMap();
+    if ((window as any).L?.map) initMap();
     else {
       if (!document.querySelector('link[data-yrel-leaflet]')) {
         const link = document.createElement("link");
         link.rel = "stylesheet"; link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
         link.dataset.yrelLeaflet = "1"; document.head.appendChild(link);
       }
-      let script = document.querySelector('script[data-yrel-leaflet]') as HTMLScriptElement | null;
+      script = document.querySelector('script[data-yrel-leaflet]') as HTMLScriptElement | null;
       if (!script) {
         script = document.createElement("script");
         script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
-        script.dataset.yrelLeaflet = "1"; document.body.appendChild(script);
+        script.dataset.yrelLeaflet = "1";
+        script.async = true;
+        document.body.appendChild(script);
       }
-      script.addEventListener("load", initMap, { once: true });
+      if ((window as any).L?.map) initMap();
+      else {
+        script.addEventListener("load", initMap, { once: true });
+        script.addEventListener("error", () => {
+          if (!cancelled) setNotice("Map library failed to load. Please check your internet connection and retry.");
+        }, { once: true });
+      }
     }
-    return () => { cancelled = true; try { (window as any).__yrelPinMap?.remove(); } catch {} };
+    return () => { cancelled = true; try { mapInstance?.remove(); } catch {} if ((window as any).__yrelPinMap === mapInstance) (window as any).__yrelPinMap = null; };
   }, [pinMapTarget]);
 
   async function saveSelectedMapPin(saveForLater = false) {
