@@ -7,6 +7,7 @@ import { Geolocation } from "@capacitor/geolocation";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { jsPDF } from "jspdf";
 import { supabase } from "@/lib/supabase";
+import Msg91WidgetButton from "@/app/components/Msg91WidgetButton";
 import { CarFront, ClipboardList, Clock3, LogOut, MapPin, Phone, ShieldCheck, UserRound, Wallet, RefreshCw, CheckCircle2, Power, Navigation, LocateFixed, RadioTower, Bell, ChevronRight, House, Trophy, Menu } from "lucide-react";
 import "./partner.css";
 
@@ -380,9 +381,28 @@ export default function PartnerPage() {
       if (!response.ok) throw new Error(result.error || "Could not check mobile number.");
       setAuthStep(result.registered ? "login" : "register");
       setOtpSent(false); setOtp("");
-      setError(result.registered ? "Welcome back. Send an SMS OTP to verify your Partner login." : "This number is not registered. Create your YREL Partner account.");
+      setError(result.registered ? "Welcome back. Verify your Partner login with WhatsApp OTP." : "This number is not registered. Create your YREL Partner account.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not check mobile number."); }
     finally { setBusy(false); }
+  }
+
+  async function completePartnerWhatsAppVerification(accessToken: string) {
+    const mobile = normalizedPhone(phone);
+    if (!mobile) { setError("Enter a valid 10-digit Indian mobile number."); return; }
+    setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/auth/msg91-widget/verify", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: mobile, accessToken, accountType: "partner" })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.session) throw new Error(result.error || "WhatsApp verification failed.");
+      const { error: sessionError } = await supabase.auth.setSession(result.session);
+      if (sessionError) throw sessionError;
+      setOtp(""); setOtpSent(false); setRegistrationPending(false); setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Partner WhatsApp verification failed.");
+    } finally { setBusy(false); }
   }
 
   async function sendPartnerLoginOtp() {
@@ -988,19 +1008,14 @@ export default function PartnerPage() {
   }
   if (!session) return <main className="partner-auth"><section className="partner-card"><img className="partner-logo" src="/yrel_logo_new.png" alt="YREL"/><span className="partner-eyebrow">YREL DRIVER & PARTNER APP</span>
       {registrationPending ? <>
-        <h1>Verify Mobile Number</h1><p>Your Partner account has been created. Enter the SMS OTP sent to your mobile number to continue.</p>
-        {!otpSent ? <button className="partner-primary" disabled={busy} onClick={() => void sendPartnerRegistrationOtp()}>{busy ? "Please wait…" : "Send Verification OTP by SMS"}</button> : <>
-          <label>6-digit SMS OTP</label>
-          <input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:22,letterSpacing:8,textAlign:"center",borderRadius:16}} value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="Enter OTP" inputMode="numeric" autoComplete="one-time-code" maxLength={6}/>
-          <button className="partner-primary" disabled={busy || otp.length!==6} onClick={() => void verifyPartnerRegistrationOtp()}>{busy ? "Verifying…" : "Verify OTP"}</button>
-          <button className="partner-link" type="button" disabled={busy} onClick={() => {setOtp("");void sendPartnerRegistrationOtp();}}>Resend OTP</button>
-        </>}
-        <p className="partner-hint">After phone verification, complete your Partner profile. Your account still requires YREL Admin approval before trips.</p>
+        <h1>Verify WhatsApp Number</h1><p>Your Partner account has been created. Verify your registered mobile number using WhatsApp OTP.</p>
+        <Msg91WidgetButton identifier={`91${normalizedPhone(phone)}`} disabled={busy || !normalizedPhone(phone)} className="partner-primary" label="Verify with WhatsApp" onVerified={completePartnerWhatsAppVerification} onError={setError}/>
+        <p className="partner-hint">After WhatsApp verification, complete your Partner profile. Your account still requires YREL Admin approval before trips.</p>
       </> : <>
-        <h1>{authStep === "phone" ? "Partner Login" : authStep === "login" ? "Verify SMS OTP" : "Create Partner Account"}</h1>
+        <h1>{authStep === "phone" ? "Partner Login" : authStep === "login" ? "Verify WhatsApp" : "Create Partner Account"}</h1>
         <label>Mobile number</label><div className="partner-phone-row"><span>+91</span><input value={phone} onChange={e => { setPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setError(""); }} placeholder="10-digit mobile number" inputMode="numeric" autoComplete="tel-national" maxLength={10}/></div>
         
-        {authStep === "login" && <><p>Verify your registered Partner mobile number with SMS OTP.</p>{!otpSent ? <button className="partner-primary" disabled={busy || !normalizedPhone(phone)} onClick={() => void sendPartnerLoginOtp()}>{busy ? "Sending OTP…" : "Send Verification OTP by SMS"}</button> : <><label>6-digit SMS OTP</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:22,letterSpacing:8,textAlign:"center",borderRadius:16}} value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="Enter OTP" inputMode="numeric" autoComplete="one-time-code" maxLength={6}/><button className="partner-primary" disabled={busy || otp.length!==6} onClick={() => void verifyPartnerLoginOtp()}>{busy ? "Verifying…" : "Verify & Login"}</button><button className="partner-link" type="button" disabled={busy} onClick={() => {setOtp("");void sendPartnerLoginOtp();}}>Resend OTP</button></>}</>}
+        {authStep === "login" && <><p>Verify your registered Partner mobile number with WhatsApp OTP.</p><Msg91WidgetButton identifier={`91${normalizedPhone(phone)}`} disabled={busy || !normalizedPhone(phone)} className="partner-primary" label="Verify with WhatsApp" onVerified={completePartnerWhatsAppVerification} onError={setError}/></>}
         {authStep === "register" && <>
           <label>Full name</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Your full name" autoComplete="name"/>
           <label>Email ID</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="Email address" autoComplete="email"/>
