@@ -1695,7 +1695,7 @@ export default function Home() {
       setDropOptions([]);
     }
 
-    setActiveSearch(null);
+    setActiveSearch(kind === "pickup" ? "drop" : null);
     setEditingLocations(false);
     setDistance(null);
     setEta(null);
@@ -2547,6 +2547,20 @@ export default function Home() {
         .vehicle-row-fare{transition:transform .2s ease,color .2s ease!important}.vehicle-row-meta{font-size:11px!important;color:#5A5A5A!important;font-weight:600!important}
         @media(max-width:640px){.yrel-sticky-bookbar{padding:9px 12px!important}.yrel-sticky-bookbar .book-button{font-size:13px!important;max-width:none!important}.yrel-sticky-fare strong{font-size:16px!important}.app-menu-panel{padding:20px 16px!important}}
 
+
+        /* Customer home screen polish requested Dec 2026 */
+        .topbar.yrel-fixed-header{position:fixed!important;top:0!important;left:0!important;right:0!important;width:100%!important;box-sizing:border-box!important;background:rgba(0,0,0,.70)!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.12)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;z-index:1000!important;margin:0!important}
+        .yrel-header-identity strong,.yrel-header-identity small{color:#fff!important}.yrel-header-identity small{opacity:.92!important}.topbar.yrel-fixed-header .header-menu-button,.topbar.yrel-fixed-header .yrel-header-notifications{color:#FF6B00!important}.topbar.yrel-fixed-header .yrel-header-app-icon{object-fit:contain!important}
+        .dashboard-brand-banner-bottom{display:none!important}.yrel-welcome-hero{display:none!important}
+        .trust-strip{display:grid!important;grid-template-columns:1fr!important;gap:10px!important;padding:14px!important;margin:16px 0!important}
+        .trust-strip>div{display:flex!important;align-items:center!important;gap:14px!important;min-height:82px!important;padding:8px!important;text-align:left!important}
+        .trust-strip>div>img{width:76px!important;height:76px!important;flex:0 0 76px!important;object-fit:cover!important;border-radius:13px!important;display:block!important}
+        .trust-strip>div>span{display:grid!important;gap:5px!important;min-width:0!important;text-align:left!important;margin:0!important;padding:0!important}
+        .trust-strip b,.trust-strip small{display:block!important;text-align:left!important;margin:0!important;line-height:1.35!important}
+        .footer.yrel-app-footer{min-height:0!important;height:auto!important;box-sizing:border-box!important;margin:0!important;padding:4px 12px!important;gap:4px!important;line-height:1.2!important;white-space:nowrap!important;justify-content:center!important;align-items:center!important;font-size:10px!important}
+        .footer.yrel-app-footer .yrel-app-version{margin:0 0 0 4px!important;flex:0 0 auto!important}
+        .footer.yrel-app-footer>span:first-child{flex:0 1 auto!important;min-width:0!important}
+        @media(max-width:420px){.footer.yrel-app-footer{font-size:9px!important;padding:4px 8px!important}}
         `}</style>
 
       {splashVisible && (
