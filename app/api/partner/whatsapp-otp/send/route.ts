@@ -8,7 +8,7 @@ export const preferredRegion = "bom1";
 const TOKEN_TTL_MINUTES = 15;
 const RESEND_COOLDOWN_SECONDS = 60;
 const YREL_WHATSAPP_TEMPLATE = "yrel_otp_auth";
-const YREL_WHATSAPP_LANGUAGE = "en";
+const YREL_WHATSAPP_LANGUAGE = "en_US";
 const YREL_WHATSAPP_NUMBER = "918147004744";
 
 export async function POST(request: NextRequest) {
