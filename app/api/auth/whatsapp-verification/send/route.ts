@@ -7,9 +7,13 @@ export const preferredRegion = "bom1";
 
 const TOKEN_TTL_MINUTES = 15;
 const RESEND_COOLDOWN_SECONDS = 60;
+
+// === MATCHED EXACTLY TO MSG91 - yrel_otp_auth ===
+// Keep these values aligned with the approved Partner WhatsApp authentication template.
 const YREL_WHATSAPP_TEMPLATE = "yrel_otp_auth";
 const YREL_WHATSAPP_LANGUAGE = "en_US";
 const YREL_WHATSAPP_NUMBER = "918147004744";
+const YREL_WHATSAPP_NAMESPACE = "f898de91_17cd_423e_b0eb_f516cf30ac35";
 
 export async function POST(request: NextRequest) {
   try {
@@ -31,6 +35,7 @@ export async function POST(request: NextRequest) {
     const integratedNumber = YREL_WHATSAPP_NUMBER;
     const templateName = YREL_WHATSAPP_TEMPLATE;
     const languageCode = YREL_WHATSAPP_LANGUAGE;
+    const namespace = YREL_WHATSAPP_NAMESPACE;
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -73,7 +78,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 6-digit OTP - for the approved Partner custom WhatsApp template
+    // OTP for yrel_otp_auth AUTHENTICATION template
     const otp = String(randomInt(100000, 1000000));
     const tokenHash = createHash("sha256").update(otp).digest("hex");
     const expiresAt = new Date(
@@ -89,6 +94,14 @@ export async function POST(request: NextRequest) {
       });
     if (storeError) throw storeError;
 
+    console.info("YREL Customer WhatsApp OTP template request", {
+      template: templateName,
+      language: languageCode,
+      integratedNumber,
+      namespace
+    });
+
+    // MSG91 WhatsApp outbound payload for yrel_otp_auth
     const upstream = await fetch(
       "https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/",
       {
@@ -110,7 +123,7 @@ export async function POST(request: NextRequest) {
                 code: languageCode,
                 policy: "deterministic"
               },
-              namespace: "f898de91_17cd_423e_b0eb_f516cf30ac35",
+              namespace: namespace,
               to_and_components: [
                 {
                   to: [`91${digits}`],
@@ -119,7 +132,6 @@ export async function POST(request: NextRequest) {
                       type: "text",
                       value: otp
                     },
-                    // Authentication template's copy-code button uses the same OTP value.
                     button_1: {
                       subtype: "url",
                       type: "text",
@@ -145,6 +157,15 @@ export async function POST(request: NextRequest) {
       Boolean(result?.request_id);
 
     if (!isSuccess) {
+      console.error("YREL Customer WhatsApp OTP MSG91 rejection", {
+        httpStatus: upstream.status,
+        status: typeof result?.status === "string" ? result.status : null,
+        hasError: typeof result?.hasError === "boolean" ? result.hasError : null,
+        errorCode: result?.code ?? result?.error_code ?? result?.errorCode ?? null,
+        message: String(result?.message ?? result?.error ?? "").replace(/\b\d{6,15}\b/g, "[redacted-number]").slice(0, 500),
+        requestId: typeof result?.request_id === "string" ? result.request_id.slice(0, 120) : null
+      });
+
       await admin
         .from("yrel_whatsapp_verification_tokens")
         .delete()
