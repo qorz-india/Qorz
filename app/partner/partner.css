@@ -455,3 +455,33 @@ html:has(.partner-app),body:has(.partner-app){
 }
 .partner-header-v2 .partner-header-duty{min-width:0!important;width:min(170px,100%)!important;}
 .partner-header-v2 .partner-header-bell{justify-self:end!important;}
+
+
+/* YREL Partner header sizing: keep status-bar inset and content offsets in sync. */
+.partner-header-v2{
+  height:60px!important;
+  min-height:60px!important;
+  box-sizing:border-box!important;
+  width:100vw!important;
+  max-width:100vw!important;
+}
+.partner-app > .partner-shell{
+  top:calc(env(safe-area-inset-top) + 60px)!important;
+}
+.partner-app.partner-home-active{
+  --partner-map-height:calc(100dvh - env(safe-area-inset-top) - 60px - 62px - 34dvh);
+}
+.partner-app.partner-home-active > .partner-shell{
+  top:calc(env(safe-area-inset-top) + 60px + var(--partner-map-height))!important;
+}
+.partner-home-map{
+  top:calc(env(safe-area-inset-top) + 60px)!important;
+}
+@media(max-height:680px){
+  .partner-app.partner-home-active{
+    --partner-map-height:calc(100dvh - env(safe-area-inset-top) - 60px - 62px - 30dvh);
+  }
+  .partner-app.partner-home-active > .partner-shell{
+    top:calc(env(safe-area-inset-top) + 60px + var(--partner-map-height))!important;
+  }
+}
