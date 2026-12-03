@@ -1524,7 +1524,7 @@ export default function Home() {
         const el = document.getElementById(id);
         if (!el) return;
         const map = L.map(el, { zoomControl: false, scrollWheelZoom: false, attributionControl: true, minZoom: 1 });
-        void ensureYrelShortbread(L, map).catch(error => console.error("YREL Shortbread map:", error));
+        void ensureYrelShortbread(L, map).catch((error: unknown) => console.error("YREL Shortbread map:", error));
         const hasRoute = Boolean(pickupPoint && dropPoint);
         if (currentPosition) {
           L.circleMarker([currentPosition.lat, currentPosition.lon], {
