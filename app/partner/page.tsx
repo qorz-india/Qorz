@@ -830,6 +830,18 @@ export default function PartnerPage() {
     const timer = window.setInterval(saveCurrentLocation, 4000);
     return () => window.clearInterval(timer);
   }, [profile?.is_online, session?.user?.id]);
+  useEffect(() => {
+    if (!profile?.is_online) return;
+    const handleOffline = () => setError("Internet connection lost. New bookings may not arrive until the network reconnects.");
+    const handleOnline = () => { setError(""); void loadPartner(); };
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("online", handleOnline);
+    if (typeof navigator !== "undefined" && !navigator.onLine) handleOffline();
+    return () => {
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [profile?.is_online, loadPartner]);
   useEffect(()=>{if(!profile?.is_online)return;const channel=supabase.channel("yrel-driver-open-bookings").on("postgres_changes",{event:"*",schema:"public",table:"bookings"},()=>{void loadPartner();}).subscribe();return()=>{void supabase.removeChannel(channel);};},[profile?.is_online,loadPartner]);
   useEffect(()=>{if(!profile?.is_online)return;const timer=window.setInterval(()=>void loadPartner(),10000);return()=>window.clearInterval(timer);},[profile?.is_online,loadPartner]);
   useEffect(() => {
