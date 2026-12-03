@@ -7,7 +7,6 @@ import { Geolocation } from "@capacitor/geolocation";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { jsPDF } from "jspdf";
 import { supabase } from "@/lib/supabase";
-import Msg91WidgetButton from "@/app/components/Msg91WidgetButton";
 import { CarFront, ClipboardList, Clock3, LogOut, MapPin, Phone, ShieldCheck, UserRound, Wallet, RefreshCw, CheckCircle2, Power, Navigation, LocateFixed, RadioTower, Bell, ChevronRight, House, Trophy, Menu } from "lucide-react";
 import "./partner.css";
 
@@ -386,57 +385,39 @@ export default function PartnerPage() {
     finally { setBusy(false); }
   }
 
-  async function completePartnerWhatsAppVerification(accessToken: string) {
-    const mobile = normalizedPhone(phone);
-    if (!mobile) { setError("Enter a valid 10-digit Indian mobile number."); return; }
-    setBusy(true); setError("");
-    try {
-      const response = await fetch("/api/auth/msg91-widget/verify", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: mobile, accessToken, accountType: "partner" })
-      });
-      const result = await response.json();
-      if (!response.ok || !result.session) throw new Error(result.error || "WhatsApp verification failed.");
-      const { error: sessionError } = await supabase.auth.setSession(result.session);
-      if (sessionError) throw sessionError;
-      setOtp(""); setOtpSent(false); setRegistrationPending(false); setError("");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Partner WhatsApp verification failed.");
-    } finally { setBusy(false); }
-  }
 
   async function sendPartnerLoginOtp() {
     const mobile = normalizedPhone(phone);
     if (!mobile) { setError("Enter a valid 10-digit Indian mobile number."); return; }
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/partner/sms-otp/send", {
+      const response = await fetch("/api/partner/whatsapp-otp/send", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: mobile })
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not send Partner SMS OTP.");
+      if (!response.ok) throw new Error(result.error || "Could not send Partner WhatsApp OTP.");
       setOtpSent(true); setOtp("");
-      setError("6-digit verification OTP sent by SMS. Enter it below to sign in.");
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not send Partner SMS OTP."); }
+      setError("6-digit WhatsApp OTP sent. Enter it below to sign in.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not send Partner WhatsApp OTP."); }
     finally { setBusy(false); }
   }
 
   async function verifyPartnerLoginOtp() {
     const mobile = normalizedPhone(phone);
-    if (!mobile || !/^\d{6}$/.test(otp.trim())) { setError("Enter your 6-digit SMS OTP."); return; }
+    if (!mobile || !/^\d{6}$/.test(otp.trim())) { setError("Enter your 6-digit WhatsApp OTP."); return; }
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/partner/sms-otp/verify", {
+      const response = await fetch("/api/partner/whatsapp-otp/verify", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: mobile, otp: otp.trim() })
       });
       const result = await response.json();
-      if (!response.ok || !result.session) throw new Error(result.error || "Could not verify Partner SMS OTP.");
+      if (!response.ok || !result.session) throw new Error(result.error || "Could not verify Partner WhatsApp OTP.");
       const { error: sessionError } = await supabase.auth.setSession(result.session);
       if (sessionError) throw sessionError;
       setOtp(""); setOtpSent(false); setError("");
-    } catch (e) { setError(e instanceof Error ? e.message : "Partner SMS verification failed."); }
+    } catch (e) { setError(e instanceof Error ? e.message : "Partner WhatsApp verification failed."); }
     finally { setBusy(false); }
   }
 
@@ -461,27 +442,27 @@ export default function PartnerPage() {
     if (!registrationUserId) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/partner/sms-otp/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: normalizedPhone(phone) }) });
+      const response = await fetch("/api/partner/whatsapp-otp/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: normalizedPhone(phone) }) });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not send SMS OTP.");
+      if (!response.ok) throw new Error(result.error || "Could not send WhatsApp OTP.");
       setOtpSent(true);
-      setError("6-digit verification OTP sent by SMS. Enter it below to verify your mobile number.");
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not send SMS OTP."); }
+      setError("6-digit WhatsApp OTP sent. Enter it below to verify your mobile number.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not send WhatsApp OTP."); }
     finally { setBusy(false); }
   }
   async function verifyPartnerRegistrationOtp() {
     if (!registrationUserId) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/partner/sms-otp/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: normalizedPhone(phone), otp: otp.trim() }) });
+      const response = await fetch("/api/partner/whatsapp-otp/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: normalizedPhone(phone), otp: otp.trim() }) });
       const result = await response.json();
-      if (!response.ok || !result.session) throw new Error(result.error || "Could not verify SMS OTP.");
+      if (!response.ok || !result.session) throw new Error(result.error || "Could not verify WhatsApp OTP.");
       const { error: sessionError } = await supabase.auth.setSession(result.session);
       if (sessionError) throw sessionError;
       setRegistrationPending(false);
       setOtp(""); setOtpSent(false);
       setError("Mobile number verified. Complete your Partner profile; YREL Admin approval is required before trips.");
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not verify SMS OTP."); }
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not verify WhatsApp OTP."); }
     finally { setBusy(false); }
   }
 
@@ -1009,13 +990,13 @@ export default function PartnerPage() {
   if (!session) return <main className="partner-auth"><section className="partner-card"><img className="partner-logo" src="/yrel_logo_new.png" alt="YREL"/><span className="partner-eyebrow">YREL DRIVER & PARTNER APP</span>
       {registrationPending ? <>
         <h1>Verify WhatsApp Number</h1><p>Your Partner account has been created. Verify your registered mobile number using WhatsApp OTP.</p>
-        <Msg91WidgetButton identifier={`91${normalizedPhone(phone)}`} disabled={busy || !normalizedPhone(phone)} className="partner-primary" label="Verify with WhatsApp" onVerified={completePartnerWhatsAppVerification} onError={setError}/>
+        <button className="partner-primary" disabled={busy || !normalizedPhone(phone)} onClick={() => void sendPartnerRegistrationOtp()}>{busy ? "Sending…" : otpSent ? "Resend WhatsApp OTP" : "Send WhatsApp OTP"}</button>{otpSent && <><label>6-digit WhatsApp OTP</label><input value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="Enter OTP"/><button className="partner-primary" disabled={busy || !/^\d{6}$/.test(otp)} onClick={() => void verifyPartnerRegistrationOtp()}>{busy ? "Verifying…" : "Verify OTP"}</button></>}
         <p className="partner-hint">After WhatsApp verification, complete your Partner profile. Your account still requires YREL Admin approval before trips.</p>
       </> : <>
         <h1>{authStep === "phone" ? "Partner Login" : authStep === "login" ? "Verify WhatsApp" : "Create Partner Account"}</h1>
         <label>Mobile number</label><div className="partner-phone-row"><span>+91</span><input value={phone} onChange={e => { setPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setError(""); }} placeholder="10-digit mobile number" inputMode="numeric" autoComplete="tel-national" maxLength={10}/></div>
         
-        {authStep === "login" && <><p>Verify your registered Partner mobile number with WhatsApp OTP.</p><Msg91WidgetButton identifier={`91${normalizedPhone(phone)}`} disabled={busy || !normalizedPhone(phone)} className="partner-primary" label="Verify with WhatsApp" onVerified={completePartnerWhatsAppVerification} onError={setError}/></>}
+        {authStep === "login" && <><p>Verify your registered Partner mobile number with WhatsApp OTP.</p><button className="partner-primary" disabled={busy || !normalizedPhone(phone)} onClick={() => void sendPartnerLoginOtp()}>{busy ? "Sending…" : otpSent ? "Resend WhatsApp OTP" : "Send WhatsApp OTP"}</button>{otpSent && <><label>6-digit WhatsApp OTP</label><input value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="Enter OTP"/><button className="partner-primary" disabled={busy || !/^\d{6}$/.test(otp)} onClick={() => void verifyPartnerLoginOtp()}>{busy ? "Verifying…" : "Verify & Login"}</button></>}</>}
         {authStep === "register" && <>
           <label>Full name</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Your full name" autoComplete="name"/>
           <label>Email ID</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="Email address" autoComplete="email"/>
