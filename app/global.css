@@ -480,3 +480,13 @@ body {
     transition: background-color .18s ease, color .18s ease;
   }
 }
+
+
+/* Mobile booking viewport spacing: keep pickup fields below the sticky header and tighten footer/nav gap. */
+@media(max-width:640px){
+  .site-shell{padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))!important;}
+  .topbar.yrel-fixed-header{width:100%;max-width:100vw;box-sizing:border-box;left:0;right:0;}
+  .booking-section{margin-top:18px!important;scroll-margin-top:82px!important;}
+  .booking-card{scroll-margin-top:82px!important;}
+  .footer.yrel-app-footer{margin-bottom:0!important;padding:5px 10px!important;min-height:0!important;}
+}
