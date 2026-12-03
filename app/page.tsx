@@ -16,24 +16,14 @@ import {
 } from "lucide-react";
 
 
-const YREL_SHORTBREAD_STYLE = "https://vector.openstreetmap.org/styles/shortbread/neutrino.json";
-async function ensureYrelShortbread(L: any, map: any) {
-  const addLink = (href: string, key: string) => {
-    if (document.querySelector('link[data-yrel-maplibre="'+key+'"]')) return;
-    const link = document.createElement("link"); link.rel = "stylesheet"; link.href = href; link.dataset.yrelMaplibre = key; document.head.appendChild(link);
-  };
-  const loadScript = (src: string, key: string) => new Promise<void>((resolve, reject) => {
-    if ((window as any)[key]) { resolve(); return; }
-    const existing = document.querySelector('script[data-yrel-maplibre="'+key+'"]') as HTMLScriptElement | null;
-    if (existing) { if (existing.dataset.loaded === "1") { resolve(); return; } existing.addEventListener("load", () => resolve(), {once:true}); existing.addEventListener("error", () => reject(new Error("Map library failed to load")), {once:true}); return; }
-    const script = document.createElement("script"); script.src = src; script.dataset.yrelMaplibre = key;
-    script.onload = () => { script.dataset.loaded = "1"; (window as any)[key] = true; resolve(); }; script.onerror = () => reject(new Error("Map library failed to load")); document.head.appendChild(script);
-  });
-  addLink("https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css", "css");
-  await loadScript("https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js", "maplibregl");
-  await loadScript("https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.1/leaflet-maplibre-gl.js", "maplibreLeaflet");
-  if (typeof L.maplibreGL !== "function") throw new Error("Shortbread map adapter unavailable");
-  L.maplibreGL({ style: YREL_SHORTBREAD_STYLE }).addTo(map);
+const YREL_OSM_ATTRIBUTION = "OpenStreetMap contributors";
+function ensureYrelShortbread(L: any, map: any) {
+  return L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: YREL_OSM_ATTRIBUTION,
+    subdomains: ["a", "b", "c"],
+    maxZoom: 19,
+    crossOrigin: true
+  }).addTo(map);
 }
 
 type Service = "cab" | "driver" | "rental";
