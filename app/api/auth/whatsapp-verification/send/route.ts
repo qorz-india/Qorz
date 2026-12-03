@@ -151,7 +151,18 @@ export async function POST(request: NextRequest) {
       result?.hasError === false &&
       Boolean(result?.request_id);
 
+    // Log only provider diagnostics; never log recipient phone, OTP, auth key or request body.
+    const providerDiagnostic = {
+      httpStatus: upstream.status,
+      status: typeof result?.status === "string" ? result.status : null,
+      hasError: typeof result?.hasError === "boolean" ? result.hasError : null,
+      errorCode: result?.code ?? result?.error_code ?? result?.errorCode ?? null,
+      message: String(result?.message ?? result?.error ?? "").replace(/\\b\\d{6,15}\\b/g, "[redacted-number]").slice(0, 500),
+      requestId: typeof result?.request_id === "string" ? result.request_id.slice(0, 120) : null
+    };
+
     if (!isSuccess) {
+      console.error("YREL Customer WhatsApp OTP MSG91 rejection", providerDiagnostic);
       await admin
         .from("yrel_whatsapp_verification_tokens")
         .delete()
