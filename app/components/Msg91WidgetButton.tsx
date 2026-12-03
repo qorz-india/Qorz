@@ -79,10 +79,22 @@ export default function Msg91WidgetButton({
   }
 
   async function openWidget() {
-    const widgetId = process.env.NEXT_PUBLIC_MSG91_WIDGET_ID?.trim();
-    const tokenAuth = process.env.NEXT_PUBLIC_MSG91_TOKEN_AUTH?.trim();
+    let widgetId = process.env.NEXT_PUBLIC_MSG91_WIDGET_ID?.trim() || "";
+    let tokenAuth = process.env.NEXT_PUBLIC_MSG91_TOKEN_AUTH?.trim() || "";
     if (!widgetId || !tokenAuth) {
-      onError("MSG91 Widget is not configured. Add NEXT_PUBLIC_MSG91_WIDGET_ID and NEXT_PUBLIC_MSG91_TOKEN_AUTH in Vercel.");
+      try {
+        const response = await fetch("/api/partner/whatsapp-widget/config", { cache: "no-store" });
+        const config = await response.json();
+        if (!response.ok) throw new Error(config.error || "WhatsApp verification is not configured.");
+        widgetId = String(config.widgetId || "").trim();
+        tokenAuth = String(config.tokenAuth || "").trim();
+      } catch (error) {
+        onError(error instanceof Error ? error.message : "MSG91 WhatsApp verification is not configured.");
+        return;
+      }
+    }
+    if (!widgetId || !tokenAuth) {
+      onError("MSG91 WhatsApp verification is not configured in Vercel.");
       return;
     }
     if (!/^91[6-9]\d{9}$/.test(identifier)) {
