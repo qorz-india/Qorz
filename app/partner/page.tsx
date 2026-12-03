@@ -10,6 +10,46 @@ import { supabase } from "@/lib/supabase";
 import { CarFront, ClipboardList, Clock3, LogOut, MapPin, Phone, ShieldCheck, UserRound, Wallet, RefreshCw, CheckCircle2, Power, Navigation, LocateFixed, RadioTower, Bell, ChevronRight, House, Trophy, Menu } from "lucide-react";
 import "./partner.css";
 
+async function compressPartnerImage(file: File): Promise<File> {
+  if (!file.type.startsWith("image/")) return file;
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    throw new Error(`Could not read ${file.name}. Please capture the photo again as JPG or PNG.`);
+  }
+  try {
+    const maxSide = 1920;
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    let width = Math.max(1, Math.round(bitmap.width * scale));
+    let height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Photo compression is not supported on this device.");
+    canvas.width = width; canvas.height = height;
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    let quality = 0.84;
+    let blob: Blob | null = null;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+      if (blob && blob.size <= 9 * 1024 * 1024) break;
+      if (quality > 0.5) quality -= 0.08;
+      else {
+        width = Math.max(640, Math.round(width * 0.82));
+        height = Math.max(640, Math.round(height * 0.82));
+        canvas.width = width; canvas.height = height;
+        ctx.drawImage(bitmap, 0, 0, width, height);
+        quality = 0.68;
+      }
+    }
+    if (!blob || blob.size > 10 * 1024 * 1024) throw new Error("Could not compress this photo below 10 MB. Please capture it again.");
+    const base = file.name.replace(/\\.[^.]+$/, "") || "partner-photo";
+    return new File([blob], `${base}.jpg`, { type: "image/jpeg", lastModified: Date.now() });
+  } finally {
+    bitmap.close();
+  }
+}
+
 type PartnerNativePermissions = { location:boolean; backgroundLocation:boolean; notifications:boolean; batteryUnrestricted:boolean; overlay:boolean; fullScreenIntent:boolean };
 type PartnerBackgroundPlugin = {
  status(): Promise<PartnerNativePermissions>;
@@ -491,13 +531,24 @@ export default function PartnerPage() {
     if (driverType === "cab_driver" && (!vehicleNumber.trim() || (!rcDocument && !profile?.rc_document_path) || (!bankProof && !profile?.bank_proof_path))) {
       setError("Cab partners must add vehicle registration, RC/mParivahan proof and bank proof."); return;
     }
-    const files = [profilePhoto, licenseFront, licenseBack, rcDocument, bankProof].filter((file): file is File => !!file);
-    if (files.some(file => file.size > 10 * 1024 * 1024 || !["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type))) {
-      setError("Documents must be JPG, PNG, WEBP or PDF and each under 10 MB."); return;
+    const originalFiles = [profilePhoto, licenseFront, licenseBack, rcDocument, bankProof].filter((file): file is File => !!file);
+    if (originalFiles.some(file => !file.type.startsWith("image/") && file.type !== "application/pdf")) {
+      setError("Documents must be an image or PDF file."); return;
     }
     setBusy(true); setError("");
     const uploadedPaths: string[] = [];
     try {
+      const compressedFiles = await Promise.all(originalFiles.map(compressPartnerImage));
+      if (compressedFiles.some(file => file.size > 10 * 1024 * 1024)) {
+        throw new Error("Each photo or document must be under 10 MB.");
+      }
+      let fileIndex = 0;
+      const nextFile = (original: File | null) => original ? compressedFiles[fileIndex++] : null;
+      const uploadProfilePhoto = nextFile(profilePhoto);
+      const uploadLicenseFront = nextFile(licenseFront);
+      const uploadLicenseBack = nextFile(licenseBack);
+      const uploadRcDocument = nextFile(rcDocument);
+      const uploadBankProof = nextFile(bankProof);
       const upload = async (file: File, label: string) => {
         const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
         const path = `${session.user.id}/${label}-${Date.now()}.${ext}`;
@@ -506,11 +557,11 @@ export default function PartnerPage() {
         uploadedPaths.push(path);
         return path;
       };
-      const photoPath = profilePhoto ? await upload(profilePhoto, "profile") : profile?.profile_photo_path || null;
-      const dlFrontPath = licenseFront ? await upload(licenseFront, "dl-front") : profile?.license_front_path || null;
-      const dlBackPath = licenseBack ? await upload(licenseBack, "dl-back") : profile?.license_back_path || null;
-      const rcPath = driverType === "cab_driver" ? (rcDocument ? await upload(rcDocument, "rc") : profile?.rc_document_path || null) : null;
-      const bankPath = driverType === "cab_driver" ? (bankProof ? await upload(bankProof, "bank-proof") : profile?.bank_proof_path || null) : null;
+      const photoPath = uploadProfilePhoto ? await upload(uploadProfilePhoto, "profile") : profile?.profile_photo_path || null;
+      const dlFrontPath = uploadLicenseFront ? await upload(uploadLicenseFront, "dl-front") : profile?.license_front_path || null;
+      const dlBackPath = uploadLicenseBack ? await upload(uploadLicenseBack, "dl-back") : profile?.license_back_path || null;
+      const rcPath = driverType === "cab_driver" ? (uploadRcDocument ? await upload(uploadRcDocument, "rc") : profile?.rc_document_path || null) : null;
+      const bankPath = driverType === "cab_driver" ? (uploadBankProof ? await upload(uploadBankProof, "bank-proof") : profile?.bank_proof_path || null) : null;
       const familyContacts = [
         { label: "Family contact 1", phone: familyOne.replace(/\D/g, "").slice(-10) },
         { label: "Family contact 2", phone: familyTwo.replace(/\D/g, "").slice(-10) }
