@@ -146,6 +146,7 @@ export default function PartnerPage() {
   const seenBookingAlerts = useRef<Set<string>>(new Set());
   const [nativePermissions, setNativePermissions] = useState<PartnerNativePermissions | null>(null);
   const [nativePermissionLoading, setNativePermissionLoading] = useState(false);
+  const [notificationsRead, setNotificationsRead] = useState(false);
   const isNativePartner = Capacitor.isNativePlatform();
   const refreshNativePermissions = useCallback(async () => {
     if (!Capacitor.isNativePlatform()) return;
@@ -857,6 +858,7 @@ export default function PartnerPage() {
   async function rejectIncomingBooking() {
     const rejectedId = incomingBooking?.id;
     stopTone(); stopVibration();
+    if (Capacitor.isNativePlatform()) { try { await PartnerBackground.stopBookingAlert(); } catch {} }
     await stopBookingAlert();
     if (rejectedId) {
       seenBookingAlerts.current.add(rejectedId);
@@ -872,7 +874,7 @@ export default function PartnerPage() {
   }
   async function acceptNearbyBooking(b:Booking){
     stopTone(); stopVibration();
-    if (Capacitor.isNativePlatform()) void PartnerBackground.stopBookingAlert();
+    if (Capacitor.isNativePlatform()) { try { await PartnerBackground.stopBookingAlert(); } catch {} }
     if(!profile?.is_online||!driverLocation){setError("Go online and enable GPS before accepting.");return;}
     setBusy(true);setError("");
     try {
@@ -1173,7 +1175,7 @@ export default function PartnerPage() {
       <button type="button" className={"partner-header-duty "+(profile.is_online?"online":"offline")} onClick={()=>void toggleOnline()} disabled={presenceBusy}>
         {presenceBusy?"PLEASE WAIT":profile.is_online?"ONLINE":"OFFLINE"}
       </button>
-      <button className="partner-header-bell" onClick={()=>{setTab("account");setAccountPage("notifications");}} aria-label="Notifications"><Bell/><i>2</i></button>
+      <button className="partner-header-bell" onClick={()=>{setNotificationsRead(true);setTab("account");setAccountPage("notifications");}} aria-label="Notifications"><Bell/>{!notificationsRead&&<i>2</i>}</button>
     </header>
     <div className="partner-shell">
       {tab==="home"&&<>
