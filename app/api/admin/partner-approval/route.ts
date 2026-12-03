@@ -25,6 +25,7 @@ export async function POST(request: NextRequest) {
     const userId = String(body.userId || "");
     const status = String(body.status || "");
     const reason = String(body.reason || "").trim() || null;
+    const directOverride = body.directOverride === true;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId) ||
         !["approved", "rejected"].includes(status)) {
       return NextResponse.json({ error: "Invalid partner or approval status." }, { status: 400 });
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
     if (profileError) throw profileError;
     if (!profile) return NextResponse.json({ error: "Partner KYC profile not found. The partner must submit their profile first." }, { status: 404 });
 
-    if (status === "approved") {
+    if (status === "approved" && !directOverride) {
       const fields = (profile.document_review as any)?.fields || {};
       const required = ["profilePhoto", "licenseFront", "licenseBack"];
       if (profile.driver_type === "cab_driver") required.push("rcDocument", "bankProof");
@@ -56,8 +57,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const profilePatch = status === "approved"
+      ? { approval_status: status, is_active: true, is_online: false, deactivation_reason: null }
+      : { approval_status: status, is_online: false };
     const { error: profileUpdateError } = await admin.from("driver_profiles")
-      .update({ approval_status: status }).eq("user_id", userId);
+      .update(profilePatch).eq("user_id", userId);
     if (profileUpdateError) throw profileUpdateError;
 
     const { error: applicationUpdateError } = await admin.from("partner_applications")
@@ -71,7 +75,11 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: status === "approved" ? "Partner approved successfully." : "Partner application rejected."
+      message: status === "approved"
+        ? (directOverride
+          ? "Partner directly approved by Admin. Account is ACTIVE and can receive bookings."
+          : "Partner approved successfully. Account is ACTIVE and can receive bookings.")
+        : "Partner application rejected."
     });
   } catch (error) {
     console.error("YREL partner approval failed", error instanceof Error ? error.message : "Unknown error");
