@@ -444,3 +444,14 @@ html:has(.partner-app),body:has(.partner-app){
     font-size: 13px;
   }
 }
+
+
+/* Full-width phone header: prevent a right-edge sliver/gap on narrow Android screens. */
+.partner-app > .partner-header.partner-header-v2{
+  left:0!important;right:0!important;width:100vw!important;max-width:none!important;
+  box-sizing:border-box!important;padding-left:max(10px,env(safe-area-inset-left))!important;
+  padding-right:max(10px,env(safe-area-inset-right))!important;
+  grid-template-columns:44px minmax(0,1fr) 44px!important;gap:8px!important;
+}
+.partner-header-v2 .partner-header-duty{min-width:0!important;width:min(170px,100%)!important;}
+.partner-header-v2 .partner-header-bell{justify-self:end!important;}
