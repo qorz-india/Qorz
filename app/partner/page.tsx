@@ -422,24 +422,14 @@ export default function PartnerPage() {
   }
 
   async function registerPartnerAccount() {
-    const mobile = normalizedPhone(phone);
-    if (!fullName.trim() || fullName.trim().length < 2) { setError("Enter your full name."); return; }
-    if (!mobile) { setError("Enter a valid 10-digit Indian mobile number."); return; }
-    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError("Enter a valid email address."); return; }
-    if (!/^\d{4}$/.test(password)) { setError("Passcode must be exactly 4 digits."); return; }
-    if (password !== confirmPassword) { setError("Passcodes do not match."); return; }
-    setBusy(true); setError("");
-    try {
-      const response = await fetch("/api/auth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fullName: fullName.trim(), phone: mobile, email: email.trim(), password, accountType: "partner" }) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not create partner account.");
-      setRegistrationUserId(result.userId); setRegistrationPending(true);
-      setError("Account created. Verify your mobile number to continue.");
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not create account."); }
-    finally { setBusy(false); }
+    if (!normalizedPhone(phone)) { setError("Enter a valid 10-digit Indian mobile number."); return; }
+    setRegistrationPending(true);
+    setOtp("");
+    setOtpSent(false);
+    setError("Create your Partner account using WhatsApp OTP. Other details can be added later.");
+    await sendPartnerRegistrationOtp();
   }
   async function sendPartnerRegistrationOtp() {
-    if (!registrationUserId) return;
     setBusy(true); setError("");
     try {
       const response = await fetch("/api/partner/whatsapp-otp/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: normalizedPhone(phone) }) });
@@ -998,18 +988,15 @@ export default function PartnerPage() {
         
         {authStep === "login" && <><p>Verify your registered Partner mobile number with WhatsApp OTP.</p><button className="partner-primary" disabled={busy || !normalizedPhone(phone)} onClick={() => void sendPartnerLoginOtp()}>{busy ? "Sending…" : otpSent ? "Resend WhatsApp OTP" : "Send WhatsApp OTP"}</button>{otpSent && <><label>6-digit WhatsApp OTP</label><input value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="Enter OTP"/><button className="partner-primary" disabled={busy || !/^\d{6}$/.test(otp)} onClick={() => void verifyPartnerLoginOtp()}>{busy ? "Verifying…" : "Verify & Login"}</button></>}</>}
         {authStep === "register" && <>
-          <label>Full name</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Your full name" autoComplete="name"/>
-          <label>Email ID</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="Email address" autoComplete="email"/>
-          <label>Create 4-digit Passcode</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} type="password" inputMode="numeric" maxLength={4} value={password} onChange={e => setPassword(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="Create 4-digit passcode" autoComplete="new-password"/>
-          <label>Confirm Passcode</label><input style={{display:"block",width:"100%",minHeight:58,boxSizing:"border-box",padding:"14px 16px",fontSize:18,borderRadius:16}} type="password" inputMode="numeric" maxLength={4} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="Re-enter 4-digit passcode" autoComplete="new-password"/>
-          <button className="partner-primary" disabled={busy} onClick={() => void registerPartnerAccount()}>{busy ? "Please wait…" : "Create Account"}</button>
+          <p>Create your YREL Partner account with your WhatsApp number. Name, email, vehicle number, driving licence and documents can all be added later.</p>
+          <button className="partner-primary" disabled={busy || !normalizedPhone(phone)} onClick={() => void registerPartnerAccount()}>{busy ? "Sending OTP…" : "Create Account with WhatsApp OTP"}</button>
         </>}
         {authStep === "login" && <button className="partner-link" type="button" onClick={() => { setAuthStep("register"); setError(""); }}>New partner? Create an account</button>}{authStep === "register" && <button className="partner-link" onClick={() => { setAuthStep("login"); setPassword(""); setConfirmPassword(""); setError(""); }}>Back to login</button>}
       </>}
       {error && <p className="partner-error">{error}</p>}</section></main>;
 
   const partnerKycIncomplete = !!profile && (!profile.profile_photo_path || !profile.license_front_path || !profile.license_back_path || (profile.driver_type === "cab_driver" && (!profile.rc_document_path || !profile.bank_proof_path)));
-  if (!profile || (profile.approval_status !== "approved" && partnerKycIncomplete)) return <main className="partner-auth"><section className="partner-card partner-form"><img className="partner-logo" src="/yrel_logo_new.png" alt="YREL"/><span className="partner-eyebrow">PARTNER KYC REGISTRATION</span><h1>Complete your profile</h1><p>Submit your details and documents. YREL Admin will review your application before activation.</p>
+  if (!profile) return <main className="partner-auth"><section className="partner-card partner-form"><img className="partner-logo" src="/yrel_logo_new.png" alt="YREL"/><span className="partner-eyebrow">PARTNER KYC REGISTRATION</span><h1>Complete your profile</h1><p>Submit your details and documents. YREL Admin will review your application before activation.</p>
     <label>Partner type</label><div className="partner-choice"><button className={driverType === "cab_driver" ? "active" : ""} onClick={() => setDriverType("cab_driver")}>🚕 Cab Driver</button><button className={driverType === "spare_driver" ? "active" : ""} onClick={() => setDriverType("spare_driver")}>🧑‍✈️ Spare Driver</button></div>
     <label>Full name (as per driving licence)</label><input value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Full legal name" autoComplete="name"/>
     <label>Date of birth</label><input type="date" value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)}/>
