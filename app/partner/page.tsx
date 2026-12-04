@@ -63,7 +63,8 @@ type PartnerBackgroundPlugin = {
  setBookingAlertSettings(options:{tone:string;volume:number;vibration:boolean}): Promise<void>;
  setCustomBookingTone(options:{dataUrl:string}): Promise<void>;
  openDoNotDisturbSettings(): Promise<void>;
- showBooking(options:{title:string;pickup:string;drop:string;fare:string;km:string;tone?:string;volume?:number;vibration?:boolean}): Promise<void>;
+ showBooking(options:{bookingId:string;title:string;pickup:string;drop:string;fare:string;km:string;tone?:string;volume?:number;vibration?:boolean}): Promise<void>;
+ consumeBookingAction(): Promise<{action?:string|null;bookingId?:string|null}>;
 };
 const PartnerBackground = registerPlugin<PartnerBackgroundPlugin>("PartnerBackground");
 
@@ -136,6 +137,7 @@ export default function PartnerPage() {
   const vibrationTimerRef = useRef<number | null>(null);
   const bookingExpiryTimerRef = useRef<number | null>(null);
   const [endTripSwipe, setEndTripSwipe] = useState(0);
+  const [tripActionSwipe, setTripActionSwipe] = useState(0);
   const [completedBill, setCompletedBill] = useState<{booking:Booking;details:Record<string,any>} | null>(null);
   const [tripOtpInput, setTripOtpInput] = useState("");
   const [waitingClock, setWaitingClock] = useState(Date.now());
@@ -389,14 +391,29 @@ export default function PartnerPage() {
   useEffect(() => {
     let listener: { remove: () => Promise<void> } | null = null;
     if (!session?.user?.id) return;
-    if (Capacitor.isNativePlatform()) void PartnerBackground.setAppForeground({isActive:true});
+    const consumeAction = async () => {
+      if (!Capacitor.isNativePlatform()) return;
+      try {
+        const pending = await PartnerBackground.consumeBookingAction();
+        if (!pending.bookingId || !["accept","reject"].includes(String(pending.action))) return;
+        await PartnerBackground.stopBookingAlert();
+        const {data,error:readError}=await supabase.from("bookings").select("id,user_id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("id",pending.bookingId).maybeSingle();
+        if(readError||!data){setError(readError?.message||"This booking is no longer available.");return;}
+        if(pending.action==="accept") await acceptNearbyBooking(data as Booking);
+        else {
+          const {error:declineError}=await supabase.rpc("yrel_partner_decline_booking",{p_booking_id:pending.bookingId});
+          if(declineError) setError(declineError.message);
+          else {setIncomingBooking(null);setNearbyBookings(rows=>rows.filter(row=>row.id!==pending.bookingId));}
+        }
+      } catch(e){setError(e instanceof Error?e.message:"Could not process notification action.");}
+    };
+    if (Capacitor.isNativePlatform()) { void PartnerBackground.setAppForeground({isActive:true}); void consumeAction(); }
     void CapacitorApp.addListener("appStateChange", state => {
       if (Capacitor.isNativePlatform()) void PartnerBackground.setAppForeground({isActive:state.isActive});
-      // Native booking alerts must continue after the app is backgrounded or minimized.
-      // The native service owns the 30-second timeout and stops only on accept/reject/expiry.
+      if(state.isActive) void consumeAction();
     }).then(handle => { listener = handle; });
     return () => { if (listener) void listener.remove(); };
-  }, [session?.user?.id]);
+  }, [session?.user?.id, profile?.is_online, driverLocation?.lat, driverLocation?.lng]);
 
   useEffect(() => {
     const stopWhenHidden = () => {
@@ -865,7 +882,7 @@ export default function PartnerPage() {
   async function showPartnerNativeBooking(b:Booking) {
     if (!Capacitor.isNativePlatform()) return;
     const details=b.booking_details||{};
-    try { await PartnerBackground.showBooking({title:"New YREL Booking",pickup:b.pickup,drop:b.dropoff||"—",fare:String(b.estimated_fare||0),km:String(details.distance_km||details.distance||"—"),tone:ringtoneChoice,volume:toneVolume/100,vibration:vibrationEnabled}); } catch {}
+    try { await PartnerBackground.showBooking({bookingId:b.id,title:"New YREL Booking",pickup:b.pickup,drop:b.dropoff||"—",fare:String(b.estimated_fare||0),km:String(details.distance_km||details.distance||"—"),tone:ringtoneChoice,volume:toneVolume/100,vibration:vibrationEnabled}); } catch {}
   }
   async function stopBookingAlert() {
     stopTone();
@@ -1161,8 +1178,9 @@ export default function PartnerPage() {
           <div className="partner-trip-meta"><span>{profile?.vehicle_type||activeTrip.vehicle_type||"Registered vehicle"}</span><b>₹{Number(activeTrip.estimated_fare||0).toLocaleString("en-IN")}</b></div>
           <div className="partner-map-card" style={{marginTop:14}}>
             <div className="partner-map-top"><b>LIVE MAP · OPENSTREETMAP</b><button type="button" onClick={locateMe}><LocateFixed size={16}/> Locate Me</button></div>
-            <iframe ref={partnerMapRef} title="YREL active trip live map" src="/partner-map.html" onLoad={sendTripMap} style={{width:"100%",height:"min(68vh,620px)",minHeight:440,border:0,borderRadius:18}}/>
+            <iframe ref={partnerMapRef} title="YREL active trip live map" src="/partner-map.html" onLoad={sendTripMap} style={{width:"100%",height:"clamp(210px,31vh,300px)",minHeight:210,border:0,borderRadius:18}}/>
             <div className="partner-map-caption">{driverLocation?"GPS active":"Waiting for GPS"} · {tripGpsPath.length} GPS points</div>
+            <a className="partner-external-nav" href={"https://www.google.com/maps/dir/?api=1&destination="+(activeTrip.status==="accepted"?pLat+","+pLng:dLat+","+dLng)+"&travelmode=driving"} target="_blank" rel="noreferrer"><Navigation size={17}/> Open turn-by-turn navigation</a>
           </div>
           <div className="partner-quick-stats"><article><span>ETA</span><b>{tripEta==null?"—":tripEta+" min"}</b></article><article><span>Distance</span><b>{tripDistance==null?"—":tripDistance.toFixed(1)+" km"}</b></article></div>
           <div className="partner-active-actions">
@@ -1170,15 +1188,19 @@ export default function PartnerPage() {
             
             
           </div>
-          {activeTrip.status==="accepted"&&<button className="partner-primary" style={{width:"100%",marginTop:14}} disabled={busy} onClick={()=>void updateStatus(activeTrip,"driver_arrived")}>ARRIVED</button>}
+          {activeTrip.status==="accepted"&&<>
+            <div className="partner-swipe-action"><b>Slide to confirm · Driver reached pickup</b><input aria-label="Slide to confirm driver reached pickup" type="range" min="0" max="100" value={tripActionSwipe} onChange={e=>{const v=Number(e.target.value);setTripActionSwipe(v);if(v>=95){setTripActionSwipe(0);void updateStatus(activeTrip,"driver_arrived");}}}/><small>→ Slide right to mark ARRIVED</small></div>
+            <button type="button" className="partner-cancel-before-otp" disabled={busy} onClick={()=>{if(window.confirm("Cancel this booking before customer OTP verification?"))void updateStatus(activeTrip,"cancelled");}}>Cancel booking · Before OTP only</button>
+          </>}
           {activeTrip.status==="driver_arrived"&&<>
             <div className="partner-waiting-card"><b>Customer waiting time</b><strong>{Math.floor(waitingSeconds/60)}:{String(waitingSeconds%60).padStart(2,"0")}</strong><small>First 5 minutes free · Extra waiting: ₹{waitingCharge.toFixed(2)}</small></div>
             <label className="partner-otp-label">Customer trip OTP</label>
             <input className="partner-otp-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={tripOtpInput} onChange={e=>setTripOtpInput(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="Enter 6-digit customer OTP"/>
-            <button className="partner-primary" style={{width:"100%",marginTop:12}} disabled={busy||tripOtpInput.length!==6} onClick={()=>void updateStatus(activeTrip,"in_progress")}>START TRIP</button>
+            <div className="partner-swipe-action"><b>Slide to start trip after OTP verification</b><input aria-label="Slide to start trip after OTP verification" type="range" min="0" max="100" value={tripActionSwipe} disabled={busy||tripOtpInput.length!==6} onChange={e=>{const v=Number(e.target.value);setTripActionSwipe(v);if(v>=95){setTripActionSwipe(0);void updateStatus(activeTrip,"in_progress");}}}/><small>→ Slide right to verify OTP and START TRIP</small></div>
+            <button type="button" className="partner-cancel-before-otp" disabled={busy} onClick={()=>{if(window.confirm("Cancel this booking before customer OTP verification?"))void updateStatus(activeTrip,"cancelled");}}>Cancel booking · Before OTP only</button>
           </>}
           {activeTrip.status==="in_progress"&&<>
-            <div className="partner-end-trip-control"><b>Swipe to end trip</b><input aria-label="Swipe to end trip" type="range" min="0" max="100" value={endTripSwipe} onChange={e=>{const value=Number(e.target.value);setEndTripSwipe(value);if(value>=95){setEndTripSwipe(0);void finishActiveTrip(activeTrip);}}}/><small>Slide fully to the right when you reach the drop location.</small></div>
+            <div className="partner-swipe-action"><b>Slide to complete trip</b><input aria-label="Slide to complete trip" type="range" min="0" max="100" value={endTripSwipe} onChange={e=>{const v=Number(e.target.value);setEndTripSwipe(v);if(v>=95){setEndTripSwipe(0);void finishActiveTrip(activeTrip);}}}/><small>→ Slide right when you reach the drop location</small></div>
           </>}
           {error&&<p className="partner-error">{error}</p>}
         </section>
