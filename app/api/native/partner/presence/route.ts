@@ -42,6 +42,26 @@ export async function POST(request: NextRequest) {
       .select("is_online,is_active,approval_status,current_lat,current_lng,location_updated_at")
       .single();
     if (error) throw error;
+    if (online) {
+      const { data: activeBooking, error: activeError } = await supabase.from("bookings")
+        .select("id,booking_details")
+        .eq("assigned_driver_id", userId)
+        .in("status", ["accepted", "driver_arrived", "in_progress"])
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (activeError) throw activeError;
+      if (activeBooking) {
+        const details = {
+          ...(activeBooking.booking_details || {}),
+          driver_latitude: lat,
+          driver_longitude: lng,
+          driver_location_updated_at: new Date().toISOString()
+        };
+        const { error: bookingLocationError } = await supabase.from("bookings")
+          .update({ booking_details: details })
+          .eq("id", activeBooking.id).eq("assigned_driver_id", userId);
+        if (bookingLocationError) throw bookingLocationError;
+      }
+    }
     return NextResponse.json({ profile: data });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not update Partner availability.";
