@@ -17,6 +17,10 @@ Standalone Kotlin/Jetpack Compose application. This project is isolated from the
 - Sign out clears the stored native session.
 - Firebase configuration remains optional and is not committed.
 
+## Build validation
+
+GitHub Actions assembles a debug APK for this module. The CI job installs Android SDK packages explicitly after SDK command-line setup.
+
 ## Remaining before production testing
 
 1. Implement and test session refresh / expiry handling.
