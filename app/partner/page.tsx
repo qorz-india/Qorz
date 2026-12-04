@@ -146,7 +146,7 @@ export default function PartnerPage() {
   const seenBookingAlerts = useRef<Set<string>>(new Set());
   const [nativePermissions, setNativePermissions] = useState<PartnerNativePermissions | null>(null);
   const [nativePermissionLoading, setNativePermissionLoading] = useState(false);
-  const [notificationsRead, setNotificationsRead] = useState(false);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const isNativePartner = Capacitor.isNativePlatform();
   const refreshNativePermissions = useCallback(async () => {
     if (!Capacitor.isNativePlatform()) return;
@@ -266,6 +266,10 @@ export default function PartnerPage() {
             const {data:booking} = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("id",bookingId).maybeSingle();
             if (booking && active) {
               const item=booking as Booking;
+              if (!seenBookingAlerts.current.has(item.id)) {
+                seenBookingAlerts.current.add(item.id);
+                setUnreadNotificationCount(count => count + 1);
+              }
               setIncomingBooking(item);
               const details=item.booking_details||{};
               await showPartnerNativeBooking(item);
@@ -279,7 +283,11 @@ export default function PartnerPage() {
           if (bookingId) {
             setTab("home");
             const {data:booking} = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("id",bookingId).maybeSingle();
-            if (booking && active) { setIncomingBooking(booking as Booking); }
+            if (booking && active) {
+            seenBookingAlerts.current.add(booking.id);
+            setUnreadNotificationCount(0);
+            setIncomingBooking(booking as Booking);
+          }
           }
           void loadPartner();
         });
@@ -849,6 +857,7 @@ export default function PartnerPage() {
     const fresh = nearbyBookings.find(b => !seenBookingAlerts.current.has(b.id));
     if (!fresh) return;
     seenBookingAlerts.current.add(fresh.id);
+    setUnreadNotificationCount(count => count + 1);
     setIncomingBooking(fresh);
    
     const details=fresh.booking_details||{};
@@ -1187,7 +1196,7 @@ export default function PartnerPage() {
       <button type="button" role="switch" aria-checked={!!profile.is_online} aria-label={profile.is_online?"Go offline":"Go online"} className={"partner-header-duty partner-duty-switch "+(profile.is_online?"online":"offline")} onClick={()=>void toggleOnline()} disabled={presenceBusy}>
         <span className="partner-duty-label">{presenceBusy?"PLEASE WAIT":profile.is_online?"ONLINE":"OFFLINE"}</span><span className="partner-duty-track" aria-hidden="true"><span className="partner-duty-thumb"/></span>
       </button>
-      <button className="partner-header-bell" onClick={()=>{setNotificationsRead(true);setTab("account");setAccountPage("notifications");}} aria-label="Notifications"><Bell/>{!notificationsRead&&<i>2</i>}</button>
+      <button className="partner-header-bell" onClick={()=>{setUnreadNotificationCount(0);setTab("account");setAccountPage("notifications");}} aria-label="Notifications"><Bell/>{unreadNotificationCount>0&&<i>{unreadNotificationCount>99?"99+":unreadNotificationCount}</i>}</button>
     </header>
     <div className="partner-shell">
       {tab==="home"&&<>
