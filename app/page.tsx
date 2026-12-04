@@ -2872,9 +2872,10 @@ export default function Home() {
                         className={ride === v ? "vehicle-row selected" : "vehicle-row"}
                         role="button"
                         tabIndex={0}
-                        onClick={() => { void book(v as Ride); }}
-                        onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); void book(v as Ride); } }}
-                        aria-label={`Book ${vehicleName} for ${vehicleFare ? money(vehicleFare) : "fare unavailable"}`}
+                        onClick={() => setRide(v as Ride)}
+                        onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setRide(v as Ride); } }}
+                        aria-pressed={ride === v}
+                        aria-label={`Select ${vehicleName} for ${vehicleFare ? money(vehicleFare) : "fare unavailable"}`}
                       >
                         <img className="vehicle-row-image" src={vehicleAsset[v]} alt={`${vehicleName} vehicle`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} />
                         <div className="vehicle-row-middle">
