@@ -34,6 +34,7 @@ public class PartnerOnlineService extends Service {
     public static final String ACTION_STOP = "com.yrel.partner.STOP_ONLINE";
     public static final String ACTION_BOOKING_ALERT = "com.yrel.partner.BOOKING_ALERT";
     public static final String ACTION_STOP_BOOKING_ALERT = "com.yrel.partner.STOP_BOOKING_ALERT";
+    public static final String ACTION_APP_VISIBILITY = "com.yrel.partner.APP_VISIBILITY";
     private static final String STATUS_CHANNEL = "yrel_partner_status";
     private static final String BOOKING_CHANNEL = "yrel_partner_booking_alert_v2";
     private static final int FOREGROUND_ID = 7101;
@@ -90,11 +91,18 @@ public class PartnerOnlineService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? ACTION_START : intent.getAction();
         if (ACTION_STOP_BOOKING_ALERT.equals(action)) { stopBookingAlert(); return START_STICKY; }
+        if (ACTION_APP_VISIBILITY.equals(action)) {
+            boolean appForeground = intent != null && intent.getBooleanExtra("app_foreground", false);
+            getSharedPreferences("yrel_partner_alert_settings", MODE_PRIVATE).edit().putBoolean("app_foreground", appForeground).apply();
+            if (appForeground) removeBubble();
+            else showBubble();
+            return START_STICKY;
+        }
         if (ACTION_STOP.equals(action)) {
             stopBookingAlert(); removeBubble(); stopForeground(true); stopSelf(); return START_NOT_STICKY;
         }
         startOnlineForeground();
-        showBubble();
+        if (isAppForeground()) removeBubble(); else showBubble();
         if (ACTION_BOOKING_ALERT.equals(action)) startBookingAlert(intent);
         else if (intent == null) {
             android.content.SharedPreferences prefs=getSharedPreferences("yrel_partner_alert_settings",MODE_PRIVATE);
@@ -114,7 +122,7 @@ public class PartnerOnlineService extends Service {
         PendingIntent pendingOpen = open == null ? null : PendingIntent.getActivity(this, 7101, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, STATUS_CHANNEL)
             .setSmallIcon(getApplicationInfo().icon).setContentTitle("YREL Partner - Online")
-            .setContentText("Ready to receive nearby booking requests").setOngoing(true)
+            .setContentText("Searching for new bookings").setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE);
         if (pendingOpen != null) builder.setContentIntent(pendingOpen);
         startForeground(FOREGROUND_ID, builder.build());
@@ -208,7 +216,12 @@ public class PartnerOnlineService extends Service {
         if (manager != null) manager.cancel(BOOKING_NOTIFICATION_ID);
     }
 
+    private boolean isAppForeground() {
+        return getSharedPreferences("yrel_partner_alert_settings", MODE_PRIVATE).getBoolean("app_foreground", false);
+    }
+
     private void showBubble() {
+        if (isAppForeground()) { removeBubble(); return; }
         if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) return;
         if (windowManager != null && bubble != null) return;
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
@@ -283,6 +296,12 @@ public class PartnerOnlineService extends Service {
         Intent alert=new Intent(context,PartnerOnlineService.class).setAction(ACTION_BOOKING_ALERT);
         alert.putExtra("tone",tone);alert.putExtra("volume",volume);alert.putExtra("vibration",vibration);
         if(Build.VERSION.SDK_INT>=26) context.startForegroundService(alert); else context.startService(alert);
+    }
+
+    @Override public void onTaskRemoved(Intent rootIntent) {
+        getSharedPreferences("yrel_partner_alert_settings", MODE_PRIVATE).edit().putBoolean("app_foreground", false).apply();
+        showBubble();
+        super.onTaskRemoved(rootIntent);
     }
 
     @Override public void onDestroy(){
