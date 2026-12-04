@@ -274,7 +274,7 @@ public class PartnerOnlineService extends Service {
         bubble=null;windowManager=null;
     }
 
-    public static void showBooking(Context context,String title,String pickup,String drop,String fare,String km,String tone,float volume,boolean vibration) {
+    public static void showBooking(Context context,String bookingId,String title,String pickup,String drop,String fare,String km,String tone,float volume,boolean vibration) {
         NotificationManager manager=context.getSystemService(NotificationManager.class);
         if(Build.VERSION.SDK_INT>=26 && manager.getNotificationChannel(BOOKING_CHANNEL)==null){
             NotificationChannel channel=new NotificationChannel(BOOKING_CHANNEL,"YREL Booking Alerts",NotificationManager.IMPORTANCE_HIGH);
@@ -287,6 +287,8 @@ public class PartnerOnlineService extends Service {
             open.putExtra("yrel_booking_alert",true);
             pendingOpen=PendingIntent.getActivity(context,7102,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         }
+        PendingIntent acceptAction=bookingAction(context,bookingId,"accept",7103);
+        PendingIntent rejectAction=bookingAction(context,bookingId,"reject",7104);
         NotificationCompat.Builder builder=new NotificationCompat.Builder(context,BOOKING_CHANNEL)
             .setSmallIcon(context.getApplicationInfo().icon).setContentTitle(title)
             .setContentText("Pickup: "+pickup+" · Drop: "+drop+" · ₹"+fare+" · "+km+" km")
@@ -298,6 +300,15 @@ public class PartnerOnlineService extends Service {
         Intent alert=new Intent(context,PartnerOnlineService.class).setAction(ACTION_BOOKING_ALERT);
         alert.putExtra("tone",tone);alert.putExtra("volume",volume);alert.putExtra("vibration",vibration);
         if(Build.VERSION.SDK_INT>=26) context.startForegroundService(alert); else context.startService(alert);
+    }
+
+    private static PendingIntent bookingAction(Context context,String bookingId,String action,int requestCode) {
+        Intent open=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+        if(open==null) return null;
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        open.putExtra("yrel_booking_action",action);
+        open.putExtra("yrel_booking_id",bookingId);
+        return PendingIntent.getActivity(context,requestCode,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
     }
 
     @Override public void onTaskRemoved(Intent rootIntent) {
