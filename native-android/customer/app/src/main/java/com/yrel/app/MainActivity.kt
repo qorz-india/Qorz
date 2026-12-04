@@ -287,7 +287,7 @@ private fun CustomerApp(authClient: CustomerAuthClient, initialSession: Customer
                     }
                     if (suggestions.isNotEmpty()) {
                         Text(if (searchingPickup) "Pickup suggestions" else "Drop suggestions", fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
-                        items(suggestions) { place ->
+                        suggestions.forEach { place ->
                             Button(
                                 onClick = { selectPlace(place) },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF111111)),
