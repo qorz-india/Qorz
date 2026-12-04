@@ -237,6 +237,9 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                 val fresh = authClient.refreshIfNeeded(current)
                 if (fresh != current) session = fresh
                 api.action(fresh, booking.id, action, if (action == "start_trip") tripOtp else "")
+                if (action in listOf("start_trip", "complete", "cancel_before_otp")) {
+                    ContextCompat.startForegroundService(context, Intent(context, PartnerOnlineService::class.java))
+                }
                 tripOtp = ""
                 message = when (action) {
                     "accept" -> "Booking accepted."
@@ -361,7 +364,8 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                         Text("Wallet: ₹${String.format(java.util.Locale.ENGLISH, "%.2f", data.walletBalance)}", color = YrelSubtext, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                         Button(
                             onClick = { toggleOnline() },
-                            enabled = !busy && data.approvalStatus == "approved" && data.isActive,
+                            enabled = !busy && data.approvalStatus == "approved" && data.isActive &&
+                                !(data.isOnline && data.assignedBookings.any { it.status == "in_progress" }),
                             colors = ButtonDefaults.buttonColors(containerColor = if (data.isOnline) Color(0xFFB9382B) else YrelOrange),
                             modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp),
                             shape = RoundedCornerShape(14.dp)
@@ -445,7 +449,15 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                                 Button(onClick = { performAction(booking, "start_trip") }, enabled = !busy && tripOtp.length == 6, colors = ButtonDefaults.buttonColors(containerColor = YrelOrange), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("VERIFY OTP & START TRIP") }
                                 Button(onClick = { performAction(booking, "cancel_before_otp") }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6A6A6A)), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Cancel (before customer OTP)") }
                             }
-                            "in_progress" -> Text("Trip started. Complete-trip controls and live GPS tracking are the next stage.", color = YrelSubtext, modifier = Modifier.padding(top = 8.dp))
+                            "in_progress" -> {
+                                Text("Trip is in progress. Live GPS updates are being shared with the Customer.", color = YrelSubtext, modifier = Modifier.padding(top = 8.dp))
+                                Button(
+                                    onClick = { performAction(booking, "complete") },
+                                    enabled = !busy,
+                                    colors = ButtonDefaults.buttonColors(containerColor = YrelOrange),
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                                ) { Text("COMPLETE TRIP") }
+                            }
                         }
                     }
                 }
