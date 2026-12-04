@@ -63,7 +63,7 @@ body{font-family:Arial,sans-serif;overflow:hidden}
    if(points.length>1){if(route)route.setLatLngs(points);else route=L.polyline(points,{color:"#f47716",weight:6,opacity:.98,lineCap:"round",lineJoin:"round"}).addTo(map);}
    const navStart=d||p;
    if(navStart&&q){
-    const key=[navStart.lat.toFixed(3),navStart.lng.toFixed(3),q.lat.toFixed(5),q.lng.toFixed(5)].join(",");
+    const key=[navStart.lat.toFixed(5),navStart.lng.toFixed(5),q.lat.toFixed(5),q.lng.toFixed(5)].join(",");
     if(key!==lastRouteKey){
      lastRouteKey=key;if(routeController)routeController.abort();routeController=new AbortController();
      fetch("https://router.project-osrm.org/route/v1/driving/"+navStart.lng+","+navStart.lat+";"+q.lng+","+q.lat+"?overview=full&geometries=geojson",{signal:routeController.signal})
