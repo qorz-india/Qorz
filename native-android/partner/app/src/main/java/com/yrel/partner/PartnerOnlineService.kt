@@ -26,6 +26,7 @@ class PartnerOnlineService : Service() {
     private val notificationId = 7301
     private var callback: LocationCallback? = null
     @Volatile private var activeTripId: String? = null
+    @Volatile private var currentSession: PartnerSession? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -46,12 +47,14 @@ class PartnerOnlineService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        currentSession = storedSession
         val client = LocationServices.getFusedLocationProviderClient(this)
         callback?.let { client.removeLocationUpdates(it) }
         activeTripId = null
         scope.launch {
             try {
-                val fresh = auth.refreshIfNeeded(storedSession)
+                val fresh = auth.refreshIfNeeded(currentSession ?: storedSession)
+                currentSession = fresh
                 activeTripId = PartnerApiClient().loadDashboard(fresh).assignedBookings
                     .firstOrNull { it.status == "in_progress" }?.id
             } catch (_: Exception) { }
@@ -65,7 +68,8 @@ class PartnerOnlineService : Service() {
                 val location = result.lastLocation ?: return
                 scope.launch {
                     try {
-                        val fresh = auth.refreshIfNeeded(storedSession)
+                        val fresh = auth.refreshIfNeeded(currentSession ?: storedSession)
+                        currentSession = fresh
                         PartnerApiClient().setPresence(fresh, true, location.latitude, location.longitude)
                         activeTripId?.let { tripId ->
                             PartnerApiClient().saveTripLocation(fresh, tripId, location.latitude, location.longitude)
@@ -75,7 +79,11 @@ class PartnerOnlineService : Service() {
                             error.message?.contains("approved", ignoreCase = true) == true ||
                             error.message?.contains("active", ignoreCase = true) == true
                         ) {
-                            try { PartnerApiClient().setPresence(auth.refreshIfNeeded(storedSession), false, 0.0, 0.0) } catch (_: Exception) { }
+                            try {
+                                val latest = auth.refreshIfNeeded(currentSession ?: storedSession)
+                                currentSession = latest
+                                PartnerApiClient().setPresence(latest, false, 0.0, 0.0)
+                            } catch (_: Exception) { }
                             YrelBookingNotifications.showStatus(applicationContext, "YREL Partner is offline", error.message ?: "Account availability changed.")
                             stopSelf()
                         }
