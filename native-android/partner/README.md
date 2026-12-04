@@ -16,7 +16,9 @@ Standalone Kotlin/Jetpack Compose application. This project is isolated from the
 - FCM token registration and high-priority booking notification with Accept/Reject actions.
 - Android location permission requests and a foreground service for online Partner GPS updates.
 - Live trip GPS writes to the existing `trip_locations` table and active booking location fields.
-- OpenStreetMap route display, OSRM turn instructions, and external navigation fallback.
+- Actual-distance billing from recorded GPS points, city/outstation per-km rules, waiting charges and final trip bill summary.
+- OpenStreetMap route display, OSRM turn instructions, fixed navigation map, route refresh and external navigation fallback.
+- Precise + background location guidance and Android battery optimization settings shortcut.
 - GitHub Actions debug APK build workflow with APK artifact upload.
 
 ## Build and test status
