@@ -485,3 +485,42 @@ html:has(.partner-app),body:has(.partner-app){
     top:calc(env(safe-area-inset-top) + 60px + var(--partner-map-height))!important;
   }
 }
+
+
+/* Partner header: fill the complete device width without a right-edge gap. */
+.partner-app > .partner-header.partner-header-v2{
+  position:fixed!important;
+  top:env(safe-area-inset-top,0px)!important;
+  left:0!important;
+  right:0!important;
+  width:100%!important;
+  max-width:100%!important;
+  height:60px!important;
+  min-height:60px!important;
+  box-sizing:border-box!important;
+  margin:0!important;
+  padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))!important;
+  display:grid!important;
+  grid-template-columns:44px minmax(0,1fr) 44px!important;
+  align-items:center!important;
+  gap:8px!important;
+}
+.partner-app > .partner-header.partner-header-v2 .partner-header-menu{
+  justify-self:start!important;
+  width:40px!important;
+  height:40px!important;
+  min-width:40px!important;
+}
+.partner-app > .partner-header.partner-header-v2 .partner-header-duty{
+  justify-self:center!important;
+  width:min(170px,100%)!important;
+  max-width:100%!important;
+  height:38px!important;
+  min-width:0!important;
+}
+.partner-app > .partner-header.partner-header-v2 .partner-header-bell{
+  justify-self:end!important;
+  width:40px!important;
+  height:40px!important;
+  min-width:40px!important;
+}
