@@ -21,6 +21,7 @@ fun YrelRouteMap(
     pickup: YrelPlace,
     drop: YrelPlace,
     route: YrelRoute?,
+    driver: Pair<Double, Double>? = null,
     modifier: Modifier = Modifier
 ) {
     var mapView by remember { mutableStateOf<MapView?>(null) }
@@ -53,6 +54,13 @@ fun YrelRouteMap(
             }
             map.overlays.add(startMarker)
             map.overlays.add(endMarker)
+            driver?.let { point ->
+                map.overlays.add(Marker(map).apply {
+                    position = GeoPoint(point.first, point.second)
+                    title = "YREL Partner"
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                })
+            }
             val points = route?.coordinates?.map { GeoPoint(it.first, it.second) }.orEmpty()
             if (points.size > 1) {
                 val line = Polyline(map).apply {
