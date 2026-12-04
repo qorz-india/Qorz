@@ -1,8 +1,12 @@
 package com.yrel.app
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,10 +15,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -23,107 +30,297 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 private val YrelOrange = Color(0xFFFF6B00)
 private val YrelCream = Color(0xFFFFF8F0)
+private val YrelSubtext = Color(0xFF5A5A5A)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val authClient = CustomerAuthClient(applicationContext)
-        setContent { MaterialTheme { CustomerLoginScreen(authClient, authClient.restoreSession()) } }
+        setContent { MaterialTheme { CustomerApp(authClient, authClient.restoreSession()) } }
     }
 }
 
 @Composable
-private fun CustomerLoginScreen(authClient: CustomerAuthClient, initialSession: CustomerSession?) {
+private fun CustomerApp(authClient: CustomerAuthClient, initialSession: CustomerSession?) {
     var phone by remember { mutableStateOf("") }
     var otp by remember { mutableStateOf("") }
     var otpSent by remember { mutableStateOf(false) }
     var session by remember { mutableStateOf(initialSession) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var pickupText by remember { mutableStateOf("") }
+    var dropText by remember { mutableStateOf("") }
+    var pickupPoint by remember { mutableStateOf<YrelPlace?>(null) }
+    var dropPoint by remember { mutableStateOf<YrelPlace?>(null) }
+    var suggestions by remember { mutableStateOf<List<YrelPlace>>(emptyList()) }
+    var searchingPickup by remember { mutableStateOf(true) }
+    var searching by remember { mutableStateOf(false) }
+    var locating by remember { mutableStateOf(false) }
+    var route by remember { mutableStateOf<YrelRoute?>(null) }
+    var routeLoading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    fun runSearch(isPickup: Boolean) {
+        val query = if (isPickup) pickupText else dropText
+        if (query.trim().length < 3) {
+            message = "Enter at least 3 characters to search."
+            return
+        }
+        searchingPickup = isPickup
+        scope.launch {
+            searching = true
+            message = ""
+            suggestions = emptyList()
+            try {
+                suggestions = YrelPlaces.search(query, pickupPoint)
+                if (suggestions.isEmpty()) message = "No matching places found in India. Try another search."
+            } catch (error: Exception) {
+                message = error.message ?: "Location search is temporarily unavailable."
+            } finally { searching = false }
+        }
+    }
+
+    fun selectPlace(place: YrelPlace) {
+        if (searchingPickup) {
+            pickupPoint = place
+            pickupText = place.label
+        } else {
+            dropPoint = place
+            dropText = place.label
+        }
+        suggestions = emptyList()
+        message = ""
+        route = null
+    }
+
+    suspend fun getCurrentPickup() {
+        locating = true
+        message = ""
+        try {
+            val fused = LocationServices.getFusedLocationProviderClient(context)
+            val location = fused.getCurrentLocation(
+                Priority.PRIORITY_HIGH_ACCURACY,
+                CancellationTokenSource().token
+            ).await() ?: throw IllegalStateException("Could not get GPS fix. Turn on device Location and try again.")
+            val place = YrelPlaces.reverse(location.latitude, location.longitude)
+            pickupPoint = place
+            pickupText = place.label
+            suggestions = emptyList()
+            route = null
+        } catch (error: SecurityException) {
+            message = "Location permission is required. Allow YREL location access in Android Settings."
+        } catch (error: Exception) {
+            message = error.message ?: "Could not get your current location."
+        } finally { locating = false }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) scope.launch { getCurrentPickup() }
+        else message = "Location permission is required to use Current Location."
+    }
+
+    LaunchedEffect(session, pickupPoint, dropPoint) {
+        val start = pickupPoint
+        val end = dropPoint
+        if (session != null && start != null && end != null) {
+            routeLoading = true
+            route = null
+            try {
+                route = YrelPlaces.route(start, end)
+                message = ""
+            } catch (error: Exception) {
+                message = error.message ?: "Could not calculate the driving route."
+            } finally { routeLoading = false }
+        } else {
+            route = null
+        }
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = YrelCream) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 36.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("YREL", color = YrelOrange, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            if (session != null) {
-                Text("Customer phone verified", color = Color(0xFF287443), fontWeight = FontWeight.SemiBold)
-                Text(session!!.phone, modifier = Modifier.padding(top = 8.dp))
-                Text(
-                    "Native Customer sign-in is connected. Pickup/drop search, route estimate and booking are the next implementation stage.",
-                    color = Color(0xFF5A5A5A),
-                    modifier = Modifier.padding(top = 18.dp)
-                )
-                Button(
-                    onClick = { authClient.signOut(); session = null; otpSent = false; otp = ""; message = "" },
-                    colors = ButtonDefaults.buttonColors(containerColor = YrelOrange),
-                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp).height(52.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) { Text("Sign out") }
-            } else {
-                Text("Your city. Your ride. Your time.", color = Color(0xFF5A5A5A))
-                Row(modifier = Modifier.fillMaxWidth().padding(top = 28.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("+91", fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 10.dp))
-                    OutlinedTextField(
-                        value = phone,
-                        onValueChange = { phone = it.filter(Char::isDigit).take(10) },
-                        modifier = Modifier.weight(1f),
-                        label = { Text("Mobile number") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
-                    )
-                }
-                if (otpSent) {
-                    OutlinedTextField(
-                        value = otp,
-                        onValueChange = { otp = it.filter(Char::isDigit).take(6) },
-                        modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-                        label = { Text("6-digit WhatsApp OTP") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
-                    )
-                }
-                Button(
-                    onClick = {
-                        scope.launch {
-                            busy = true
-                            message = ""
-                            try {
-                                if (!otpSent) { message = authClient.sendOtp(phone); otpSent = true }
-                                else { session = authClient.verifyOtp(phone, otp); message = "Mobile number verified successfully." }
-                            } catch (error: Exception) { message = error.message ?: "Could not complete sign-in." }
-                            finally { busy = false }
-                        }
-                    },
-                    enabled = !busy && phone.length == 10 && (!otpSent || otp.length == 6),
-                    colors = ButtonDefaults.buttonColors(containerColor = YrelOrange),
-                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp).height(52.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) { Text(if (busy) "Please wait…" else if (otpSent) "Verify OTP" else "Continue") }
-                if (otpSent) {
-                    androidx.compose.material3.TextButton(onClick = {
-                        scope.launch {
-                            busy = true
-                            try { message = authClient.sendOtp(phone) }
-                            catch (error: Exception) { message = error.message ?: "Could not resend OTP." }
-                            finally { busy = false }
-                        }
-                    }) { Text("Resend OTP", color = YrelOrange) }
-                }
-                if (message.isNotBlank()) Text(message, color = Color(0xFF5A5A5A), modifier = Modifier.padding(top = 16.dp))
+            item {
+                Text("YREL", color = YrelOrange, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                Text("Your city. Your ride. Your time.", color = YrelSubtext, modifier = Modifier.padding(bottom = 22.dp))
             }
+            if (session == null) {
+                item {
+                    Text("Sign in with your mobile number", fontWeight = FontWeight.SemiBold, fontSize = 19.sp)
+                    Row(modifier = Modifier.fillMaxWidth().padding(top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("+91", fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 10.dp))
+                        OutlinedTextField(
+                            value = phone,
+                            onValueChange = { phone = it.filter(Char::isDigit).take(10) },
+                            modifier = Modifier.weight(1f),
+                            label = { Text("Mobile number") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+                        )
+                    }
+                    if (otpSent) {
+                        OutlinedTextField(
+                            value = otp,
+                            onValueChange = { otp = it.filter(Char::isDigit).take(6) },
+                            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                            label = { Text("6-digit WhatsApp OTP") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                message = ""
+                                try {
+                                    if (!otpSent) {
+                                        message = authClient.sendOtp(phone)
+                                        otpSent = true
+                                    } else {
+                                        session = authClient.verifyOtp(phone, otp)
+                                        message = "Mobile number verified successfully."
+                                    }
+                                } catch (error: Exception) {
+                                    message = error.message ?: "Could not complete sign-in."
+                                } finally { busy = false }
+                            }
+                        },
+                        enabled = !busy && phone.length == 10 && (!otpSent || otp.length == 6),
+                        colors = ButtonDefaults.buttonColors(containerColor = YrelOrange),
+                        modifier = Modifier.fillMaxWidth().padding(top = 20.dp).height(52.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) { Text(if (busy) "Please wait…" else if (otpSent) "Verify OTP" else "Continue") }
+                    if (otpSent) {
+                        androidx.compose.material3.TextButton(onClick = {
+                            scope.launch {
+                                busy = true
+                                try { message = authClient.sendOtp(phone) }
+                                catch (error: Exception) { message = error.message ?: "Could not resend OTP." }
+                                finally { busy = false }
+                            }
+                        }) { Text("Resend OTP", color = YrelOrange) }
+                    }
+                }
+            } else {
+                item {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Welcome to YREL", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            Text(session!!.phone, color = YrelSubtext)
+                        }
+                        androidx.compose.material3.TextButton(onClick = {
+                            authClient.signOut()
+                            session = null
+                            phone = ""
+                            otp = ""
+                            otpSent = false
+                            pickupPoint = null
+                            dropPoint = null
+                            pickupText = ""
+                            dropText = ""
+                            suggestions = emptyList()
+                        }) { Text("Sign out", color = YrelOrange) }
+                    }
+                    Text("Book a cab", fontWeight = FontWeight.Bold, fontSize = 21.sp, modifier = Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 12.dp))
+                    OutlinedTextField(
+                        value = pickupText,
+                        onValueChange = { pickupText = it; pickupPoint = null; route = null },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Pickup location") },
+                        singleLine = true
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { runSearch(true) },
+                            enabled = !searching && pickupText.length >= 3,
+                            colors = ButtonDefaults.buttonColors(containerColor = YrelOrange),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Search pickup") }
+                        Button(
+                            onClick = {
+                                val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                if (fine || coarse) scope.launch { getCurrentPickup() }
+                                else locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                            },
+                            enabled = !locating,
+                            colors = ButtonDefaults.buttonColors(containerColor = YrelOrange),
+                            modifier = Modifier.weight(1f)
+                        ) { Text(if (locating) "Locating…" else "Current location") }
+                    }
+                    OutlinedTextField(
+                        value = dropText,
+                        onValueChange = { dropText = it; dropPoint = null; route = null },
+                        modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                        label = { Text("Drop location") },
+                        singleLine = true
+                    )
+                    Button(
+                        onClick = { runSearch(false) },
+                        enabled = !searching && dropText.length >= 3,
+                        colors = ButtonDefaults.buttonColors(containerColor = YrelOrange),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    ) { Text("Search drop") }
+                    if (searching) {
+                        CircularProgressIndicator(color = YrelOrange, modifier = Modifier.padding(16.dp))
+                    }
+                    if (suggestions.isNotEmpty()) {
+                        Text(if (searchingPickup) "Pickup suggestions" else "Drop suggestions", fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+                        items(suggestions) { place ->
+                            Button(
+                                onClick = { selectPlace(place) },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF111111)),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                            ) {
+                                Text(place.label, modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                    if (pickupPoint != null) Text("Pickup selected: ${pickupPoint!!.label}", color = YrelSubtext, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                    if (dropPoint != null) Text("Drop selected: ${dropPoint!!.label}", color = YrelSubtext, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                    if (routeLoading) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 18.dp)) {
+                            CircularProgressIndicator(color = YrelOrange, modifier = Modifier.height(22.dp))
+                            Text(" Calculating driving route…", color = YrelSubtext)
+                        }
+                    }
+                    route?.let { result ->
+                        Column(modifier = Modifier.fillMaxWidth().padding(top = 18.dp)) {
+                            Text("Route estimate", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Text(String.format(java.util.Locale.ENGLISH, "%.1f km", result.distanceKm), color = YrelOrange, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                            Text("Approx. ${result.durationMinutes} minutes · OpenStreetMap / OSRM", color = YrelSubtext)
+                            Text("Route geometry points: ${result.coordinates.size}", color = YrelSubtext, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                            Text("Booking and fare calculation will be connected after matching the live Supabase booking rules.", color = YrelSubtext, modifier = Modifier.padding(top = 12.dp))
+                        }
+                    }
+                }
+            }
+            if (message.isNotBlank()) {
+                item { Text(message, color = Color(0xFF9B2C2C), modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) }
+            }
+            item { Spacer(Modifier.height(30.dp)) }
         }
     }
 }
