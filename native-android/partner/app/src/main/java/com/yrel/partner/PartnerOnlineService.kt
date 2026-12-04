@@ -72,12 +72,19 @@ class PartnerOnlineService : Service() {
                         currentSession = fresh
                         PartnerApiClient().setPresence(fresh, true, location.latitude, location.longitude)
                         activeTripId?.let { tripId ->
-                            PartnerApiClient().saveTripLocation(fresh, tripId, location.latitude, location.longitude)
+                            try {
+                                PartnerApiClient().saveTripLocation(fresh, tripId, location.latitude, location.longitude)
+                            } catch (tripError: Exception) {
+                                if (tripError.message?.contains("active trip", ignoreCase = true) == true) {
+                                    activeTripId = null
+                                }
+                            }
                         }
                     } catch (error: Exception) {
                         if (error.message?.contains("wallet", ignoreCase = true) == true ||
                             error.message?.contains("approved", ignoreCase = true) == true ||
-                            error.message?.contains("active", ignoreCase = true) == true
+                            error.message?.contains("account", ignoreCase = true) == true ||
+                            error.message?.contains("blocked", ignoreCase = true) == true
                         ) {
                             try {
                                 val latest = auth.refreshIfNeeded(auth.restoreSession() ?: currentSession ?: storedSession)
