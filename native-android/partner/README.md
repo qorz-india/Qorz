@@ -9,24 +9,29 @@ Standalone Kotlin/Jetpack Compose application. This project is isolated from the
 
 ## Implemented in this branch
 
-- Native phone login UI with +91 validation.
-- WhatsApp OTP send and verify calls to the existing production Partner routes:
-  - `/api/partner/whatsapp-otp/send`
-  - `/api/partner/whatsapp-otp/verify`
-- Supabase access/refresh session stored using AndroidX EncryptedSharedPreferences.
-- Sign out clears the stored native session.
-- Firebase configuration remains optional and is not committed.
+- Native phone login UI with +91 validation and the existing custom WhatsApp OTP routes.
+- Encrypted Supabase session storage and refresh-token renewal.
+- Partner dashboard with approval state, wallet balance, online/offline state, incoming bookings and assigned trips.
+- Authenticated booking accept/reject, arrival, customer OTP verification, pre-OTP cancellation and trip completion API calls.
+- FCM token registration and high-priority booking notification with Accept/Reject actions.
+- Android location permission requests and a foreground service for online Partner GPS updates.
+- Live trip GPS writes to the existing `trip_locations` table and active booking location fields.
+- OpenStreetMap route display, OSRM turn instructions, and external navigation fallback.
+- GitHub Actions debug APK build workflow with APK artifact upload.
 
-## Build validation
+## Build and test status
 
-GitHub Actions assembles a debug APK for this module. The CI job installs Android SDK packages explicitly after SDK command-line setup.
+- A Partner debug APK assemble step has completed successfully in an earlier CI run.
+- Later code changes and artifact-upload workflow changes are being rebuilt.
+- No APK has yet been installed or tested on a physical Android device.
+- Firebase runtime push delivery requires the YREL Firebase project's matching `google-services.json`, supplied privately at `app/google-services.json`. Do not commit it.
 
-## Remaining before production testing
+## Still required before production testing
 
-1. Implement and test session refresh / expiry handling.
-2. Register FCM tokens against the authenticated `partner_push_tokens` contract.
-3. Implement the live booking inbox and Accept/Reject through existing authorized RPCs.
-4. Port online foreground location service, permission education, trip navigation, and pre-customer-OTP cancellation.
-5. Test on a physical Android device and verify background notification behavior.
+1. Confirm the latest CI run and retrieve its APK artifact.
+2. Add the Firebase config privately and verify FCM delivery/action handling on a real device.
+3. Test WhatsApp OTP, GPS permissions, background/foreground behavior, wallet restrictions, booking race handling, navigation and customer OTP on real devices.
+4. Verify battery optimization and Android 13–15 notification/location permission behavior.
+5. Complete visual and feature parity with the existing Partner app.
 
-The current screen is not yet a complete Partner app. Do not publish this APK or replace the current Partner WebView app.
+Do not publish this APK or replace the current Partner WebView app. The current WebView remains unchanged until the native app is fully tested and you explicitly approve switching.
