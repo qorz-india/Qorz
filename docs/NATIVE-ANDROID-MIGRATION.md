@@ -70,6 +70,22 @@ Gradually add fully native Android Customer and Partner applications while keepi
 - [x] Isolated migration branch and migration plan committed.
 - [x] Initial Supabase schema, recent booking lifecycle migration, and partner push Edge Function inspected.
 - [ ] Confirm canonical active OTP route and exact live database contract.
-- [ ] Create native Partner Kotlin application module.
+- [x] Create isolated native Partner Kotlin application foundation (Compose shell, Android manifest, Gradle project, FCM service entry point).
 - [ ] Create native Customer Kotlin application module.
 - [ ] Device testing and release builds.
+
+
+## Native Partner foundation added (2026-12-04)
+- Added a standalone Gradle/Kotlin/Jetpack Compose project at `native-android/partner/`, application ID `com.yrel.partner`.
+- Added Android 8.0+ baseline, Android 15 target, YREL orange/cream shell, manifest permissions, and an FCM messaging service entry point.
+- The FCM handler intentionally does not execute booking actions yet. Token registration and notification Accept/Reject must be connected to an authenticated session and the existing backend first.
+- Firebase project configuration (`google-services.json`) is intentionally not committed. Android Studio build/device verification remains pending.
+
+## Confirmed backend contracts
+- Partner acceptance is implemented by the authenticated Postgres RPC `public.yrel_partner_accept_booking(p_booking_id uuid)`. It locks the booking row, rejects already assigned/closed bookings and prior declines, checks partner eligibility, and writes the accepted assignment atomically.
+- Partner decline is implemented by private `private.yrel_partner_decline_booking(p_booking_id uuid)`; it records the authenticated partner response only while the booking is still open and unassigned. A native app must not call this private function directly unless the existing authorized API wrapper is confirmed; it must use the same approved path as the current Partner UI.
+- The booking update guard migration restricts assigned-partner status changes to the allowed trip lifecycle and rejects protected-field edits. Native app must use these same guarded transitions.
+
+## OTP audit finding
+- The current default branch contains multiple server-side MSG91 routes: a Widget access-token verifier, a Customer WhatsApp OTP verifier, a Partner WhatsApp OTP sender, and a shared WhatsApp verification sender.
+- The code therefore does not yet establish one canonical active Partner login flow. The native Partner login is deliberately blocked until the currently deployed UI route and its matching verification endpoint are confirmed. Do not choose a provider route based only on historical code.
