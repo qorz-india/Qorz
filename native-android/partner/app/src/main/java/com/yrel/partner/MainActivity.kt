@@ -81,8 +81,10 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
 
     suspend fun registerPushToken() {
         val current = session ?: return
+        val fresh = authClient.refreshIfNeeded(current)
+        if (fresh != current) session = fresh
         val token = FirebaseMessaging.getInstance().token.await()
-        api.registerPushToken(current, token)
+        api.registerPushToken(fresh, token)
     }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -100,7 +102,9 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
         val current = session ?: return
         loading = true
         try {
-            dashboard = api.loadDashboard(current)
+            val fresh = authClient.refreshIfNeeded(current)
+            if (fresh != current) session = fresh
+            dashboard = api.loadDashboard(fresh)
             message = ""
         } catch (error: Exception) {
             message = error.message ?: "Could not load Partner dashboard."
@@ -112,16 +116,18 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
         busy = true
         message = ""
         try {
+            val fresh = authClient.refreshIfNeeded(current)
+            if (fresh != current) session = fresh
             if (online) {
                 val fused = LocationServices.getFusedLocationProviderClient(context)
                 val location = fused.getCurrentLocation(
                     Priority.PRIORITY_HIGH_ACCURACY,
                     CancellationTokenSource().token
                 ).await() ?: throw IllegalStateException("Could not get GPS fix. Turn on device Location and try again.")
-                api.setPresence(current, true, location.latitude, location.longitude)
+                api.setPresence(fresh, true, location.latitude, location.longitude)
                 ContextCompat.startForegroundService(context, Intent(context, PartnerOnlineService::class.java))
             } else {
-                api.setPresence(current, false, 0.0, 0.0)
+                api.setPresence(fresh, false, 0.0, 0.0)
                 context.stopService(Intent(context, PartnerOnlineService::class.java))
             }
             refreshDashboard()
@@ -228,7 +234,9 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
             busy = true
             message = ""
             try {
-                api.action(current, booking.id, action, if (action == "start_trip") tripOtp else "")
+                val fresh = authClient.refreshIfNeeded(current)
+                if (fresh != current) session = fresh
+                api.action(fresh, booking.id, action, if (action == "start_trip") tripOtp else "")
                 tripOtp = ""
                 message = when (action) {
                     "accept" -> "Booking accepted."
