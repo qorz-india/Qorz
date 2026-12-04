@@ -104,7 +104,7 @@ class PartnerAuthClient(context: Context) {
     }
 
     private fun post(path: String, body: JSONObject): JSONObject {
-        val connection = (URL(YREL_API + path).openConnection() as HttpURLConnection).apply {
+        val connection = (URL(YREL_API_BASE + path).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 15000
             readTimeout = 20000
