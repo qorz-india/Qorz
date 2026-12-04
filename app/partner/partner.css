@@ -591,3 +591,39 @@ html:has(.partner-app),body:has(.partner-app){
 @media(max-width:380px){
  .partner-app > .partner-header.partner-header-v2 .partner-header-duty.partner-duty-switch{min-width:104px!important;padding:0 8px!important;gap:7px!important}
 }
+
+
+/* Final header layout: YREL logo left, duty switch mathematically centered. */
+.partner-app > .partner-header.partner-header-v2{
+  display:flex!important;
+  justify-content:space-between!important;
+  position:fixed!important;
+  isolation:isolate!important;
+}
+.partner-app > .partner-header.partner-header-v2 .partner-header-brand{
+  width:44px!important;height:44px!important;flex:0 0 44px!important;
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;
+}
+.partner-app > .partner-header.partner-header-v2 .partner-header-brand img{
+  display:block!important;width:44px!important;height:40px!important;
+  object-fit:contain!important;object-position:left center!important;
+}
+.partner-app > .partner-header.partner-header-v2 .partner-header-duty.partner-duty-switch{
+  position:absolute!important;left:50%!important;top:50%!important;
+  transform:translate(-50%,-50%)!important;
+  margin:0!important;
+}
+.partner-app > .partner-header.partner-header-v2 .partner-header-bell{
+  margin-left:auto!important;flex:0 0 40px!important;
+}
+.partner-app > .partner-bottom-nav{
+  background:rgba(0,0,0,.70)!important;
+  -webkit-backdrop-filter:blur(16px);
+  backdrop-filter:blur(16px);
+  border-top:1px solid rgba(255,255,255,.16)!important;
+  box-shadow:0 -5px 22px rgba(0,0,0,.16)!important;
+}
+.partner-app > .partner-bottom-nav button{color:rgba(255,255,255,.78)!important}
+.partner-app > .partner-bottom-nav button svg{color:rgba(255,255,255,.82)!important}
+.partner-app > .partner-bottom-nav button.active{color:#ff8a45!important}
+.partner-app > .partner-bottom-nav button.active svg{color:#ff8a45!important}
