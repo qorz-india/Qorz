@@ -1183,7 +1183,7 @@ export default function PartnerPage() {
   }
   return <main className={"partner-app "+(tab==="home"?"partner-home-active":"partner-dashboard-screen")}>
     <header className="partner-header partner-header-v2">
-      <button className="partner-header-menu" type="button" aria-label="Open menu" onClick={()=>{setTab("account");setAccountPage("menu");}}><Menu/></button>
+      <div className="partner-header-brand" aria-label="YREL Partner"><img src="/yrel_logo_new.png" alt="YREL"/></div>
       <button type="button" role="switch" aria-checked={!!profile.is_online} aria-label={profile.is_online?"Go offline":"Go online"} className={"partner-header-duty partner-duty-switch "+(profile.is_online?"online":"offline")} onClick={()=>void toggleOnline()} disabled={presenceBusy}>
         <span className="partner-duty-label">{presenceBusy?"PLEASE WAIT":profile.is_online?"ONLINE":"OFFLINE"}</span><span className="partner-duty-track" aria-hidden="true"><span className="partner-duty-thumb"/></span>
       </button>
