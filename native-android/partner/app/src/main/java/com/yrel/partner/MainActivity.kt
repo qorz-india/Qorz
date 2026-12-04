@@ -1,8 +1,12 @@
 package com.yrel.partner
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,141 +15,307 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 private val YrelOrange = Color(0xFFFF6B00)
 private val YrelCream = Color(0xFFFFF8F0)
+private val YrelSubtext = Color(0xFF5A5A5A)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val authClient = PartnerAuthClient(applicationContext)
-        setContent {
-            MaterialTheme {
-                PartnerLoginScreen(
-                    authClient = authClient,
-                    initialSession = authClient.restoreSession()
-                )
-            }
-        }
+        val apiClient = PartnerApiClient()
+        setContent { MaterialTheme { PartnerApp(authClient, apiClient, authClient.restoreSession()) } }
     }
 }
 
 @Composable
-private fun PartnerLoginScreen(authClient: PartnerAuthClient, initialSession: PartnerSession?) {
+private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, initialSession: PartnerSession?) {
     var phone by remember { mutableStateOf("") }
     var otp by remember { mutableStateOf("") }
     var otpSent by remember { mutableStateOf(false) }
     var session by remember { mutableStateOf(initialSession) }
+    var dashboard by remember { mutableStateOf<PartnerDashboardData?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var tripOtp by remember { mutableStateOf("") }
+    var requestedOnline by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    suspend fun refreshDashboard() {
+        val current = session ?: return
+        loading = true
+        try {
+            dashboard = api.loadDashboard(current)
+            message = ""
+        } catch (error: Exception) {
+            message = error.message ?: "Could not load Partner dashboard."
+        } finally { loading = false }
+    }
+
+    suspend fun changePresence(online: Boolean) {
+        val current = session ?: return
+        busy = true
+        message = ""
+        try {
+            if (online) {
+                val fused = LocationServices.getFusedLocationProviderClient(context)
+                val location = fused.getCurrentLocation(
+                    Priority.PRIORITY_HIGH_ACCURACY,
+                    CancellationTokenSource().token
+                ).await() ?: throw IllegalStateException("Could not get GPS fix. Turn on device Location and try again.")
+                api.setPresence(current, true, location.latitude, location.longitude)
+            } else {
+                api.setPresence(current, false, 0.0, 0.0)
+            }
+            refreshDashboard()
+            message = if (online) "You are now online." else "You are now offline."
+        } catch (error: SecurityException) {
+            message = "Location permission is required to go online."
+        } catch (error: Exception) {
+            message = error.message ?: "Could not update availability."
+        } finally { busy = false }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted && requestedOnline) scope.launch { changePresence(true) }
+        else if (requestedOnline) message = "Allow location permission to go online."
+        requestedOnline = false
+    }
+
+    fun toggleOnline() {
+        val current = dashboard ?: return
+        if (current.isOnline) {
+            scope.launch { changePresence(false) }
+            return
+        }
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (fine || coarse) scope.launch { changePresence(true) }
+        else {
+            requestedOnline = true
+            locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+    }
+
+    fun performAction(booking: PartnerBooking, action: String) {
+        val current = session ?: return
+        scope.launch {
+            busy = true
+            message = ""
+            try {
+                api.action(current, booking.id, action, if (action == "start_trip") tripOtp else "")
+                tripOtp = ""
+                message = when (action) {
+                    "accept" -> "Booking accepted."
+                    "decline" -> "Booking rejected."
+                    "arrived" -> "Pickup arrival updated."
+                    "start_trip" -> "Trip started after OTP verification."
+                    "cancel_before_otp" -> "Trip cancelled."
+                    else -> "Booking updated."
+                }
+                refreshDashboard()
+            } catch (error: Exception) {
+                message = error.message ?: "Could not process booking action."
+            } finally { busy = false }
+        }
+    }
+
+    LaunchedEffect(session?.userId) {
+        if (session != null) refreshDashboard()
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = YrelCream) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 36.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("YREL Partner", color = YrelOrange, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            if (session != null) {
-                Text("Phone verified", color = Color(0xFF287443), fontWeight = FontWeight.SemiBold)
-                Text(session!!.phone, modifier = Modifier.padding(top = 8.dp))
-                Text(
-                    "Native Partner sign-in is connected. Booking inbox, trip controls and online service are the next implementation stage.",
-                    color = Color(0xFF5A5A5A),
-                    modifier = Modifier.padding(top = 18.dp)
-                )
-                Button(
-                    onClick = { authClient.signOut(); session = null; otpSent = false; otp = ""; message = "" },
-                    colors = ButtonDefaults.buttonColors(containerColor = YrelOrange),
-                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp).height(52.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) { Text("Sign out") }
-            } else {
-                Text("Sign in with your registered mobile number", color = Color(0xFF5A5A5A))
-                Row(modifier = Modifier.fillMaxWidth().padding(top = 28.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("+91", fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 10.dp))
-                    OutlinedTextField(
-                        value = phone,
-                        onValueChange = { phone = it.filter(Char::isDigit).take(10) },
-                        modifier = Modifier.weight(1f),
-                        label = { Text("Mobile number") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
-                    )
-                }
-                if (otpSent) {
-                    OutlinedTextField(
-                        value = otp,
-                        onValueChange = { otp = it.filter(Char::isDigit).take(6) },
-                        modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-                        label = { Text("6-digit WhatsApp OTP") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
-                    )
-                }
-                Button(
-                    onClick = {
-                        scope.launch {
-                            busy = true
-                            message = ""
-                            try {
-                                if (!otpSent) {
-                                    message = authClient.sendOtp(phone)
-                                    otpSent = true
-                                } else {
-                                    session = authClient.verifyOtp(phone, otp)
-                                    message = "Mobile number verified successfully."
-                                }
-                            } catch (error: Exception) {
-                                message = error.message ?: "Could not complete sign-in."
-                            } finally { busy = false }
-                        }
-                    },
-                    enabled = !busy && phone.length == 10 && (!otpSent || otp.length == 6),
-                    colors = ButtonDefaults.buttonColors(containerColor = YrelOrange),
-                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp).height(52.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) { Text(if (busy) "Please wait…" else if (otpSent) "Verify OTP" else "Send WhatsApp OTP") }
-                if (otpSent) {
-                    androidx.compose.material3.TextButton(
+            item {
+                Text("YREL Partner", color = YrelOrange, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text("Driver Partner App", color = YrelSubtext, modifier = Modifier.padding(bottom = 22.dp))
+            }
+            if (session == null) {
+                item {
+                    Text("Sign in with your registered mobile number", color = YrelSubtext)
+                    Row(modifier = Modifier.fillMaxWidth().padding(top = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("+91", fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 10.dp))
+                        OutlinedTextField(
+                            value = phone,
+                            onValueChange = { phone = it.filter(Char::isDigit).take(10) },
+                            modifier = Modifier.weight(1f),
+                            label = { Text("Mobile number") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+                        )
+                    }
+                    if (otpSent) {
+                        OutlinedTextField(
+                            value = otp,
+                            onValueChange = { otp = it.filter(Char::isDigit).take(6) },
+                            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                            label = { Text("6-digit WhatsApp OTP") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                        )
+                    }
+                    Button(
                         onClick = {
                             scope.launch {
                                 busy = true
                                 message = ""
+                                try {
+                                    if (!otpSent) {
+                                        message = authClient.sendOtp(phone)
+                                        otpSent = true
+                                    } else {
+                                        session = authClient.verifyOtp(phone, otp)
+                                        message = "Mobile number verified successfully."
+                                    }
+                                } catch (error: Exception) {
+                                    message = error.message ?: "Could not complete sign-in."
+                                } finally { busy = false }
+                            }
+                        },
+                        enabled = !busy && phone.length == 10 && (!otpSent || otp.length == 6),
+                        colors = ButtonDefaults.buttonColors(containerColor = YrelOrange),
+                        modifier = Modifier.fillMaxWidth().padding(top = 20.dp).height(52.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) { Text(if (busy) "Please wait…" else if (otpSent) "Verify OTP" else "Send WhatsApp OTP") }
+                    if (otpSent) {
+                        androidx.compose.material3.TextButton(onClick = {
+                            scope.launch {
+                                busy = true
                                 try { message = authClient.sendOtp(phone) }
                                 catch (error: Exception) { message = error.message ?: "Could not resend OTP." }
                                 finally { busy = false }
                             }
-                        },
-                        modifier = Modifier.padding(top = 4.dp)
-                    ) { Text("Resend OTP", color = YrelOrange) }
+                        }) { Text("Resend OTP", color = YrelOrange) }
+                    }
                 }
-                if (message.isNotBlank()) Text(message, color = Color(0xFF5A5A5A), modifier = Modifier.padding(top = 16.dp))
+            } else {
+                item {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(dashboard?.fullName?.ifBlank { "YREL Partner" } ?: "YREL Partner", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            Text(session!!.phone, color = YrelSubtext)
+                        }
+                        androidx.compose.material3.TextButton(onClick = {
+                            authClient.signOut()
+                            session = null
+                            dashboard = null
+                            phone = ""
+                            otp = ""
+                            otpSent = false
+                        }) { Text("Sign out", color = YrelOrange) }
+                    }
+                    if (loading && dashboard == null) {
+                        CircularProgressIndicator(color = YrelOrange, modifier = Modifier.padding(28.dp))
+                    }
+                    dashboard?.let { data ->
+                        Text("Account status: ${data.approvalStatus.replace('_', ' ')}", fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth().padding(top = 18.dp))
+                        if (data.approvalStatus != "approved" || !data.isActive) {
+                            Text("Your Partner profile must be approved and active before you can go online. Complete your KYC or contact YREL support.", color = YrelSubtext, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                        }
+                        Text("Wallet: ₹${String.format(java.util.Locale.ENGLISH, "%.2f", data.walletBalance)}", color = YrelSubtext, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                        Button(
+                            onClick = { toggleOnline() },
+                            enabled = !busy && data.approvalStatus == "approved" && data.isActive,
+                            colors = ButtonDefaults.buttonColors(containerColor = if (data.isOnline) Color(0xFFB9382B) else YrelOrange),
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp),
+                            shape = RoundedCornerShape(14.dp)
+                        ) { Text(if (busy) "Please wait…" else if (data.isOnline) "GO OFFLINE" else "GO ONLINE") }
+                        Text(if (data.isOnline) "You are available for nearby bookings." else "You are currently offline.", color = YrelSubtext, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                    }
+                    Text("Incoming bookings", fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 8.dp))
+                    if (dashboard?.openBookings.isNullOrEmpty()) {
+                        Text("No new bookings right now.", color = YrelSubtext, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                    }
+                }
+                items(dashboard?.openBookings ?: emptyList(), key = { "open-${it.id}" }) { booking ->
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                        Text(booking.bookingCode, fontWeight = FontWeight.Bold)
+                        Text("Pickup: ${booking.pickup}", color = YrelSubtext)
+                        Text("Drop: ${booking.dropoff.ifBlank { "—" }}", color = YrelSubtext)
+                        Text("${booking.vehicleType} · ₹${booking.fare.toInt()}", color = YrelOrange, fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                            Button(onClick = { performAction(booking, "accept") }, enabled = !busy && dashboard?.isOnline == true, colors = ButtonDefaults.buttonColors(containerColor = YrelOrange), modifier = Modifier.weight(1f)) { Text("Accept") }
+                            Button(onClick = { performAction(booking, "decline") }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6A6A6A)), modifier = Modifier.weight(1f)) { Text("Reject") }
+                        }
+                    }
+                }
+                item {
+                    Text("Your active trips", fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 8.dp))
+                    if (dashboard?.assignedBookings.orEmpty().none { it.status in listOf("accepted", "driver_arrived", "in_progress") }) {
+                        Text("No active trips.", color = YrelSubtext, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+                items(
+                    dashboard?.assignedBookings.orEmpty().filter { it.status in listOf("accepted", "driver_arrived", "in_progress") },
+                    key = { "active-${it.id}" }
+                ) { booking ->
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                        Text(booking.bookingCode, fontWeight = FontWeight.Bold)
+                        Text("Status: ${booking.status.replace('_', ' ')}", color = YrelOrange, fontWeight = FontWeight.SemiBold)
+                        Text("Pickup: ${booking.pickup}", color = YrelSubtext)
+                        Text("Drop: ${booking.dropoff.ifBlank { "—" }}", color = YrelSubtext)
+                        when (booking.status) {
+                            "accepted" -> {
+                                Button(onClick = { performAction(booking, "arrived") }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = YrelOrange), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("I HAVE ARRIVED") }
+                                Button(onClick = { performAction(booking, "cancel_before_otp") }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6A6A6A)), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Cancel (before customer OTP)") }
+                            }
+                            "driver_arrived" -> {
+                                OutlinedTextField(
+                                    value = tripOtp,
+                                    onValueChange = { tripOtp = it.filter(Char::isDigit).take(6) },
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                    label = { Text("Customer 6-digit OTP") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                                )
+                                Button(onClick = { performAction(booking, "start_trip") }, enabled = !busy && tripOtp.length == 6, colors = ButtonDefaults.buttonColors(containerColor = YrelOrange), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("VERIFY OTP & START TRIP") }
+                                Button(onClick = { performAction(booking, "cancel_before_otp") }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6A6A6A)), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Cancel (before customer OTP)") }
+                            }
+                            "in_progress" -> Text("Trip started. Complete-trip controls and live GPS tracking are the next stage.", color = YrelSubtext, modifier = Modifier.padding(top = 8.dp))
+                        }
+                    }
+                }
             }
+            if (message.isNotBlank()) {
+                item { Text(message, color = Color(0xFF9B2C2C), modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) }
+            }
+            item { Spacer(Modifier.height(30.dp)) }
         }
     }
 }
