@@ -82,7 +82,7 @@ public class PartnerBackgroundPlugin extends Plugin {
     @PluginMethod public void startOnline(PluginCall call) {
         Context c = getContext();
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(c)) { call.reject("Display over other apps permission is required."); return; }
-        c.getSharedPreferences("yrel_partner_alert_settings", Context.MODE_PRIVATE).edit().putBoolean("online_active", true).apply();
+        c.getSharedPreferences("yrel_partner_alert_settings", Context.MODE_PRIVATE).edit().putBoolean("online_active", true).putBoolean("app_foreground", true).apply();
         Intent intent = new Intent(c, PartnerOnlineService.class);
         intent.setAction(PartnerOnlineService.ACTION_START);
         ContextCompat.startForegroundService(c, intent);
