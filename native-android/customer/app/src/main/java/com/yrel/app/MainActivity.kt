@@ -79,6 +79,7 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
     var routeLoading by remember { mutableStateOf(false) }
     var dashboard by remember { mutableStateOf<CustomerDashboardData?>(null) }
     var activeBooking by remember { mutableStateOf<CustomerBooking?>(null) }
+    var activeBookingRoute by remember { mutableStateOf<YrelRoute?>(null) }
     var selectedVehicle by remember { mutableStateOf("Sedan") }
     var ac by remember { mutableStateOf("Non-AC") }
     var bookingBusy by remember { mutableStateOf(false) }
@@ -231,6 +232,17 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
             permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (granted) scope.launch { getCurrentPickup() }
         else message = "Location permission is required to use Current Location."
+    }
+
+    LaunchedEffect(activeBooking?.id, activeBooking?.pickupLat, activeBooking?.dropLat) {
+        val booking = activeBooking
+        if (booking?.pickupLat != null && booking.pickupLng != null && booking.dropLat != null && booking.dropLng != null) {
+            try {
+                val start = YrelPlace(booking.pickup, booking.pickup, booking.pickupLat, booking.pickupLng)
+                val end = YrelPlace(booking.dropoff, booking.dropoff, booking.dropLat, booking.dropLng)
+                activeBookingRoute = YrelPlaces.route(start, end)
+            } catch (_: Exception) { activeBookingRoute = null }
+        } else activeBookingRoute = null
     }
 
     LaunchedEffect(session, pickupPoint, dropPoint) {
@@ -459,6 +471,18 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
                             Text("Pickup: ${booking.pickup}", color = YrelSubtext)
                             Text("Drop: ${booking.dropoff}", color = YrelSubtext)
                             Text("Estimated fare: ₹${booking.estimatedFare.toInt()}", color = YrelSubtext)
+                            if (booking.driverName.isNotBlank()) Text("Partner: ${booking.driverName}", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+                            if (booking.driverPhone.isNotBlank()) Text("Partner phone: ${booking.driverPhone}", color = YrelSubtext)
+                            if (booking.pickupLat != null && booking.pickupLng != null && booking.dropLat != null && booking.dropLng != null) {
+                                YrelRouteMap(
+                                    pickup = YrelPlace(booking.pickup, booking.pickup, booking.pickupLat, booking.pickupLng),
+                                    drop = YrelPlace(booking.dropoff, booking.dropoff, booking.dropLat, booking.dropLng),
+                                    route = activeBookingRoute,
+                                    driver = if (booking.driverLat != null && booking.driverLng != null) booking.driverLat to booking.driverLng else null,
+                                    modifier = Modifier.fillMaxWidth().height(240.dp).padding(top = 10.dp)
+                                )
+                                Text("© OpenStreetMap contributors", color = YrelSubtext, fontSize = 11.sp)
+                            }
                             if (booking.status in listOf("requested", "searching")) {
                                 Button(
                                     onClick = { cancelActiveSearch() },
