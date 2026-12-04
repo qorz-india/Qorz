@@ -39,8 +39,9 @@ class PartnerOnlineService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val session = PartnerAuthClient(applicationContext).restoreSession()
-        if (session == null) {
+        val auth = PartnerAuthClient(applicationContext)
+        val storedSession = auth.restoreSession()
+        if (storedSession == null) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -54,13 +55,14 @@ class PartnerOnlineService : Service() {
                 val location = result.lastLocation ?: return
                 scope.launch {
                     try {
-                        PartnerApiClient().setPresence(session, true, location.latitude, location.longitude)
+                        val fresh = auth.refreshIfNeeded(storedSession)
+                        PartnerApiClient().setPresence(fresh, true, location.latitude, location.longitude)
                     } catch (error: Exception) {
                         if (error.message?.contains("wallet", ignoreCase = true) == true ||
                             error.message?.contains("approved", ignoreCase = true) == true ||
                             error.message?.contains("active", ignoreCase = true) == true
                         ) {
-                            try { PartnerApiClient().setPresence(session, false, 0.0, 0.0) } catch (_: Exception) { }
+                            try { PartnerApiClient().setPresence(auth.refreshIfNeeded(storedSession), false, 0.0, 0.0) } catch (_: Exception) { }
                             YrelBookingNotifications.showStatus(applicationContext, "YREL Partner is offline", error.message ?: "Account availability changed.")
                             stopSelf()
                         }
