@@ -3,6 +3,7 @@ package com.yrel.partner
 import android.Manifest
 import android.os.Build
 import android.content.pm.PackageManager
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -113,8 +114,10 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                     CancellationTokenSource().token
                 ).await() ?: throw IllegalStateException("Could not get GPS fix. Turn on device Location and try again.")
                 api.setPresence(current, true, location.latitude, location.longitude)
+                ContextCompat.startForegroundService(context, Intent(context, PartnerOnlineService::class.java))
             } else {
                 api.setPresence(current, false, 0.0, 0.0)
+                context.stopService(Intent(context, PartnerOnlineService::class.java))
             }
             refreshDashboard()
             message = if (online) "You are now online." else "You are now offline."
