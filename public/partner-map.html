@@ -62,11 +62,12 @@ body{font-family:Arial,sans-serif;overflow:hidden}
    const points=Array.isArray(data&&data.route)?data.route.map(x=>Array.isArray(x)&&x.length>=2?[Number(x[1]),Number(x[0])]:null).filter(x=>x&&Number.isFinite(x[0])&&Number.isFinite(x[1])):[];
    if(points.length>1){if(route)route.setLatLngs(points);else route=L.polyline(points,{color:"#f47716",weight:6,opacity:.98,lineCap:"round",lineJoin:"round"}).addTo(map);}
    const navStart=d||p;
-   if(navStart&&q){
-    const key=[navStart.lat.toFixed(5),navStart.lng.toFixed(5),q.lat.toFixed(5),q.lng.toFixed(5)].join(",");
+   const navEnd=valid(data&&data.navigationTarget)?{lat:Number(data.navigationTarget.lat),lng:Number(data.navigationTarget.lng)}:q;
+   if(navStart&&navEnd){
+    const key=[navStart.lat.toFixed(5),navStart.lng.toFixed(5),navEnd.lat.toFixed(5),navEnd.lng.toFixed(5)].join(",");
     if(key!==lastRouteKey){
      lastRouteKey=key;if(routeController)routeController.abort();routeController=new AbortController();
-     fetch("https://router.project-osrm.org/route/v1/driving/"+navStart.lng+","+navStart.lat+";"+q.lng+","+q.lat+"?overview=full&geometries=geojson",{signal:routeController.signal})
+     fetch("https://router.project-osrm.org/route/v1/driving/"+navStart.lng+","+navStart.lat+";"+navEnd.lng+","+navEnd.lat+"?overview=full&geometries=geojson",{signal:routeController.signal})
       .then(r=>{if(!r.ok)throw new Error("Route unavailable");return r.json();}).then(j=>{const r=j.routes&&j.routes[0];if(!r)return;const line=r.geometry.coordinates.map(x=>[x[1],x[0]]);if(navigationRoute)navigationRoute.setLatLngs(line);else navigationRoute=L.polyline(line,{color:"#ff6b00",weight:4,opacity:.75,dashArray:"8 8",lineCap:"round",lineJoin:"round"}).addTo(map);parent.postMessage({type:"YREL_ROUTE_METRICS",distanceKm:r.distance/1000,etaMinutes:Math.ceil(r.duration/60)},location.origin);})
       .catch(e=>{if(e.name!=="AbortError")lastRouteKey="";});
     }
