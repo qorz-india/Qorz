@@ -1,6 +1,7 @@
 package com.yrel.partner
 
 import android.Manifest
+import android.os.Build
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -36,10 +37,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.google.firebase.messaging.FirebaseMessaging
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.tasks.await
 
 private val YrelOrange = Color(0xFFFF6B00)
@@ -69,6 +72,23 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
     var requestedOnline by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+
+    suspend fun registerPushToken() {
+        val current = session ?: return
+        val token = FirebaseMessaging.getInstance().token.await()
+        api.registerPushToken(current, token)
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) scope.launch {
+            try { registerPushToken() }
+            catch (error: Exception) { message = "Push registration: ${error.message ?: "not available yet"}" }
+        } else {
+            message = "Allow notifications to receive new YREL booking requests."
+        }
+    }
 
     suspend fun refreshDashboard() {
         val current = session ?: return
@@ -154,7 +174,17 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
     }
 
     LaunchedEffect(session?.userId) {
-        if (session != null) refreshDashboard()
+        if (session != null) {
+            refreshDashboard()
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                try { registerPushToken() }
+                catch (error: Exception) { message = "Push registration is not ready: ${error.message ?: "Firebase setup is pending"}" }
+            }
+        }
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = YrelCream) {
