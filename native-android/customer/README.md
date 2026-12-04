@@ -14,7 +14,7 @@ Standalone Kotlin/Jetpack Compose application. This project is isolated from the
 - Photon place search, GPS current pickup and reverse geocoding.
 - OSRM driving route, distance and ETA with OpenStreetMap route map.
 - Current YREL City / Outstation cab fare estimates for Auto, Hatchback, Sedan, Ertiga and Crysta.
-- Authenticated immediate cab booking, booking history, current booking status polling and cancellation while driver search is open.
+- Authenticated immediate cab booking, booking history, current booking status polling and cancellation while searching, after Partner acceptance, or after Partner arrival (₹30 arrival cancellation fee).
 - Customer live booking map with Partner GPS position when available.
 - Native Customer bootstrap, booking and cancellation API endpoints.
 - GitHub Actions debug APK build workflow with APK artifact upload.
