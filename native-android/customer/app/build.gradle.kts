@@ -13,8 +13,9 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.2.1"
+        buildConfigField("String", "YREL_API_BASE_URL", "\"${providers.gradleProperty("YREL_API_BASE_URL").getOrElse("https://aveeswa.in")}\"")
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
