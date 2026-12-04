@@ -278,10 +278,54 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = YrelCream) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        if (navigationBookingId != null && navigationRoute != null && navigationOrigin != null && navigationTarget != null) {
+            Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("YREL Navigation", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = YrelOrange)
+                        Text("Map stays fixed while you review directions.", color = YrelSubtext, fontSize = 12.sp)
+                    }
+                    androidx.compose.material3.TextButton(onClick = {
+                        navigationBookingId = null
+                        navigationRoute = null
+                        navigationOrigin = null
+                        navigationTarget = null
+                    }) { Text("Close", color = YrelOrange) }
+                }
+                PartnerRouteMap(
+                    fromLat = navigationOrigin!!.first,
+                    fromLng = navigationOrigin!!.second,
+                    toLat = navigationTarget!!.first,
+                    toLng = navigationTarget!!.second,
+                    route = navigationRoute,
+                    modifier = Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp)
+                )
+                Text(
+                    String.format(java.util.Locale.ENGLISH, "%.1f km · %d min", navigationRoute!!.distanceKm, navigationRoute!!.etaMinutes),
+                    color = YrelOrange,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(vertical = 6.dp)
+                )
+                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    items(navigationRoute!!.steps) { step ->
+                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                            Text(step.instruction, fontWeight = FontWeight.SemiBold)
+                            if (step.roadName.isNotBlank()) Text(step.roadName, color = YrelSubtext, fontSize = 12.sp)
+                            Text(
+                                if (step.distanceMeters >= 1000) String.format(java.util.Locale.ENGLISH, "%.1f km", step.distanceMeters / 1000) else "${step.distanceMeters.toInt()} m",
+                                color = YrelOrange,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+                Text("Map data © OpenStreetMap contributors · Route © OSRM", color = YrelSubtext, fontSize = 11.sp)
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
             item {
                 Text("YREL Partner", color = YrelOrange, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                 Text("Driver Partner App", color = YrelSubtext, modifier = Modifier.padding(bottom = 22.dp))
@@ -473,6 +517,7 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                 item { Text(message, color = Color(0xFF9B2C2C), modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) }
             }
             item { Spacer(Modifier.height(30.dp)) }
+            }
         }
     }
 }
