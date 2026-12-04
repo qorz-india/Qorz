@@ -71,7 +71,7 @@ Gradually add fully native Android Customer and Partner applications while keepi
 - [x] Initial Supabase schema, recent booking lifecycle migration, and partner push Edge Function inspected.
 - [ ] Confirm canonical active OTP route and exact live database contract.
 - [x] Create isolated native Partner Kotlin application foundation (Compose shell, Android manifest, Gradle project, FCM service entry point).
-- [ ] Create native Customer Kotlin application module.
+- [x] Create isolated native Customer Kotlin application foundation (Compose shell, Android manifest, standalone Gradle project).
 - [ ] Device testing and release builds.
 
 
@@ -89,3 +89,10 @@ Gradually add fully native Android Customer and Partner applications while keepi
 ## OTP audit finding
 - The current default branch contains multiple server-side MSG91 routes: a Widget access-token verifier, a Customer WhatsApp OTP verifier, a Partner WhatsApp OTP sender, and a shared WhatsApp verification sender.
 - The code therefore does not yet establish one canonical active Partner login flow. The native Partner login is deliberately blocked until the currently deployed UI route and its matching verification endpoint are confirmed. Do not choose a provider route based only on historical code.
+
+
+## Native Customer foundation added (2026-12-04)
+- Added standalone Kotlin/Jetpack Compose project at `native-android/customer/`, application ID `com.yrel.app`.
+- Added Android 8.0+ baseline, Android 15 target, YREL orange/cream shell, and location/notification manifest permissions.
+- Added separate GitHub Actions debug-build workflows for the Customer and Partner native projects. CI results must be checked after GitHub runs them; no successful APK build is claimed yet.
+- Both native projects are isolated directories. No existing Next.js, Capacitor, Admin, Supabase production configuration, or current app assets were changed.
