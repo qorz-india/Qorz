@@ -475,7 +475,7 @@ export default function Home() {
     };
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") closeTopScreen(); };
     window.addEventListener("keydown", onKeyDown);
-    const hasOpenScreen = Boolean(receiptData || trackingBookingId || bottomPanel || menuOpen || authOpen || instantSearchBooking);
+    const hasOpenScreen = Boolean(receiptData || trackingBookingId || bottomPanel || menuOpen || authOpen || instantSearchBooking || activeSearch);
     const onPopState = () => { closeTopScreen(); };
     if (hasOpenScreen) {
       window.history.pushState({ yrelScreen: true }, "", window.location.href);
