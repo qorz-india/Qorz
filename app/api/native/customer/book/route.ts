@@ -39,21 +39,22 @@ export async function POST(request: NextRequest) {
     if (active) return NextResponse.json({ error: "You already have an active booking. Complete or cancel it before booking another cab." }, { status: 409 });
 
     const details = {
-      booking_area: area,
+      service: "cab",
+      area,
+      booking_schedule: "now",
+      trip_type: "one-way",
+      ac_preference: ac,
       distance_km: Number(distanceKm.toFixed(2)),
-      estimated_km_at_booking: Number(distanceKm.toFixed(2)),
-      estimated_minutes: Math.max(1, Math.round(Number(body.etaMinutes) || 1)),
+      eta_minutes: Math.max(1, Math.round(Number(body.etaMinutes) || 1)),
       pickup_lat: pickupLat,
       pickup_lng: pickupLng,
       drop_lat: dropLat,
       drop_lng: dropLng,
-      ac,
-      schedule: "now",
       search_started_at: new Date().toISOString()
     };
     const { data: booking, error: insertError } = await supabase.from("bookings").insert({
       user_id: userId,
-      service_type: "Cab",
+      service_type: area === "city" ? "cab_city" : "cab_outstation",
       vehicle_type: vehicleType,
       pickup,
       dropoff,
