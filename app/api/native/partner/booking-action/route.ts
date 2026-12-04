@@ -27,6 +27,12 @@ export async function POST(request: NextRequest) {
       if (!profile.is_online || profile.current_lat == null || profile.current_lng == null) {
         return NextResponse.json({ error: "Go online and enable GPS before accepting a booking." }, { status: 409 });
       }
+      const { data: wallet, error: walletError } = await supabase
+        .from("driver_wallets").select("balance,is_online_blocked").eq("driver_user_id", userId).maybeSingle();
+      if (walletError) throw walletError;
+      if (wallet?.is_online_blocked || Number(wallet?.balance ?? 0) < -200) {
+        return NextResponse.json({ error: "Your wallet balance is below the allowed limit. Recharge before accepting a booking." }, { status: 403 });
+      }
       const result = await supabase.rpc("yrel_partner_accept_booking", { p_booking_id: bookingId });
       if (result.error) throw result.error;
       data = Array.isArray(result.data) ? result.data[0] : result.data;
