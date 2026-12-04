@@ -691,3 +691,33 @@ html body .partner-app .partner-header-duty.partner-duty-switch.offline .partner
 html body .partner-app .partner-header-duty.partner-duty-switch.online .partner-duty-track{background:#168447!important}
 html body .partner-app .partner-header-duty.partner-duty-switch.offline .partner-duty-track{background:#d52f32!important}
 html body .partner-app .partner-header-duty.partner-duty-switch .partner-duty-thumb{background:#fff!important}
+
+
+/* Final white surfaces for the Partner duty switch and notification button. */
+html body .partner-app > header.partner-header.partner-header-v2 .partner-header-duty.partner-duty-switch,
+html body .partner-app > header.partner-header.partner-header-v2 .partner-header-duty.partner-duty-switch:disabled {
+  background:#fff!important;
+  background-color:#fff!important;
+  background-image:none!important;
+  color:#d52f32!important;
+  opacity:1!important;
+}
+html body .partner-app > header.partner-header.partner-header-v2 .partner-header-duty.partner-duty-switch.online,
+html body .partner-app > header.partner-header.partner-header-v2 .partner-header-duty.partner-duty-switch.online .partner-duty-label {
+  color:#168447!important;
+}
+html body .partner-app > header.partner-header.partner-header-v2 .partner-header-duty.partner-duty-switch.offline,
+html body .partner-app > header.partner-header.partner-header-v2 .partner-header-duty.partner-duty-switch.offline .partner-duty-label {
+  color:#d52f32!important;
+}
+html body .partner-app > header.partner-header.partner-header-v2 .partner-header-bell {
+  background:#fff!important;
+  background-color:#fff!important;
+  background-image:none!important;
+  color:#252b34!important;
+  border:1px solid #fff!important;
+  box-shadow:0 2px 10px rgba(0,0,0,.18)!important;
+}
+html body .partner-app > header.partner-header.partner-header-v2 .partner-header-bell svg {
+  color:#252b34!important;
+}
