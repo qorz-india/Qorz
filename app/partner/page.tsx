@@ -1029,20 +1029,20 @@ export default function PartnerPage() {
       {id:"overlay",title:"4. Display over other apps — Allow",detail:"Allow YREL Partner to display its draggable floating bubble.",ok:!!nativePermissions?.overlay},
       {id:"fullscreen",title:"5. Full-screen alerts — Allow",detail:"Allow full-screen alerts if Android offers this setting (Android 14+).",ok:!!nativePermissions?.fullScreenIntent}
     ];
-    return <main className="partner-auth" style={{minHeight:"100dvh",padding:"24px 16px",boxSizing:"border-box",display:"grid",placeItems:"center"}}>
-      <section className="partner-card" style={{width:"100%",maxWidth:520,boxSizing:"border-box"}}>
+    return <main className="partner-auth partner-permission-setup" style={{minHeight:"100dvh",padding:"12px 12px",boxSizing:"border-box",display:"grid",placeItems:"center"}}>
+      <section className="partner-card partner-permission-card" style={{width:"100%",maxWidth:520,boxSizing:"border-box"}}>
         <img className="partner-logo" src="/yrel_logo_new.png" alt="YREL"/><span className="partner-eyebrow">YREL PARTNER SETUP</span>
         <h1>Welcome to YREL Partner</h1><p>Allow these permissions to receive booking alerts while you are online. Complete each step before opening the Partner home screen.</p>
-        {steps.map(step=><div key={step.id} style={{padding:"14px 0",borderBottom:"1px solid #eee"}}>
+        {steps.map(step=><div className="partner-permission-step" key={step.id} style={{padding:"9px 0",borderBottom:"1px solid #eee"}}>
           <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><b>{step.title}</b><span style={{fontWeight:700,color:step.ok?"#16834a":"#b65b18"}}>{step.ok?"Allowed":"Required"}</span></div>
-          <p style={{margin:"7px 0",fontSize:14}}>{step.detail}</p>
-          {!step.ok&&<button className="partner-primary" style={{width:"100%"}} disabled={nativePermissionLoading || !nativePermissions} onClick={()=>void requestPartnerPermission(step.id)}>{nativePermissionLoading?"Opening settings…":step.id==="location"?"Allow location":step.id==="notifications"?"Allow notifications":step.id==="battery"?"Open battery settings":step.id==="overlay"?"Allow floating bubble":"Allow full-screen alerts"}</button>}
+          <p style={{margin:"5px 0",fontSize:13}}>{step.detail}</p>
+          {!step.ok&&<button className="partner-primary partner-permission-action" style={{width:"100%"}} disabled={nativePermissionLoading || !nativePermissions} onClick={()=>void requestPartnerPermission(step.id)}>{nativePermissionLoading?"Opening settings…":step.id==="location"?"Allow location":step.id==="notifications"?"Allow notifications":step.id==="battery"?"Open battery settings":step.id==="overlay"?"Allow floating bubble":"Allow full-screen alerts"}</button>}
         </div>)}
-        <div style={{marginTop:16,padding:14,borderRadius:14,background:"#fff4ec"}}>
+        <div className="partner-permission-note" style={{marginTop:10,padding:10,borderRadius:14,background:"#fff4ec"}}>
           <b>Samsung phones — important</b><p style={{fontSize:14,margin:"6px 0 10px"}}>Settings → Battery → Background usage limits → Never sleeping apps → Add YREL Partner.</p>
-          <button className="partner-outline" style={{width:"100%"}} onClick={()=>void requestPartnerPermission("app")}>Open YREL Partner app settings</button>
+          <button className="partner-outline partner-permission-action" style={{width:"100%"}} onClick={()=>void requestPartnerPermission("app")}>Open YREL Partner app settings</button>
         </div>
-        <button className="partner-primary" style={{width:"100%",marginTop:16}} disabled={!allNativePermissionsReady} onClick={()=>void refreshNativePermissions()}>Check permissions and continue</button>
+        <button className="partner-primary partner-permission-continue" style={{width:"100%",marginTop:10}} disabled={!allNativePermissionsReady} onClick={()=>void refreshNativePermissions()}>Check permissions and continue</button>
         <p className="partner-hint">Return to YREL Partner after each Android Settings change; this screen updates automatically.</p>
       </section>
     </main>;
