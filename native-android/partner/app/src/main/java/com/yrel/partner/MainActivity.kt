@@ -424,9 +424,13 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                             Text("Your Partner profile must be approved and active before you can go online. Complete your KYC or contact YREL support.", color = YrelSubtext, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                         }
                         Text("Wallet: ₹${String.format(java.util.Locale.ENGLISH, "%.2f", data.walletBalance)}", color = YrelSubtext, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                        if (data.walletBlocked || data.walletBalance < -200.0) {
+                            Text("Wallet limit reached. Recharge to go online.", color = Color(0xFF9B2C2C), modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                        }
                         Button(
                             onClick = { toggleOnline() },
                             enabled = !busy && data.approvalStatus == "approved" && data.isActive &&
+                                (data.isOnline || (!data.walletBlocked && data.walletBalance >= -200.0)) &&
                                 !(data.isOnline && data.assignedBookings.any { it.status == "in_progress" }),
                             colors = ButtonDefaults.buttonColors(containerColor = if (data.isOnline) Color(0xFFB9382B) else YrelOrange),
                             modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp),
