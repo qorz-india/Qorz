@@ -16,10 +16,12 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 class PartnerOnlineService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -56,10 +58,20 @@ class PartnerOnlineService : Service() {
                 currentSession = fresh
                 activeTripId = PartnerApiClient().loadDashboard(fresh).assignedBookings
                     .firstOrNull { it.status == "in_progress" }?.id
+                activeTripId?.let { tripId ->
+                    val firstFix = client.getCurrentLocation(
+                        Priority.PRIORITY_HIGH_ACCURACY,
+                        CancellationTokenSource().token
+                    ).await()
+                    if (firstFix != null) {
+                        PartnerApiClient().setPresence(fresh, true, firstFix.latitude, firstFix.longitude)
+                        PartnerApiClient().saveTripLocation(fresh, tripId, firstFix.latitude, firstFix.longitude)
+                    }
+                }
             } catch (_: Exception) { }
         }
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10_000L)
-            .setMinUpdateIntervalMillis(5_000L)
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 5_000L)
+            .setMinUpdateIntervalMillis(2_000L)
             .setWaitForAccurateLocation(false)
             .build()
         callback = object : LocationCallback() {
