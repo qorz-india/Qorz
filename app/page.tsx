@@ -2545,6 +2545,49 @@ export default function Home() {
         .yrel-real-map .leaflet-container,.yrel-pin-map .leaflet-container,.yrel-hero-real-map .leaflet-container{position:relative!important;z-index:0!important}
         .yrel-real-map .leaflet-pane,.yrel-pin-map .leaflet-pane,.yrel-hero-real-map .leaflet-pane{z-index:1!important}
         .yrel-real-map .leaflet-top,.yrel-real-map .leaflet-bottom,.yrel-pin-map .leaflet-top,.yrel-pin-map .leaflet-bottom{z-index:2!important}
+
+        /* Correct mobile home layout: use the actual service tile classes rendered above. */
+        @media (max-width: 640px) {
+          .site-shell { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important; }
+          .footer.yrel-app-footer { margin: 0 !important; padding: 4px 8px !important; min-height: 0 !important; }
+          .yrel-home-booking-options {
+            display: grid !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            align-items: center !important;
+            gap: 8px !important;
+            margin: 10px 0 14px !important;
+          }
+          .yrel-home-booking-options .yrel-home-booking-option {
+            width: 100% !important;
+            height: 116px !important;
+            min-height: 116px !important;
+            padding: 4px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            overflow: hidden !important;
+            box-sizing: border-box !important;
+          }
+          .yrel-home-booking-options .yrel-home-booking-image {
+            display: block !important;
+            width: 100% !important;
+            height: 88px !important;
+            max-width: 100% !important;
+            max-height: 88px !important;
+            object-fit: contain !important;
+            object-position: center !important;
+            margin: 0 auto !important;
+          }
+          .yrel-home-booking-options .yrel-home-booking-image[src*="bookadriver_icon_new"] {
+            transform: scale(.78) !important;
+            transform-origin: center !important;
+          }
+        }
+        @media (max-width: 380px) {
+          .yrel-home-booking-options { gap: 5px !important; }
+          .yrel-home-booking-options .yrel-home-booking-option { height: 108px !important; min-height: 108px !important; }
+          .yrel-home-booking-options .yrel-home-booking-image { height: 82px !important; max-height: 82px !important; }
+        }
       `}</style>
       <style jsx global>{`
         /* YREL Customer App brand refresh: visual styles only. */
