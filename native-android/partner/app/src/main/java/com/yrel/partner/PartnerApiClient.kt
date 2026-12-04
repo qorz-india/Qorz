@@ -17,7 +17,10 @@ data class PartnerBooking(
     val fare: Double,
     val status: String,
     val vehicleType: String,
-    val customerOtpRequired: Boolean = false
+    val pickupLat: Double? = null,
+    val pickupLng: Double? = null,
+    val dropLat: Double? = null,
+    val dropLng: Double? = null
 )
 
 data class PartnerDashboardData(
@@ -76,6 +79,13 @@ class PartnerApiClient {
         val result = ArrayList<PartnerBooking>()
         for (index in 0 until array.length()) {
             val row = array.optJSONObject(index) ?: continue
+            val details = row.optJSONObject("booking_details") ?: JSONObject()
+            fun optionalNumber(primary: String, fallback: String? = null): Double? {
+                val value = if (details.has(primary) && !details.isNull(primary)) details.optDouble(primary, Double.NaN)
+                    else if (fallback != null && details.has(fallback) && !details.isNull(fallback)) details.optDouble(fallback, Double.NaN)
+                    else Double.NaN
+                return value.takeIf { it.isFinite() }
+            }
             result.add(
                 PartnerBooking(
                     id = row.optString("id"),
@@ -84,7 +94,11 @@ class PartnerApiClient {
                     dropoff = row.optString("dropoff"),
                     fare = row.optDouble("estimated_fare", 0.0),
                     status = row.optString("status"),
-                    vehicleType = row.optString("vehicle_type", row.optString("service_type"))
+                    vehicleType = row.optString("vehicle_type", row.optString("service_type")),
+                    pickupLat = optionalNumber("pickup_lat"),
+                    pickupLng = optionalNumber("pickup_lng"),
+                    dropLat = optionalNumber("drop_lat", "dropoff_lat"),
+                    dropLng = optionalNumber("drop_lng", "dropoff_lng")
                 )
             )
         }
