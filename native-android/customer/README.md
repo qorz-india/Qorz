@@ -23,6 +23,8 @@ Standalone Kotlin/Jetpack Compose application. This project is isolated from the
 
 - Customer debug APK assemble is still being validated in GitHub Actions.
 - No APK has yet been installed or tested on a physical Android device.
+- Native Customer API routes are on this isolated branch and must be deployed to a Vercel Preview before end-to-end testing.
+- The API base URL is configurable with Gradle property `YREL_API_BASE_URL`; its current default remains `https://aveeswa.in` for existing OTP routes.
 - The current native booking screen covers immediate cab booking only; advance bookings, rentals, driver booking, seat sharing, payment, profile editing and full live-trip UX still need to be ported and tested.
 
 ## Still required before production testing
