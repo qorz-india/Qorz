@@ -1,0 +1,124 @@
+package com.yrel.app
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+private const val YREL_CUSTOMER_API = "https://aveeswa.in"
+
+data class CustomerBooking(
+    val id: String,
+    val bookingCode: String,
+    val serviceType: String,
+    val vehicleType: String,
+    val pickup: String,
+    val dropoff: String,
+    val estimatedFare: Double,
+    val status: String,
+    val createdAt: String
+)
+
+data class CustomerDashboardData(
+    val customerCode: String,
+    val fullName: String,
+    val phone: String,
+    val profileComplete: Boolean,
+    val bookings: List<CustomerBooking>
+)
+
+class CustomerApiClient {
+    suspend fun loadDashboard(session: CustomerSession): CustomerDashboardData = withContext(Dispatchers.IO) {
+        val json = request("GET", "/api/native/customer/bootstrap", session.accessToken)
+        val customer = json.optJSONObject("customer") ?: JSONObject()
+        CustomerDashboardData(
+            customerCode = customer.optString("customer_code"),
+            fullName = customer.optString("full_name"),
+            phone = customer.optString("phone", session.phone),
+            profileComplete = customer.optString("full_name").isNotBlank() &&
+                !customer.isNull("gender") && customer.optString("gender").isNotBlank() &&
+                !customer.isNull("date_of_birth") && customer.optString("date_of_birth").isNotBlank(),
+            bookings = parseBookings(json.optJSONArray("bookings"))
+        )
+    }
+
+    suspend fun bookCab(
+        session: CustomerSession,
+        pickup: YrelPlace,
+        drop: YrelPlace,
+        route: YrelRoute,
+        vehicle: String,
+        fare: Double,
+        area: String,
+        ac: String = "Non-AC"
+    ): CustomerBooking = withContext(Dispatchers.IO) {
+        val body = JSONObject()
+            .put("pickup", pickup.label)
+            .put("dropoff", drop.label)
+            .put("pickupLat", pickup.lat)
+            .put("pickupLng", pickup.lon)
+            .put("dropLat", drop.lat)
+            .put("dropLng", drop.lon)
+            .put("distanceKm", route.distanceKm)
+            .put("etaMinutes", route.durationMinutes)
+            .put("vehicleType", vehicle)
+            .put("estimatedFare", fare)
+            .put("area", area)
+            .put("ac", ac)
+        val json = request("POST", "/api/native/customer/book", session.accessToken, body)
+        json.optJSONObject("booking")?.let { parseBooking(it) }
+            ?: throw IllegalStateException("Booking response was incomplete. Check Booking History before trying again.")
+    }
+
+    suspend fun cancelSearch(session: CustomerSession, bookingId: String) = withContext(Dispatchers.IO) {
+        request("POST", "/api/native/customer/cancel-search", session.accessToken, JSONObject().put("bookingId", bookingId))
+    }
+
+    private fun parseBookings(array: org.json.JSONArray?): List<CustomerBooking> {
+        if (array == null) return emptyList()
+        val result = ArrayList<CustomerBooking>()
+        for (i in 0 until array.length()) {
+            val row = array.optJSONObject(i) ?: continue
+            result.add(parseBooking(row))
+        }
+        return result
+    }
+
+    private fun parseBooking(row: JSONObject) = CustomerBooking(
+        id = row.optString("id"),
+        bookingCode = row.optString("booking_code"),
+        serviceType = row.optString("service_type"),
+        vehicleType = row.optString("vehicle_type"),
+        pickup = row.optString("pickup"),
+        dropoff = row.optString("dropoff"),
+        estimatedFare = row.optDouble("estimated_fare", 0.0),
+        status = row.optString("status"),
+        createdAt = row.optString("created_at")
+    )
+
+    private fun request(method: String, path: String, accessToken: String, body: JSONObject? = null): JSONObject {
+        val connection = (URL(YREL_CUSTOMER_API + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Accept", "application/json")
+            if (body != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
+        }
+        try {
+            if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val payload = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val json = if (payload.isBlank()) JSONObject() else JSONObject(payload)
+            if (status !in 200..299) {
+                throw IllegalStateException(json.optString("error").ifBlank { "YREL server error ($status)." })
+            }
+            return json
+        } finally { connection.disconnect() }
+    }
+}
