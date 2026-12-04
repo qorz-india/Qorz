@@ -17,6 +17,7 @@ on:
       - 'native/partner/**'
       - 'public/yrel-partner-app-icon.png'
       - 'public/YREL_Partner_App_Icon_New.png'
+      - 'public/yrel_bubble_icon.png'
       - 'capacitor.partner.config.ts'
       - 'package.json'
       - 'firebase/google-services.json'
@@ -128,7 +129,8 @@ jobs:
         run: test -s android/app/src/main/res/raw/yrel_booking_tone.mp3
       - name: Install YREL Partner native background service and permissions
         run: |
-          mkdir -p android/app/src/main/java/com/yrel/partner
+          mkdir -p android/app/src/main/java/com/yrel/partner android/app/src/main/res/drawable-nodpi
+          cp public/yrel_bubble_icon.png android/app/src/main/res/drawable-nodpi/yrel_bubble_icon.png
           cp native/partner/android/PartnerBackgroundPlugin.java android/app/src/main/java/com/yrel/partner/
           cp native/partner/android/PartnerOnlineService.java android/app/src/main/java/com/yrel/partner/
           python3 - <<'PY'
@@ -199,9 +201,21 @@ jobs:
           for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
               d = res / ("mipmap-" + density)
               d.mkdir(parents=True, exist_ok=True)
-              icon = src.resize((size,size), Image.Resampling.LANCZOS)
-              for name in ("ic_launcher.png","ic_launcher_round.png","ic_launcher_foreground.png"):
-                  icon.save(d / name)
+              art = src.copy()
+              art.thumbnail((int(size*0.72), int(size*0.72)), Image.Resampling.LANCZOS)
+              canvas = Image.new("RGBA", (size,size), (255,248,239,255))
+              canvas.alpha_composite(art, ((size-art.width)//2, (size-art.height)//2))
+              canvas.save(d / "ic_launcher.png")
+              canvas.save(d / "ic_launcher_round.png")
+              fg = Image.new("RGBA", (size,size), (0,0,0,0))
+              fg.alpha_composite(art, ((size-art.width)//2, (size-art.height)//2))
+              fg.save(d / "ic_launcher_foreground.png")
+          values = res / "values"; values.mkdir(parents=True, exist_ok=True)
+          (values / "yrel_icon_background.xml").write_text('<resources><color name="yrel_icon_background">#FFF8EF</color></resources>')
+          adaptive = res / "mipmap-anydpi-v26"; adaptive.mkdir(parents=True, exist_ok=True)
+          xml = '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/yrel_icon_background"/><foreground android:drawable="@mipmap/ic_launcher_foreground"/></adaptive-icon>'
+          (adaptive / "ic_launcher.xml").write_text(xml)
+          (adaptive / "ic_launcher_round.xml").write_text(xml)
           PY
       - name: Sync Capacitor Partner app
         run: npx cap sync android
