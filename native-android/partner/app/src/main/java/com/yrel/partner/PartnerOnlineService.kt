@@ -83,7 +83,9 @@ class PartnerOnlineService : Service() {
                         if (error.message?.contains("wallet", ignoreCase = true) == true ||
                             error.message?.contains("approved", ignoreCase = true) == true ||
                             error.message?.contains("account", ignoreCase = true) == true ||
-                            error.message?.contains("blocked", ignoreCase = true) == true
+                            error.message?.contains("blocked", ignoreCase = true) == true ||
+                            error.message?.contains("session", ignoreCase = true) == true ||
+                            error.message?.contains("unauthorized", ignoreCase = true) == true
                         ) {
                             try {
                                 val latest = auth.refreshIfNeeded(auth.restoreSession() ?: currentSession ?: storedSession)
