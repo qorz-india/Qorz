@@ -87,6 +87,19 @@ jobs:
                           .setOngoing(true).setAutoCancel(false)
                           .setVisibility(Notification.VISIBILITY_PUBLIC);
                       if (pending != null) builder.setContentIntent(pending).setFullScreenIntent(pending, true);
+                      Intent acceptIntent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+                      Intent rejectIntent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+                      if (acceptIntent != null && rejectIntent != null) {
+                          acceptIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                          rejectIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                          acceptIntent.putExtra("yrel_booking_action", "accept");
+                          acceptIntent.putExtra("yrel_booking_id", yrelData.get("booking_id"));
+                          rejectIntent.putExtra("yrel_booking_action", "reject");
+                          rejectIntent.putExtra("yrel_booking_id", yrelData.get("booking_id"));
+                          PendingIntent acceptAction = PendingIntent.getActivity(context, 7103, acceptIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                          PendingIntent rejectAction = PendingIntent.getActivity(context, 7104, rejectIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                          builder.addAction(0, "Accept", acceptAction).addAction(0, "Reject", rejectAction);
+                      }
                       manager.notify(7102, builder.build());
                       SharedPreferences prefs = context.getSharedPreferences("yrel_partner_alert_settings", android.content.Context.MODE_PRIVATE);
                       Intent alert = new Intent();
