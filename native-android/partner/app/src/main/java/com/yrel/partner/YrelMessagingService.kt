@@ -2,12 +2,22 @@ package com.yrel.partner
 
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class YrelMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        // The authenticated app registers the current FCM token when its session is restored.
-        // Avoid persisting or logging raw push tokens from this background callback.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                val session = PartnerAuthClient(applicationContext).restoreSession() ?: return@launch
+                PartnerApiClient().registerPushToken(session, token)
+            } catch (_: Exception) {
+                // The next authenticated app start retries registration.
+            }
+        }
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
