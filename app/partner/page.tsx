@@ -1260,3 +1260,4 @@ export default function PartnerPage() {
     <footer className="partner-footer">YREL Partner App · Safe rides. Better journeys.</footer>{error&&<div className="partner-toast">{error}<button onClick={()=>setError("")}>×</button></div>}
   </main>;
 }
+// Partner trip flow: native booking actions, pre-OTP cancellation, and guided navigation.
