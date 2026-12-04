@@ -52,6 +52,18 @@ private val YrelOrange = Color(0xFFFF6B00)
 private val YrelCream = Color(0xFFFFF8F0)
 private val YrelSubtext = Color(0xFF5A5A5A)
 
+private data class PartnerCompletedTripSummary(
+    val bookingCode: String,
+    val actualKm: Double,
+    val billableKm: Double,
+    val baseFare: Double,
+    val kmFare: Double,
+    val waitingMinutes: Int,
+    val waitingCharge: Double,
+    val totalFare: Double,
+    val paymentMode: String
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,6 +90,7 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
     var navigationRoute by remember { mutableStateOf<PartnerNavRoute?>(null) }
     var navigationOrigin by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var navigationTarget by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var completedTripSummary by remember { mutableStateOf<PartnerCompletedTripSummary?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -247,7 +260,21 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
             try {
                 val fresh = authClient.refreshIfNeeded(current)
                 if (fresh != current) session = fresh
-                api.action(fresh, booking.id, action, if (action == "start_trip") tripOtp else "")
+                val actionResult = api.action(fresh, booking.id, action, if (action == "start_trip") tripOtp else "")
+                if (action == "complete") {
+                    val details = actionResult.optJSONObject("booking_details") ?: org.json.JSONObject()
+                    completedTripSummary = PartnerCompletedTripSummary(
+                        bookingCode = actionResult.optString("booking_code", booking.bookingCode),
+                        actualKm = details.optDouble("actual_travelled_km", 0.0),
+                        billableKm = details.optDouble("billable_km", 0.0),
+                        baseFare = details.optDouble("base_fare", 0.0),
+                        kmFare = details.optDouble("km_fare", 0.0),
+                        waitingMinutes = details.optInt("waiting_minutes", 0),
+                        waitingCharge = details.optDouble("waiting_charge", 0.0),
+                        totalFare = details.optDouble("total_fare", 0.0),
+                        paymentMode = details.optString("payment_mode", "Cash")
+                    )
+                }
                 if (action in listOf("start_trip", "complete", "cancel_before_otp")) {
                     ContextCompat.startForegroundService(context, Intent(context, PartnerOnlineService::class.java))
                 }
@@ -289,7 +316,35 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = YrelCream) {
-        if (navigationBookingId != null && navigationRoute != null && navigationOrigin != null && navigationTarget != null) {
+        if (completedTripSummary != null) {
+            val bill = completedTripSummary!!
+            Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text("TRIP COMPLETED", color = YrelOrange, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Trip bill", fontWeight = FontWeight.Bold, fontSize = 28.sp, modifier = Modifier.padding(top = 6.dp))
+                Text(bill.bookingCode, color = YrelSubtext, modifier = Modifier.padding(bottom = 20.dp))
+                Text("Actual travelled distance", color = YrelSubtext)
+                Text(String.format(java.util.Locale.ENGLISH, "%.2f km", bill.actualKm), fontWeight = FontWeight.Bold, fontSize = 24.sp, color = YrelOrange)
+                Text("Billable distance: ${String.format(java.util.Locale.ENGLISH, "%.2f", bill.billableKm)} km", modifier = Modifier.padding(top = 12.dp))
+                Text("Base fare: ₹${bill.baseFare.toInt()}")
+                Text("Distance fare: ₹${bill.kmFare.toInt()}")
+                Text("Waiting: ${bill.waitingMinutes} min · ₹${String.format(java.util.Locale.ENGLISH, "%.2f", bill.waitingCharge)}")
+                Text("Payment mode: ${bill.paymentMode} · Collection status: Pending", color = YrelSubtext, modifier = Modifier.padding(top = 8.dp))
+                Text("TOTAL FARE", color = YrelSubtext, modifier = Modifier.padding(top = 22.dp))
+                Text("₹${String.format(java.util.Locale.ENGLISH, "%.2f", bill.totalFare)}", color = YrelOrange, fontWeight = FontWeight.Bold, fontSize = 34.sp)
+                Button(
+                    onClick = {
+                        completedTripSummary = null
+                        scope.launch { refreshDashboard() }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = YrelOrange),
+                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp).height(52.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text("DONE") }
+            }
+        } else if (navigationBookingId != null && navigationRoute != null && navigationOrigin != null && navigationTarget != null) {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
