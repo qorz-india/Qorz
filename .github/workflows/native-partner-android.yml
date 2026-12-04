@@ -1,4 +1,7 @@
 name: Native Partner Android build
+concurrency:
+  group: yrel-native-partner-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
     branches: [native-android-migration/foundation]
