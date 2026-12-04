@@ -957,7 +957,7 @@ export default function PartnerPage() {
         if(vehicle.includes("auto")){rate=night?27:18;baseFare=Math.round(Number(b.estimated_fare||0)-estimatedKm*rate);}
         else{
           const cityRates:Record<string,{min:number;day:number;ac:number}>={hatchback:{min:105,day:18,ac:22},sedan:{min:190,day:20,ac:24},ertiga:{min:159,day:22,ac:25},mpv:{min:159,day:22,ac:25},crysta:{min:179,day:26,ac:28},suv:{min:179,day:26,ac:28}};
-          const item=Object.entries(cityRates).find(([key])=>vehicle.includes(key))?.[1]||{min:119,day:20,ac:24};
+          const item=Object.entries(cityRates).find(([key])=>vehicle.includes(key))?.[1]||{min:190,day:20,ac:24};
           rate=ac?item.ac:item.day;baseFare=Math.round(Number(b.estimated_fare||0)-estimatedKm*rate);
         }
       }else if(service==="driver"&&area.includes("outstation")&&String(d.trip_type||"").toLowerCase()==="one-way"){
