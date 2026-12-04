@@ -590,3 +590,58 @@ body {
     align-items: center !important;
   }
 }
+
+/* Customer home footer and service artwork alignment — Dec 2026 */
+@media (max-width: 640px) {
+  /* Keep the footer in normal document flow and let it finish just above
+     the fixed bottom navigation; no artificial footer-sized gap. */
+  .site-shell {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .trust-strip {
+    margin-bottom: 4px !important;
+  }
+  .footer.yrel-app-footer {
+    position: relative !important;
+    inset: auto !important;
+    margin: 0 !important;
+    padding: 5px 10px !important;
+    min-height: 0 !important;
+    height: auto !important;
+    gap: 4px 8px !important;
+    line-height: 1.2 !important;
+  }
+
+  /* Equal-width, equal-height service tiles; normalize all three PNGs
+     inside the same image viewport so the driver artwork cannot dominate. */
+  .yrel-home-booking-options {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    margin: 0 0 14px !important;
+  }
+  .yrel-home-booking-options .yrel-home-booking-option {
+    display: flex !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    height: 126px !important;
+    min-height: 126px !important;
+    padding: 7px !important;
+    margin: 0 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+  .yrel-home-booking-options .yrel-home-booking-image {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    object-fit: contain !important;
+    object-position: center center !important;
+    flex: 1 1 auto !important;
+  }
+}
