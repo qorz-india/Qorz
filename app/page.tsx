@@ -2774,7 +2774,7 @@ export default function Home() {
           {pickupPoint && dropPoint && !editingLocations ? (
             <div className="selected-route-inline"><div className="selected-route-text"><span>{pickupPoint.label}</span><b>→</b><span>{dropPoint.label}</span></div><button type="button" onClick={() => { setEditingLocations(true); setActiveSearch("pickup"); }}>Edit</button><button type="button" onClick={() => { setPickup(drop); setDrop(pickup); setPickupPoint(dropPoint); setDropPoint(pickupPoint); setDistance(null); setEta(null); setRouteGeometry([]); setSeatTrips([]); setSelectedSeatTrip(null); setSeatSearchDone(false); setSeatShareMode(false); }}>Swap</button></div>
           ) : (
-          <div id="yrel-next-booking-options" className="location-grid yrel-single-location-flow">
+          <div className="location-grid yrel-single-location-flow">
             {pickupPoint && <div className="yrel-location-chip"><small>Pickup</small><strong>{pickupPoint.label}</strong><button type="button" onClick={()=>{setActiveSearch("pickup");setEditingLocations(true);}}>Edit</button></div>}
             {dropPoint && <div className="yrel-location-chip"><small>Destination</small><strong>{dropPoint.label}</strong><button type="button" onClick={()=>{setActiveSearch("drop");setEditingLocations(true);}}>Edit</button></div>}
             {!(pickupPoint && dropPoint && !editingLocations) && (() => {
@@ -2816,7 +2816,7 @@ export default function Home() {
         </div>
 
           {!seatShareMode && (
-            <div className="booking-mode-block">
+            <div id="yrel-next-booking-options" className="booking-mode-block">
               <div className="booking-switch-row">
                 <div className="schedule-row">
                   <button type="button" className={schedule === "now" ? "pill active" : "pill"} aria-pressed={schedule === "now"} onClick={() => { setSchedule("now"); setDate(""); setTime(""); }}>Instant</button>
