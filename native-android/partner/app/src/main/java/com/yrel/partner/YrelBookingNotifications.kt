@@ -62,6 +62,22 @@ object YrelBookingNotifications {
         catch (_: SecurityException) { /* Notification permission is requested by the foreground app. */ }
     }
 
+    fun showStatus(context: Context, title: String, body: String) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        if (android.os.Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(CHANNEL_ID) == null) {
+            manager.createNotificationChannel(android.app.NotificationChannel(CHANNEL_ID, "YREL Booking Alerts", android.app.NotificationManager.IMPORTANCE_HIGH))
+        }
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+        try { NotificationManagerCompat.from(context).notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification) }
+        catch (_: SecurityException) { }
+    }
+
     private fun actionIntent(context: Context, bookingId: String, action: String): PendingIntent {
         val intent = Intent(context, PartnerBookingActionReceiver::class.java).apply {
             putExtra("booking_id", bookingId)
