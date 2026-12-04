@@ -749,3 +749,24 @@ html body .partner-app > header.partner-header.partner-header-v2 .partner-header
     min-height:390px;
   }
 }
+
+
+/* Active-trip map is edge-to-edge: no card frame, side gutters, or inset map box. */
+html body .partner-app:has(.partner-active-trip-lock) .partner-map-card{
+  width:100vw!important;max-width:100vw!important;
+  margin:14px 0 14px calc(50% - 50vw)!important;
+  padding:0!important;border:0!important;border-radius:0!important;
+  box-shadow:none!important;background:transparent!important;overflow:hidden!important;
+}
+html body .partner-app:has(.partner-active-trip-lock) .partner-map-card .partner-map-top,
+html body .partner-app:has(.partner-active-trip-lock) .partner-map-card .partner-map-caption{display:none!important}
+html body .partner-app:has(.partner-active-trip-lock) .partner-map-card iframe{
+  display:block!important;width:100vw!important;max-width:100vw!important;
+  height:min(68vh,620px)!important;min-height:440px!important;
+  margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+}
+@media(max-width:480px){
+  html body .partner-app:has(.partner-active-trip-lock) .partner-map-card iframe{
+    width:100vw!important;height:64vh!important;min-height:390px!important;
+  }
+}
