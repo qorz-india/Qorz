@@ -45,6 +45,7 @@ export async function POST(request: NextRequest) {
       trip_type: "one-way",
       ac_preference: ac,
       distance_km: Number(distanceKm.toFixed(2)),
+      estimated_km_at_booking: Number(distanceKm.toFixed(2)),
       eta_minutes: Math.max(1, Math.round(Number(body.etaMinutes) || 1)),
       pickup_lat: pickupLat,
       pickup_lng: pickupLng,
