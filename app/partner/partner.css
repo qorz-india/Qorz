@@ -650,9 +650,9 @@ html body .partner-app nav.partner-bottom-nav button.active svg{
 }
 
 
-/* Partner header final palette: match the 70% black bottom navigation. */
+/* Partner header uses black at exactly 50% opacity. */
 html body .partner-app > header.partner-header.partner-header-v2{
-  background:rgba(0,0,0,.70)!important;
+  background:rgba(0,0,0,.50)!important;
   background-image:none!important;
   color:#fff!important;
   border-bottom:1px solid rgba(255,255,255,.16)!important;
