@@ -17,7 +17,15 @@ data class CustomerBooking(
     val dropoff: String,
     val estimatedFare: Double,
     val status: String,
-    val createdAt: String
+    val createdAt: String,
+    val driverName: String = "",
+    val driverPhone: String = "",
+    val pickupLat: Double? = null,
+    val pickupLng: Double? = null,
+    val dropLat: Double? = null,
+    val dropLng: Double? = null,
+    val driverLat: Double? = null,
+    val driverLng: Double? = null
 )
 
 data class CustomerDashboardData(
@@ -85,17 +93,34 @@ class CustomerApiClient {
         return result
     }
 
-    private fun parseBooking(row: JSONObject) = CustomerBooking(
-        id = row.optString("id"),
-        bookingCode = row.optString("booking_code"),
-        serviceType = row.optString("service_type"),
-        vehicleType = row.optString("vehicle_type"),
-        pickup = row.optString("pickup"),
-        dropoff = row.optString("dropoff"),
-        estimatedFare = row.optDouble("estimated_fare", 0.0),
-        status = row.optString("status"),
-        createdAt = row.optString("created_at")
-    )
+    private fun parseBooking(row: JSONObject): CustomerBooking {
+        val details = row.optJSONObject("booking_details") ?: JSONObject()
+        fun numberOrNull(primary: String, fallback: String? = null): Double? {
+            val value = if (details.has(primary) && !details.isNull(primary)) details.optDouble(primary, Double.NaN)
+                else if (fallback != null && details.has(fallback) && !details.isNull(fallback)) details.optDouble(fallback, Double.NaN)
+                else Double.NaN
+            return value.takeIf { it.isFinite() }
+        }
+        return CustomerBooking(
+            id = row.optString("id"),
+            bookingCode = row.optString("booking_code"),
+            serviceType = row.optString("service_type"),
+            vehicleType = row.optString("vehicle_type"),
+            pickup = row.optString("pickup"),
+            dropoff = row.optString("dropoff"),
+            estimatedFare = row.optDouble("estimated_fare", 0.0),
+            status = row.optString("status"),
+            createdAt = row.optString("created_at"),
+            driverName = details.optString("driver_name"),
+            driverPhone = details.optString("driver_phone"),
+            pickupLat = numberOrNull("pickup_lat"),
+            pickupLng = numberOrNull("pickup_lng"),
+            dropLat = numberOrNull("drop_lat", "dropoff_lat"),
+            dropLng = numberOrNull("drop_lng", "dropoff_lng"),
+            driverLat = numberOrNull("driver_latitude"),
+            driverLng = numberOrNull("driver_longitude")
+        )
+    }
 
     private fun request(method: String, path: String, accessToken: String, body: JSONObject? = null): JSONObject {
         val connection = (URL(YREL_CUSTOMER_API + path).openConnection() as HttpURLConnection).apply {
