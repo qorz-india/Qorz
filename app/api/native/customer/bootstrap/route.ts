@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
     }
     const { data: bookings, error: bookingsError } = await supabase
       .from("bookings")
-      .select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,assigned_driver_id,booking_details")
+      .select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,assigned_driver_id,booking_details,payment_amount,payment_method,payment_status")
       .eq("user_id", userId).order("created_at", { ascending: false }).limit(100);
     if (bookingsError) throw bookingsError;
     return NextResponse.json({ customer, bookings: bookings || [] });
