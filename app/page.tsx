@@ -469,6 +469,7 @@ export default function Home() {
       if (bottomPanel) { setBottomPanel(null); return true; }
       if (menuOpen) { if (menuSection !== "list") setMenuSection("list"); else setMenuOpen(false); return true; }
       if (authOpen) { setAuthOpen(false); return true; }
+      if (activeSearch) { setActiveSearch(null); setPickupOptions([]); setDropOptions([]); return true; }
       if (instantSearchBooking) { setInstantSearchBooking(null); return true; }
       return false;
     };
@@ -485,7 +486,7 @@ export default function Home() {
       CapacitorApp.addListener("backButton", () => { if (!closeTopScreen()) window.history.back(); }).then(handle => { listener = handle; });
     }
     return () => { window.removeEventListener("keydown", onKeyDown); window.removeEventListener("popstate", onPopState); void listener?.remove(); };
-  }, [receiptData, trackingBookingId, bottomPanel, menuOpen, authOpen, instantSearchBooking]);
+  }, [receiptData, trackingBookingId, bottomPanel, menuOpen, authOpen, instantSearchBooking, activeSearch]);
   const activeServiceBookings = useMemo(() => {
     const active = bookings.filter((b) => !["completed", "cancelled", "rejected", "expired"].includes(String(b.status || "").toLowerCase()));
     return {
@@ -1360,6 +1361,31 @@ export default function Home() {
     seatCount,
   ]);
 
+  useEffect(() => {
+    if (!activeSearch) return;
+    const closeSuggestions = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest(".yrel-single-location-field")) return;
+      setActiveSearch(null);
+      setPickupOptions([]);
+      setDropOptions([]);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setActiveSearch(null);
+        setPickupOptions([]);
+        setDropOptions([]);
+        (document.activeElement as HTMLElement | null)?.blur?.();
+      }
+    };
+    document.addEventListener("pointerdown", closeSuggestions, true);
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeSuggestions, true);
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [activeSearch]);
+
   async function searchPlaces(
     value: string,
     kind: "pickup" | "drop"
@@ -1411,6 +1437,18 @@ export default function Home() {
         })
         .filter((p: Place) => isIndia(p.lat, p.lon))
         .filter((p: Place, index: number, all: Place[]) => all.findIndex(item => item.label.trim().toLowerCase() === p.label.trim().toLowerCase()) === index);
+
+      const origin = currentPosition || searchCenter;
+      if (kind === "pickup" && origin) {
+        const distanceKm = (place: Place) => {
+          const rad = (value: number) => value * Math.PI / 180;
+          const dLat = rad(place.lat - origin.lat);
+          const dLon = rad(place.lon - origin.lon);
+          const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(origin.lat)) * Math.cos(rad(place.lat)) * Math.sin(dLon / 2) ** 2;
+          return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        };
+        options.sort((a, b) => distanceKm(a) - distanceKm(b));
+      }
 
       if (kind === "pickup") setPickupOptions(options);
       else setDropOptions(options);
@@ -2545,7 +2583,7 @@ export default function Home() {
         @media(prefers-reduced-motion:reduce){.yrel-splash-screen img,.yrel-splash-screen>span{animation:none!important}}
         .yrel-real-map,.yrel-pin-map{background:#FFF8F0!important}.yrel-real-map .leaflet-tile-pane,.yrel-pin-map .leaflet-tile-pane{background:#FFF8F0!important}.yrel-real-map .leaflet-control-attribution{position:absolute!important;right:4px!important;bottom:4px!important;max-width:75%!important;white-space:normal!important}@keyframes yrel-map-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}.yrel-tagline-colors strong{color:#8B1E1E!important}
         .yrel-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.12),rgba(255,248,240,.04)),url('/yrel-assets/yrel-background.jpg')!important;background-position:center!important;background-size:cover!important;border:0!important;box-shadow:none!important}.yrel-tagline-colors strong{color:#8B1E1E!important}.compact-profile-row:nth-child(2)>b{text-transform:capitalize!important}.yrel-profile-install-options{margin-top:18px!important}.yrel-login-content:focus-within{background:#fff!important}
-        .location-shortcuts .pin-location-link:not(.saved-location-link){min-height:38px!important;padding:0 14px!important;border-radius:11px!important;background:#FF6B00!important;color:#fff!important;text-decoration:none!important;display:inline-flex!important;align-items:center!important;gap:6px!important}.location-shortcuts .saved-location-link{padding:7px 0!important;background:transparent!important;color:#5A5A5A!important}.vehicle-row-meta{font-size:11px!important;color:#5A5A5A!important;font-weight:600!important}.yrel-login-screen:has(.phone-number-input:focus){backdrop-filter:blur(8px)!important}.yrel-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.10),rgba(255,248,240,.02)),url('/yrel-assets/yrel-background.jpg')!important}
+        .location-shortcuts .pin-location-link:not(.saved-location-link){min-height:38px!important;padding:0!important;border:0!important;outline:0!important;border-radius:0!important;background:transparent!important;color:#E85D00!important;box-shadow:none!important;text-decoration:none!important;display:inline-flex!important;align-items:center!important;gap:6px!important}.location-shortcuts .pin-location-link:not(.saved-location-link):focus,.location-shortcuts .pin-location-link:not(.saved-location-link):active{border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important}.location-shortcuts .saved-location-link{padding:7px 0!important;background:transparent!important;color:#5A5A5A!important}.vehicle-row-meta{font-size:11px!important;color:#5A5A5A!important;font-weight:600!important}.yrel-login-screen:has(.phone-number-input:focus){backdrop-filter:blur(8px)!important}.yrel-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.10),rgba(255,248,240,.02)),url('/yrel-assets/yrel-background.jpg')!important}
         .yrel-info-card-grid{display:grid!important;gap:10px!important;margin:12px 0!important}.quick-searches{position:absolute;z-index:25;top:calc(100% + 8px);left:0;right:0;display:grid;gap:6px;padding:12px;background:#fff;border:1px solid #F1E2D5;border-radius:14px;box-shadow:0 8px 22px rgba(60,35,15,.12)}.quick-searches>b{padding:4px 8px;color:#5A5A5A;font-size:11px;letter-spacing:.04em}.quick-searches button{display:flex;align-items:center;gap:9px;padding:10px;border:0;border-radius:9px;background:#fff;color:#111;text-align:left;font-size:12px}.quick-searches button svg{color:#FF6B00}.quick-searches button:active{background:#FFF1E6}.yrel-info-card,.yrel-service-info-card{display:flex!important;align-items:center!important;gap:12px!important;padding:14px!important;border:1px solid #F1E2D5!important;border-radius:16px!important;background:#fff!important;box-shadow:0 4px 14px rgba(60,35,15,.05)!important}.yrel-info-card>span,.yrel-service-info-card>span{width:42px!important;height:42px!important;flex:0 0 42px!important;display:grid!important;place-items:center!important;border-radius:13px!important;background:#FFF1E6!important;color:#FF6B00!important}.yrel-info-card>div,.yrel-service-info-card>div{flex:1!important;min-width:0!important;display:grid!important;gap:5px!important}.yrel-info-card b,.yrel-service-info-card b{font-size:14px!important;color:#111!important}.yrel-info-card small,.yrel-service-info-card small{font-size:12px!important;color:#5A5A5A!important;line-height:1.45!important}.yrel-service-info-card>button{display:inline-flex!important;align-items:center!important;gap:5px!important;padding:8px 10px!important;border:0!important;border-radius:10px!important;background:#FFF1E6!important;color:#E85D00!important;font-size:11px!important;font-weight:800!important;white-space:nowrap!important}
         @media(max-width:380px){.yrel-service-info-card{flex-wrap:wrap!important}.yrel-service-info-card>button{margin-left:54px!important}}
 
@@ -2787,7 +2825,7 @@ export default function Home() {
                 <div className="location-input">
                   <MapPin size={22} aria-hidden="true" style={{color:target === "pickup" ? "#FF6B00" : "#D32F2F",flexShrink:0}}/>
                   <input value={value} onChange={e=>{setValue(e.target.value);if(target==="pickup")setPickupPoint(null);else setDropPoint(null);setSeatTrips([]);setSelectedSeatTrip(null);setSeatSearchDone(false);}} onFocus={()=>setActiveSearch(target)} placeholder={target==="pickup"?"Enter pickup area":"Enter destination"} />
-                  <button type="button" className="gps-button" onClick={()=>{setPinMapCoords(target==="pickup"?(pickupPoint?[pickupPoint.lat,pickupPoint.lon]:[12.9716,77.5946]):(dropPoint?[dropPoint.lat,dropPoint.lon]:pickupPoint?[pickupPoint.lat,pickupPoint.lon]:[12.9716,77.5946]));setPinMapTarget(target);}} aria-label="Pin location"><MapPin size={17}/></button>
+                  <button type="button" className="gps-button" disabled={locating && target === "pickup"} onClick={()=>{if(target==="pickup"){void useCurrentLocation();}else{setPinMapCoords(dropPoint?[dropPoint.lat,dropPoint.lon]:pickupPoint?[pickupPoint.lat,pickupPoint.lon]:[12.9716,77.5946]);setPinMapTarget("drop");}}} aria-label={target==="pickup"?"Use current location":"Pin destination location"} title={target==="pickup"?"Use current location":"Pin destination location"}>{locating && target==="pickup" ? <Loader2 size={17} className="spin"/> : <MapPin size={17}/>}</button>
                   <button type="button" className="gps-button" onClick={()=>{if(pickupPoint&&dropPoint){setPickup(drop);setDrop(pickup);setPickupPoint(dropPoint);setDropPoint(pickupPoint);setDistance(null);setEta(null);setRouteGeometry([]);}else if(target==="pickup"){void useCurrentLocation();}}} aria-label={pickupPoint&&dropPoint?"Swap pickup and destination":"Use current location"} title={pickupPoint&&dropPoint?"Swap pickup and destination":"Use current location"}><ArrowDownUp size={17}/></button>
                 </div>
                 <div className="location-shortcuts">
