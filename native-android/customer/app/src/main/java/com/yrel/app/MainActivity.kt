@@ -81,6 +81,7 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
     var dashboard by remember { mutableStateOf<CustomerDashboardData?>(null) }
     var activeBooking by remember { mutableStateOf<CustomerBooking?>(null) }
     var activeBookingRoute by remember { mutableStateOf<YrelRoute?>(null) }
+    var customerTripOtp by remember { mutableStateOf("") }
     var selectedVehicle by remember { mutableStateOf("Sedan") }
     var ac by remember { mutableStateOf("Non-AC") }
     var bookingBusy by remember { mutableStateOf(false) }
@@ -152,6 +153,7 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
                 activeBooking = dashboard?.bookings?.firstOrNull {
                     it.status in listOf("requested", "searching", "accepted", "assigned", "driver_assigned", "driver_arrived", "in_progress")
                 }
+                customerTripOtp = activeBooking?.takeIf { it.status == "driver_arrived" }?.let { api.getTripOtp(fresh, it.id) }.orEmpty()
             } catch (error: Exception) {
                 authClient.signOut()
                 session = null
@@ -173,6 +175,7 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
                 activeBooking = dashboard?.bookings?.firstOrNull {
                     it.status in listOf("requested", "searching", "accepted", "assigned", "driver_assigned", "driver_arrived", "in_progress")
                 }
+                customerTripOtp = activeBooking?.takeIf { it.status == "driver_arrived" }?.let { api.getTripOtp(fresh, it.id) }.orEmpty()
             } catch (error: Exception) {
                 message = error.message ?: "Could not refresh booking status."
             }
@@ -220,6 +223,7 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
                 api.cancelBooking(fresh, booking.id)
                 dashboard = api.loadDashboard(fresh)
                 activeBooking = null
+                customerTripOtp = ""
                 message = if (booking.status == "driver_arrived") {
                     "Booking cancelled. ₹30 cancellation charge recorded."
                 } else {
@@ -479,6 +483,13 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
                             Text("Estimated fare: ₹${booking.estimatedFare.toInt()}", color = YrelSubtext)
                             if (booking.driverName.isNotBlank()) Text("Partner: ${booking.driverName}", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
                             if (booking.driverPhone.isNotBlank()) Text("Partner phone: ${booking.driverPhone}", color = YrelSubtext)
+                            if (booking.status == "driver_arrived" && customerTripOtp.length == 6) {
+                                Column(modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                                    Text("YOUR TRIP OTP", color = YrelSubtext, fontWeight = FontWeight.Bold)
+                                    Text(customerTripOtp, color = YrelOrange, fontWeight = FontWeight.Bold, fontSize = 34.sp)
+                                    Text("Share this OTP with your YREL Partner only when you are ready to start the trip.", color = YrelSubtext, fontSize = 12.sp)
+                                }
+                            }
                             if (booking.pickupLat != null && booking.pickupLng != null && booking.dropLat != null && booking.dropLng != null) {
                                 YrelRouteMap(
                                     pickup = YrelPlace(booking.pickup, booking.pickup, booking.pickupLat, booking.pickupLng),
