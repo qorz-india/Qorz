@@ -18,9 +18,11 @@ class PartnerBookingActionReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val session = PartnerAuthClient(context.applicationContext).restoreSession()
+                val auth = PartnerAuthClient(context.applicationContext)
+                val session = auth.restoreSession()
                     ?: throw IllegalStateException("Open YREL Partner and sign in to respond to this booking.")
-                PartnerApiClient().action(session, bookingId, action)
+                val fresh = auth.refreshIfNeeded(session)
+                PartnerApiClient().action(fresh, bookingId, action)
                 NotificationManagerCompat.from(context).cancel(bookingId.hashCode())
                 withContext(Dispatchers.Main) {
                     YrelBookingNotifications.showStatus(
