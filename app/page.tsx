@@ -3628,6 +3628,43 @@ export default function Home() {
             .yrel-receipt-print, .yrel-receipt-print * { visibility: visible !important; }
             .yrel-receipt-print { position: absolute !important; inset: 0 !important; width: 100% !important; max-width: none !important; max-height: none !important; overflow: visible !important; box-shadow: none !important; }
             .yrel-receipt-print .yrel-modal-close, .yrel-receipt-print .yrel-receipt-actions { display: none !important; }
+
+          /* FINAL mobile overrides: these live in page.tsx after the legacy inline rules. */
+          @media (max-width: 640px) {
+            .site-shell { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important; }
+            .trust-strip { margin-bottom: 4px !important; }
+            .footer.yrel-app-footer {
+              position: relative !important; inset: auto !important; left: auto !important; right: auto !important; bottom: auto !important;
+              z-index: auto !important; display: flex !important; width: 100% !important;
+              min-height: 0 !important; height: auto !important; margin: 0 0 4px !important;
+              padding: 5px 10px !important; box-sizing: border-box !important;
+              gap: 4px 8px !important; line-height: 1.2 !important; white-space: normal !important;
+              justify-content: center !important; align-items: center !important; flex-wrap: wrap !important;
+            }
+            .yrel-home-booking-options {
+              display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+              align-items: stretch !important; gap: 8px !important; width: 100% !important;
+              margin: 8px 0 14px !important;
+            }
+            .yrel-home-booking-options .yrel-home-booking-option,
+            .yrel-home-booking-options .yrel-service-tile {
+              display: flex !important; width: 100% !important; min-width: 0 !important;
+              height: 116px !important; min-height: 116px !important; max-height: 116px !important;
+              padding: 5px !important; margin: 0 !important; box-sizing: border-box !important;
+              align-items: center !important; justify-content: center !important; overflow: hidden !important;
+            }
+            .yrel-home-booking-options .yrel-home-booking-image {
+              display: block !important; width: 100% !important; height: 100% !important;
+              min-width: 0 !important; min-height: 0 !important; max-width: 100% !important;
+              max-height: 100% !important; object-fit: contain !important; object-position: center !important;
+              flex: 1 1 auto !important; margin: 0 auto !important;
+            }
+          }
+          @media (max-width: 380px) {
+            .yrel-home-booking-options { gap: 5px !important; }
+            .yrel-home-booking-options .yrel-home-booking-option,
+            .yrel-home-booking-options .yrel-service-tile { height: 106px !important; min-height: 106px !important; max-height: 106px !important; }
+          }
           }`}</style>
           <section className="auth-modal yrel-receipt-print" style={{maxWidth:560,maxHeight:"88vh",overflowY:"auto"}} onClick={e=>e.stopPropagation()}>
             <button type="button" className="yrel-modal-close" aria-label="Close receipt" onClick={()=>setReceiptData(null)}>×</button>
