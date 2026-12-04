@@ -296,12 +296,17 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                         Text("YREL Navigation", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = YrelOrange)
                         Text("Map stays fixed while you review directions.", color = YrelSubtext, fontSize = 12.sp)
                     }
-                    androidx.compose.material3.TextButton(onClick = {
-                        navigationBookingId = null
-                        navigationRoute = null
-                        navigationOrigin = null
-                        navigationTarget = null
-                    }) { Text("Close", color = YrelOrange) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.TextButton(onClick = {
+                            dashboard?.assignedBookings?.firstOrNull { it.id == navigationBookingId }?.let { startYrelNavigation(it) }
+                        }, enabled = !busy) { Text("Refresh route", color = YrelOrange) }
+                        androidx.compose.material3.TextButton(onClick = {
+                            navigationBookingId = null
+                            navigationRoute = null
+                            navigationOrigin = null
+                            navigationTarget = null
+                        }) { Text("Close", color = YrelOrange) }
+                    }
                 }
                 PartnerRouteMap(
                     fromLat = navigationOrigin!!.first,
