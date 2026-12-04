@@ -25,7 +25,12 @@ data class CustomerBooking(
     val dropLat: Double? = null,
     val dropLng: Double? = null,
     val driverLat: Double? = null,
-    val driverLng: Double? = null
+    val driverLng: Double? = null,
+    val actualKm: Double? = null,
+    val totalFare: Double? = null,
+    val waitingCharge: Double = 0.0,
+    val paymentStatus: String = "",
+    val paymentMethod: String = ""
 )
 
 data class CustomerDashboardData(
@@ -118,7 +123,12 @@ class CustomerApiClient {
             dropLat = numberOrNull("drop_lat", "dropoff_lat"),
             dropLng = numberOrNull("drop_lng", "dropoff_lng"),
             driverLat = numberOrNull("driver_latitude"),
-            driverLng = numberOrNull("driver_longitude")
+            driverLng = numberOrNull("driver_longitude"),
+            actualKm = numberOrNull("actual_travelled_km"),
+            totalFare = if (!row.isNull("payment_amount")) row.optDouble("payment_amount") else numberOrNull("total_fare"),
+            waitingCharge = details.optDouble("waiting_charge", 0.0),
+            paymentStatus = row.optString("payment_status"),
+            paymentMethod = row.optString("payment_method", details.optString("payment_mode"))
         )
     }
 
