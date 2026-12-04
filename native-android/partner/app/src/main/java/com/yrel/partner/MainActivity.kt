@@ -128,14 +128,32 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
         } finally { busy = false }
     }
 
+    val backgroundLocationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted && requestedOnline) scope.launch { changePresence(true) }
+        else if (requestedOnline) message = "For online bookings while YREL Partner is in the background, set Location access to Allow all the time in Android App settings."
+        requestedOnline = false
+    }
+
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
         val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        if (granted && requestedOnline) scope.launch { changePresence(true) }
-        else if (requestedOnline) message = "Allow location permission to go online."
-        requestedOnline = false
+        if (granted && requestedOnline) {
+            if (Build.VERSION.SDK_INT >= 29 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED
+            ) {
+                backgroundLocationPermissionLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            } else {
+                scope.launch { changePresence(true) }
+                requestedOnline = false
+            }
+        } else {
+            if (requestedOnline) message = "Allow location permission to go online."
+            requestedOnline = false
+        }
     }
 
     fun toggleOnline() {
