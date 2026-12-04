@@ -88,6 +88,11 @@ class CustomerApiClient {
         request("POST", "/api/native/customer/cancel-booking", session.accessToken, JSONObject().put("bookingId", bookingId))
     }
 
+    suspend fun getTripOtp(session: CustomerSession, bookingId: String): String = withContext(Dispatchers.IO) {
+        request("POST", "/api/native/customer/trip-otp", session.accessToken, JSONObject().put("bookingId", bookingId))
+            .optString("otp")
+    }
+
     private fun parseBookings(array: org.json.JSONArray?): List<CustomerBooking> {
         if (array == null) return emptyList()
         val result = ArrayList<CustomerBooking>()
