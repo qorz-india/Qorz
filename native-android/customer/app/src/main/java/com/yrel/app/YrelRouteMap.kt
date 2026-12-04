@@ -70,10 +70,10 @@ fun YrelRouteMap(
                     title = "YREL driving route"
                 }
                 map.overlays.add(line)
-                val north = maxOf(pickup.lat, drop.lat, points.maxOf { it.latitude })
-                val south = minOf(pickup.lat, drop.lat, points.minOf { it.latitude })
-                val east = maxOf(pickup.lon, drop.lon, points.maxOf { it.longitude })
-                val west = minOf(pickup.lon, drop.lon, points.minOf { it.longitude })
+                val north = maxOf(pickup.lat, drop.lat, points.maxOf { it.latitude }, driver?.first ?: pickup.lat)
+                val south = minOf(pickup.lat, drop.lat, points.minOf { it.latitude }, driver?.first ?: pickup.lat)
+                val east = maxOf(pickup.lon, drop.lon, points.maxOf { it.longitude }, driver?.second ?: pickup.lon)
+                val west = minOf(pickup.lon, drop.lon, points.minOf { it.longitude }, driver?.second ?: pickup.lon)
                 map.zoomToBoundingBox(BoundingBox(north, east, south, west), true)
             } else {
                 map.controller.setZoom(12.0)
