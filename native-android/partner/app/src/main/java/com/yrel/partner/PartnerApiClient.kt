@@ -7,7 +7,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val YREL_PARTNER_API = "https://aveeswa.in"
+private const val YREL_API_BASE = BuildConfig.YREL_API_BASE_URL
 
 data class PartnerBooking(
     val id: String,
