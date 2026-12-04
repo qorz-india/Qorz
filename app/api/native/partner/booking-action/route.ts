@@ -16,6 +16,17 @@ export async function POST(request: NextRequest) {
 
     let data: any = null;
     if (action === "accept") {
+      const { data: profile, error: profileError } = await supabase
+        .from("driver_profiles")
+        .select("is_online,is_active,approval_status,current_lat,current_lng")
+        .eq("user_id", userId).maybeSingle();
+      if (profileError) throw profileError;
+      if (!profile?.is_active || profile.approval_status !== "approved") {
+        return NextResponse.json({ error: "Your Partner account is not approved and active." }, { status: 403 });
+      }
+      if (!profile.is_online || profile.current_lat == null || profile.current_lng == null) {
+        return NextResponse.json({ error: "Go online and enable GPS before accepting a booking." }, { status: 409 });
+      }
       const result = await supabase.rpc("yrel_partner_accept_booking", { p_booking_id: bookingId });
       if (result.error) throw result.error;
       data = Array.isArray(result.data) ? result.data[0] : result.data;
