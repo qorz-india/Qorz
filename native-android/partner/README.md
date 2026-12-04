@@ -25,6 +25,8 @@ Standalone Kotlin/Jetpack Compose application. This project is isolated from the
 - Later code changes and artifact-upload workflow changes are being rebuilt.
 - No APK has yet been installed or tested on a physical Android device.
 - Firebase runtime push delivery requires the YREL Firebase project's matching `google-services.json`, supplied privately at `app/google-services.json`. Do not commit it.
+- Native API routes and the Partner decline RPC wrapper are on this isolated branch. They must be deployed to a Vercel Preview and the SQL migration `20261204123000_public_partner_decline_rpc_wrapper.sql` must be applied to a non-production test database before end-to-end testing.
+- The API base URL is configurable with Gradle property `YREL_API_BASE_URL`; its current default remains `https://aveeswa.in` for existing OTP routes.
 
 ## Still required before production testing
 
