@@ -721,3 +721,31 @@ html body .partner-app > header.partner-header.partner-header-v2 .partner-header
 html body .partner-app > header.partner-header.partner-header-v2 .partner-header-bell svg {
   color:#252b34!important;
 }
+
+
+/* Active booking: keep the navigation surface focused on the current trip. */
+.partner-active-trip-lock{
+  margin:10px 16px 24px;
+  padding:12px 16px;
+  border:1px solid var(--p-line);
+  border-radius:14px;
+  background:#fff8ef;
+  color:var(--p-muted);
+  text-align:center;
+  font-size:12px;
+  font-weight:700;
+}
+.partner-app:has(.partner-active-trip-lock) .partner-map-card iframe{
+  display:block;
+  width:100%;
+  height:min(68vh,620px)!important;
+  min-height:440px;
+  border:0;
+  border-radius:18px;
+}
+@media(max-width:480px){
+  .partner-app:has(.partner-active-trip-lock) .partner-map-card iframe{
+    height:64vh!important;
+    min-height:390px;
+  }
+}
