@@ -129,6 +129,18 @@ private fun CustomerApp(authClient: CustomerAuthClient, initialSession: Customer
         } finally { locating = false }
     }
 
+    LaunchedEffect(session?.userId) {
+        val current = session
+        if (current != null) {
+            try { session = authClient.refreshIfNeeded(current) }
+            catch (error: Exception) {
+                authClient.signOut()
+                session = null
+                message = error.message ?: "Your session expired. Please sign in again."
+            }
+        }
+    }
+
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
