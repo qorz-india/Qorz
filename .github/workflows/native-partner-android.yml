@@ -36,7 +36,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ${path.includes("partner") ? "yrel-partner-debug-apk" : "yrel-customer-debug-apk"}
+          name: yrel-partner-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
