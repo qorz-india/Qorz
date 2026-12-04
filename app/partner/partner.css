@@ -820,3 +820,51 @@ html body .partner-app:has(.partner-active-trip-lock) .partner-map-card iframe{
   .partner-permission-step p{font-size:11.5px!important;line-height:1.3!important}
   .partner-permission-action,.partner-permission-continue{min-height:36px!important;height:36px!important;font-size:12px!important}
 }
+
+
+/* Partner phone login: align country code and number field on one centered row. */
+.partner-card .partner-phone-row{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:10px!important;
+  width:100%!important;
+  max-width:100%!important;
+  box-sizing:border-box!important;
+  padding:0 12px!important;
+  min-height:54px!important;
+  border:1px solid var(--p-line)!important;
+  border-radius:15px!important;
+  background:#fff!important;
+}
+.partner-card .partner-phone-row>span{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  flex:0 0 auto!important;
+  white-space:nowrap!important;
+  font-size:16px!important;
+  font-weight:600!important;
+  color:var(--p-ink)!important;
+  line-height:1!important;
+}
+.partner-card .partner-phone-row>input{
+  display:block!important;
+  flex:1 1 0!important;
+  width:0!important;
+  min-width:0!important;
+  max-width:100%!important;
+  height:50px!important;
+  margin:0!important;
+  padding:0 4px!important;
+  border:0!important;
+  border-radius:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+  background:transparent!important;
+  box-sizing:border-box!important;
+}
+.partner-card .partner-phone-row:focus-within{
+  border-color:#e77b42!important;
+  box-shadow:0 0 0 2px rgba(231,123,66,.16)!important;
+}
