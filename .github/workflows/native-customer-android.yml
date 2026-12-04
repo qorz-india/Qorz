@@ -1,4 +1,7 @@
 name: Native Customer Android build
+concurrency:
+  group: yrel-native-customer-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
     branches: [native-android-migration/foundation]
