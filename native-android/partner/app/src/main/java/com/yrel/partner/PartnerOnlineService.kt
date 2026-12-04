@@ -53,7 +53,7 @@ class PartnerOnlineService : Service() {
         activeTripId = null
         scope.launch {
             try {
-                val fresh = auth.refreshIfNeeded(currentSession ?: storedSession)
+                val fresh = auth.refreshIfNeeded(auth.restoreSession() ?: currentSession ?: storedSession)
                 currentSession = fresh
                 activeTripId = PartnerApiClient().loadDashboard(fresh).assignedBookings
                     .firstOrNull { it.status == "in_progress" }?.id
@@ -80,7 +80,7 @@ class PartnerOnlineService : Service() {
                             error.message?.contains("active", ignoreCase = true) == true
                         ) {
                             try {
-                                val latest = auth.refreshIfNeeded(currentSession ?: storedSession)
+                                val latest = auth.refreshIfNeeded(auth.restoreSession() ?: currentSession ?: storedSession)
                                 currentSession = latest
                                 PartnerApiClient().setPresence(latest, false, 0.0, 0.0)
                             } catch (_: Exception) { }
