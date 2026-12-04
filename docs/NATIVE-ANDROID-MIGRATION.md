@@ -56,3 +56,20 @@ Gradually add fully native Android Customer and Partner applications while keepi
 - [ ] Native Partner Kotlin module.
 - [ ] Native Customer Kotlin module.
 - [ ] Device testing and release builds.
+
+## Backend integration findings
+- The current Supabase schema has evolved beyond the initial `supabase/schema.sql` snapshot. Recent migrations add the current booking lifecycle, partner eligibility/dispatch, partner push tokens, partner declines, arrival OTP, and customer cancellation rules. Native apps must be integrated against the applied migration state and current production API contracts, not by recreating tables from the older schema snapshot.
+- The existing `notify-partner-booking` Edge Function authenticates the customer session, verifies booking ownership, resolves eligible partner targets through `yrel_partner_dispatch_targets`, filters prior declines, and sends high-priority data-only FCM messages. Native Partner must register/refresh FCM tokens and process data messages in a native Firebase messaging service.
+- Existing booking update guards restrict customer and assigned-partner status transitions. Native UI must call the existing authorized operations and handle rejected transitions; it must not implement privileged status changes locally.
+- The public client uses only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Native builds must use the publishable/anon key only; service-role and Firebase service-account credentials remain server-side.
+- The current Partner native Java service is a Capacitor bridge implementation and is not a complete Kotlin app. Its notification action intents currently launch the app with action extras; the native app must forward those actions through authenticated, idempotent backend calls and then stop the alert only after the server response.
+- Before implementing native login, resolve the canonical production phone OTP path: the repository contains multiple historical OTP routes (SMS, WhatsApp, MSG91 widget). The native apps should use the currently active production provider/route rather than duplicating or guessing the OTP provider flow.
+
+## Updated status
+- [x] Repository and existing Android-related code inspected.
+- [x] Isolated migration branch and migration plan committed.
+- [x] Initial Supabase schema, recent booking lifecycle migration, and partner push Edge Function inspected.
+- [ ] Confirm canonical active OTP route and exact live database contract.
+- [ ] Create native Partner Kotlin application module.
+- [ ] Create native Customer Kotlin application module.
+- [ ] Device testing and release builds.
