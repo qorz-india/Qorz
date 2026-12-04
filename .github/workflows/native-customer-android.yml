@@ -1,3 +1,4 @@
+# Fresh APK rebuild trigger
 name: Native Customer Android build
 concurrency:
   group: yrel-native-customer-${{ github.ref }}
