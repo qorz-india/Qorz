@@ -52,7 +52,7 @@ jobs:
               s = s.replace("</activity>", intent + "\\n        </activity>", 1)
           p.write_text(s)
           PY
-      - name: Apply Hero launcher icon
+      - name: Apply Hero launcher icon with Android safe-area padding
         run: |
           python3 -m pip install --quiet pillow
           python3 - <<'PY'
@@ -63,9 +63,21 @@ jobs:
           for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
               d = res / ("mipmap-" + density)
               d.mkdir(parents=True, exist_ok=True)
-              icon = src.resize((size,size), Image.Resampling.LANCZOS)
-              for name in ("ic_launcher.png","ic_launcher_round.png","ic_launcher_foreground.png"):
-                  icon.save(d / name)
+              art = src.copy()
+              art.thumbnail((int(size*0.72), int(size*0.72)), Image.Resampling.LANCZOS)
+              canvas = Image.new("RGBA", (size,size), (255,248,239,255))
+              canvas.alpha_composite(art, ((size-art.width)//2, (size-art.height)//2))
+              canvas.save(d / "ic_launcher.png")
+              canvas.save(d / "ic_launcher_round.png")
+              fg = Image.new("RGBA", (size,size), (0,0,0,0))
+              fg.alpha_composite(art, ((size-art.width)//2, (size-art.height)//2))
+              fg.save(d / "ic_launcher_foreground.png")
+          values = res / "values"; values.mkdir(parents=True, exist_ok=True)
+          (values / "yrel_icon_background.xml").write_text('<resources><color name="yrel_icon_background">#FFF8EF</color></resources>')
+          adaptive = res / "mipmap-anydpi-v26"; adaptive.mkdir(parents=True, exist_ok=True)
+          xml = '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/yrel_icon_background"/><foreground android:drawable="@mipmap/ic_launcher_foreground"/></adaptive-icon>'
+          (adaptive / "ic_launcher.xml").write_text(xml)
+          (adaptive / "ic_launcher_round.xml").write_text(xml)
           PY
       - name: Sync Capacitor Hero app
         run: npx cap sync android
