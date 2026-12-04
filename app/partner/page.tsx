@@ -1150,7 +1150,7 @@ export default function PartnerPage() {
     const waitingSeconds=Number.isFinite(arrivalMs)?Math.max(0,Math.floor((waitingClock-arrivalMs)/1000)):0;
     const extraWaitingMinutes=Math.max(0,Math.ceil((waitingSeconds-300)/60));
     const waitingCharge=Number((extraWaitingMinutes*1.5).toFixed(2));
-    const sendTripMap=()=>partnerMapRef.current?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:Number.isFinite(pLat)&&d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:Number.isFinite(dLat)&&(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dLat,lng:dLng}:null,route:tripGpsPath.map(x=>[x.lng,x.lat])},window.location.origin);
+    const sendTripMap=()=>partnerMapRef.current?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:Number.isFinite(pLat)&&d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:Number.isFinite(dLat)&&(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dLat,lng:dLng}:null,navigationTarget:activeTrip.status==="accepted"?(Number.isFinite(pLat)&&d.pickup_lat!=null?{lat:pLat,lng:pLng}:null):(Number.isFinite(dLat)&&(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dLat,lng:dLng}:null),route:tripGpsPath.map(x=>[x.lng,x.lat])},window.location.origin);
     return <main className="partner-app">
       <header className="partner-header"><img className="partner-logo small" src="/yrel_logo_new.png" alt="YREL Partner"/><div><b>YREL PARTNER · ACTIVE BOOKING</b><small>{activeTrip.booking_code}</small></div></header>
       <div className="partner-shell">
@@ -1168,7 +1168,7 @@ export default function PartnerPage() {
           <div className="partner-active-actions">
             <button type="button" className="partner-outline" onClick={()=>{window.location.href="mailto:support@aviswa.in";}}>Help</button>
             
-            <button type="button" className="partner-outline partner-google-nav" onClick={()=>{const d=activeTrip.booking_details||{};const isPickup=activeTrip.status==="accepted";const lat=Number(isPickup?d.pickup_lat:(d.drop_lat??d.dropoff_lat));const lng=Number(isPickup?d.pickup_lng:(d.drop_lng??d.dropoff_lng));const address=isPickup?activeTrip.pickup:(activeTrip.dropoff||"");if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){if(!address){setError("Exact trip destination is not available.");return;}const fallback="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(address)+"&travelmode=driving";window.location.assign(fallback);return;}const destination=encodeURIComponent(lat+","+lng);const origin=driverLocation? "&origin="+encodeURIComponent(driverLocation.lat+","+driverLocation.lng):"";const url="https://www.google.com/maps/dir/?api=1"+origin+"&destination="+destination+"&travelmode=driving";window.location.assign(url);}}><Navigation size={16}/> {activeTrip.status==="accepted"?"Navigate to Pickup":"Navigate to Drop"}</button>
+            
           </div>
           {activeTrip.status==="accepted"&&<button className="partner-primary" style={{width:"100%",marginTop:14}} disabled={busy} onClick={()=>void updateStatus(activeTrip,"driver_arrived")}>ARRIVED</button>}
           {activeTrip.status==="driver_arrived"&&<>
