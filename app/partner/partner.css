@@ -627,3 +627,24 @@ html:has(.partner-app),body:has(.partner-app){
 .partner-app > .partner-bottom-nav button svg{color:rgba(255,255,255,.82)!important}
 .partner-app > .partner-bottom-nav button.active{color:#ff8a45!important}
 .partner-app > .partner-bottom-nav button.active svg{color:#ff8a45!important}
+
+
+/* Enforce requested black 70% Partner bottom bar over all earlier nav themes. */
+html body .partner-app nav.partner-bottom-nav,
+html body .partner-app > nav.partner-bottom-nav{
+  background-color:rgba(0,0,0,.70)!important;
+  background-image:none!important;
+  opacity:1!important;
+  -webkit-backdrop-filter:blur(12px)!important;
+  backdrop-filter:blur(12px)!important;
+  border-top:1px solid rgba(255,255,255,.18)!important;
+  box-shadow:0 -5px 22px rgba(0,0,0,.20)!important;
+}
+html body .partner-app nav.partner-bottom-nav button,
+html body .partner-app nav.partner-bottom-nav button svg{
+  color:rgba(255,255,255,.82)!important;
+}
+html body .partner-app nav.partner-bottom-nav button.active,
+html body .partner-app nav.partner-bottom-nav button.active svg{
+  color:#ff8a45!important;
+}
