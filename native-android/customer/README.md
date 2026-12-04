@@ -16,6 +16,10 @@ Standalone Kotlin/Jetpack Compose application. This project is isolated from the
 - Supabase access/refresh session stored using AndroidX EncryptedSharedPreferences.
 - Sign out clears the stored native session.
 
+## Build validation
+
+GitHub Actions assembles a debug APK for this module. The CI job installs Android SDK packages explicitly after SDK command-line setup.
+
 ## Remaining before production testing
 
 1. Implement and test session refresh / expiry handling.
