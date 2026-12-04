@@ -392,10 +392,8 @@ export default function PartnerPage() {
     if (Capacitor.isNativePlatform()) void PartnerBackground.setAppForeground({isActive:true});
     void CapacitorApp.addListener("appStateChange", state => {
       if (Capacitor.isNativePlatform()) void PartnerBackground.setAppForeground({isActive:state.isActive});
-      if (!state.isActive) {
-        stopTone(); stopVibration();
-        if (Capacitor.isNativePlatform()) void PartnerBackground.stopBookingAlert();
-      }
+      // Native booking alerts must continue after the app is backgrounded or minimized.
+      // The native service owns the 30-second timeout and stops only on accept/reject/expiry.
     }).then(handle => { listener = handle; });
     return () => { if (listener) void listener.remove(); };
   }, [session?.user?.id]);
@@ -403,10 +401,8 @@ export default function PartnerPage() {
   useEffect(() => {
     const stopWhenHidden = () => {
       if (Capacitor.isNativePlatform()) void PartnerBackground.setAppForeground({isActive:!document.hidden});
-      if (document.hidden) {
-        stopTone(); stopVibration();
-        if (Capacitor.isNativePlatform()) void PartnerBackground.stopBookingAlert();
-      }
+      // Do not cancel a native booking alert when Android backgrounds the Partner app.
+      // Web audio remains governed by browser visibility restrictions.
     };
     document.addEventListener("visibilitychange", stopWhenHidden);
     return () => document.removeEventListener("visibilitychange", stopWhenHidden);
@@ -1147,7 +1143,7 @@ export default function PartnerPage() {
       </div>
     </main>;
   }
-  if (activeTrip && tab === "trips") {
+  if (activeTrip) {
     const d=activeTrip.booking_details||{};
     const pLat=Number(d.pickup_lat),pLng=Number(d.pickup_lng),dLat=Number(d.drop_lat??d.dropoff_lat),dLng=Number(d.drop_lng??d.dropoff_lng);
     const arrivalMs=Date.parse(String(d.driver_arrived_at||""));
@@ -1165,7 +1161,7 @@ export default function PartnerPage() {
           <div className="partner-trip-meta"><span>{profile?.vehicle_type||activeTrip.vehicle_type||"Registered vehicle"}</span><b>₹{Number(activeTrip.estimated_fare||0).toLocaleString("en-IN")}</b></div>
           <div className="partner-map-card" style={{marginTop:14}}>
             <div className="partner-map-top"><b>LIVE MAP · OPENSTREETMAP</b><button type="button" onClick={locateMe}><LocateFixed size={16}/> Locate Me</button></div>
-            <iframe ref={partnerMapRef} title="YREL active trip live map" src="/partner-map.html" onLoad={sendTripMap} style={{width:"100%",height:300,border:0}}/>
+            <iframe ref={partnerMapRef} title="YREL active trip live map" src="/partner-map.html" onLoad={sendTripMap} style={{width:"100%",height:"min(68vh,620px)",minHeight:440,border:0,borderRadius:18}}/>
             <div className="partner-map-caption">{driverLocation?"GPS active":"Waiting for GPS"} · {tripGpsPath.length} GPS points</div>
           </div>
           <div className="partner-quick-stats"><article><span>ETA</span><b>{tripEta==null?"—":tripEta+" min"}</b></article><article><span>Distance</span><b>{tripDistance==null?"—":tripDistance.toFixed(1)+" km"}</b></article></div>
