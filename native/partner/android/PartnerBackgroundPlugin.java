@@ -132,8 +132,18 @@ public class PartnerBackgroundPlugin extends Plugin {
 
     @PluginMethod public void setAppForeground(PluginCall call) {
         boolean isActive = call.getBoolean("isActive", false);
-        getContext().getSharedPreferences("yrel_partner_alert_settings", Context.MODE_PRIVATE)
+        Context context = getContext();
+        context.getSharedPreferences("yrel_partner_alert_settings", Context.MODE_PRIVATE)
             .edit().putBoolean("app_foreground", isActive).apply();
+        Intent intent = new Intent(context, PartnerOnlineService.class);
+        intent.setAction(PartnerOnlineService.ACTION_APP_VISIBILITY);
+        intent.putExtra("app_foreground", isActive);
+        try {
+            context.startService(intent);
+        } catch (Exception e) {
+            call.reject("Could not update YREL floating bubble visibility: " + e.getMessage());
+            return;
+        }
         call.resolve();
     }
 
