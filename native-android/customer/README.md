@@ -1,6 +1,6 @@
 # YREL Customer — Native Android (in progress)
 
-Standalone Kotlin/Jetpack Compose application. This project is isolated from the current Next.js/Capacitor Customer app.
+Standalone Kotlin/Jetpack Compose application. This project is isolated from the current Next.js/Capacitor Customer WebView app.
 
 - Application ID: `com.yrel.app`
 - Min SDK: 26 (Android 8.0)
@@ -9,24 +9,26 @@ Standalone Kotlin/Jetpack Compose application. This project is isolated from the
 
 ## Implemented in this branch
 
-- Native phone login UI with +91 validation.
-- WhatsApp OTP send and verify calls to the existing Customer routes:
-  - `/api/auth/whatsapp-verification/send`
-  - `/api/auth/whatsapp-verification/verify`
-- Supabase access/refresh session stored using AndroidX EncryptedSharedPreferences.
-- Sign out clears the stored native session.
+- Native phone login UI with +91 validation and the existing custom WhatsApp OTP routes.
+- Encrypted Supabase session storage and refresh-token renewal.
+- Photon place search, GPS current pickup and reverse geocoding.
+- OSRM driving route, distance and ETA with OpenStreetMap route map.
+- Current YREL City / Outstation cab fare estimates for Auto, Hatchback, Sedan, Ertiga and Crysta.
+- Authenticated immediate cab booking, booking history, current booking status polling and cancellation while driver search is open.
+- Customer live booking map with Partner GPS position when available.
+- Native Customer bootstrap, booking and cancellation API endpoints.
+- GitHub Actions debug APK build workflow with APK artifact upload.
 
-## Build validation
+## Build and test status
 
-GitHub Actions assembles a debug APK for this module. The CI job installs Android SDK packages explicitly after SDK command-line setup.
+- Customer debug APK assemble is still being validated in GitHub Actions.
+- No APK has yet been installed or tested on a physical Android device.
+- The current native booking screen covers immediate cab booking only; advance bookings, rentals, driver booking, seat sharing, payment, profile editing and full live-trip UX still need to be ported and tested.
 
-## Remaining before production testing
+## Still required before production testing
 
-1. Implement and test session refresh / expiry handling.
-2. Implement Photon place search and GPS pickup selection.
-3. Implement OSRM route geometry, distance and ETA.
-4. Port the current fare and booking rules without changing production data contracts.
-5. Implement booking lifecycle, live trip tracking and cancellation.
-6. Test on a physical Android device.
+1. Confirm the latest CI run and retrieve its APK artifact.
+2. Complete the remaining Customer app feature parity.
+3. Test OTP, GPS, route accuracy, fares, booking lifecycle, live Partner tracking and cancellation on a real device.
 
-The current screen is not yet a complete Customer app. Do not publish this APK or replace the current Customer WebView app.
+Do not publish this APK or replace the current Customer WebView app. The current WebView remains unchanged until the native app is fully tested and you explicitly approve switching.
