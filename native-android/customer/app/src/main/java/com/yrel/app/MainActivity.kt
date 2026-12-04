@@ -300,6 +300,15 @@ private fun CustomerApp(authClient: CustomerAuthClient, initialSession: Customer
                     }
                     if (pickupPoint != null) Text("Pickup selected: ${pickupPoint!!.label}", color = YrelSubtext, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                     if (dropPoint != null) Text("Drop selected: ${dropPoint!!.label}", color = YrelSubtext, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                    if (pickupPoint != null && dropPoint != null) {
+                        YrelRouteMap(
+                            pickup = pickupPoint!!,
+                            drop = dropPoint!!,
+                            route = route,
+                            modifier = Modifier.fillMaxWidth().height(250.dp).padding(top = 12.dp)
+                        )
+                        Text("© OpenStreetMap contributors", color = YrelSubtext, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+                    }
                     if (routeLoading) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 18.dp)) {
                             CircularProgressIndicator(color = YrelOrange, modifier = Modifier.height(22.dp))
