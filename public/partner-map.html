@@ -4,12 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>YREL Live Map</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <style>
-html,body,#map{width:100%;height:100%;margin:0;background:#fff}
+html,body,#map{width:100%;height:100%;margin:0;background:#f1f2f3}
 body{font-family:Arial,sans-serif;overflow:hidden}
-.leaflet-container{background:#fff;font:12px Arial,sans-serif}
+#map{position:absolute;inset:0}
+#map-status{position:absolute;z-index:1000;left:50%;top:12px;transform:translateX(-50%);padding:7px 12px;border-radius:18px;background:#fff;color:#665b52;font-size:12px;box-shadow:0 2px 8px #0002;white-space:nowrap}
+#map-status.hidden{display:none}
+.leaflet-container{background:#f1f2f3;font:12px Arial,sans-serif}
 .yrel-driver{width:38px;height:38px;border:3px solid #fff;border-radius:50%;background:#ff6b00;box-shadow:0 2px 12px #0005;display:grid;place-items:center;color:#fff;font-size:20px}
 .yrel-pin{width:22px;height:22px;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0005}
 .yrel-pickup{background:#e53935}.yrel-drop{background:#2e9d57}
@@ -18,47 +20,72 @@ body{font-family:Arial,sans-serif;overflow:hidden}
 </head>
 <body>
 <div id="map" aria-label="YREL live trip map"></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<div id="map-status">Loading map…</div>
 <script>
 (function(){
- if(!window.L)return;
- const map=L.map("map",{zoomControl:true,scrollWheelZoom:true,maxZoom:19}).setView([12.9716,77.5946],18);
- L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"OpenStreetMap contributors",subdomains:["a","b","c"],maxZoom:19,crossOrigin:true}).addTo(map);
- let driver=null,pickup=null,drop=null,route=null,navigationRoute=null,hasCentered=false,lastDriver=null,lastRouteKey="";
- const driverIcon=L.divIcon({className:"",html:'<div class="yrel-driver">🚕</div>',iconSize:[44,44],iconAnchor:[22,22]});
- const pickupIcon=L.divIcon({className:"",html:'<div class="yrel-pin yrel-pickup"></div>',iconSize:[28,28],iconAnchor:[14,22]});
- const dropIcon=L.divIcon({className:"",html:'<div class="yrel-pin yrel-drop"></div>',iconSize:[28,28],iconAnchor:[14,22]});
- function setMarker(current,point,icon){if(!point)return current? (map.removeLayer(current),null):null;if(current){current.setLatLng([point.lat,point.lng]);return current;}return L.marker([point.lat,point.lng],{icon}).addTo(map);}
- function update(data){
-  const d=data&&data.driver&&Number.isFinite(Number(data.driver.lat))&&Number.isFinite(Number(data.driver.lng))?{lat:Number(data.driver.lat),lng:Number(data.driver.lng)}:null;
-  const p=data&&data.pickup&&Number.isFinite(Number(data.pickup.lat))&&Number.isFinite(Number(data.pickup.lng))?{lat:Number(data.pickup.lat),lng:Number(data.pickup.lng)}:null;
-  const q=data&&data.drop&&Number.isFinite(Number(data.drop.lat))&&Number.isFinite(Number(data.drop.lng))?{lat:Number(data.drop.lat),lng:Number(data.drop.lng)}:null;
-  driver=setMarker(driver,d,driverIcon);pickup=setMarker(pickup,p,pickupIcon);drop=setMarker(drop,q,dropIcon);
-  const points=Array.isArray(data&&data.route)?data.route.map(x=>Array.isArray(x)&&x.length>=2?[Number(x[1]),Number(x[0])]:null).filter(x=>x&&Number.isFinite(x[0])&&Number.isFinite(x[1])):[];
-  if(points.length>1){if(route)route.setLatLngs(points);else route=L.polyline(points,{color:"#f47716",weight:6,opacity:.98,lineCap:"round",lineJoin:"round"}).addTo(map);}
-  const navStart=d||p;
-  if(navStart&&q){
-   const key=[navStart.lat.toFixed(3),navStart.lng.toFixed(3),q.lat.toFixed(5),q.lng.toFixed(5)].join(",");
-   if(key!==lastRouteKey){lastRouteKey=key;
-    fetch("https://router.project-osrm.org/route/v1/driving/"+navStart.lng+","+navStart.lat+";"+q.lng+","+q.lat+"?overview=full&geometries=geojson")
-     .then(r=>r.json()).then(j=>{const r=j.routes&&j.routes[0];if(!r)return;const line=r.geometry.coordinates.map(x=>[x[1],x[0]]);if(navigationRoute)navigationRoute.setLatLngs(line);else navigationRoute=L.polyline(line,{color:"#ff6b00",weight:4,opacity:.75,dashArray:"8 8",lineCap:"round",lineJoin:"round"}).addTo(map);parent.postMessage({type:"YREL_ROUTE_METRICS",distanceKm:r.distance/1000,etaMinutes:Math.ceil(r.duration/60)},location.origin);})
-     .catch(()=>{lastRouteKey="";});
+ const status=document.getElementById("map-status");
+ let started=false;
+ function startMap(){
+  if(started||!window.L)return; started=true;
+  const map=L.map("map",{zoomControl:true,scrollWheelZoom:true,maxZoom:19,preferCanvas:true,fadeAnimation:false,zoomAnimation:false}).setView([12.9716,77.5946],14);
+  let tileLayer=null,usingFallback=false,tileErrors=0,firstTile=false;
+  const osm=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+   attribution:"© OpenStreetMap contributors",subdomains:["a","b","c"],maxZoom:19,crossOrigin:true,
+   updateWhenIdle:true,updateWhenZooming:false,keepBuffer:1
+  });
+  const fallback=L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{
+   attribution:"© OpenStreetMap contributors © CARTO",subdomains:["a","b","c","d"],maxZoom:20,crossOrigin:true,
+   updateWhenIdle:true,updateWhenZooming:false,keepBuffer:1
+  });
+  function showFallback(){
+   if(usingFallback)return;usingFallback=true;
+   if(tileLayer)map.removeLayer(tileLayer);
+   tileLayer=fallback.addTo(map);
+   status.textContent="Loading map…";
+  }
+  tileLayer=osm.addTo(map);
+  osm.on("tileload",()=>{firstTile=true;status.classList.add("hidden");});
+  osm.on("tileerror",()=>{tileErrors++;if(tileErrors>=3)showFallback();});
+  fallback.on("tileload",()=>{status.classList.add("hidden");});
+  fallback.on("tileerror",()=>{if(!firstTile)status.textContent="Map connection is slow. Retrying…";});
+  let driver=null,pickup=null,drop=null,route=null,navigationRoute=null,hasCentered=false,lastDriver=null,lastRouteKey="",routeController=null;
+  const driverIcon=L.divIcon({className:"",html:'<div class="yrel-driver">🚕</div>',iconSize:[44,44],iconAnchor:[22,22]});
+  const pickupIcon=L.divIcon({className:"",html:'<div class="yrel-pin yrel-pickup"></div>',iconSize:[28,28],iconAnchor:[14,22]});
+  const dropIcon=L.divIcon({className:"",html:'<div class="yrel-pin yrel-drop"></div>',iconSize:[28,28],iconAnchor:[14,22]});
+  function setMarker(current,point,icon){if(!point)return current?(map.removeLayer(current),null):null;if(current){current.setLatLng([point.lat,point.lng]);return current;}return L.marker([point.lat,point.lng],{icon}).addTo(map);}
+  function update(data){
+   const valid=p=>p&&Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng))&&Math.abs(Number(p.lat))<=90&&Math.abs(Number(p.lng))<=180;
+   const d=valid(data&&data.driver)?{lat:Number(data.driver.lat),lng:Number(data.driver.lng)}:null;
+   const p=valid(data&&data.pickup)?{lat:Number(data.pickup.lat),lng:Number(data.pickup.lng)}:null;
+   const q=valid(data&&data.drop)?{lat:Number(data.drop.lat),lng:Number(data.drop.lng)}:null;
+   driver=setMarker(driver,d,driverIcon);pickup=setMarker(pickup,p,pickupIcon);drop=setMarker(drop,q,dropIcon);
+   const points=Array.isArray(data&&data.route)?data.route.map(x=>Array.isArray(x)&&x.length>=2?[Number(x[1]),Number(x[0])]:null).filter(x=>x&&Number.isFinite(x[0])&&Number.isFinite(x[1])):[];
+   if(points.length>1){if(route)route.setLatLngs(points);else route=L.polyline(points,{color:"#f47716",weight:6,opacity:.98,lineCap:"round",lineJoin:"round"}).addTo(map);}
+   const navStart=d||p;
+   if(navStart&&q){
+    const key=[navStart.lat.toFixed(3),navStart.lng.toFixed(3),q.lat.toFixed(5),q.lng.toFixed(5)].join(",");
+    if(key!==lastRouteKey){
+     lastRouteKey=key;if(routeController)routeController.abort();routeController=new AbortController();
+     fetch("https://router.project-osrm.org/route/v1/driving/"+navStart.lng+","+navStart.lat+";"+q.lng+","+q.lat+"?overview=full&geometries=geojson",{signal:routeController.signal})
+      .then(r=>{if(!r.ok)throw new Error("Route unavailable");return r.json();}).then(j=>{const r=j.routes&&j.routes[0];if(!r)return;const line=r.geometry.coordinates.map(x=>[x[1],x[0]]);if(navigationRoute)navigationRoute.setLatLngs(line);else navigationRoute=L.polyline(line,{color:"#ff6b00",weight:4,opacity:.75,dashArray:"8 8",lineCap:"round",lineJoin:"round"}).addTo(map);parent.postMessage({type:"YREL_ROUTE_METRICS",distanceKm:r.distance/1000,etaMinutes:Math.ceil(r.duration/60)},location.origin);})
+      .catch(e=>{if(e.name!=="AbortError")lastRouteKey="";});
+    }
    }
+   if(d){const moved=!lastDriver||Math.abs(lastDriver.lat-d.lat)+Math.abs(lastDriver.lng-d.lng)>0.00001;if(moved&&hasCentered)map.panTo([d.lat,d.lng],{animate:false});lastDriver=d;}
+   if(!hasCentered){const bounds=[];if(d)bounds.push([d.lat,d.lng]);if(p)bounds.push([p.lat,p.lng]);if(q)bounds.push([q.lat,q.lng]);if(points.length)bounds.push(...points);if(bounds.length>1)map.fitBounds(bounds,{padding:[28,28],maxZoom:17});else if(bounds.length)map.setView(bounds[0],16);hasCentered=true;}
   }
-  if(d){
-   const moved=!lastDriver||Math.abs(lastDriver.lat-d.lat)+Math.abs(lastDriver.lng-d.lng)>0.00001;
-   if(moved&&hasCentered)map.panTo([d.lat,d.lng],{animate:true,duration:.35});
-   lastDriver=d;
-  }
-  if(!hasCentered){
-   const bounds=[];if(d)bounds.push([d.lat,d.lng]);if(p)bounds.push([p.lat,p.lng]);if(q)bounds.push([q.lat,q.lng]);if(points.length)bounds.push(...points);
-   if(bounds.length>1)map.fitBounds(bounds,{padding:[28,28],maxZoom:19});else if(bounds.length)map.setView(bounds[0],19);
-   hasCentered=true;
-  }
+  window.addEventListener("message",event=>{if(event.origin!==location.origin||!event.data)return;if(event.data.type==="YREL_MAP_UPDATE")update(event.data);if(event.data.type==="YREL_MAP_RECENTER"){const p=event.data.location||event.data.driver;if(p&&Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng))){update({driver:p});map.setView([Number(p.lat),Number(p.lng)],17,{animate:false});hasCentered=true;}}});
+  window.addEventListener("resize",()=>map.invalidateSize({pan:false}));
+  requestAnimationFrame(()=>map.invalidateSize({pan:false}));
+  setTimeout(()=>map.invalidateSize({pan:false}),300);
  }
- window.addEventListener("message",event=>{if(event.origin!==location.origin||!event.data)return;if(event.data.type==="YREL_MAP_UPDATE")update(event.data);if(event.data.type==="YREL_MAP_RECENTER"){const p=event.data.location||event.data.driver;if(p&&Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng))){update({driver:p});map.setView([Number(p.lat),Number(p.lng)],19,{animate:true});hasCentered=true;}}});
- window.addEventListener("resize",()=>map.invalidateSize());
- setTimeout(()=>map.invalidateSize(),250);
+ function loadScript(url,onError){
+  const script=document.createElement("script");script.src=url;script.async=true;
+  script.onload=()=>{if(window.L)startMap();else onError();};
+  script.onerror=onError;document.head.appendChild(script);
+ }
+ loadScript("https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js",()=>loadScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",()=>{status.textContent="Map library unavailable. Check internet connection."; }));
+ setTimeout(()=>{if(!started)status.textContent="Connecting to map…";},2500);
 })();
 </script>
 </body>
