@@ -909,7 +909,7 @@ export default function PartnerPage() {
       setTripOtpInput("");
       setActiveTrip({...b,...accepted,status:"accepted",booking_details:accepted.booking_details||b.booking_details});
       await loadPartner();
-    } catch(e) { setError(e instanceof Error?e.message:"Could not accept this booking."); }
+    } catch(e) { const message = e && typeof e === "object" && "message" in e ? String((e as {message?:unknown}).message || "") : ""; setError(message || (e instanceof Error ? e.message : "Could not accept this booking.")); }
     finally { setBusy(false); }
   }
 
