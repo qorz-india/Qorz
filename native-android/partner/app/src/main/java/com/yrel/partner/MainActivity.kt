@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import android.content.pm.PackageManager
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -71,6 +72,10 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
     var message by remember { mutableStateOf("") }
     var tripOtp by remember { mutableStateOf("") }
     var requestedOnline by remember { mutableStateOf(false) }
+    var navigationBookingId by remember { mutableStateOf<String?>(null) }
+    var navigationRoute by remember { mutableStateOf<PartnerNavRoute?>(null) }
+    var navigationOrigin by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var navigationTarget by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -168,6 +173,52 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
         else {
             requestedOnline = true
             locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+    }
+
+    fun startYrelNavigation(booking: PartnerBooking) {
+        val target = if (booking.status == "accepted") {
+            if (booking.pickupLat != null && booking.pickupLng != null) booking.pickupLat to booking.pickupLng else null
+        } else {
+            if (booking.dropLat != null && booking.dropLng != null) booking.dropLat to booking.dropLng else null
+        }
+        if (target == null) {
+            message = "This booking does not contain saved GPS coordinates. Use the address with external navigation."
+            return
+        }
+        scope.launch {
+            busy = true
+            message = ""
+            try {
+                val fused = LocationServices.getFusedLocationProviderClient(context)
+                val location = fused.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token).await()
+                    ?: throw IllegalStateException("Could not get current GPS location.")
+                val route = PartnerNavigation.route(location.latitude, location.longitude, target.first, target.second)
+                navigationBookingId = booking.id
+                navigationRoute = route
+                navigationOrigin = location.latitude to location.longitude
+                navigationTarget = target
+                message = "YREL navigation is ready."
+            } catch (error: Exception) {
+                message = error.message ?: "Could not calculate YREL navigation route."
+            } finally { busy = false }
+        }
+    }
+
+    fun openExternalNavigation(booking: PartnerBooking) {
+        val target = if (booking.status == "accepted") {
+            if (booking.pickupLat != null && booking.pickupLng != null) booking.pickupLat to booking.pickupLng else null
+        } else {
+            if (booking.dropLat != null && booking.dropLng != null) booking.dropLat to booking.dropLng else null
+        }
+        if (target == null) {
+            message = "Destination coordinates are unavailable for this booking."
+            return
+        }
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=${target.first},${target.second}")))
+        } catch (_: Exception) {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${target.first},${target.second}?q=${target.first},${target.second}")))
         }
     }
 
@@ -341,6 +392,34 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                         Text("Status: ${booking.status.replace('_', ' ')}", color = YrelOrange, fontWeight = FontWeight.SemiBold)
                         Text("Pickup: ${booking.pickup}", color = YrelSubtext)
                         Text("Drop: ${booking.dropoff.ifBlank { "—" }}", color = YrelSubtext)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                            Button(onClick = { startYrelNavigation(booking) }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = YrelOrange), modifier = Modifier.weight(1f)) { Text("YREL NAVIGATION") }
+                            Button(onClick = { openExternalNavigation(booking) }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6A6A6A)), modifier = Modifier.weight(1f)) { Text("EXTERNAL NAV") }
+                        }
+                        if (navigationBookingId == booking.id && navigationRoute != null && navigationOrigin != null && navigationTarget != null) {
+                            PartnerRouteMap(
+                                fromLat = navigationOrigin!!.first,
+                                fromLng = navigationOrigin!!.second,
+                                toLat = navigationTarget!!.first,
+                                toLng = navigationTarget!!.second,
+                                route = navigationRoute,
+                                modifier = Modifier.fillMaxWidth().height(240.dp).padding(top = 10.dp)
+                            )
+                            Text(
+                                String.format(java.util.Locale.ENGLISH, "%.1f km · %d min", navigationRoute!!.distanceKm, navigationRoute!!.etaMinutes),
+                                color = YrelOrange,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
+                            navigationRoute!!.steps.forEachIndexed { index, step ->
+                                Text(
+                                    "${index + 1}. ${step.instruction}${if (step.roadName.isNotBlank()) " · ${step.roadName}" else ""} · ${if (step.distanceMeters >= 1000) String.format(java.util.Locale.ENGLISH, "%.1f km", step.distanceMeters / 1000) else "${step.distanceMeters.toInt()} m"}",
+                                    color = YrelSubtext,
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                                )
+                            }
+                            Text("Map data © OpenStreetMap contributors · Route © OSRM", color = YrelSubtext, fontSize = 11.sp)
+                        }
                         when (booking.status) {
                             "accepted" -> {
                                 Button(onClick = { performAction(booking, "arrived") }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = YrelOrange), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("I HAVE ARRIVED") }
