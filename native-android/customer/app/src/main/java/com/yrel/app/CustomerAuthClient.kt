@@ -1,0 +1,87 @@
+package com.yrel.app
+
+import android.content.Context
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+private const val YREL_API = "https://aveeswa.in"
+
+data class CustomerSession(val accessToken: String, val refreshToken: String, val userId: String, val phone: String)
+
+class CustomerAuthClient(context: Context) {
+    private val preferences = EncryptedSharedPreferences.create(
+        context,
+        "yrel_customer_session",
+        MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+    )
+
+    suspend fun sendOtp(phone: String): String = withContext(Dispatchers.IO) {
+        val result = post("/api/auth/whatsapp-verification/send", JSONObject().put("phone", normalize(phone)))
+        result.optString("message", "WhatsApp OTP sent.")
+    }
+
+    suspend fun verifyOtp(phone: String, otp: String): CustomerSession = withContext(Dispatchers.IO) {
+        val result = post(
+            "/api/auth/whatsapp-verification/verify",
+            JSONObject().put("phone", normalize(phone)).put("otp", otp)
+        )
+        val session = result.optJSONObject("session")
+            ?: throw IllegalStateException("The server did not return a valid login session.")
+        val access = session.optString("access_token")
+        val refresh = session.optString("refresh_token")
+        val userId = result.optString("userId")
+        if (access.isBlank() || refresh.isBlank() || userId.isBlank()) {
+            throw IllegalStateException("The login session is incomplete. Please try again.")
+        }
+        val phoneValue = result.optString("phone", normalize(phone))
+        preferences.edit().putString("access_token", access).putString("refresh_token", refresh)
+            .putString("user_id", userId).putString("phone", phoneValue).apply()
+        CustomerSession(access, refresh, userId, phoneValue)
+    }
+
+    fun restoreSession(): CustomerSession? {
+        val access = preferences.getString("access_token", null) ?: return null
+        val refresh = preferences.getString("refresh_token", null) ?: return null
+        val userId = preferences.getString("user_id", null) ?: return null
+        return CustomerSession(access, refresh, userId, preferences.getString("phone", "") ?: "")
+    }
+
+    fun signOut() { preferences.edit().clear().apply() }
+
+    private fun normalize(value: String): String {
+        val digits = value.filter { it.isDigit() }.let {
+            if (it.length == 12 && it.startsWith("91")) it.substring(2) else it
+        }
+        require(digits.matches(Regex("[6-9][0-9]{9}"))) { "Enter a valid 10-digit Indian mobile number." }
+        return digits
+    }
+
+    private fun post(path: String, body: JSONObject): JSONObject {
+        val connection = (URL(YREL_API + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 20000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val payload = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val json = if (payload.isBlank()) JSONObject() else JSONObject(payload)
+            if (status !in 200..299) throw IllegalStateException(
+                json.optString("error").ifBlank { "YREL server error ($status). Please try again." }
+            )
+            return json
+        } finally { connection.disconnect() }
+    }
+}
