@@ -450,7 +450,7 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                         Text("Drop: ${booking.dropoff.ifBlank { "—" }}", color = YrelSubtext)
                         Text("${booking.vehicleType} · ₹${booking.fare.toInt()}", color = YrelOrange, fontWeight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                            Button(onClick = { performAction(booking, "accept") }, enabled = !busy && dashboard?.isOnline == true, colors = ButtonDefaults.buttonColors(containerColor = YrelOrange), modifier = Modifier.weight(1f)) { Text("Accept") }
+                            Button(onClick = { performAction(booking, "accept") }, enabled = !busy && dashboard?.isOnline == true && dashboard?.walletBlocked == false && (dashboard?.walletBalance ?: -201.0) >= -200.0, colors = ButtonDefaults.buttonColors(containerColor = YrelOrange), modifier = Modifier.weight(1f)) { Text("Accept") }
                             Button(onClick = { performAction(booking, "decline") }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6A6A6A)), modifier = Modifier.weight(1f)) { Text("Reject") }
                         }
                     }
