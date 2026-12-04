@@ -18,12 +18,16 @@ import {
 
 const YREL_OSM_ATTRIBUTION = "OpenStreetMap contributors";
 function ensureYrelShortbread(L: any, map: any) {
-  return L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  const layer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: YREL_OSM_ATTRIBUTION,
     subdomains: ["a", "b", "c"],
     maxZoom: 19,
-    crossOrigin: true
-  }).addTo(map);
+    crossOrigin: true,
+    updateWhenIdle: true,
+    keepBuffer: 2
+  });
+  layer.addTo(map);
+  return layer;
 }
 
 type Service = "cab" | "driver" | "rental";
@@ -1211,10 +1215,8 @@ export default function Home() {
         setNotice("Map could not load. Please check your internet connection and try again.");
         return;
       }
-      void ensureYrelShortbread(L, mapInstance).catch((error: unknown) => {
-        console.error("YREL OpenStreetMap tiles:", error);
-        setNotice("Map tiles are not available right now. Please check your internet connection.");
-      });
+      const tileLayer = ensureYrelShortbread(L, mapInstance);
+      tileLayer.on("tileerror", () => console.warn("YREL pin map tile failed to load."));
       const pinColor = pinMapTarget === "pickup" ? "#16A34A" : "#D32F2F";
       const marker = L.marker(pinMapCoords, { draggable: true, icon: L.divIcon({className:"",html:'<span style="display:block;width:32px;height:32px;background:'+pinColor+';border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[38,38],iconAnchor:[19,36]}) }).addTo(mapInstance);
       const update = (latlng: any) => setPinMapCoords([latlng.lat, latlng.lng]);
@@ -1548,7 +1550,8 @@ export default function Home() {
         const el = document.getElementById(id);
         if (!el) return;
         const map = L.map(el, { zoomControl: false, scrollWheelZoom: false, attributionControl: true, minZoom: 1 });
-        void ensureYrelShortbread(L, map).catch((error: unknown) => console.error("YREL Shortbread map:", error));
+        const tileLayer = ensureYrelShortbread(L, map);
+        tileLayer.on("tileerror", () => console.warn("YREL route map tile failed to load."));
         const hasRoute = Boolean(pickupPoint && dropPoint);
         if (currentPosition) {
           L.circleMarker([currentPosition.lat, currentPosition.lon], {
@@ -2532,7 +2535,7 @@ export default function Home() {
         @keyframes yrel-logo-enter{0%{opacity:0;transform:scale(.86)}100%{opacity:1;transform:scale(1)}}@keyframes yrel-text-enter{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}
         @media(max-width:640px){.yrel-fixed-service-actions .yrel-service-tile,.yrel-fixed-service-actions .yrel-service-tile.active{height:128px!important;min-height:128px!important;padding:8px 5px!important}.yrel-fixed-service-actions .yrel-service-image{height:82px!important;min-height:82px!important}.vehicle-row{grid-template-columns:80px minmax(0,1fr) auto!important}.support-icon-actions{gap:8px!important}.footer{font-size:10px!important}.yrel-login-content{padding:28px 20px!important}}
         @media(prefers-reduced-motion:reduce){.yrel-splash-screen img,.yrel-splash-screen>span{animation:none!important}}
-        .yrel-real-map,.yrel-pin-map{background:linear-gradient(110deg,#FFF8F0 20%,#FFFDF9 40%,#FFF8F0 60%)!important;background-size:220% 100%!important;animation:yrel-map-shimmer 1.4s ease-in-out infinite}.yrel-real-map .leaflet-tile-pane,.yrel-pin-map .leaflet-tile-pane{background:#FFF8F0!important}.yrel-real-map .leaflet-control-attribution{position:absolute!important;right:4px!important;bottom:4px!important;max-width:75%!important;white-space:normal!important}@keyframes yrel-map-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}.yrel-tagline-colors strong{color:#8B1E1E!important}
+        .yrel-real-map,.yrel-pin-map{background:#FFF8F0!important}.yrel-real-map .leaflet-tile-pane,.yrel-pin-map .leaflet-tile-pane{background:#FFF8F0!important}.yrel-real-map .leaflet-control-attribution{position:absolute!important;right:4px!important;bottom:4px!important;max-width:75%!important;white-space:normal!important}@keyframes yrel-map-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}.yrel-tagline-colors strong{color:#8B1E1E!important}
         .yrel-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.12),rgba(255,248,240,.04)),url('/yrel-assets/yrel-background.jpg')!important;background-position:center!important;background-size:cover!important;border:0!important;box-shadow:none!important}.yrel-tagline-colors strong{color:#8B1E1E!important}.compact-profile-row:nth-child(2)>b{text-transform:capitalize!important}.yrel-profile-install-options{margin-top:18px!important}.yrel-login-content:focus-within{background:#fff!important}
         .location-shortcuts .pin-location-link:not(.saved-location-link){min-height:38px!important;padding:0 14px!important;border-radius:11px!important;background:#FF6B00!important;color:#fff!important;text-decoration:none!important;display:inline-flex!important;align-items:center!important;gap:6px!important}.location-shortcuts .saved-location-link{padding:7px 0!important;background:transparent!important;color:#5A5A5A!important}.vehicle-row-meta{font-size:11px!important;color:#5A5A5A!important;font-weight:600!important}.yrel-login-screen:has(.phone-number-input:focus){backdrop-filter:blur(8px)!important}.yrel-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.10),rgba(255,248,240,.02)),url('/yrel-assets/yrel-background.jpg')!important}
         .yrel-info-card-grid{display:grid!important;gap:10px!important;margin:12px 0!important}.quick-searches{position:absolute;z-index:25;top:calc(100% + 8px);left:0;right:0;display:grid;gap:6px;padding:12px;background:#fff;border:1px solid #F1E2D5;border-radius:14px;box-shadow:0 8px 22px rgba(60,35,15,.12)}.quick-searches>b{padding:4px 8px;color:#5A5A5A;font-size:11px;letter-spacing:.04em}.quick-searches button{display:flex;align-items:center;gap:9px;padding:10px;border:0;border-radius:9px;background:#fff;color:#111;text-align:left;font-size:12px}.quick-searches button svg{color:#FF6B00}.quick-searches button:active{background:#FFF1E6}.yrel-info-card,.yrel-service-info-card{display:flex!important;align-items:center!important;gap:12px!important;padding:14px!important;border:1px solid #F1E2D5!important;border-radius:16px!important;background:#fff!important;box-shadow:0 4px 14px rgba(60,35,15,.05)!important}.yrel-info-card>span,.yrel-service-info-card>span{width:42px!important;height:42px!important;flex:0 0 42px!important;display:grid!important;place-items:center!important;border-radius:13px!important;background:#FFF1E6!important;color:#FF6B00!important}.yrel-info-card>div,.yrel-service-info-card>div{flex:1!important;min-width:0!important;display:grid!important;gap:5px!important}.yrel-info-card b,.yrel-service-info-card b{font-size:14px!important;color:#111!important}.yrel-info-card small,.yrel-service-info-card small{font-size:12px!important;color:#5A5A5A!important;line-height:1.45!important}.yrel-service-info-card>button{display:inline-flex!important;align-items:center!important;gap:5px!important;padding:8px 10px!important;border:0!important;border-radius:10px!important;background:#FFF1E6!important;color:#E85D00!important;font-size:11px!important;font-weight:800!important;white-space:nowrap!important}
@@ -2566,7 +2569,7 @@ export default function Home() {
 
 
         /* Customer home screen polish requested Dec 2026 */
-        .topbar.yrel-fixed-header{position:fixed!important;top:0!important;left:0!important;right:0!important;width:100%!important;box-sizing:border-box!important;background:rgba(0,0,0,.70)!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.12)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;z-index:1000!important;margin:0!important}
+        .topbar.yrel-fixed-header{position:fixed!important;top:env(safe-area-inset-top,0px)!important;left:0!important;right:0!important;width:100%!important;box-sizing:border-box!important;background:rgba(0,0,0,.70)!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.12)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;z-index:1000!important;margin:0!important}
         .yrel-header-identity strong,.yrel-header-identity small{color:#fff!important}.yrel-header-identity small{opacity:.92!important}.topbar.yrel-fixed-header .header-menu-button,.topbar.yrel-fixed-header .yrel-header-notifications{color:#FF6B00!important}.topbar.yrel-fixed-header .yrel-header-app-icon{object-fit:contain!important}
         .dashboard-brand-banner-bottom{display:none!important}.yrel-welcome-hero{display:none!important}
         .trust-strip{display:grid!important;grid-template-columns:1fr!important;gap:10px!important;padding:14px!important;margin:16px 0!important}
@@ -2590,7 +2593,7 @@ export default function Home() {
         .yrel-header-identity small{font-size:10px!important;line-height:1.2!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
         .yrel-header-notifications{width:40px!important;height:40px!important;flex:0 0 40px!important;color:#FF6B00!important}
         .yrel-header-notifications svg{color:#FF6B00!important}
-        .site-shell{padding-top:0!important}
+        .site-shell{padding-top:calc(68px + env(safe-area-inset-top,0px))!important}
         .booking-card{scroll-margin-top:84px!important}
         .yrel-single-location-flow{gap:10px!important}
         .yrel-single-location-field .location-input{align-items:center!important;min-height:58px!important;padding:0 9px 0 13px!important;gap:8px!important}
