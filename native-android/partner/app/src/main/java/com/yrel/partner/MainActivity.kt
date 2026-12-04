@@ -5,6 +5,7 @@ import android.os.Build
 import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -72,6 +73,7 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
     var message by remember { mutableStateOf("") }
     var tripOtp by remember { mutableStateOf("") }
     var requestedOnline by remember { mutableStateOf(false) }
+    var needsBackgroundLocationSettings by remember { mutableStateOf(false) }
     var navigationBookingId by remember { mutableStateOf<String?>(null) }
     var navigationRoute by remember { mutableStateOf<PartnerNavRoute?>(null) }
     var navigationOrigin by remember { mutableStateOf<Pair<Double, Double>?>(null) }
@@ -142,16 +144,20 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
     val backgroundLocationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted && requestedOnline) scope.launch { changePresence(true) }
-        else if (requestedOnline) message = "For online bookings while YREL Partner is in the background, set Location access to Allow all the time in Android App settings."
+        if (granted && requestedOnline) {
+            needsBackgroundLocationSettings = false
+            scope.launch { changePresence(true) }
+        } else if (requestedOnline) {
+            needsBackgroundLocationSettings = true
+            message = "Set YREL Partner Location access to Allow all the time in Android App settings."
+        }
         requestedOnline = false
     }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
         if (granted && requestedOnline) {
             if (Build.VERSION.SDK_INT >= 29 &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED
@@ -162,7 +168,7 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                 requestedOnline = false
             }
         } else {
-            if (requestedOnline) message = "Allow location permission to go online."
+            if (requestedOnline) message = "Allow precise location permission to go online."
             requestedOnline = false
         }
     }
@@ -174,9 +180,14 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
             return
         }
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (fine || coarse) scope.launch { changePresence(true) }
-        else {
+        if (fine) {
+            if (Build.VERSION.SDK_INT >= 29 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED
+            ) {
+                requestedOnline = true
+                backgroundLocationPermissionLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            } else scope.launch { changePresence(true) }
+        } else {
             requestedOnline = true
             locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
@@ -515,6 +526,18 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
             }
             if (message.isNotBlank()) {
                 item { Text(message, color = Color(0xFF9B2C2C), modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) }
+            }
+            if (needsBackgroundLocationSettings) {
+                item {
+                    Button(
+                        onClick = {
+                            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                            context.startActivity(intent)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = YrelOrange),
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+                    ) { Text("OPEN LOCATION APP SETTINGS") }
+                }
             }
             item { Spacer(Modifier.height(30.dp)) }
             }
