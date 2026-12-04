@@ -22,7 +22,7 @@ body{font-family:Arial,sans-serif;overflow:hidden}
 <script>
 (function(){
  if(!window.L)return;
- const map=L.map("map",{zoomControl:true,scrollWheelZoom:true}).setView([12.9716,77.5946],13);
+ const map=L.map("map",{zoomControl:true,scrollWheelZoom:true,maxZoom:19}).setView([12.9716,77.5946],18);
  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"OpenStreetMap contributors",subdomains:["a","b","c"],maxZoom:19,crossOrigin:true}).addTo(map);
  let driver=null,pickup=null,drop=null,route=null,navigationRoute=null,hasCentered=false,lastDriver=null,lastRouteKey="";
  const driverIcon=L.divIcon({className:"",html:'<div class="yrel-driver">🚕</div>',iconSize:[44,44],iconAnchor:[22,22]});
@@ -52,11 +52,11 @@ body{font-family:Arial,sans-serif;overflow:hidden}
   }
   if(!hasCentered){
    const bounds=[];if(d)bounds.push([d.lat,d.lng]);if(p)bounds.push([p.lat,p.lng]);if(q)bounds.push([q.lat,q.lng]);if(points.length)bounds.push(...points);
-   if(bounds.length>1)map.fitBounds(bounds,{padding:[28,28],maxZoom:16});else if(bounds.length)map.setView(bounds[0],15);
+   if(bounds.length>1)map.fitBounds(bounds,{padding:[28,28],maxZoom:19});else if(bounds.length)map.setView(bounds[0],19);
    hasCentered=true;
   }
  }
- window.addEventListener("message",event=>{if(event.origin!==location.origin||!event.data)return;if(event.data.type==="YREL_MAP_UPDATE")update(event.data);if(event.data.type==="YREL_MAP_RECENTER"){const p=event.data.location||event.data.driver;if(p&&Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng))){update({driver:p});map.setView([Number(p.lat),Number(p.lng)],16,{animate:true});hasCentered=true;}}});
+ window.addEventListener("message",event=>{if(event.origin!==location.origin||!event.data)return;if(event.data.type==="YREL_MAP_UPDATE")update(event.data);if(event.data.type==="YREL_MAP_RECENTER"){const p=event.data.location||event.data.driver;if(p&&Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng))){update({driver:p});map.setView([Number(p.lat),Number(p.lng)],19,{animate:true});hasCentered=true;}}});
  window.addEventListener("resize",()=>map.invalidateSize());
  setTimeout(()=>map.invalidateSize(),250);
 })();
