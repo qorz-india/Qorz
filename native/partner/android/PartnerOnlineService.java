@@ -99,6 +99,7 @@ public class PartnerOnlineService extends Service {
             return START_STICKY;
         }
         if (ACTION_STOP.equals(action)) {
+            getSharedPreferences("yrel_partner_alert_settings", MODE_PRIVATE).edit().putBoolean("online_active", false).putBoolean("app_foreground", true).apply();
             stopBookingAlert(); removeBubble(); stopForeground(true); stopSelf(); return START_NOT_STICKY;
         }
         startOnlineForeground();
@@ -220,8 +221,12 @@ public class PartnerOnlineService extends Service {
         return getSharedPreferences("yrel_partner_alert_settings", MODE_PRIVATE).getBoolean("app_foreground", false);
     }
 
+    private boolean isOnlineActive() {
+        return getSharedPreferences("yrel_partner_alert_settings", MODE_PRIVATE).getBoolean("online_active", false);
+    }
+
     private void showBubble() {
-        if (isAppForeground()) { removeBubble(); return; }
+        if (!isOnlineActive() || isAppForeground()) { removeBubble(); return; }
         if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) return;
         if (windowManager != null && bubble != null) return;
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
@@ -300,7 +305,7 @@ public class PartnerOnlineService extends Service {
 
     @Override public void onTaskRemoved(Intent rootIntent) {
         getSharedPreferences("yrel_partner_alert_settings", MODE_PRIVATE).edit().putBoolean("app_foreground", false).apply();
-        showBubble();
+        if (isOnlineActive()) showBubble(); else removeBubble();
         super.onTaskRemoved(rootIntent);
     }
 
