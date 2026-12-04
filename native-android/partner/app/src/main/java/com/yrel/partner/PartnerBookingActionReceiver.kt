@@ -23,22 +23,18 @@ class PartnerBookingActionReceiver : BroadcastReceiver() {
                 PartnerApiClient().action(session, bookingId, action)
                 NotificationManagerCompat.from(context).cancel(bookingId.hashCode())
                 withContext(Dispatchers.Main) {
-                    val data = mapOf(
-                        "booking_id" to "result-${bookingId}",
-                        "title" to if (action == "accept") "Booking accepted" else "Booking rejected",
-                        "pickup" to if (action == "accept") "YREL booking is now assigned to you." else "You will not receive this request again."
+                    YrelBookingNotifications.showStatus(
+                        context,
+                        if (action == "accept") "Booking accepted" else "Booking rejected",
+                        if (action == "accept") "YREL booking is now assigned to you." else "You will not receive this request again."
                     )
-                    YrelBookingNotifications.show(context, data)
                 }
             } catch (error: Exception) {
                 withContext(Dispatchers.Main) {
-                    YrelBookingNotifications.show(
+                    YrelBookingNotifications.showStatus(
                         context,
-                        mapOf(
-                            "booking_id" to "error-${bookingId}",
-                            "title" to "Could not process booking",
-                            "pickup" to (error.message ?: "Open YREL Partner and refresh.")
-                        )
+                        "Could not process booking",
+                        error.message ?: "Open YREL Partner and refresh."
                     )
                 }
             } finally { pending.finish() }
