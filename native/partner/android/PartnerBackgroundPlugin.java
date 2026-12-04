@@ -156,8 +156,20 @@ public class PartnerBackgroundPlugin extends Plugin {
         call.resolve();
     }
 
+    @PluginMethod public void consumeBookingAction(PluginCall call) {
+        Intent intent=getActivity()==null?null:getActivity().getIntent();
+        JSObject out=new JSObject();
+        if(intent!=null){
+            out.put("action",intent.getStringExtra("yrel_booking_action"));
+            out.put("bookingId",intent.getStringExtra("yrel_booking_id"));
+            intent.removeExtra("yrel_booking_action");
+            intent.removeExtra("yrel_booking_id");
+        }
+        call.resolve(out);
+    }
+
     @PluginMethod public void showBooking(PluginCall call) {
-        PartnerOnlineService.showBooking(getContext(), call.getString("title", "New YREL Booking"), call.getString("pickup", "Pickup"), call.getString("drop", "Drop"), call.getString("fare", "—"), call.getString("km", "—"), call.getString("tone", "yrel_default"), call.getDouble("volume", 1.0).floatValue(), call.getBoolean("vibration", true));
+        PartnerOnlineService.showBooking(getContext(), call.getString("bookingId", ""), call.getString("title", "New YREL Booking"), call.getString("pickup", "Pickup"), call.getString("drop", "Drop"), call.getString("fare", "—"), call.getString("km", "—"), call.getString("tone", "yrel_default"), call.getDouble("volume", 1.0).floatValue(), call.getBoolean("vibration", true));
         call.resolve();
     }
 }
