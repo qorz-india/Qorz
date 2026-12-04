@@ -116,7 +116,7 @@ class PartnerApiClient {
     }
 
     private fun request(method: String, path: String, accessToken: String, body: JSONObject? = null): JSONObject {
-        val connection = (URL(YREL_PARTNER_API + path).openConnection() as HttpURLConnection).apply {
+        val connection = (URL(YREL_API_BASE + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 15000
             readTimeout = 20000
