@@ -3484,14 +3484,14 @@ export default function Home() {
         </section>
       )}
 
-      <nav className={`yrel-bottom-nav yrel-bottom-nav-redesign${instantSearchBooking ? " search-mode" : ""}${splashVisible || authOpen ? " yrel-chrome-hidden" : ""}`} aria-label="Main navigation">
+      {session && !splashVisible && !authOpen && <nav className={`yrel-bottom-nav yrel-bottom-nav-redesign${instantSearchBooking ? " search-mode" : ""}`} aria-label="Main navigation">
         <button className={bottomPanel === null ? "active" : ""} aria-label="Home" title="Home" onClick={() => { setSearchScreenMinimized(Boolean(instantSearchBooking)); setBottomPanel(null); setMenuOpen(false); setMenuSection("list"); window.scrollTo({ top: 0, behavior: "smooth" }); }}><HomeIcon size={24} /><span>Home</span></button>
         <button className={bottomPanel === "bookings" ? "active" : ""} aria-label="Bookings" title="Bookings" onClick={() => { if (!session) setAuthOpen(true); else { setMenuOpen(false); setMenuSection("list"); setBookingFilter("active"); setBottomPanel(bottomPanel === "bookings" ? null : "bookings"); } }}><ClipboardList size={24} /><span>Bookings</span></button>
         <button className={bottomPanel === "support" ? "active" : ""} aria-label="Support" title="Support" onClick={() => { setMenuOpen(false); setMenuSection("list"); setBottomPanel(bottomPanel === "support" ? null : "support"); }}><Headphones size={24} /><span>Support</span></button>
         <button className={bottomPanel === "profile" ? "active" : ""} aria-label="Profile" title="Profile" onClick={() => { if (session && customer) { setProfileNameDraft(customer.full_name); setProfilePhoneDraft((customer.phone || "").replace(/^\\+91/, "")); setProfileEditMode(false); setNotice(""); setMenuOpen(false); setMenuSection("list"); setBottomPanel(bottomPanel === "profile" ? null : "profile"); } else { setNotice(""); setAuthOpen(true); } }}>
           {defaultProfileIcon ? <img className="yrel-profile-default-icon" src={defaultProfileIcon} alt="" /> : <span className="yrel-profile-generic-icon"><UserRound size={23} strokeWidth={2.2} /></span>}<span>Profile</span>
         </button>
-      </nav>
+      </nav>}
 
       {bottomPanel && (
         <div className="app-panel-backdrop bottom-panel-backdrop" style={{position:"fixed",inset:0,zIndex:10000,background:"#fff",display:"block",padding:0}} onClick={() => setBottomPanel(null)}>
