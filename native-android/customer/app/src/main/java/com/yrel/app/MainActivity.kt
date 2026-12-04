@@ -40,22 +40,27 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.tasks.await
 
 private val YrelOrange = Color(0xFFFF6B00)
 private val YrelCream = Color(0xFFFFF8F0)
 private val YrelSubtext = Color(0xFF5A5A5A)
 
+private fun fareForSelected(vehicle: String, area: String, distance: Double, ac: String): Double =
+    YrelFare.estimate(vehicle, area, distance, ac)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val authClient = CustomerAuthClient(applicationContext)
-        setContent { MaterialTheme { CustomerApp(authClient, authClient.restoreSession()) } }
+        val apiClient = CustomerApiClient()
+        setContent { MaterialTheme { CustomerApp(authClient, apiClient, authClient.restoreSession()) } }
     }
 }
 
 @Composable
-private fun CustomerApp(authClient: CustomerAuthClient, initialSession: CustomerSession?) {
+private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, initialSession: CustomerSession?) {
     var phone by remember { mutableStateOf("") }
     var otp by remember { mutableStateOf("") }
     var otpSent by remember { mutableStateOf(false) }
@@ -72,6 +77,11 @@ private fun CustomerApp(authClient: CustomerAuthClient, initialSession: Customer
     var locating by remember { mutableStateOf(false) }
     var route by remember { mutableStateOf<YrelRoute?>(null) }
     var routeLoading by remember { mutableStateOf(false) }
+    var dashboard by remember { mutableStateOf<CustomerDashboardData?>(null) }
+    var activeBooking by remember { mutableStateOf<CustomerBooking?>(null) }
+    var selectedVehicle by remember { mutableStateOf("Sedan") }
+    var ac by remember { mutableStateOf("Non-AC") }
+    var bookingBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -132,12 +142,85 @@ private fun CustomerApp(authClient: CustomerAuthClient, initialSession: Customer
     LaunchedEffect(session?.userId) {
         val current = session
         if (current != null) {
-            try { session = authClient.refreshIfNeeded(current) }
-            catch (error: Exception) {
+            try {
+                val fresh = authClient.refreshIfNeeded(current)
+                session = fresh
+                dashboard = api.loadDashboard(fresh)
+                activeBooking = dashboard?.bookings?.firstOrNull {
+                    it.status in listOf("requested", "searching", "accepted", "assigned", "driver_assigned", "driver_arrived", "in_progress")
+                }
+            } catch (error: Exception) {
                 authClient.signOut()
                 session = null
+                dashboard = null
+                activeBooking = null
                 message = error.message ?: "Your session expired. Please sign in again."
             }
+        }
+    }
+
+    LaunchedEffect(session?.userId, activeBooking?.id) {
+        while (session != null && activeBooking != null) {
+            delay(5000)
+            val current = session ?: break
+            try {
+                val fresh = authClient.refreshIfNeeded(current)
+                session = fresh
+                dashboard = api.loadDashboard(fresh)
+                activeBooking = dashboard?.bookings?.firstOrNull {
+                    it.status in listOf("requested", "searching", "accepted", "assigned", "driver_assigned", "driver_arrived", "in_progress")
+                }
+            } catch (error: Exception) {
+                message = error.message ?: "Could not refresh booking status."
+            }
+        }
+    }
+
+    fun bookSelectedCab() {
+        val current = session ?: return
+        val pickup = pickupPoint ?: run { message = "Select a pickup from the suggestions."; return }
+        val drop = dropPoint ?: run { message = "Select a drop from the suggestions."; return }
+        val drivingRoute = route ?: run { message = "Wait for the driving route to finish calculating."; return }
+        val area = YrelFare.area(pickup, drop)
+        val fare = YrelFare.estimate(selectedVehicle, area, drivingRoute.distanceKm, ac)
+        if (fare <= 0.0) { message = "Fare is not available for this vehicle and route."; return }
+        scope.launch {
+            bookingBusy = true
+            message = ""
+            try {
+                val fresh = authClient.refreshIfNeeded(current)
+                session = fresh
+                val created = api.bookCab(fresh, pickup, drop, drivingRoute, selectedVehicle, fare, area, ac)
+                activeBooking = created
+                dashboard = api.loadDashboard(fresh)
+                message = if (area == "city") "Cab search started. Booking ID: ${created.bookingCode}" else "Outstation request created. Booking ID: ${created.bookingCode}"
+                pickupPoint = null
+                dropPoint = null
+                pickupText = ""
+                dropText = ""
+                route = null
+                suggestions = emptyList()
+            } catch (error: Exception) {
+                message = error.message ?: "Could not create your YREL booking."
+            } finally { bookingBusy = false }
+        }
+    }
+
+    fun cancelActiveSearch() {
+        val current = session ?: return
+        val booking = activeBooking ?: return
+        scope.launch {
+            bookingBusy = true
+            try {
+                val fresh = authClient.refreshIfNeeded(current)
+                session = fresh
+                api.cancelSearch(fresh, booking.id)
+                dashboard = api.loadDashboard(fresh)
+                activeBooking = null
+                message = "Booking search cancelled."
+            } catch (error: Exception) {
+                message = error.message ?: "Could not cancel this booking."
+            } finally { bookingBusy = false }
         }
     }
 
@@ -240,6 +323,7 @@ private fun CustomerApp(authClient: CustomerAuthClient, initialSession: Customer
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Welcome to YREL", fontWeight = FontWeight.Bold, fontSize = 20.sp)
                             Text(session!!.phone, color = YrelSubtext)
+                            dashboard?.customerCode?.takeIf { it.isNotBlank() }?.let { Text("Customer ID: $it", color = YrelSubtext, fontSize = 12.sp) }
                         }
                         androidx.compose.material3.TextButton(onClick = {
                             authClient.signOut()
@@ -252,6 +336,8 @@ private fun CustomerApp(authClient: CustomerAuthClient, initialSession: Customer
                             pickupText = ""
                             dropText = ""
                             suggestions = emptyList()
+                            dashboard = null
+                            activeBooking = null
                         }) { Text("Sign out", color = YrelOrange) }
                     }
                     Text("Book a cab", fontWeight = FontWeight.Bold, fontSize = 21.sp, modifier = Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 12.dp))
@@ -332,8 +418,64 @@ private fun CustomerApp(authClient: CustomerAuthClient, initialSession: Customer
                             Text("Route estimate", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                             Text(String.format(java.util.Locale.ENGLISH, "%.1f km", result.distanceKm), color = YrelOrange, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                             Text("Approx. ${result.durationMinutes} minutes · OpenStreetMap / OSRM", color = YrelSubtext)
-                            Text("Route geometry points: ${result.coordinates.size}", color = YrelSubtext, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-                            Text("Booking and fare calculation will be connected after matching the live Supabase booking rules.", color = YrelSubtext, modifier = Modifier.padding(top = 12.dp))
+                            Text("Vehicle options", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp))
+                            val area = YrelFare.area(pickupPoint!!, dropPoint!!)
+                            if (area == "outstation") Text("Outstation route · Auto is not available", color = YrelSubtext, fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                listOf("Non-AC", "AC").forEach { option ->
+                                    Button(
+                                        onClick = { ac = option },
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (ac == option) YrelOrange else Color.White, contentColor = if (ac == option) Color.White else YrelOrange),
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(option) }
+                                }
+                            }
+                            val vehicles = if (area == "city") listOf("Auto", "Hatchback", "Sedan", "Ertiga", "Crysta") else listOf("Hatchback", "Sedan", "Ertiga", "Crysta")
+                            vehicles.forEach { vehicle ->
+                                val fare = YrelFare.estimate(vehicle, area, result.distanceKm, ac)
+                                Button(
+                                    onClick = { selectedVehicle = vehicle },
+                                    colors = ButtonDefaults.buttonColors(containerColor = if (selectedVehicle == vehicle) YrelOrange else Color.White, contentColor = if (selectedVehicle == vehicle) Color.White else Color(0xFF111111)),
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                                ) {
+                                    Text("$vehicle  ·  ₹${fare.toInt()}", modifier = Modifier.fillMaxWidth())
+                                }
+                            }
+                            Button(
+                                onClick = { bookSelectedCab() },
+                                enabled = !bookingBusy && activeBooking == null && fareForSelected(selectedVehicle, area, result.distanceKm, ac) > 0,
+                                colors = ButtonDefaults.buttonColors(containerColor = YrelOrange),
+                                modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp),
+                                shape = RoundedCornerShape(14.dp)
+                            ) { Text(if (bookingBusy) "Please wait…" else "Book $selectedVehicle · ₹${fareForSelected(selectedVehicle, area, result.distanceKm, ac).toInt()}") }
+                        }
+                    }
+                    if (activeBooking != null) {
+                        val booking = activeBooking!!
+                        Column(modifier = Modifier.fillMaxWidth().padding(top = 24.dp)) {
+                            Text("Current booking", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            Text(booking.bookingCode, color = YrelOrange, fontWeight = FontWeight.Bold)
+                            Text("Status: ${booking.status.replace('_', ' ')}", fontWeight = FontWeight.SemiBold)
+                            Text("Pickup: ${booking.pickup}", color = YrelSubtext)
+                            Text("Drop: ${booking.dropoff}", color = YrelSubtext)
+                            Text("Estimated fare: ₹${booking.estimatedFare.toInt()}", color = YrelSubtext)
+                            if (booking.status in listOf("requested", "searching")) {
+                                Button(
+                                    onClick = { cancelActiveSearch() },
+                                    enabled = !bookingBusy,
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6A6A6A)),
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                                ) { Text(if (bookingBusy) "Please wait…" else "Cancel search") }
+                            } else {
+                                Text("Your Partner has accepted the booking. Live trip tracking is the next native integration stage.", color = YrelSubtext, modifier = Modifier.padding(top = 8.dp))
+                            }
+                        }
+                    }
+                    Text("Recent bookings", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp))
+                    dashboard?.bookings?.take(10)?.forEach { booking ->
+                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                            Text("${booking.bookingCode} · ${booking.status.replace('_', ' ')}", fontWeight = FontWeight.SemiBold)
+                            Text("${booking.pickup} → ${booking.dropoff}", color = YrelSubtext, fontSize = 12.sp)
                         }
                     }
                 }
