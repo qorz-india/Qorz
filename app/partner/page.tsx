@@ -1167,7 +1167,7 @@ export default function PartnerPage() {
           <div className="partner-quick-stats"><article><span>ETA</span><b>{tripEta==null?"—":tripEta+" min"}</b></article><article><span>Distance</span><b>{tripDistance==null?"—":tripDistance.toFixed(1)+" km"}</b></article></div>
           <div className="partner-active-actions">
             <button type="button" className="partner-outline" onClick={()=>{window.location.href="mailto:support@aviswa.in";}}>Help</button>
-            <button type="button" className="partner-outline" onClick={()=>setTab("earnings")}>Wallet</button>
+            
             <button type="button" className="partner-outline partner-google-nav" onClick={()=>{const d=activeTrip.booking_details||{};const isPickup=activeTrip.status==="accepted";const lat=Number(isPickup?d.pickup_lat:(d.drop_lat??d.dropoff_lat));const lng=Number(isPickup?d.pickup_lng:(d.drop_lng??d.dropoff_lng));const address=isPickup?activeTrip.pickup:(activeTrip.dropoff||"");if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){if(!address){setError("Exact trip destination is not available.");return;}const fallback="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(address)+"&travelmode=driving";window.location.assign(fallback);return;}const destination=encodeURIComponent(lat+","+lng);const origin=driverLocation? "&origin="+encodeURIComponent(driverLocation.lat+","+driverLocation.lng):"";const url="https://www.google.com/maps/dir/?api=1"+origin+"&destination="+destination+"&travelmode=driving";window.location.assign(url);}}><Navigation size={16}/> {activeTrip.status==="accepted"?"Navigate to Pickup":"Navigate to Drop"}</button>
           </div>
           {activeTrip.status==="accepted"&&<button className="partner-primary" style={{width:"100%",marginTop:14}} disabled={busy} onClick={()=>void updateStatus(activeTrip,"driver_arrived")}>ARRIVED</button>}
@@ -1183,7 +1183,7 @@ export default function PartnerPage() {
           {error&&<p className="partner-error">{error}</p>}
         </section>
       </div>
-      <nav className="partner-bottom-nav"><button className="active" onClick={()=>{setTab("home");window.setTimeout(locateMe,300);}}><House/><span>Home</span></button><button onClick={()=>setError("Wallet balance: ₹"+Number(wallet?.balance||0).toFixed(2))}><Wallet/><span>Earnings</span></button><button onClick={()=>setTab("rewards")}><Trophy/><span>Rewards</span></button><button onClick={()=>setTab("trips")}><ClipboardList/><span>My Trips</span></button><button onClick={()=>setTab("account")}><UserRound/><span>Account</span></button></nav>
+      <div className="partner-active-trip-lock" role="status">Other app options are available after this trip is completed.</div>
     </main>;
   }
   return <main className={"partner-app "+(tab==="home"?"partner-home-active":"partner-dashboard-screen")}>
