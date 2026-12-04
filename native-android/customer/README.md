@@ -1,14 +1,28 @@
-# YREL Customer — Native Android (foundation)
+# YREL Customer — Native Android (in progress)
 
-Standalone Kotlin/Jetpack Compose application. It is isolated from the current Next.js/Capacitor customer app.
+Standalone Kotlin/Jetpack Compose application. This project is isolated from the current Next.js/Capacitor Customer app.
 
 - Application ID: `com.yrel.app`
 - Min SDK: 26 (Android 8.0)
 - Compile/target SDK: 35
-- YREL theme: orange `#FF6B00`, cream `#FFF8F0`
+- Theme tokens: YREL orange `#FF6B00`, cream `#FFF8F0`
 
-Open this directory in Android Studio with JDK 17 and Android SDK 35. The current screen is only a native shell, not a production booking app.
+## Implemented in this branch
 
-Before login implementation, confirm the active customer OTP flow and session exchange contract. Do not embed Supabase service-role keys or OTP provider secrets. Reuse the existing Supabase project and guarded booking lifecycle; do not create a second database or mutate protected booking fields directly.
+- Native phone login UI with +91 validation.
+- WhatsApp OTP send and verify calls to the existing Customer routes:
+  - `/api/auth/whatsapp-verification/send`
+  - `/api/auth/whatsapp-verification/verify`
+- Supabase access/refresh session stored using AndroidX EncryptedSharedPreferences.
+- Sign out clears the stored native session.
 
-Do not replace or publish over the current Customer WebView app.
+## Remaining before production testing
+
+1. Implement and test session refresh / expiry handling.
+2. Implement Photon place search and GPS pickup selection.
+3. Implement OSRM route geometry, distance and ETA.
+4. Port the current fare and booking rules without changing production data contracts.
+5. Implement booking lifecycle, live trip tracking and cancellation.
+6. Test on a physical Android device.
+
+The current screen is not yet a complete Customer app. Do not publish this APK or replace the current Customer WebView app.
