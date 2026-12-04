@@ -131,12 +131,9 @@ public class PartnerOnlineService extends Service {
 
     private void startBookingAlert(Intent intent) {
         alertHandler.removeCallbacks(bookingAlertTimeout);
-        android.content.SharedPreferences foregroundPrefs = getSharedPreferences("yrel_partner_alert_settings", MODE_PRIVATE);
-        PowerManager screenPower = (PowerManager) getSystemService(POWER_SERVICE);
-        if (!foregroundPrefs.getBoolean("app_foreground", false) || (screenPower != null && !screenPower.isInteractive())) {
-            stopBookingAlert();
-            return;
-        }
+        // FCM high-priority booking alerts must ring even when the app is backgrounded
+        // or the screen is locked. Keep the native foreground service and wake lock active
+        // until accept/reject/expiry stops the alert.
         android.content.SharedPreferences prefs=getSharedPreferences("yrel_partner_alert_settings",MODE_PRIVATE);
         String selectedTone=intent==null?prefs.getString("tone","yrel_default"):intent.getStringExtra("tone");
         float selectedVolume=intent==null?prefs.getFloat("volume",1.0f):intent.getFloatExtra("volume",1.0f);
