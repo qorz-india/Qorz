@@ -45,7 +45,6 @@ import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.tasks.await
 
 private val YrelOrange = Color(0xFFFF6B00)
 private val YrelCream = Color(0xFFFFF8F0)
