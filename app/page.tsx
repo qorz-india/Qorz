@@ -112,7 +112,7 @@ const SAVED_LOCATIONS_KEY = "yrel_saved_locations_v1";
 
 const CITY_CAB: Record<string, { min: number; nonAc: number; ac: number }> = {
   Hatchback: { min: 105, nonAc: 18, ac: 22 },
-  Sedan: { min: 119, nonAc: 20, ac: 24 },
+  Sedan: { min: 190, nonAc: 20, ac: 24 },
   Ertiga: { min: 159, nonAc: 22, ac: 25 },
   Crysta: { min: 179, nonAc: 26, ac: 28 },
 };
