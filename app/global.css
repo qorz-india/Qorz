@@ -537,3 +537,56 @@ body {
     z-index:110!important;
   }
 }
+
+
+/* Customer mobile footer/nav alignment: footer stays in document flow, never overlays content. */
+@media (max-width: 640px) {
+  .site-shell {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .footer.yrel-app-footer {
+    position: relative !important;
+    inset: auto !important;
+    z-index: auto !important;
+    display: flex !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 14px 0 8px !important;
+    padding: 8px 12px !important;
+    box-sizing: border-box !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 5px 8px !important;
+    line-height: 1.25 !important;
+    white-space: normal !important;
+    text-align: center !important;
+    background: rgba(255, 250, 244, .94) !important;
+    border-top: 1px solid #F1E2D5 !important;
+  }
+  .footer.yrel-app-footer .yrel-app-version {
+    margin: 0 !important;
+    flex: 0 0 auto !important;
+  }
+  .footer.yrel-app-footer .yrel-footer-logo {
+    width: 18px !important;
+    height: 18px !important;
+    object-fit: contain !important;
+    flex: 0 0 18px !important;
+  }
+  .yrel-bottom-nav.yrel-bottom-nav-redesign {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    z-index: 110 !important;
+    width: 100% !important;
+    height: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+    min-height: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 4px 8px max(8px, env(safe-area-inset-bottom, 0px)) !important;
+    box-sizing: border-box !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    align-items: center !important;
+  }
+}
