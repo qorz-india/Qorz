@@ -512,6 +512,15 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
                         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                             Text("${booking.bookingCode} · ${booking.status.replace('_', ' ')}", fontWeight = FontWeight.SemiBold)
                             Text("${booking.pickup} → ${booking.dropoff}", color = YrelSubtext, fontSize = 12.sp)
+                            if (booking.status == "completed") {
+                                Text(
+                                    "Actual distance: ${booking.actualKm?.let { String.format(java.util.Locale.ENGLISH, "%.2f km", it) } ?: "—"} · Final fare: ₹${(booking.totalFare ?: booking.estimatedFare).toInt()}",
+                                    color = YrelOrange,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp
+                                )
+                                Text("Payment: ${booking.paymentMethod.ifBlank { "Cash" }} · ${booking.paymentStatus.ifBlank { "Pending" }}", color = YrelSubtext, fontSize = 11.sp)
+                            }
                         }
                     }
                 }
