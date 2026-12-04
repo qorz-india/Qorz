@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -83,6 +84,7 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
     var selectedVehicle by remember { mutableStateOf("Sedan") }
     var ac by remember { mutableStateOf("Non-AC") }
     var bookingBusy by remember { mutableStateOf(false) }
+    var showCancelConfirmation by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -207,7 +209,7 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
         }
     }
 
-    fun cancelActiveSearch() {
+    fun cancelActiveBooking() {
         val current = session ?: return
         val booking = activeBooking ?: return
         scope.launch {
@@ -215,10 +217,14 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
             try {
                 val fresh = authClient.refreshIfNeeded(current)
                 session = fresh
-                api.cancelSearch(fresh, booking.id)
+                api.cancelBooking(fresh, booking.id)
                 dashboard = api.loadDashboard(fresh)
                 activeBooking = null
-                message = "Booking search cancelled."
+                message = if (booking.status == "driver_arrived") {
+                    "Booking cancelled. ₹30 cancellation charge recorded."
+                } else {
+                    "Booking cancelled successfully. No cancellation fee."
+                }
             } catch (error: Exception) {
                 message = error.message ?: "Could not cancel this booking."
             } finally { bookingBusy = false }
@@ -483,16 +489,22 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
                                 )
                                 Text("© OpenStreetMap contributors", color = YrelSubtext, fontSize = 11.sp)
                             }
-                            if (booking.status in listOf("requested", "searching")) {
+                            if (booking.status in listOf("requested", "searching", "accepted", "driver_arrived")) {
                                 Button(
-                                    onClick = { cancelActiveSearch() },
+                                    onClick = { showCancelConfirmation = true },
                                     enabled = !bookingBusy,
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6A6A6A)),
                                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                                ) { Text(if (bookingBusy) "Please wait…" else "Cancel search") }
-                            } else {
-                                Text("Your Partner has accepted the booking. Live trip tracking is the next native integration stage.", color = YrelSubtext, modifier = Modifier.padding(top = 8.dp))
+                                ) { Text(if (bookingBusy) "Please wait…" else "Cancel booking") }
                             }
+                            val statusMessage = when (booking.status) {
+                                "requested", "searching" -> "Finding a nearby YREL Partner for your ride."
+                                "accepted" -> "Your Partner accepted the booking and is travelling to pickup."
+                                "driver_arrived" -> "Your Partner has arrived at the pickup point. Share the OTP only when you are ready to start."
+                                "in_progress" -> "Your trip is in progress. Live Partner location is shown on the map when available."
+                                else -> "Booking status: ${booking.status.replace('_', ' ')}"
+                            }
+                            Text(statusMessage, color = YrelSubtext, modifier = Modifier.padding(top = 8.dp))
                         }
                     }
                     Text("Recent bookings", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp))
@@ -508,6 +520,28 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
                 item { Text(message, color = Color(0xFF9B2C2C), modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) }
             }
             item { Spacer(Modifier.height(30.dp)) }
+        }
+        if (showCancelConfirmation && activeBooking != null) {
+            val arrived = activeBooking!!.status == "driver_arrived"
+            AlertDialog(
+                onDismissRequest = { showCancelConfirmation = false },
+                title = { Text("Cancel this booking?") },
+                text = {
+                    Text(
+                        if (arrived) "The Partner has reached pickup. A ₹30 cancellation fee will be recorded if you continue."
+                        else "No cancellation fee applies before the Partner reaches pickup."
+                    )
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = {
+                        showCancelConfirmation = false
+                        cancelActiveBooking()
+                    }) { Text("Confirm cancel", color = YrelOrange) }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = { showCancelConfirmation = false }) { Text("Keep booking") }
+                }
+            )
         }
     }
 }
