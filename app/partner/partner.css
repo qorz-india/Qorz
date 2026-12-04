@@ -648,3 +648,46 @@ html body .partner-app nav.partner-bottom-nav button.active,
 html body .partner-app nav.partner-bottom-nav button.active svg{
   color:#ff8a45!important;
 }
+
+
+/* Partner header final palette: match the 70% black bottom navigation. */
+html body .partner-app > header.partner-header.partner-header-v2{
+  background:rgba(0,0,0,.70)!important;
+  background-image:none!important;
+  color:#fff!important;
+  border-bottom:1px solid rgba(255,255,255,.16)!important;
+  box-shadow:0 4px 18px rgba(0,0,0,.16)!important;
+  -webkit-backdrop-filter:blur(16px)!important;
+  backdrop-filter:blur(16px)!important;
+}
+/* Larger YREL mark in a white circular outlined badge. */
+html body .partner-app .partner-header-brand{
+  width:54px!important;height:54px!important;flex:0 0 54px!important;
+  border-radius:50%!important;
+  background:#fff!important;
+  border:2px solid rgba(255,255,255,.95)!important;
+  box-shadow:0 2px 10px rgba(0,0,0,.20)!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  overflow:hidden!important;
+}
+html body .partner-app .partner-header-brand img{
+  width:45px!important;height:43px!important;
+  object-fit:contain!important;object-position:center!important;
+}
+/* White duty control; status text and switch track communicate availability. */
+html body .partner-app .partner-header-duty.partner-duty-switch{
+  background:#fff!important;
+  border:1px solid rgba(255,255,255,.92)!important;
+  box-shadow:0 2px 10px rgba(0,0,0,.20)!important;
+}
+html body .partner-app .partner-header-duty.partner-duty-switch.online,
+html body .partner-app .partner-header-duty.partner-duty-switch.online .partner-duty-label{
+  color:#168447!important;
+}
+html body .partner-app .partner-header-duty.partner-duty-switch.offline,
+html body .partner-app .partner-header-duty.partner-duty-switch.offline .partner-duty-label{
+  color:#d52f32!important;
+}
+html body .partner-app .partner-header-duty.partner-duty-switch.online .partner-duty-track{background:#168447!important}
+html body .partner-app .partner-header-duty.partner-duty-switch.offline .partner-duty-track{background:#d52f32!important}
+html body .partner-app .partner-header-duty.partner-duty-switch .partner-duty-thumb{background:#fff!important}
