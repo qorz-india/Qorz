@@ -59,7 +59,17 @@ class PartnerApiClient {
         withContext(Dispatchers.IO) {
             val body = JSONObject().put("bookingId", bookingId).put("action", action)
             if (otp.isNotBlank()) body.put("otp", otp)
-            request("POST", "/api/native/partner/booking-action", session.accessToken, body).optJSONObject("data") ?: JSONObject()
+            val path = if (action == "complete") "/api/native/partner/complete-trip" else "/api/native/partner/booking-action"
+            val result = request("POST", path, session.accessToken, body)
+            result.optJSONObject("data") ?: result.optJSONObject("booking") ?: JSONObject()
+        }
+
+    suspend fun saveTripLocation(session: PartnerSession, bookingId: String, lat: Double, lng: Double) =
+        withContext(Dispatchers.IO) {
+            request(
+                "POST", "/api/native/partner/trip-location", session.accessToken,
+                JSONObject().put("bookingId", bookingId).put("lat", lat).put("lng", lng)
+            )
         }
 
     suspend fun setPresence(session: PartnerSession, online: Boolean, lat: Double, lng: Double): JSONObject =
