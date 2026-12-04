@@ -79,8 +79,8 @@ class CustomerApiClient {
             ?: throw IllegalStateException("Booking response was incomplete. Check Booking History before trying again.")
     }
 
-    suspend fun cancelSearch(session: CustomerSession, bookingId: String) = withContext(Dispatchers.IO) {
-        request("POST", "/api/native/customer/cancel-search", session.accessToken, JSONObject().put("bookingId", bookingId))
+    suspend fun cancelBooking(session: CustomerSession, bookingId: String) = withContext(Dispatchers.IO) {
+        request("POST", "/api/native/customer/cancel-booking", session.accessToken, JSONObject().put("bookingId", bookingId))
     }
 
     private fun parseBookings(array: org.json.JSONArray?): List<CustomerBooking> {
