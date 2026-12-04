@@ -25,6 +25,12 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
+// Firebase configuration is supplied privately per build environment. The
+// app shell remains buildable before google-services.json is added.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.9.3")
