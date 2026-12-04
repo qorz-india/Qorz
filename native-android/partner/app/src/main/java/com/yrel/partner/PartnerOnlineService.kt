@@ -25,6 +25,7 @@ class PartnerOnlineService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val notificationId = 7301
     private var callback: LocationCallback? = null
+    @Volatile private var activeTripId: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -46,6 +47,15 @@ class PartnerOnlineService : Service() {
             return START_NOT_STICKY
         }
         val client = LocationServices.getFusedLocationProviderClient(this)
+        callback?.let { client.removeLocationUpdates(it) }
+        activeTripId = null
+        scope.launch {
+            try {
+                val fresh = auth.refreshIfNeeded(storedSession)
+                activeTripId = PartnerApiClient().loadDashboard(fresh).assignedBookings
+                    .firstOrNull { it.status == "in_progress" }?.id
+            } catch (_: Exception) { }
+        }
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10_000L)
             .setMinUpdateIntervalMillis(5_000L)
             .setWaitForAccurateLocation(false)
@@ -57,6 +67,9 @@ class PartnerOnlineService : Service() {
                     try {
                         val fresh = auth.refreshIfNeeded(storedSession)
                         PartnerApiClient().setPresence(fresh, true, location.latitude, location.longitude)
+                        activeTripId?.let { tripId ->
+                            PartnerApiClient().saveTripLocation(fresh, tripId, location.latitude, location.longitude)
+                        }
                     } catch (error: Exception) {
                         if (error.message?.contains("wallet", ignoreCase = true) == true ||
                             error.message?.contains("approved", ignoreCase = true) == true ||
