@@ -11,7 +11,7 @@ import java.net.URL
 
 private const val YREL_API = "https://aveeswa.in"
 
-data class CustomerSession(val accessToken: String, val refreshToken: String, val userId: String, val phone: String)
+data class CustomerSession(val accessToken: String, val refreshToken: String, val userId: String, val phone: String, val expiresAt: Long)
 
 class CustomerAuthClient(context: Context) {
     private val preferences = EncryptedSharedPreferences.create(
@@ -41,16 +41,44 @@ class CustomerAuthClient(context: Context) {
             throw IllegalStateException("The login session is incomplete. Please try again.")
         }
         val phoneValue = result.optString("phone", normalize(phone))
-        preferences.edit().putString("access_token", access).putString("refresh_token", refresh)
-            .putString("user_id", userId).putString("phone", phoneValue).apply()
-        CustomerSession(access, refresh, userId, phoneValue)
+        val expiresAt = session.optLong("expires_at", System.currentTimeMillis() / 1000 + 3600)
+        val saved = CustomerSession(access, refresh, userId, phoneValue, expiresAt)
+        saveSession(saved)
+        saved
     }
 
     fun restoreSession(): CustomerSession? {
         val access = preferences.getString("access_token", null) ?: return null
         val refresh = preferences.getString("refresh_token", null) ?: return null
         val userId = preferences.getString("user_id", null) ?: return null
-        return CustomerSession(access, refresh, userId, preferences.getString("phone", "") ?: "")
+        return CustomerSession(
+            access, refresh, userId,
+            preferences.getString("phone", "") ?: "",
+            preferences.getLong("expires_at", 0L)
+        )
+    }
+
+    suspend fun refreshIfNeeded(session: CustomerSession): CustomerSession = withContext(Dispatchers.IO) {
+        if (session.expiresAt > System.currentTimeMillis() / 1000 + 120) return@withContext session
+        val result = post("/api/native/session/refresh", JSONObject().put("refresh_token", session.refreshToken))
+        val renewed = result.optJSONObject("session")
+            ?: throw IllegalStateException("Your YREL session expired. Please sign in again.")
+        val access = renewed.optString("access_token")
+        val refresh = renewed.optString("refresh_token")
+        if (access.isBlank() || refresh.isBlank()) throw IllegalStateException("Could not refresh your YREL session.")
+        val updated = CustomerSession(
+            access, refresh, result.optString("userId", session.userId),
+            renewed.optString("phone", session.phone),
+            renewed.optLong("expires_at", System.currentTimeMillis() / 1000 + 3600)
+        )
+        saveSession(updated)
+        updated
+    }
+
+    private fun saveSession(session: CustomerSession) {
+        preferences.edit().putString("access_token", session.accessToken)
+            .putString("refresh_token", session.refreshToken).putString("user_id", session.userId)
+            .putString("phone", session.phone).putLong("expires_at", session.expiresAt).apply()
     }
 
     fun signOut() { preferences.edit().clear().apply() }
