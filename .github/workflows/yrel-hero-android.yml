@@ -1,4 +1,5 @@
 name: Build YREL Hero Android APK
+# Rebuild Hero APK with the current launcher icon safe-area configuration
 
 on:
   workflow_dispatch:
