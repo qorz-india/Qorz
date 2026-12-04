@@ -44,6 +44,7 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.tasks.await
 
 private val YrelOrange = Color(0xFFFF6B00)
@@ -266,6 +267,13 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                 try { registerPushToken() }
                 catch (error: Exception) { message = "Push registration is not ready: ${error.message ?: "Firebase setup is pending"}" }
             }
+        }
+    }
+
+    LaunchedEffect(session?.userId) {
+        while (session != null) {
+            delay(5000)
+            refreshDashboard()
         }
     }
 
