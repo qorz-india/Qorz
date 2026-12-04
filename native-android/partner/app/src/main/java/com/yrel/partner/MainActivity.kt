@@ -442,6 +442,10 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                             shape = RoundedCornerShape(14.dp)
                         ) { Text(if (busy) "Please wait…" else if (data.isOnline) "GO OFFLINE" else "GO ONLINE") }
                         Text(if (data.isOnline) "You are available for nearby bookings." else "You are currently offline.", color = YrelSubtext, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                        androidx.compose.material3.TextButton(
+                            onClick = { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("BATTERY OPTIMIZATION SETTINGS", color = YrelOrange) }
                     }
                     Text("Incoming bookings", fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 8.dp))
                     if (dashboard?.openBookings.isNullOrEmpty()) {
