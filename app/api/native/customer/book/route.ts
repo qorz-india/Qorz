@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
       estimated_fare: Math.round(estimatedFare),
       status: "requested",
       booking_details: details
-    }).select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,assigned_driver_id,booking_details").single();
+    }).select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,assigned_driver_id,booking_details,payment_amount,payment_method,payment_status").single();
     if (insertError) throw insertError;
 
     const { error: dispatchError } = await supabase.functions.invoke("notify-partner-booking", { body: { booking_id: booking.id } });
