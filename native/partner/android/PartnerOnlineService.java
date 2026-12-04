@@ -231,10 +231,10 @@ public class PartnerOnlineService extends Service {
         if (windowManager != null && bubble != null) return;
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         ImageView view = new ImageView(this);
-        view.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
+        view.setImageResource(R.drawable.yrel_bubble_icon);
         view.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        view.setPadding(dp(8), dp(8), dp(8), dp(8));
-        view.setBackground(makeCircle(0xfff47716)); view.setElevation(12);
+        view.setPadding(dp(3), dp(3), dp(3), dp(3));
+        view.setBackground(makeCircle(0xfffff8ef)); view.setElevation(12);
         bubbleParams = new WindowManager.LayoutParams(dp(58), dp(58),
             Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
