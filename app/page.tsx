@@ -348,6 +348,7 @@ const RoadAnimation = () => (
 
 export default function Home() {
   const [service, setService] = useState<Service>("cab");
+  const [selectedHomeService, setSelectedHomeService] = useState<Service | null>(null);
   const [area, setArea] = useState<Area>("city");
   const [tripType, setTripType] = useState<"one-way" | "round-trip">(
     "round-trip"
@@ -2420,6 +2421,13 @@ export default function Home() {
         .yrel-fixed-header{background:rgba(255,255,255,.5)!important;backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important}
         .yrel-bottom-nav-redesign{background:rgba(255,255,255,.5)!important;backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important}
         .yrel-service-art{width:90px!important;height:90px!important;flex:none;border-radius:50%;background:#FFE8D6!important;color:#FF6B00!important;display:flex;align-items:center;justify-content:center}
+        .yrel-home-booking-options{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:center!important;gap:12px!important;width:100%!important;margin:14px 0!important}
+        .yrel-home-booking-option{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-width:0!important;height:116px!important;min-height:0!important;padding:4px!important;margin:0!important;overflow:visible!important;border:2px solid transparent!important;border-radius:12px!important;background:transparent!important;box-shadow:none!important;cursor:pointer!important;appearance:none!important;-webkit-appearance:none!important}
+        .yrel-home-booking-option.selected{border-color:#168447!important}
+        .yrel-home-booking-image{display:block!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center!important;margin:0!important}
+        .yrel-home-booking-option:focus-visible{outline:2px solid #168447!important;outline-offset:2px!important}
+        #yrel-next-booking-options{scroll-margin-top:92px!important}
+        @media(max-width:380px){.yrel-home-booking-options{gap:6px!important}.yrel-home-booking-option{height:104px!important;padding:3px!important}}
         .yrel-fixed-service-actions{margin:12px 0 16px!important;gap:8px!important}
         .yrel-fixed-service-actions .yrel-service-tile{min-height:112px!important;padding:8px 4px!important;border:1px solid rgba(243,107,11,.24)!important;border-radius:14px!important;background:rgba(255,255,255,.78)!important;box-shadow:0 3px 12px rgba(15,27,45,.06)!important;gap:5px!important}
         .yrel-fixed-service-actions .yrel-service-tile.active{background:#fff0e4!important;border:1.5px solid #f36b0b!important}
@@ -2766,7 +2774,7 @@ export default function Home() {
           {pickupPoint && dropPoint && !editingLocations ? (
             <div className="selected-route-inline"><div className="selected-route-text"><span>{pickupPoint.label}</span><b>→</b><span>{dropPoint.label}</span></div><button type="button" onClick={() => { setEditingLocations(true); setActiveSearch("pickup"); }}>Edit</button><button type="button" onClick={() => { setPickup(drop); setDrop(pickup); setPickupPoint(dropPoint); setDropPoint(pickupPoint); setDistance(null); setEta(null); setRouteGeometry([]); setSeatTrips([]); setSelectedSeatTrip(null); setSeatSearchDone(false); setSeatShareMode(false); }}>Swap</button></div>
           ) : (
-          <div className="location-grid yrel-single-location-flow">
+          <div id="yrel-next-booking-options" className="location-grid yrel-single-location-flow">
             {pickupPoint && <div className="yrel-location-chip"><small>Pickup</small><strong>{pickupPoint.label}</strong><button type="button" onClick={()=>{setActiveSearch("pickup");setEditingLocations(true);}}>Edit</button></div>}
             {dropPoint && <div className="yrel-location-chip"><small>Destination</small><strong>{dropPoint.label}</strong><button type="button" onClick={()=>{setActiveSearch("drop");setEditingLocations(true);}}>Edit</button></div>}
             {!(pickupPoint && dropPoint && !editingLocations) && (() => {
@@ -2795,15 +2803,15 @@ export default function Home() {
           </div>
           )}
 
-        <div className="service-tabs yrel-service-tiles yrel-fixed-service-actions" aria-label="Choose a YREL service">
-          <button type="button" disabled={activeServiceBookings.cab && service !== "cab"} className={`${service === "cab" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"}${activeServiceBookings.cab && service !== "cab" ? " service-booking-locked" : ""}`} onClick={() => changeService("cab")} aria-label={activeServiceBookings.cab ? "Cab booking already active" : "Book a Cab"}>
-            <img className="yrel-service-image" src="/yrel-assets/hatchback_car_cutout.png" alt="Hatchback car" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} /><span>Book a Cab</span>
+        <div className="service-tabs yrel-service-tiles yrel-fixed-service-actions yrel-home-booking-options" aria-label="Choose a YREL service">
+          <button type="button" className={`yrel-home-booking-option${selectedHomeService === "cab" ? " selected" : ""}`} onClick={() => { setSelectedHomeService("cab"); changeService("cab"); window.setTimeout(() => document.getElementById("yrel-next-booking-options")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }} aria-label="Book a Cab" aria-pressed={selectedHomeService === "cab"}>
+            <img className="yrel-home-booking-image" src="/bookacab_icon_new.png" alt="Book a Cab" />
           </button>
-          <button type="button" disabled={activeServiceBookings.driver && service !== "driver"} className={`${service === "driver" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"}${activeServiceBookings.driver && service !== "driver" ? " service-booking-locked" : ""}`} onClick={() => changeService("driver")} aria-label={activeServiceBookings.driver ? "Driver booking already active" : "Book a Driver"}>
-            <img className="yrel-service-image" src="/yrel-assets/indian_car_driver_cutout.png" alt="Driver holding car keys" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} /><span>Book a Driver</span>
+          <button type="button" className={`yrel-home-booking-option${selectedHomeService === "driver" ? " selected" : ""}`} onClick={() => { setSelectedHomeService("driver"); changeService("driver"); window.setTimeout(() => document.getElementById("yrel-next-booking-options")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }} aria-label="Book a Driver" aria-pressed={selectedHomeService === "driver"}>
+            <img className="yrel-home-booking-image" src="/bookadriver_icon_new.png" alt="Book a Driver" />
           </button>
-          <button type="button" disabled={activeServiceBookings.rental && service !== "rental"} className={`${service === "rental" ? "service-tab yrel-service-tile active" : "service-tab yrel-service-tile"}${activeServiceBookings.rental && service !== "rental" ? " service-booking-locked" : ""}`} onClick={() => changeService("rental")} aria-label={activeServiceBookings.rental ? "Cab Rental booking already active" : "Cab Rentals"}>
-            <img className="yrel-service-image" src="/yrel-assets/crysta_car_cutout.png" alt="Crysta SUV" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} /><span>Cab Rentals</span>
+          <button type="button" className={`yrel-home-booking-option${selectedHomeService === "rental" ? " selected" : ""}`} onClick={() => { setSelectedHomeService("rental"); changeService("rental"); window.setTimeout(() => document.getElementById("yrel-next-booking-options")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }} aria-label="Cab Rentals" aria-pressed={selectedHomeService === "rental"}>
+            <img className="yrel-home-booking-image" src="/cabrentals_new_icon.png" alt="Cab Rentals" />
           </button>
         </div>
 
