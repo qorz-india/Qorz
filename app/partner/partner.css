@@ -770,3 +770,53 @@ html body .partner-app:has(.partner-active-trip-lock) .partner-map-card iframe{
     width:100vw!important;height:64vh!important;min-height:390px!important;
   }
 }
+
+
+/* Compact first-run permission setup: retain existing YREL colours and hierarchy. */
+.partner-permission-setup{
+  min-height:100dvh!important;
+  padding:10px 12px!important;
+  place-items:center!important;
+}
+.partner-permission-card{
+  gap:7px!important;
+  padding:18px 18px!important;
+  border-radius:22px!important;
+}
+.partner-permission-card .partner-logo{
+  width:104px!important;
+  height:76px!important;
+  margin:0 auto 2px!important;
+}
+.partner-permission-card .partner-eyebrow{font-size:10px!important;letter-spacing:1.3px!important}
+.partner-permission-card h1{font-size:23px!important;line-height:1.16!important;margin:2px 0!important}
+.partner-permission-card>p{font-size:13px!important;line-height:1.38!important;margin:0 0 3px!important}
+.partner-permission-step{padding:7px 0!important}
+.partner-permission-step b{font-size:14px!important;line-height:1.25!important}
+.partner-permission-step>div>span{font-size:13px!important;white-space:nowrap}
+.partner-permission-step p{font-size:12px!important;line-height:1.35!important;margin:4px 0!important}
+.partner-permission-action,.partner-permission-continue{
+  min-height:39px!important;
+  height:39px!important;
+  padding:8px 12px!important;
+  margin-top:6px!important;
+  border-radius:11px!important;
+  font-size:13px!important;
+  box-shadow:none!important;
+}
+.partner-permission-note{margin-top:8px!important;padding:9px!important}
+.partner-permission-note b{font-size:13px!important}
+.partner-permission-note p{font-size:12px!important;line-height:1.35!important;margin:4px 0 7px!important}
+.partner-permission-continue{margin-top:7px!important}
+.partner-permission-card .partner-hint{font-size:11px!important;line-height:1.35!important;margin:2px 0 0!important}
+@media(max-width:520px){
+  .partner-permission-setup{display:block!important;padding:max(8px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))!important}
+  .partner-permission-card{padding:14px 15px!important;gap:6px!important}
+  .partner-permission-card .partner-logo{width:86px!important;height:62px!important;margin-bottom:0!important}
+  .partner-permission-card h1{font-size:21px!important}
+  .partner-permission-card>p{font-size:12px!important;line-height:1.34!important}
+  .partner-permission-step{padding:6px 0!important}
+  .partner-permission-step b{font-size:13px!important}
+  .partner-permission-step p{font-size:11.5px!important;line-height:1.3!important}
+  .partner-permission-action,.partner-permission-continue{min-height:36px!important;height:36px!important;font-size:12px!important}
+}
