@@ -1,8 +1,8 @@
 # Fresh APK rebuild trigger
 # Partner build for Preview API URL and JSON error handling
-name: Native Partner Android build
+name: QORZ Native Partner Android build
 concurrency:
-  group: yrel-native-partner-${{ github.ref }}
+  group: qorz-native-partner-${{ github.ref }}
   cancel-in-progress: true
 on:
   push:
@@ -70,7 +70,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: yrel-partner-debug-apk
+          name: qorz-partner-debug-apk
           path: native-android/partner/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
