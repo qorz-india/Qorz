@@ -117,7 +117,7 @@ export default function AdminPage() {
                 const result = await supabase.auth.setSession({ access_token, refresh_token });
                 error = result.error;
               } else {
-                setMessage("Google returned to QORZ Hero, but no login token was included. Please try again.");
+                setMessage("Google returned to QORZ Admin, but no login token was included. Please try again.");
               }
             }
             if (error) setMessage(error.message);
@@ -438,7 +438,7 @@ export default function AdminPage() {
       <section className="admin-main">
         <header className="admin-topbar">
           <button className="admin-menu-toggle" onClick={() => setMobileNav(true)}><Menu size={21}/></button>
-          <div className="admin-brand-heading"><img className="admin-header-app-icon" src="/qorz-logo.svg" alt="QORZ Hero"/><div><span className="admin-kicker">QORZ OPERATIONS</span><h1>{nav.find(n => n.id === section)?.label}</h1></div></div>
+          <div className="admin-brand-heading"><img className="admin-header-app-icon" src="/qorz-logo.svg" alt="QORZ Admin"/><div><span className="admin-kicker">QORZ OPERATIONS</span><h1>{nav.find(n => n.id === section)?.label}</h1></div></div>
           <div className="admin-top-actions"><input aria-label="Export from date" className="admin-input admin-export-date" type="date" value={exportFrom} onChange={e=>setExportFrom(e.target.value)}/><input aria-label="Export to date" className="admin-input admin-export-date" type="date" value={exportTo} onChange={e=>setExportTo(e.target.value)}/><button className="admin-outline" onClick={exportCurrentData}><Download size={15}/> Excel / CSV</button><button className="admin-outline" onClick={exportCurrentPdf}>PDF</button><span className="admin-live"><i/> LIVE DATA</span><button className="admin-icon-btn" onClick={() => void loadData()} title="Refresh"><RefreshCw size={18}/></button><div className="admin-avatar">{String(user.email || "A").charAt(0).toUpperCase()}</div></div>
         </header>
         {message && <div className="admin-message"><CircleAlert size={17}/>{message}<button onClick={() => setMessage("")}><X size={16}/></button></div>}
@@ -464,7 +464,7 @@ export default function AdminPage() {
         {section === "analytics" && <AnalyticsPanel bookings={bookings} customers={customers} drivers={drivers}/>}
         {section === "settings" && <AdminBusinessSettings/>}
         {section === "operations" && <AdminOperations/>}
-        <footer className="admin-footer"><span>© {new Date().getFullYear()} QORZ Technologies Private Limited</span><span>Admin Console · Version 1.0</span></footer>
+        <footer className="admin-footer"><span>© {new Date().getFullYear()} QORZ Technologies</span><span>Admin Console · Version 1.0</span></footer>
         {loading && <div className="admin-loading"><RefreshCw size={15}/> Syncing latest data…</div>}
       </section>
     </main>
