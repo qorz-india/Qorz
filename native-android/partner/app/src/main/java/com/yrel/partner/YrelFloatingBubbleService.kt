@@ -24,7 +24,7 @@ class YrelFloatingBubbleService : Service() {
         }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val icon = ImageView(this).apply {
-            setImageDrawable(packageManager.getApplicationIcon(packageName))
+            setImageResource(R.drawable.yrel_bubble_icon)
             contentDescription = "Open YREL Partner"
             setPadding(8, 8, 8, 8)
             setBackgroundResource(android.R.drawable.dialog_holo_light_frame)
