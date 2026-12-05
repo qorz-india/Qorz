@@ -120,7 +120,7 @@ class PartnerOnlineService : Service() {
                                 currentSession = latest
                                 PartnerApiClient().setPresence(latest, false, 0.0, 0.0)
                             } catch (_: Exception) { }
-                            YrelBookingNotifications.showStatus(applicationContext, "YREL Partner is offline", error.message ?: "Account availability changed.")
+                            YrelBookingNotifications.showStatus(applicationContext, "QORZ Partner is offline", error.message ?: "Account availability changed.")
                             stopSelf()
                         }
                     }
@@ -201,7 +201,7 @@ class PartnerOnlineService : Service() {
     private fun buildNotification(): Notification =
         NotificationCompat.Builder(this, "yrel-partner-online")
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle("YREL Partner - Online")
+            .setContentTitle("QORZ Partner - Online")
             .setContentText("Sharing your live location for nearby booking requests.")
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
