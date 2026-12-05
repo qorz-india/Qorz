@@ -1,4 +1,4 @@
-name: Build YREL Capacitor Android APK
+name: Build QORZ Customer Capacitor Android APK
 
 on:
   workflow_dispatch:
@@ -24,10 +24,10 @@ permissions:
 
 jobs:
   android:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/work/yrel-partner-final-dec02' || github.ref == 'refs/heads/work/yrel-customer-brand-refresh-final-dec03' || github.ref == 'refs/heads/work/yrel-v2-partner-alert-map-dec03' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/brand/qorz-migration' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/work/yrel-partner-final-dec02' || github.ref == 'refs/heads/work/yrel-customer-brand-refresh-final-dec03' || github.ref == 'refs/heads/work/yrel-v2-partner-alert-map-dec03' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout YREL
+      - name: Checkout QORZ
         uses: actions/checkout@v4
 
       - name: Set up Node.js
@@ -150,7 +150,7 @@ jobs:
           PY
       - name: Sync Capacitor
         run: npx cap sync android
-      - name: Set YREL Customer Android version 2.0
+      - name: Set QORZ Customer Android version 2.0
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -235,7 +235,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: YREL-Capacitor-debug-APK
+          name: QORZ-Customer-Capacitor-debug-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
