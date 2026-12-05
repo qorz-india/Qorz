@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
       .eq("user_id", auth.user.id).maybeSingle();
     if (driverError) throw driverError;
     if (!driver || driver.approval_status !== "approved" || !driver.is_active) {
-      return NextResponse.json({ error: "Only an active approved YREL Partner can send SOS." }, { status: 403 });
+      return NextResponse.json({ error: "Only an active approved QORZ Partner can send SOS." }, { status: 403 });
     }
 
     const { data: booking } = await db.from("bookings")
@@ -54,8 +54,8 @@ export async function POST(req: NextRequest) {
 
     await db.from("yrel_notifications").insert({
       recipient_group: "all",
-      title: "YREL Partner SOS alert",
-      message: "An emergency SOS alert was raised by a YREL Partner. Open Admin → SOS & Broadcast to review.",
+      title: "QORZ Partner SOS alert",
+      message: "An emergency SOS alert was raised by a QORZ Partner. Open Admin → SOS & Broadcast to review.",
       created_by: auth.user.id,
       delivery_status: "queued"
     });

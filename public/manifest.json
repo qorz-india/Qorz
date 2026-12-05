@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "YREL — Your Ride, Your Fun",
-  "short_name": "YREL",
-  "description": "YREL Customer App — Version 2.0.0. Book your ride with YREL.",
+  "name": "QORZ — Your Ride, Your Fun",
+  "short_name": "QORZ",
+  "description": "QORZ Customer App — Version 2.0.0. Book your ride with QORZ.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -11,9 +11,9 @@
   "background_color": "#FFF8F0",
   "icons": [
     {
-      "src": "/Yrel_customer_app_icon_new.png",
+      "src": "/qorz-app-icon.svg",
       "sizes": "any",
-      "type": "image/png",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ]
