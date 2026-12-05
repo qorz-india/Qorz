@@ -15,7 +15,7 @@
         android:allowBackup="false"
         android:icon="@drawable/yrel_partner_app_icon"
         android:roundIcon="@drawable/yrel_partner_app_icon"
-        android:label="YREL Partner"
+        android:label="QORZ Partner"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true">
