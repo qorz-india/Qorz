@@ -1,7 +1,7 @@
 # Fresh APK rebuild trigger
-name: Native Customer Android build
+name: QORZ Native Customer Android build
 concurrency:
-  group: yrel-native-customer-${{ github.ref }}
+  group: qorz-native-customer-${{ github.ref }}
   cancel-in-progress: true
 on:
   push:
@@ -40,7 +40,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: yrel-customer-debug-apk
+          name: qorz-customer-debug-apk
           path: native-android/customer/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
