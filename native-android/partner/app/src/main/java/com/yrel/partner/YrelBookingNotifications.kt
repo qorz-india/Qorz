@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import android.os.Build
 import androidx.core.app.NotificationManagerCompat
 
 object YrelBookingNotifications {
@@ -44,6 +45,12 @@ object YrelBookingNotifications {
             if (fare.isNotBlank()) append(" · ₹").append(fare)
             if (km.isNotBlank() && km != "—") append(" · ").append(km).append(" km")
         }
+        val dismissIntent = Intent(context, PartnerBookingActionReceiver::class.java).apply {
+            putExtra("booking_id", bookingId)
+            putExtra("booking_action", "dismiss")
+        }
+        val dismissPending = PendingIntent.getBroadcast(context, ("dismiss" + bookingId).hashCode(), dismissIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(data["title"]?.ifBlank { "New YREL Booking" } ?: "New YREL Booking")
@@ -52,14 +59,20 @@ object YrelBookingNotifications {
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setAutoCancel(true)
+            .setOngoing(true)
+            .setAutoCancel(false)
             .setTimeoutAfter(30_000L)
+            .setDeleteIntent(dismissPending)
+            .setFullScreenIntent(openPending, true)
             .setContentIntent(openPending)
             .addAction(android.R.drawable.ic_menu_send, "ACCEPT", acceptIntent)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "REJECT", rejectIntent)
             .build()
-        try { NotificationManagerCompat.from(context).notify(bookingId.hashCode(), notification) }
-        catch (_: SecurityException) { /* Notification permission is requested by the foreground app. */ }
+        try {
+            NotificationManagerCompat.from(context).notify(bookingId.hashCode(), notification)
+            val alert = Intent(context, PartnerOnlineService::class.java).setAction(PartnerOnlineService.ACTION_BOOKING_ALERT)
+            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(alert) else context.startService(alert)
+        } catch (_: Exception) { /* Notification/foreground permissions are handled by the app. */ }
     }
 
     fun showStatus(context: Context, title: String, body: String) {
