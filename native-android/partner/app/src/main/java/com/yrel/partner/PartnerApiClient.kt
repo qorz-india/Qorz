@@ -132,7 +132,18 @@ class PartnerApiClient {
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val payload = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            val json = if (payload.isBlank()) JSONObject() else JSONObject(payload)
+            val json = try {
+                if (payload.isBlank()) JSONObject() else JSONObject(payload)
+            } catch (_: Exception) {
+                val contentType = connection.contentType.orEmpty()
+                val responseKind = if (contentType.contains("text/html", ignoreCase = true) ||
+                    payload.trimStart().startsWith("<!DOCTYPE", ignoreCase = true) ||
+                    payload.trimStart().startsWith("<html", ignoreCase = true)
+                ) "HTML page" else "non-JSON response"
+                throw IllegalStateException(
+                    "YREL API returned a $responseKind (HTTP $status). Check the Preview API deployment and endpoint configuration."
+                )
+            }
             if (status !in 200..299) {
                 throw IllegalStateException(json.optString("error").ifBlank { "YREL server error ($status)." })
             }
