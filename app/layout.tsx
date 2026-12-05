@@ -18,11 +18,6 @@ export const metadata: Metadata = {
   formatDetection: {
     telephone: false
   },
-  icons: {
-    icon: [{ url: "/qorz-mark.png", type: "image/png" }],
-    shortcut: ["/qorz-mark.png"],
-    apple: [{ url: "/qorz-mark.png", type: "image/png" }]
-  },
   openGraph: {
     title: "QORZ — Your City. Your Ride. Your Time.",
     description: "Every journey, thoughtfully connected.",
