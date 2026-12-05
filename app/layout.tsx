@@ -19,9 +19,9 @@ export const metadata: Metadata = {
     telephone: false
   },
   icons: {
-    icon: [{ url: "/qorz-app-icon.svg", type: "image/jpeg", sizes: "512x512" }],
+    icon: [{ url: "/qorz-app-icon.svg", type: "image/svg+xml", sizes: "512x512" }],
     shortcut: ["/qorz-app-icon.svg"],
-    apple: [{ url: "/qorz-app-icon.svg", type: "image/jpeg", sizes: "512x512" }]
+    apple: [{ url: "/qorz-app-icon.svg", type: "image/svg+xml", sizes: "512x512" }]
   },
   openGraph: {
     title: "QORZ — Your Ride, Your Fun",
