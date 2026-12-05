@@ -39,7 +39,7 @@ export default function PlatformInstallOptions({ className = "" }: { className?:
   return (
     <section className={`yrel-platform-install ${className}`} aria-label="Install QORZ app">
       <div className="yrel-platform-install-buttons">
-        <a className="yrel-platform-install-button" href="/downloads/QORZ-Customer.apk" download="QORZ-Customer.apk">
+        <a className="yrel-platform-install-button" href="/downloads/YREL-Customer.apk" download="YREL-Customer.apk">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.6 9.48 19.44 6.3a.5.5 0 0 0-.87-.5l-1.86 3.22a11.2 11.2 0 0 0-9.42 0L5.43 5.8a.5.5 0 1 0-.87.5L6.4 9.48A9.2 9.2 0 0 0 2.5 17h19a9.2 9.2 0 0 0-3.9-7.52ZM7 13.5a.9.9 0 1 1 0-1.8.9.9 0 0 1 0 1.8Zm10 0a.9.9 0 1 1 0-1.8.9.9 0 0 1 0 1.8ZM5 18h14v1.5a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19.5V18Z"/></svg>
           <span><strong>Android</strong><small>Download APK</small></span>
         </a>
