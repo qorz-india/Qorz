@@ -1,11 +1,11 @@
-# YREL Partner — Native Android (in progress)
+# QORZ Partner — Native Android (in progress)
 
 Standalone Kotlin/Jetpack Compose application. This project is isolated from the current Next.js/Capacitor Partner WebView app.
 
 - Application ID: `com.yrel.partner`
 - Min SDK: 26 (Android 8.0)
 - Compile/target SDK: 35
-- Theme tokens: YREL orange `#FF6B00`, cream `#FFF8F0`
+- Theme tokens: QORZ orange `#FF6B00`, cream `#FFF8F0`
 
 ## Implemented in this branch
 
@@ -26,7 +26,7 @@ Standalone Kotlin/Jetpack Compose application. This project is isolated from the
 - A Partner debug APK assemble step has completed successfully in an earlier CI run.
 - Later code changes and artifact-upload workflow changes are being rebuilt.
 - No APK has yet been installed or tested on a physical Android device.
-- Firebase runtime push delivery requires the YREL Firebase project's matching `google-services.json`, supplied privately at `app/google-services.json`. Do not commit it.
+- Firebase runtime push delivery requires the QORZ Firebase project's matching `google-services.json`, supplied privately at `app/google-services.json`. Do not commit it.
 - Native API routes and the Partner decline RPC wrapper are on this isolated branch. They must be deployed to a Vercel Preview and the SQL migration `20261204123000_public_partner_decline_rpc_wrapper.sql` must be applied to a non-production test database before end-to-end testing.
 - The API base URL is configurable with Gradle property `YREL_API_BASE_URL`; its current default remains `https://aveeswa.in` for existing OTP routes.
 
