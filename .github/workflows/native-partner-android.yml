@@ -36,6 +36,35 @@ jobs:
           packages: platform-tools
       - name: Install Android SDK
         run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+      - name: Generate YREL booking alert sound resource
+        working-directory: .
+        run: |
+          python3 - <<'PY'
+          import math, struct, wave, os
+          rate=44100; total=rate*12; samples=[0.0]*total; pattern=[0.0]*(rate*4)
+          for i,f in enumerate([659,784,1046,1318,1046]):
+              start=int(i*.4*rate)
+              for j in range(int(.4*rate)):
+                  t=j/rate; env=min(1,t/.22)*math.exp(-t/.62)
+                  wavev=math.sin(2*math.pi*f*t)+.34*math.sin(2*math.pi*f*2.72*t)+.12*math.sin(2*math.pi*f*5.4*t)
+                  pattern[start+j]+=wavev*env*.24
+          for repeat in range(3):
+              offset=repeat*rate*4
+              for i,v in enumerate(pattern): samples[offset+i]+=v
+          dry=samples[:]
+          for echo,gain in [(1,.30),(2,.18),(3,.10)]:
+              delay=int(.32*echo*rate)
+              for i in range(delay,total): samples[i]+=dry[i-delay]*gain
+          peak=max(abs(math.tanh(x*1.25)) for x in samples)
+          pcm=bytearray()
+          for x in samples:
+              v=max(-1,min(1,math.tanh(x*1.25)*(.92/max(peak,1e-9))))
+              pcm.extend(struct.pack('<h',round(v*32767)))
+          target='native-android/partner/app/src/main/res/raw'
+          os.makedirs(target,exist_ok=True)
+          with wave.open(target+'/yrel_alert_echo.wav','wb') as f:
+              f.setnchannels(1); f.setsampwidth(2); f.setframerate(rate); f.writeframes(pcm)
+          PY
       - name: Assemble debug APK
         run: gradle --no-daemon :app:assembleDebug
       - name: Upload debug APK
