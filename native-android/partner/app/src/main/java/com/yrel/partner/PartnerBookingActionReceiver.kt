@@ -14,7 +14,14 @@ class PartnerBookingActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val bookingId = intent.getStringExtra("booking_id").orEmpty()
         val action = intent.getStringExtra("booking_action").orEmpty()
+        if (action == "dismiss") {
+            context.startService(Intent(context, PartnerOnlineService::class.java).setAction(PartnerOnlineService.ACTION_STOP_BOOKING_ALERT))
+            if (bookingId.isNotBlank()) NotificationManagerCompat.from(context).cancel(bookingId.hashCode())
+            return
+        }
         if (bookingId.isBlank() || action !in listOf("accept", "decline")) return
+        context.startService(Intent(context, PartnerOnlineService::class.java).setAction(PartnerOnlineService.ACTION_STOP_BOOKING_ALERT))
+        NotificationManagerCompat.from(context).cancel(bookingId.hashCode())
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
