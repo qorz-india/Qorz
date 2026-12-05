@@ -8,7 +8,7 @@ import android.os.Build
 import androidx.core.app.NotificationManagerCompat
 
 object YrelBookingNotifications {
-    const val CHANNEL_ID = "yrel-booking-alerts"
+    const val CHANNEL_ID = "yrel-booking-alerts-v2"
     fun show(context: Context, data: Map<String, String>) {
         val bookingId = data["booking_id"].orEmpty()
         if (bookingId.isBlank()) return
@@ -20,7 +20,8 @@ object YrelBookingNotifications {
                 android.app.NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "New customer trip requests"
-                enableVibration(true)
+                setSound(null, null)
+                enableVibration(false)
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
             }
             manager.createNotificationChannel(channel)
@@ -78,7 +79,7 @@ object YrelBookingNotifications {
     fun showStatus(context: Context, title: String, body: String) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
         if (android.os.Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(CHANNEL_ID) == null) {
-            manager.createNotificationChannel(android.app.NotificationChannel(CHANNEL_ID, "YREL Booking Alerts", android.app.NotificationManager.IMPORTANCE_HIGH))
+            manager.createNotificationChannel(android.app.NotificationChannel(CHANNEL_ID, "YREL Booking Alerts", android.app.NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(false) })
         }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
