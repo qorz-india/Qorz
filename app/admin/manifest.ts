@@ -3,9 +3,9 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/admin",
-    name: "YREL Hero",
-    short_name: "YREL Hero",
-    description: "YREL administration app",
+    name: "QORZ Hero",
+    short_name: "QORZ Hero",
+    description: "QORZ administration app",
     start_url: "/admin",
     scope: "/admin/",
     display: "standalone",
