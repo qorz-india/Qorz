@@ -137,7 +137,7 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
             suggestions = emptyList()
             route = null
         } catch (error: SecurityException) {
-            message = "Location permission is required. Allow YREL location access in Android Settings."
+            message = "Location permission is required. Allow QORZ location access in Android Settings."
         } catch (error: Exception) {
             message = error.message ?: "Could not get your current location."
         } finally { locating = false }
@@ -207,7 +207,7 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
                 route = null
                 suggestions = emptyList()
             } catch (error: Exception) {
-                message = error.message ?: "Could not create your YREL booking."
+                message = error.message ?: "Could not create your QORZ booking."
             } finally { bookingBusy = false }
         }
     }
@@ -278,7 +278,7 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             item {
-                Text("YREL", color = YrelOrange, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                Text("QORZ", color = YrelOrange, fontSize = 34.sp, fontWeight = FontWeight.Bold)
                 Text("Your city. Your ride. Your time.", color = YrelSubtext, modifier = Modifier.padding(bottom = 22.dp))
             }
             if (session == null) {
@@ -343,7 +343,7 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
                 item {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Welcome to YREL", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            Text("Welcome to QORZ", fontWeight = FontWeight.Bold, fontSize = 20.sp)
                             Text(session!!.phone, color = YrelSubtext)
                             dashboard?.customerCode?.takeIf { it.isNotBlank() }?.let { Text("Customer ID: $it", color = YrelSubtext, fontSize = 12.sp) }
                         }
@@ -487,7 +487,7 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
                                 Column(modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
                                     Text("YOUR TRIP OTP", color = YrelSubtext, fontWeight = FontWeight.Bold)
                                     Text(customerTripOtp, color = YrelOrange, fontWeight = FontWeight.Bold, fontSize = 34.sp)
-                                    Text("Share this OTP with your YREL Partner only when you are ready to start the trip.", color = YrelSubtext, fontSize = 12.sp)
+                                    Text("Share this OTP with your QORZ Partner only when you are ready to start the trip.", color = YrelSubtext, fontSize = 12.sp)
                                 }
                             }
                             if (booking.pickupLat != null && booking.pickupLng != null && booking.dropLat != null && booking.dropLng != null) {
@@ -509,7 +509,7 @@ private fun CustomerApp(authClient: CustomerAuthClient, api: CustomerApiClient, 
                                 ) { Text(if (bookingBusy) "Please wait…" else "Cancel booking") }
                             }
                             val statusMessage = when (booking.status) {
-                                "requested", "searching" -> "Finding a nearby YREL Partner for your ride."
+                                "requested", "searching" -> "Finding a nearby QORZ Partner for your ride."
                                 "accepted" -> "Your Partner accepted the booking and is travelling to pickup."
                                 "driver_arrived" -> "Your Partner has arrived at the pickup point. Share the OTP only when you are ready to start."
                                 "in_progress" -> "Your trip is in progress. Live Partner location is shown on the map when available."
