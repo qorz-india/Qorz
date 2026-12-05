@@ -16,7 +16,7 @@ object YrelBookingNotifications {
         if (android.os.Build.VERSION.SDK_INT >= 26) {
             val channel = android.app.NotificationChannel(
                 CHANNEL_ID,
-                "YREL Booking Alerts",
+                "QORZ Booking Alerts",
                 android.app.NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "New customer trip requests"
@@ -54,7 +54,7 @@ object YrelBookingNotifications {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(data["title"]?.ifBlank { "New YREL Booking" } ?: "New YREL Booking")
+            .setContentTitle(data["title"]?.ifBlank { "New QORZ Booking" } ?: "New QORZ Booking")
             .setContentText(details.ifBlank { data["booking_code"] ?: "A new ride request is available." })
             .setStyle(NotificationCompat.BigTextStyle().bigText(details.ifBlank { "A new ride request is available." }))
             .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -79,7 +79,7 @@ object YrelBookingNotifications {
     fun showStatus(context: Context, title: String, body: String) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
         if (android.os.Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(CHANNEL_ID) == null) {
-            manager.createNotificationChannel(android.app.NotificationChannel(CHANNEL_ID, "YREL Booking Alerts", android.app.NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(false) })
+            manager.createNotificationChannel(android.app.NotificationChannel(CHANNEL_ID, "QORZ Booking Alerts", android.app.NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(false) })
         }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
