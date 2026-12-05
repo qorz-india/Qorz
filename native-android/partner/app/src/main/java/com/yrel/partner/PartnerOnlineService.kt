@@ -5,6 +5,10 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.media.MediaPlayer
+import android.os.Vibrator
+import android.os.VibrationEffect
+import android.os.PowerManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -24,6 +28,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
 class PartnerOnlineService : Service() {
+    companion object {
+        const val ACTION_BOOKING_ALERT = "com.yrel.partner.BOOKING_ALERT"
+        const val ACTION_STOP_BOOKING_ALERT = "com.yrel.partner.STOP_BOOKING_ALERT"
+    }
+    private var bookingPlayer: MediaPlayer? = null
+    private var alertVibrator: Vibrator? = null
+    private var alertTimeout: kotlinx.coroutines.Job? = null
+    private var alertWakeLock: PowerManager.WakeLock? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val notificationId = 7301
     private var callback: LocationCallback? = null
@@ -37,6 +49,10 @@ class PartnerOnlineService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(notificationId, buildNotification())
+        when (intent?.action) {
+            ACTION_BOOKING_ALERT -> startBookingAlert()
+            ACTION_STOP_BOOKING_ALERT -> stopBookingAlert()
+        }
         val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (!fine) {
             stopSelf()
@@ -120,7 +136,52 @@ class PartnerOnlineService : Service() {
         return START_STICKY
     }
 
+    private fun startBookingAlert() {
+        stopBookingAlert()
+        try {
+            val pm = getSystemService(POWER_SERVICE) as PowerManager
+            alertWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "YRELPartner:BookingAlert").apply {
+                setReferenceCounted(false)
+                acquire(35_000L)
+            }
+        } catch (_: Exception) { }
+        try {
+            bookingPlayer = MediaPlayer.create(this, R.raw.yrel_alert_echo)?.apply {
+                isLooping = true
+                setVolume(1f, 1f)
+                start()
+            }
+        } catch (_: Exception) { bookingPlayer = null }
+        try {
+            alertVibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
+            if (alertVibrator?.hasVibrator() == true) {
+                val pattern = longArrayOf(0, 400, 200, 400)
+                if (Build.VERSION.SDK_INT >= 26) alertVibrator?.vibrate(VibrationEffect.createWaveform(pattern, 0))
+                else {
+                    @Suppress("DEPRECATION")
+                    alertVibrator?.vibrate(pattern, 0)
+                }
+            }
+        } catch (_: Exception) { }
+        alertTimeout = scope.launch {
+            kotlinx.coroutines.delay(30_000L)
+            stopBookingAlert()
+        }
+    }
+
+    private fun stopBookingAlert() {
+        alertTimeout?.cancel()
+        alertTimeout = null
+        try { bookingPlayer?.let { if (it.isPlaying) it.stop(); it.release() } } catch (_: Exception) { }
+        bookingPlayer = null
+        try { alertVibrator?.cancel() } catch (_: Exception) { }
+        alertVibrator = null
+        try { alertWakeLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) { }
+        alertWakeLock = null
+    }
+
     override fun onDestroy() {
+        stopBookingAlert()
         callback?.let { LocationServices.getFusedLocationProviderClient(this).removeLocationUpdates(it) }
         callback = null
         super.onDestroy()
