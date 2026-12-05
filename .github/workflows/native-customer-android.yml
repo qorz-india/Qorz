@@ -5,7 +5,7 @@ concurrency:
   cancel-in-progress: true
 on:
   push:
-    branches: [native-android-migration/foundation]
+    branches: [native-android-migration/foundation, brand/qorz-migration]
     paths:
       - "native-android/customer/**"
       - ".github/workflows/native-customer-android.yml"
