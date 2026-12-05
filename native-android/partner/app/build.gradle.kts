@@ -13,7 +13,7 @@ android {
         targetSdk = 35
         versionCode = 2
         versionName = "0.2.0"
-        buildConfigField("String", "YREL_API_BASE_URL", "\"${providers.gradleProperty("YREL_API_BASE_URL").getOrElse("https://yrel-3zsd48jsq-yrel.vercel.app")}\"")
+        buildConfigField("String", "YREL_API_BASE_URL", "\"${providers.gradleProperty("YREL_API_BASE_URL").getOrElse("https://yrel-git-native-android-migration-foundation-yrel.vercel.app")}\"")
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
