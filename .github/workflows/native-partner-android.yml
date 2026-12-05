@@ -45,3 +45,5 @@ jobs:
           path: native-android/partner/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+# Rebuild for stable Preview API branch alias
