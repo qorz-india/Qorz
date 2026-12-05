@@ -345,53 +345,21 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                 ) { Text("DONE") }
             }
         } else if (navigationBookingId != null && navigationRoute != null && navigationOrigin != null && navigationTarget != null) {
-            Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("YREL Navigation", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = YrelOrange)
-                        Text("Map stays fixed while you review directions.", color = YrelSubtext, fontSize = 12.sp)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.TextButton(onClick = {
-                            dashboard?.assignedBookings?.firstOrNull { it.id == navigationBookingId }?.let { startYrelNavigation(it) }
-                        }, enabled = !busy) { Text("Refresh route", color = YrelOrange) }
-                        androidx.compose.material3.TextButton(onClick = {
-                            navigationBookingId = null
-                            navigationRoute = null
-                            navigationOrigin = null
-                            navigationTarget = null
-                        }) { Text("Close", color = YrelOrange) }
-                    }
-                }
-                PartnerRouteMap(
-                    fromLat = navigationOrigin!!.first,
-                    fromLng = navigationOrigin!!.second,
-                    toLat = navigationTarget!!.first,
-                    toLng = navigationTarget!!.second,
-                    route = navigationRoute,
-                    modifier = Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp)
-                )
-                Text(
-                    String.format(java.util.Locale.ENGLISH, "%.1f km · %d min", navigationRoute!!.distanceKm, navigationRoute!!.etaMinutes),
-                    color = YrelOrange,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(vertical = 6.dp)
-                )
-                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    items(navigationRoute!!.steps) { step ->
-                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                            Text(step.instruction, fontWeight = FontWeight.SemiBold)
-                            if (step.roadName.isNotBlank()) Text(step.roadName, color = YrelSubtext, fontSize = 12.sp)
-                            Text(
-                                if (step.distanceMeters >= 1000) String.format(java.util.Locale.ENGLISH, "%.1f km", step.distanceMeters / 1000) else "${step.distanceMeters.toInt()} m",
-                                color = YrelOrange,
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
-                }
-                Text("Map data © OpenStreetMap contributors · Route © OSRM", color = YrelSubtext, fontSize = 11.sp)
-            }
+            YrelNavigationScreen(
+                origin = navigationOrigin!!,
+                destination = navigationTarget!!,
+                route = navigationRoute!!,
+                onRefresh = {
+                    dashboard?.assignedBookings?.firstOrNull { it.id == navigationBookingId }?.let { startYrelNavigation(it) }
+                },
+                onClose = {
+                    navigationBookingId = null
+                    navigationRoute = null
+                    navigationOrigin = null
+                    navigationTarget = null
+                },
+                busy = busy
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 28.dp),
