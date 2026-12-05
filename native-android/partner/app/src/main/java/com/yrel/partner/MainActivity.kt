@@ -127,7 +127,7 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
             try { registerPushToken() }
             catch (error: Exception) { message = "Push registration: ${error.message ?: "not available yet"}" }
         } else {
-            message = "Allow notifications to receive new YREL booking requests."
+            message = "Allow notifications to receive new QORZ booking requests."
         }
     }
 
@@ -180,7 +180,7 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
             scope.launch { changePresence(true) }
         } else if (requestedOnline) {
             needsBackgroundLocationSettings = true
-            message = "Set YREL Partner Location access to Allow all the time in Android App settings."
+            message = "Set QORZ Partner Location access to Allow all the time in Android App settings."
         }
         requestedOnline = false
     }
@@ -246,9 +246,9 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                 navigationRoute = route
                 navigationOrigin = location.latitude to location.longitude
                 navigationTarget = target
-                message = "YREL navigation is ready."
+                message = "QORZ navigation is ready."
             } catch (error: Exception) {
-                message = error.message ?: "Could not calculate YREL navigation route."
+                message = error.message ?: "Could not calculate QORZ navigation route."
             } finally { busy = false }
         }
     }
@@ -384,7 +384,7 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
             item {
-                Text("YREL Partner", color = YrelOrange, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text("QORZ Partner", color = YrelOrange, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                 Text("Driver Partner App", color = YrelSubtext, modifier = Modifier.padding(bottom = 22.dp))
             }
             if (session == null) {
@@ -449,7 +449,7 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                 item {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(dashboard?.fullName?.ifBlank { "YREL Partner" } ?: "YREL Partner", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            Text(dashboard?.fullName?.ifBlank { "QORZ Partner" } ?: "QORZ Partner", fontWeight = FontWeight.Bold, fontSize = 20.sp)
                             Text(session!!.phone, color = YrelSubtext)
                         }
                         androidx.compose.material3.TextButton(onClick = {
@@ -467,7 +467,7 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                     dashboard?.let { data ->
                         Text("Account status: ${data.approvalStatus.replace('_', ' ')}", fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth().padding(top = 18.dp))
                         if (data.approvalStatus != "approved" || !data.isActive) {
-                            Text("Your Partner profile must be approved and active before you can go online. Complete your KYC or contact YREL support.", color = YrelSubtext, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                            Text("Your Partner profile must be approved and active before you can go online. Complete your KYC or contact QORZ support.", color = YrelSubtext, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                         }
                         Text("Wallet: ₹${String.format(java.util.Locale.ENGLISH, "%.2f", data.walletBalance)}", color = YrelSubtext, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                         if (data.walletBlocked || data.walletBalance < -200.0) {
@@ -521,7 +521,7 @@ private fun PartnerApp(authClient: PartnerAuthClient, api: PartnerApiClient, ini
                         Text("Pickup: ${booking.pickup}", color = YrelSubtext)
                         Text("Drop: ${booking.dropoff.ifBlank { "—" }}", color = YrelSubtext)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                            Button(onClick = { startYrelNavigation(booking) }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = YrelOrange), modifier = Modifier.weight(1f)) { Text("YREL NAVIGATION") }
+                            Button(onClick = { startYrelNavigation(booking) }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = YrelOrange), modifier = Modifier.weight(1f)) { Text("QORZ NAVIGATION") }
                             Button(onClick = { openExternalNavigation(booking) }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6A6A6A)), modifier = Modifier.weight(1f)) { Text("EXTERNAL NAV") }
                         }
                         if (navigationBookingId == booking.id && navigationRoute != null && navigationOrigin != null && navigationTarget != null) {
