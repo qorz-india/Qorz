@@ -438,7 +438,7 @@ export default function AdminPage() {
       <section className="admin-main">
         <header className="admin-topbar">
           <button className="admin-menu-toggle" onClick={() => setMobileNav(true)}><Menu size={21}/></button>
-          <div className="admin-brand-heading"><img className="admin-header-app-icon" src="/yrel_logo_new.png" alt="QORZ Hero"/><div><span className="admin-kicker">QORZ OPERATIONS</span><h1>{nav.find(n => n.id === section)?.label}</h1></div></div>
+          <div className="admin-brand-heading"><img className="admin-header-app-icon" src="/yrel_logo_new.png" alt="QORZ Admin"/><div><span className="admin-kicker">QORZ OPERATIONS</span><h1>{nav.find(n => n.id === section)?.label}</h1></div></div>
           <div className="admin-top-actions"><input aria-label="Export from date" className="admin-input admin-export-date" type="date" value={exportFrom} onChange={e=>setExportFrom(e.target.value)}/><input aria-label="Export to date" className="admin-input admin-export-date" type="date" value={exportTo} onChange={e=>setExportTo(e.target.value)}/><button className="admin-outline" onClick={exportCurrentData}><Download size={15}/> Excel / CSV</button><button className="admin-outline" onClick={exportCurrentPdf}>PDF</button><span className="admin-live"><i/> LIVE DATA</span><button className="admin-icon-btn" onClick={() => void loadData()} title="Refresh"><RefreshCw size={18}/></button><div className="admin-avatar">{String(user.email || "A").charAt(0).toUpperCase()}</div></div>
         </header>
         {message && <div className="admin-message"><CircleAlert size={17}/>{message}<button onClick={() => setMessage("")}><X size={16}/></button></div>}
