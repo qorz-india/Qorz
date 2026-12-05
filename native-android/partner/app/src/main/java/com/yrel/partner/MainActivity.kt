@@ -67,9 +67,27 @@ private data class PartnerCompletedTripSummary(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ensureFloatingBubblePermission()
         val authClient = PartnerAuthClient(applicationContext)
         val apiClient = PartnerApiClient()
         setContent { MaterialTheme { PartnerApp(authClient, apiClient, authClient.restoreSession()) } }
+    }
+
+    private fun ensureFloatingBubblePermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            !Settings.canDrawOverlays(this)) {
+            startActivity(Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            ))
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Settings.canDrawOverlays(this)) {
+            startService(Intent(this, YrelFloatingBubbleService::class.java))
+        }
     }
 }
 
