@@ -11,9 +11,9 @@
   "background_color": "#FFF8F0",
   "icons": [
     {
-      "src": "/Qorz_customer_app_icon_new.png",
+      "src": "/qorz-app-icon.svg",
       "sizes": "any",
-      "type": "image/png",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ]
