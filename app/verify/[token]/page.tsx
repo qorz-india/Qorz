@@ -27,7 +27,7 @@ export default function VerifyWhatsAppLinkPage() {
         });
         if (error) throw error;
         if (!active) return;
-        setMessage("ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಯಶಸ್ವಿಯಾಗಿ Verified ಆಗಿದೆ. YREL ಗೆ ಸ್ವಾಗತ!");
+        setMessage("ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಯಶಸ್ವಿಯಾಗಿ Verified ಆಗಿದೆ. QORZ ಗೆ ಸ್ವಾಗತ!");
         window.setTimeout(() => router.replace("/"), 1800);
       } catch (error) {
         if (!active) return;
@@ -42,9 +42,9 @@ export default function VerifyWhatsAppLinkPage() {
   return (
     <main className="min-h-screen flex items-center justify-center bg-[#FFF4EC] px-6">
       <section className="w-full max-w-md rounded-2xl bg-white p-7 text-center shadow-sm">
-        <h1 className="text-2xl font-semibold text-[#242424]">YREL Phone Verification</h1>
+        <h1 className="text-2xl font-semibold text-[#242424]">QORZ Phone Verification</h1>
         <p className={`mt-4 text-base ${failed ? "text-red-600" : "text-[#444]"}`}>{message}</p>
-        {failed && <button onClick={() => router.replace("/")} className="mt-6 rounded-xl bg-[#E87532] px-5 py-3 font-semibold text-white">YREL ಗೆ ಹಿಂತಿರುಗಿ</button>}
+        {failed && <button onClick={() => router.replace("/")} className="mt-6 rounded-xl bg-[#E87532] px-5 py-3 font-semibold text-white">QORZ ಗೆ ಹಿಂತಿರುಗಿ</button>}
       </section>
     </main>
   );
