@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (user?.user_metadata?.account_type && user.user_metadata.account_type !== "partner") {
-      return NextResponse.json({ error: "This mobile number belongs to a different YREL account type." }, { status: 403 });
+      return NextResponse.json({ error: "This mobile number belongs to a different QORZ account type." }, { status: 403 });
     }
 
     // Supabase password sign-in is used only to establish the verified phone session.
@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
       userId: user.id
     });
   } catch (error) {
-    console.error("YREL Partner WhatsApp OTP verification/session error", error instanceof Error ? error.message : "Unknown error");
+    console.error("QORZ Partner WhatsApp OTP verification/session error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Unable to verify Partner WhatsApp OTP or sign in right now. Please try again." }, { status: 500 });
   }
 }
