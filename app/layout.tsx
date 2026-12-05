@@ -4,30 +4,30 @@ import "./global.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://aveeswa.in"),
   title: {
-    default: "YREL — Your Ride, Your Fun",
-    template: "%s | YREL"
+    default: "QORZ — Your Ride, Your Fun",
+    template: "%s | QORZ"
   },
-  description: "Book city rides, outstation journeys, professional drivers and cab rentals with YREL.",
-  applicationName: "YREL",
+  description: "Book city rides, outstation journeys, professional drivers and cab rentals with QORZ.",
+  applicationName: "QORZ",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
-    title: "YREL",
+    title: "QORZ",
     statusBarStyle: "default"
   },
   formatDetection: {
     telephone: false
   },
   icons: {
-    icon: [{ url: "/yrel-web-favicon.jpg", type: "image/jpeg", sizes: "512x512" }],
-    shortcut: ["/yrel-web-favicon.jpg"],
-    apple: [{ url: "/yrel-web-favicon.jpg", type: "image/jpeg", sizes: "512x512" }]
+    icon: [{ url: "/qorz-web-favicon.jpg", type: "image/jpeg", sizes: "512x512" }],
+    shortcut: ["/qorz-web-favicon.jpg"],
+    apple: [{ url: "/qorz-web-favicon.jpg", type: "image/jpeg", sizes: "512x512" }]
   },
   openGraph: {
-    title: "YREL — Your Ride, Your Fun",
+    title: "QORZ — Your Ride, Your Fun",
     description: "Every journey, thoughtfully connected.",
     url: "https://aveeswa.in",
-    siteName: "YREL",
+    siteName: "QORZ",
     type: "website"
   }
 };
