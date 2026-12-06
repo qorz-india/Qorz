@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "A valid mobile number, MSG91 token and account type are required." }, { status: 400 });
     }
 
-    const authkey = (process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY || "").trim();
+    const authkey = (process.env.QORZ_MSG91_AUTH_KEY || "").trim();
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
     const verified = await verification.json().catch(() => ({}));
     const verifiedDigits = normalizeDigits(verified?.message);
     if (!verification.ok || verified?.type !== "success" || verifiedDigits !== digits) {
-      console.warn("YREL MSG91 access token rejected", { status: verification.status, type: verified?.type || null });
+      console.warn("QORZ MSG91 access token rejected", { status: verification.status, type: verified?.type || null });
       return NextResponse.json({ error: "MSG91 could not verify this mobile number. Please complete OTP verification again." }, { status: 401 });
     }
 
@@ -50,10 +50,10 @@ export async function POST(request: NextRequest) {
     }
 
     if (user?.user_metadata?.account_type && user.user_metadata.account_type !== accountType) {
-      return NextResponse.json({ error: "This mobile number belongs to a different YREL account type." }, { status: 403 });
+      return NextResponse.json({ error: "This mobile number belongs to a different QORZ account type." }, { status: 403 });
     }
     if (accountType === "partner" && (!user || user.user_metadata?.account_type !== "partner")) {
-      return NextResponse.json({ error: "This mobile number is not registered as a YREL Partner." }, { status: 404 });
+      return NextResponse.json({ error: "This mobile number is not registered as a QORZ Partner." }, { status: 404 });
     }
 
     const temporaryPassword = randomBytes(32).toString("hex");
@@ -75,10 +75,10 @@ export async function POST(request: NextRequest) {
     }
 
     const { data: signedIn, error: signInError } = await publicAuth.auth.signInWithPassword({ phone, password: temporaryPassword });
-    if (signInError || !signedIn.session) throw signInError || new Error("Could not create a verified YREL session.");
+    if (signInError || !signedIn.session) throw signInError || new Error("Could not create a verified QORZ session.");
     return NextResponse.json({ session: signedIn.session, userId: user.id, accountType });
   } catch (error) {
-    console.error("YREL MSG91 Widget verification/session error", error instanceof Error ? error.message : "Unknown error");
-    return NextResponse.json({ error: "MSG91 verification or YREL sign-in failed. Please try again." }, { status: 500 });
+    console.error("QORZ MSG91 Widget verification/session error", error instanceof Error ? error.message : "Unknown error");
+    return NextResponse.json({ error: "MSG91 verification or QORZ sign-in failed. Please try again." }, { status: 500 });
   }
 }

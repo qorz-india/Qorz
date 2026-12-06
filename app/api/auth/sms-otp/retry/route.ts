@@ -8,7 +8,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const requestId = String(body.requestId || "");
     if (!requestId) return NextResponse.json({ error: "Request a WhatsApp OTP first." }, { status: 400 });
-    const authkey = process.env.MSG91_AUTH_KEY;
+    const authkey = process.env.QORZ_MSG91_AUTH_KEY;
     const widgetId = process.env.MSG91_WIDGET_ID;
     if (!authkey || !widgetId) return NextResponse.json({ error: "MSG91 OTP Widget is not configured in Vercel." }, { status: 503 });
     const upstream = await fetch("https://api.msg91.com/api/v5/widget/retryOtp", {
@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ requestId: result.message || requestId, message: "SMS OTP sent." });
   } catch (error) {
-    console.error("YREL MSG91 SMS retry error", error instanceof Error ? error.message : "Unknown error");
+    console.error("QORZ MSG91 SMS retry error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Unable to send SMS OTP right now." }, { status: 500 });
   }
 }

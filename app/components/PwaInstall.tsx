@@ -15,7 +15,7 @@ export default function PwaInstall({ visible = true }: { visible?: boolean }) {
   useEffect(() => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch((error) => {
-        console.error("YREL service worker registration failed:", error);
+        console.error("QORZ service worker registration failed:", error);
       });
     }
 
@@ -64,7 +64,7 @@ export default function PwaInstall({ visible = true }: { visible?: boolean }) {
       <button
         type="button"
         onClick={install}
-        aria-label="Install YREL app"
+        aria-label="Install QORZ app"
         style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 46, padding: "0 17px", border: "1px solid #E85B00", borderRadius: 24, background: "#FF6B00", color: "#FFFFFF", boxShadow: "0 5px 18px rgba(232,91,0,.24)", fontSize: 13, fontWeight: 800, cursor: "pointer" }}
       >
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">

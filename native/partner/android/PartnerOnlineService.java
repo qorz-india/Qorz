@@ -1,4 +1,4 @@
-package com.yrel.partner;
+package com.qorz.partner;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -66,13 +66,13 @@ public class PartnerOnlineService extends Service {
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (Build.VERSION.SDK_INT >= 26) {
             if (manager.getNotificationChannel(STATUS_CHANNEL) == null) {
-                NotificationChannel status = new NotificationChannel(STATUS_CHANNEL, "YREL Online Status", NotificationManager.IMPORTANCE_LOW);
+                NotificationChannel status = new NotificationChannel(STATUS_CHANNEL, "QORZ Online Status", NotificationManager.IMPORTANCE_LOW);
                 status.setSound(null, null); status.enableVibration(false); manager.createNotificationChannel(status);
             }
             NotificationChannel booking = manager.getNotificationChannel(BOOKING_CHANNEL);
             if (booking == null) {
-                booking = new NotificationChannel(BOOKING_CHANNEL, "YREL Booking Alerts", NotificationManager.IMPORTANCE_HIGH);
-                booking.setDescription("Continuous YREL booking alert tone and vibration");
+                booking = new NotificationChannel(BOOKING_CHANNEL, "QORZ Booking Alerts", NotificationManager.IMPORTANCE_HIGH);
+                booking.setDescription("Continuous QORZ booking alert tone and vibration");
                 booking.setSound(null, null);
                 booking.enableVibration(true);
                 booking.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
@@ -122,7 +122,7 @@ public class PartnerOnlineService extends Service {
         Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
         PendingIntent pendingOpen = open == null ? null : PendingIntent.getActivity(this, 7101, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, STATUS_CHANNEL)
-            .setSmallIcon(getApplicationInfo().icon).setContentTitle("YREL Partner - Online")
+            .setSmallIcon(getApplicationInfo().icon).setContentTitle("QORZ Partner - Online")
             .setContentText("Searching for new bookings").setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE);
         if (pendingOpen != null) builder.setContentIntent(pendingOpen);
@@ -147,7 +147,7 @@ public class PartnerOnlineService extends Service {
         try {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
             if (pm != null) {
-                alertWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "YRELPartner:BookingAlert");
+                alertWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "QORZPartner:BookingAlert");
                 alertWakeLock.setReferenceCounted(false);
                 alertWakeLock.acquire();
             }
@@ -277,8 +277,8 @@ public class PartnerOnlineService extends Service {
     public static void showBooking(Context context,String bookingId,String title,String pickup,String drop,String fare,String km,String tone,float volume,boolean vibration) {
         NotificationManager manager=context.getSystemService(NotificationManager.class);
         if(Build.VERSION.SDK_INT>=26 && manager.getNotificationChannel(BOOKING_CHANNEL)==null){
-            NotificationChannel channel=new NotificationChannel(BOOKING_CHANNEL,"YREL Booking Alerts",NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("Continuous YREL booking alert tone and vibration");channel.setSound(null,null);channel.enableVibration(true);
+            NotificationChannel channel=new NotificationChannel(BOOKING_CHANNEL,"QORZ Booking Alerts",NotificationManager.IMPORTANCE_HIGH);
+            channel.setDescription("Continuous QORZ booking alert tone and vibration");channel.setSound(null,null);channel.enableVibration(true);
             channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);manager.createNotificationChannel(channel);
         }
         Intent open=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());

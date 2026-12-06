@@ -1,11 +1,14 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
+// Keep the existing remote URL only as a temporary migration bridge.
+// Remove server.url only after the real QORZ customer UI is built into webDir
+// and verified locally; www/index.html is currently only a placeholder.
 const config: CapacitorConfig = {
   appId: 'com.yrel.app',
-  appName: 'YREL',
+  appName: 'QORZ Customer',
   webDir: 'www',
   server: {
-    url: 'https://aveeswa.in',
+    url: 'https://qorz.in',
     androidScheme: 'https',
     cleartext: false,
   },

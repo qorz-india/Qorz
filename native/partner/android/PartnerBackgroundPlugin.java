@@ -1,4 +1,4 @@
-package com.yrel.partner;
+package com.qorz.partner;
 
 import android.Manifest;
 import android.content.Context;
@@ -143,7 +143,7 @@ public class PartnerBackgroundPlugin extends Plugin {
         try {
             context.startService(intent);
         } catch (Exception e) {
-            call.reject("Could not update YREL floating bubble visibility: " + e.getMessage());
+            call.reject("Could not update QORZ floating bubble visibility: " + e.getMessage());
             return;
         }
         call.resolve();
@@ -169,7 +169,7 @@ public class PartnerBackgroundPlugin extends Plugin {
     }
 
     @PluginMethod public void showBooking(PluginCall call) {
-        PartnerOnlineService.showBooking(getContext(), call.getString("bookingId", ""), call.getString("title", "New YREL Booking"), call.getString("pickup", "Pickup"), call.getString("drop", "Drop"), call.getString("fare", "—"), call.getString("km", "—"), call.getString("tone", "yrel_default"), call.getDouble("volume", 1.0).floatValue(), call.getBoolean("vibration", true));
+        PartnerOnlineService.showBooking(getContext(), call.getString("bookingId", ""), call.getString("title", "New QORZ Booking"), call.getString("pickup", "Pickup"), call.getString("drop", "Drop"), call.getString("fare", "—"), call.getString("km", "—"), call.getString("tone", "yrel_default"), call.getDouble("volume", 1.0).floatValue(), call.getBoolean("vibration", true));
         call.resolve();
     }
 }

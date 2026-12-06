@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
     const auth = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: authData, error: authError } = await auth.auth.getUser(token);
     if (authError || !authData.user || !["admin", "super_admin", "support_admin"].includes(String(authData.user.app_metadata?.role || "")))
-      return NextResponse.json({ error: "Only an authorised YREL admin can review partner documents." }, { status: 403 });
+      return NextResponse.json({ error: "Only an authorised QORZ admin can review partner documents." }, { status: 403 });
     const body = await request.json();
     const userId = String(body.userId || "");
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ profile, documents });
   } catch (error) {
-    console.error("YREL partner document review error", error instanceof Error ? error.message : "Unknown error");
+    console.error("QORZ partner document review error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Could not load partner documents." }, { status: 500 });
   }
 }

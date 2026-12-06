@@ -1,43 +1,38 @@
-# YREL — premium cab & driver booking website
+# QORZ — Native foundation migration
 
-This project rebuilds the uploaded YREL HTML experience as a Next.js application with Supabase authentication and a PostgreSQL database.
+This repository is being migrated from its legacy-branded booking project to QORZ. The migration is being performed on a dedicated working branch; do not deploy this branch to production until the native build and all customer/partner/admin flows have been verified.
 
-## Included
-- Premium responsive YREL interface
-- Cab booking: Auto, Hatchback, Sedan and SUV
-- Driver booking request
-- Instant and scheduled booking requests
-- Indicative fare estimate
-- Phone OTP login using Supabase Auth
-- Persistent booking history scoped to the signed-in user
-- PostgreSQL schema and Row Level Security (RLS)
+## Current verified baseline
 
-## Important production boundary
-This is a full-stack application starter, not a deployed ride-hailing operation. It stores real booking requests in Supabase. It does **not** yet have a live driver network, GPS tracking, maps/routing, payment collection, SMS dispatch, or automated driver matching. The uploaded HTML's driver assignment was simulated; this version deliberately does not invent a real driver assignment. An operations/admin workflow and driver app must be connected before promising dispatch to customers.
+- Next.js 15 / React 19 application with Supabase SSR and Supabase JS.
+- Capacitor 7 dependencies are present.
+- Separate Capacitor configuration files exist for Customer, Partner and Admin.
+- Supabase schema and existing database identifiers are retained for compatibility.
+- Existing production deployments and domains must not be changed as part of this branch work.
 
-## Setup
-1. Create a Supabase project.
-2. In Supabase → SQL Editor, run `supabase/schema.sql`.
-3. In Supabase → Authentication → Providers, enable **Phone** and configure an SMS provider. Test OTP delivery before launch.
-4. Copy `.env.example` to `.env.local` and add the Supabase Project URL and anon/publishable key. Never put a Supabase service-role key in browser code.
-5. Install Node.js 20+ then run:
-   ```bash
-   npm install
-   npm run dev
-   ```
-6. Open `http://localhost:3000`.
+## Native migration requirements
 
-## Deploy
-Push the project to a private Git repository, import it into Vercel, and add the two `NEXT_PUBLIC_SUPABASE_*` environment variables. Deploy only after testing phone OTP, RLS, and booking creation in a staging project.
+1. Package each app's UI inside its Android APK. A native app must not load its UI from a remote website using Capacitor `server.url`.
+2. Keep Supabase as the application backend. Supabase Project URL and public anon/publishable key remain required; privileged keys must never be shipped in the APK.
+3. Configure QORZ-owned domain URLs only for web metadata, website links, OAuth/OTP callbacks and verified deep links where needed.
+4. Keep customer, partner and admin application identities separate. Do not change existing Android application IDs without a deliberate migration plan.
+5. Preserve existing Supabase table names, columns, auth user IDs and booking references unless a reviewed migration proves a change is necessary.
+6. Replace legacy branding with the approved QORZ logo supplied by the owner. The full wordmark is for website/app headers and login; the standalone mark is for favicon/small brand placements. The separate Android launcher icons will be supplied by the owner.
+7. Scan source, public assets, manifests, native configs, metadata, redirects, callback URLs and build scripts for legacy brand/domain references before removing them.
 
-## Before public launch
-- Add verified business contact details, service area, fare rules, cancellation/refund terms and privacy policy.
-- Replace the distance input with a trusted routing/maps provider and server-calculated fare. Never trust a fare supplied by the browser for charging.
-- Add an authenticated operations dashboard / server-side admin role to confirm requests, assign vetted drivers and update statuses.
-- Add driver onboarding, driver identity checks, live availability and dispatch.
-- Add payment provider integration only after server-side order creation and webhook verification.
-- Configure rate limits, CAPTCHA/abuse protection, backups, monitoring and transactional notifications.
-- Review local transport, tax, privacy and consumer requirements before operating.
+## Important build blocker (do not bypass)
 
-## Data security
-The supplied SQL enables RLS. Customers can only read their own bookings and create requests for their own user ID. Customers cannot directly update status or assign a driver. Keep privileged operations on a trusted server using a service-role secret stored only in server environment variables.
+The current repository uses Next.js 15 and its Capacitor `www` directory is only a placeholder page. The current app has not yet been proven to produce a complete local static web bundle for Android. Removing `server.url` before implementing and validating a real local bundle would make the APK open the placeholder instead of the booking app. Therefore, the old remote WebView settings must not be treated as an acceptable final architecture, but must only be removed after the local UI bundle and required client-side routes are implemented and tested.
+
+## Work sequence
+
+- Audit route handlers, server components/actions, middleware, auth callbacks and environment usage to determine the static/native split.
+- Implement a local native frontend build and connect it to Supabase using public client credentials.
+- Add deep-link/auth callback handling on the QORZ domain and Android app links.
+- Apply the approved QORZ logo assets and remove legacy visible branding.
+- Build and test three separate Android packages (Customer, Partner, Admin), including permissions, notifications, location, authentication and booking flows.
+- Run build/type checks and verify the final APKs before any production release.
+
+## Production safety
+
+Do not merge to `main`, change production domains, change Vercel project settings, or modify Supabase production schema/data during this foundation work without explicit owner approval.

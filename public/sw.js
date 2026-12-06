@@ -1,4 +1,4 @@
-const CACHE_NAME = "yrel-pwa-v2";
+const CACHE_NAME = "qorz-pwa-v3";
 const APP_SHELL = ["/", "/manifest.json", "/icon-192.svg", "/icon-512.svg"];
 
 self.addEventListener("install", (event) => {

@@ -1,0 +1,44 @@
+name: QORZ Application Validation
+
+concurrency:
+  group: qorz-validation-${{ github.ref_name }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - qorz/native-foundation-2026-12-06
+    paths:
+      - 'app/**'
+      - 'lib/**'
+      - 'public/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - 'next.config.*'
+      - 'capacitor*.config.ts'
+      - '.github/workflows/qorz-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout QORZ
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript validation
+        run: npx tsc --noEmit
+      - name: Production build validation (placeholder public Supabase config only)
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://validation-placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZhbGlkYXRpb24tcGxhY2Vob2xkZXIiLCJyb2xlIjoiYW5vbiIsImlhdCI6MTc2NTAwMDAwMCwiZXhwIjoyMDgwNTc2MDAwfQ.validation-placeholder-signature
+        run: npm run build

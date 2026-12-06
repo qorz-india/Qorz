@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
 
     const widgetId = process.env.MSG91_WIDGET_ID?.trim();
     const tokenAuth = process.env.MSG91_OTP_WIDGET_TOKEN?.trim();
-    const authkey = (process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY)?.trim();
+    const authkey = (process.env.QORZ_MSG91_AUTH_KEY)?.trim();
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
     const accessResult = await accessResponse.json().catch(() => ({}));
     const verifiedDigits = String(accessResult?.message || "").replace(/\D/g, "").slice(-10);
     if (!accessResponse.ok || accessResult?.type !== "success" || verifiedDigits !== digits) {
-      console.error("YREL MSG91 access-token validation failed", {
+      console.error("QORZ MSG91 access-token validation failed", {
         status: accessResponse.status,
         type: accessResult?.type || null
       });
@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (user?.user_metadata?.account_type && user.user_metadata.account_type !== "customer") {
-      return NextResponse.json({ error: "This number belongs to a different YREL account type." }, { status: 403 });
+      return NextResponse.json({ error: "This number belongs to a different QORZ account type." }, { status: 403 });
     }
 
     const temporaryPassword = randomBytes(32).toString("hex");
@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ session: signedIn.session, userId: user.id });
   } catch (error) {
-    console.error("YREL MSG91 WhatsApp OTP verify/session error", error instanceof Error ? error.message : "Unknown error");
+    console.error("QORZ MSG91 WhatsApp OTP verify/session error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "OTP verification or customer sign-in could not be completed. Please try again." }, { status: 500 });
   }
 }

@@ -190,10 +190,10 @@ export default function PartnerManagement() {
         return `<tr><th>${escapeHtml(label)}</th><td>${href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">Open document</a>` : "Not uploaded"}</td></tr>`;
       }).join("");
       if (reviewWindow && !reviewWindow.closed) {
-        reviewWindow.document.write(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>YREL Partner KYC Review</title><style>body{font:16px Arial,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;color:#29231f}h1{color:#f47716}table{width:100%;border-collapse:collapse;margin:16px 0 28px}th,td{text-align:left;padding:12px;border-bottom:1px solid #eadfd5;vertical-align:top}th{width:38%;color:#66564a}a{color:#b94b00;font-weight:600}</style></head><body><h1>YREL Partner KYC Review</h1><p>Review each document link below. Return to the Admin tab to mark each mandatory document as verified, rejected, or pending.</p><h2>Partner details</h2><table>${detailRows}</table><h2>Uploaded documents</h2><table>${documentRows}</table></body></html>`);
+        reviewWindow.document.write(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>QORZ Partner KYC Review</title><style>body{font:16px Arial,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;color:#29231f}h1{color:#f47716}table{width:100%;border-collapse:collapse;margin:16px 0 28px}th,td{text-align:left;padding:12px;border-bottom:1px solid #eadfd5;vertical-align:top}th{width:38%;color:#66564a}a{color:#b94b00;font-weight:600}</style></head><body><h1>QORZ Partner KYC Review</h1><p>Review each document link below. Return to the Admin tab to mark each mandatory document as verified, rejected, or pending.</p><h2>Partner details</h2><table>${detailRows}</table><h2>Uploaded documents</h2><table>${documentRows}</table></body></html>`);
         reviewWindow.document.close();
       } else {
-        setMessage("Your browser blocked the KYC review tab. Allow pop-ups for the YREL Admin site and try again.");
+        setMessage("Your browser blocked the KYC review tab. Allow pop-ups for the QORZ Admin site and try again.");
         return;
       }
       const review: Record<string, any> = { ...(p.document_review || {}), fields: { ...((p.document_review || {}).fields || {}) }, last_reviewed_at: new Date().toISOString() };
@@ -265,7 +265,7 @@ export default function PartnerManagement() {
     <div className="admin-table-wrap"><table>
       <thead><tr><th>Driver</th><th>Mobile</th><th>Partner type</th><th>Vehicle / Gear</th><th>Joined</th><th>Availability</th><th>Controls</th></tr></thead>
       <tbody>{visibleDrivers.map(driver => <tr key={driver.user_id}>
-        <td><b>{driver.full_name || "YREL Partner"}</b><small className="admin-subcell">{driver.user_id.slice(0, 12)}…</small></td>
+        <td><b>{driver.full_name || "QORZ Partner"}</b><small className="admin-subcell">{driver.user_id.slice(0, 12)}…</small></td>
         <td>{driver.phone || "—"}</td><td>{driver.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"}</td>
         <td>{driver.vehicle_type || driver.gear_type || "—"} {driver.vehicle_number || ""}</td>
         <td>{new Date(driver.created_at).toLocaleDateString("en-IN")}</td>

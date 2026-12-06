@@ -6,12 +6,12 @@ export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
   try {
-    const hookSecret = process.env.SEND_SMS_HOOK_SECRET;
-    const authKey = process.env.MSG91_AUTH_KEY;
+    const hookSecret = process.env.QORZ_SEND_SMS_HOOK_SECRET || process.env.SEND_SMS_HOOK_SECRET;
+    const authKey = process.env.QORZ_MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY;
 
-    const templateId = "6b01545108a09f706d05f442";
+    const templateId = process.env.QORZ_MSG91_SMS_TEMPLATE_ID;
 
-    if (!hookSecret || !authKey) {
+    if (!hookSecret || !authKey || !templateId) {
       return NextResponse.json(
         { error: "Server configuration missing" },
         { status: 500 }
@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
           Accept: "application/json"
         },
         body: JSON.stringify({
-          var1: "YREL"
+          var1: "QORZ"
         }),
         cache: "no-store",
         signal: AbortSignal.timeout(4000)

@@ -6,7 +6,7 @@ async function clients(request:NextRequest){
  if(!token)throw new Error("Admin sign-in required.");
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL!,anon=createClient(url,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data,error}=await anon.auth.getUser(token);
- if(error||!data.user||data.user.app_metadata?.role!=="admin")throw new Error("Only authorised YREL admins can manage settings.");
+ if(error||!data.user||data.user.app_metadata?.role!=="admin")throw new Error("Only authorised QORZ admins can manage settings.");
  const db=createClient(url,process.env.SUPABASE_SERVICE_ROLE_KEY!,{auth:{persistSession:false,autoRefreshToken:false}});
  return {user:data.user,db};
 }
