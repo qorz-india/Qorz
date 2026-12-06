@@ -81,7 +81,8 @@ export async function POST(request: NextRequest) {
       : fareRow?.value || DEFAULT_QORZ_FARE_CARD) as QorzFareCard;
 
     const finishedAt = new Date().toISOString();
-    const service = String(details.service || booking.service_type || "cab").toLowerCase();
+    const serviceLabel = String(details.service || booking.service_type || "cab").toLowerCase();
+    const service = serviceLabel.includes("driver") ? "driver" : serviceLabel.includes("rental") ? "rental" : "cab";
     const area = String(details.area || booking.service_type || "city").toLowerCase();
     const estimatedKm = Number(details.distance_km ?? details.distance ?? 0);
     const fareBreakdown = calculateQorzFinalFare({
@@ -139,9 +140,8 @@ export async function POST(request: NextRequest) {
     const { error: driverUpdateError } = await db.from("driver_profiles")
       .update({ is_online: true, last_seen_at: finishedAt })
       .eq("user_id", auth.user.id);
-    if (driverUpdateError) throw driverUpdateError;
 
-    return NextResponse.json({ booking: updated, gps, actualKm, finalDetails, fareBreakdown, deviated });
+    return NextResponse.json({ booking: updated, gps, actualKm, finalDetails, fareBreakdown, deviated, driverOnlineUpdateWarning: driverUpdateError?.message || null });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Could not complete trip." }, { status: 400 });
   }
