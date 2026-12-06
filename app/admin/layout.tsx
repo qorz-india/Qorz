@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  applicationName: "YREL Hero",
-  title: "YREL Hero",
+  applicationName: "QORZ Admin",
+  title: "QORZ Admin",
   manifest: "/admin/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "YREL Hero", statusBarStyle: "default" },
-  icons: { icon: "/yrel-hero-app-icon.png", apple: "/yrel-hero-app-icon.png" }
+  appleWebApp: { capable: true, title: "QORZ Admin", statusBarStyle: "default" },
+  icons: { icon: "/qorz-logo.svg", apple: "/qorz-logo.svg" }
 };
 
-export default function HeroLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return children;
 }
