@@ -187,7 +187,8 @@ jobs:
           PY
       - name: Configure Firebase for QORZ Partner
         run: |
-          test -s firebase/qorz-google-services.json || { echo 'QORZ Firebase config is required; refusing to use legacy Firebase.'; exit 1; }\n          cp firebase/qorz-google-services.json android/app/google-services.json
+          test -s firebase/qorz-google-services.json || { echo 'QORZ Firebase config is required; refusing to use legacy Firebase.'; exit 1; }
+          cp firebase/qorz-google-services.json android/app/google-services.json
           python3 - <<'PY'
           from pathlib import Path
           root = Path("android/build.gradle")
