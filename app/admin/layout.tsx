@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "QORZ Admin",
   manifest: "/admin/manifest.webmanifest",
   appleWebApp: { capable: true, title: "QORZ Admin", statusBarStyle: "default" },
-  icons: { icon: "/icon.svg", apple: "/icon.svg" }
+  icons: { icon: "/qorz_admin_app_icon_transparent.png", apple: "/qorz_admin_app_icon_transparent.png" }
 };
 
 export default function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
