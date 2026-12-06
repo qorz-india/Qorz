@@ -8,7 +8,8 @@ import { Geolocation } from "@capacitor/geolocation";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { jsPDF } from "jspdf";
 import { supabase } from "@/lib/supabase";
-import { RENTAL_CITY, RENTAL_CITY_PACKAGES, calculateQorzFareQuote } from "@/lib/qorz-fares";
+import { DEFAULT_QORZ_FARE_CARD, calculateQorzFareQuote } from "@/lib/qorz-fares";
+import type { QorzFareCard } from "@/lib/qorz-fares";
 import PlatformInstallOptions from "./components/PlatformInstallOptions";
 import {
   ArrowRight, ArrowDownUp, CarFront, CarTaxiFront, Car, BusFront, Check, Clock3, MapPin, Menu, ShieldCheck,
@@ -372,6 +373,7 @@ export default function Home() {
   const [seatSearchDone, setSeatSearchDone] = useState(false);
   const [seatBookings, setSeatBookings] = useState<SeatShareBooking[]>([]);
 
+  const [fareCard, setFareCard] = useState<QorzFareCard>(DEFAULT_QORZ_FARE_CARD);
   const [session, setSession] = useState<any>(null);
   const [authReady, setAuthReady] = useState(false);
   const [splashVisible, setSplashVisible] = useState(true);
@@ -424,6 +426,18 @@ export default function Home() {
   const [draftRestored, setDraftRestored] = useState(false);
   const [savedLocations, setSavedLocations] = useState<Place[]>([]);
   const [language] = useState<"en" | "kn" | "hi">("en");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/fare-card", { cache: "no-store" })
+      .then(async response => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Fare card unavailable");
+        if (active && result.fareCard) setFareCard(result.fareCard as QorzFareCard);
+      })
+      .catch(error => console.warn("QORZ fare card:", error));
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!customerOtpSent || otpResendSeconds <= 0) return;
@@ -1628,7 +1642,7 @@ export default function Home() {
     days,
     packageIndex,
     scheduledAt: date && time ? `${date}T${time}` : null,
-  }), [service, bookingArea, rentalBookingArea, area, ride, distance, ac, tripType, hours, days, packageIndex, date, time]);
+  }, fareCard), [service, bookingArea, rentalBookingArea, area, ride, distance, ac, tripType, hours, days, packageIndex, date, time, fareCard]);
 
   function recenterRouteMap() {
     const map = routeMapRef.current;
@@ -2031,7 +2045,7 @@ export default function Home() {
       days,
       packageIndex,
       scheduledAt: date && time ? `${date}T${time}` : null,
-    });
+    }, fareCard);
   }
 
   async function book(overrideRide?: Ride) {
@@ -2151,23 +2165,23 @@ export default function Home() {
         (service === "driver" && area === "outstation") || (service === "rental" && rentalBookingArea === "outstation") ? days : null,
       rental_package:
         service === "rental" && rentalBookingArea === "city"
-          ? `${RENTAL_CITY_PACKAGES[packageIndex].hours} hours / ${RENTAL_CITY_PACKAGES[packageIndex].km} km`
+          ? `${fareCard.cityRentalPackages[packageIndex].hours} hours / ${fareCard.cityRentalPackages[packageIndex].km} km`
           : null,
       rental_included_hours:
         service === "rental" && rentalBookingArea === "city"
-          ? RENTAL_CITY_PACKAGES[packageIndex].hours
+          ? fareCard.cityRentalPackages[packageIndex].hours
           : null,
       rental_included_km:
         service === "rental" && rentalBookingArea === "city"
-          ? RENTAL_CITY_PACKAGES[packageIndex].km
+          ? fareCard.cityRentalPackages[packageIndex].km
           : null,
       rental_extra_hour_charge:
         service === "rental" && rentalBookingArea === "city"
-          ? RENTAL_CITY[bookingRide === "Ertiga" ? "MPV" : bookingRide === "Crysta" ? "SUV" : bookingRide]?.extraHour ?? null
+          ? fareCard.cityRental[bookingRide === "Ertiga" ? "MPV" : bookingRide === "Crysta" ? "SUV" : bookingRide]?.extraHour ?? null
           : null,
       rental_extra_km_charge:
         service === "rental" && rentalBookingArea === "city"
-          ? RENTAL_CITY[bookingRide === "Ertiga" ? "MPV" : bookingRide === "Crysta" ? "SUV" : bookingRide]?.extraKm ?? null
+          ? fareCard.cityRental[bookingRide === "Ertiga" ? "MPV" : bookingRide === "Crysta" ? "SUV" : bookingRide]?.extraKm ?? null
           : null,
       gear: service === "driver" ? gear : null,
       customer_vehicle_class:
@@ -3086,7 +3100,7 @@ export default function Home() {
                   const vehicleName = v === "Ertiga" ? "Ertiga (MUV)" : v === "Crysta" ? "Crysta (SUV)" : v;
                   const vehicleFare = getVehicleFare(v as Ride);
                   const rentalRateKey = v === "Ertiga" ? "MPV" : v === "Crysta" ? "SUV" : v;
-                  const rentalRate = RENTAL_CITY[rentalRateKey] || RENTAL_CITY.Hatchback;
+                  const rentalRate = fareCard.cityRental[rentalRateKey] || fareCard.cityRental.Hatchback;
                   return (
                     <div
                       key={v}
@@ -3112,7 +3126,7 @@ export default function Home() {
                   );
                 })}
               </div>
-              {rentalBookingArea === "city" && <div className="rental-package-info"><div><strong>{RENTAL_CITY_PACKAGES[packageIndex].hours} Hrs</strong><small>Package</small></div><div><strong>{RENTAL_CITY_PACKAGES[packageIndex].km} KM</strong><small>Included</small></div><div><strong>{money(RENTAL_CITY[(ride === "Ertiga" ? "MPV" : ride === "Crysta" ? "SUV" : ride)]?.extraHour || 0)}/Hr</strong><small>Extra hour</small></div></div>}
+              {rentalBookingArea === "city" && <div className="rental-package-info"><div><strong>{fareCard.cityRentalPackages[packageIndex].hours} Hrs</strong><small>Package</small></div><div><strong>{fareCard.cityRentalPackages[packageIndex].km} KM</strong><small>Included</small></div><div><strong>{money(fareCard.cityRental[(ride === "Ertiga" ? "MPV" : ride === "Crysta" ? "SUV" : ride)]?.extraHour || 0)}/Hr</strong><small>Extra hour</small></div></div>}
               <div className="yrel-sticky-bookbar yrel-sticky-rental">
                 <div className="yrel-sticky-fare"><small>Estimated fare</small><strong>{money(getVehicleFare(ride) || 0)}</strong></div>
                 <button type="button" className="book-button" disabled={busy || routeLoading || profileLoading} onClick={() => void book(ride)}>Book Now · {money(getVehicleFare(ride) || 0)} <ArrowRight size={17} /></button>
