@@ -11,7 +11,7 @@ create table if not exists public.profiles (
 
 create table if not exists public.bookings (
   id uuid primary key default gen_random_uuid(),
-  booking_code text unique not null default ('YR-' || upper(substr(replace(gen_random_uuid()::text,'-',''),1,8))),
+  booking_code text unique not null default ('QORZ-' || upper(substr(replace(gen_random_uuid()::text,'-',''),1,8))),
   user_id uuid not null references auth.users(id) on delete cascade,
   service_type text not null check (service_type in ('cab','driver')),
   vehicle_type text check (vehicle_type in ('Auto','Hatchback','Sedan','SUV')),
