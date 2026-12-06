@@ -2714,8 +2714,8 @@ export default function Home() {
 
       {splashVisible && (
         <div className="yrel-splash-screen" role="status" aria-label="QORZ loading">
-          <img src="/qorz-logo.svg" alt="QORZ" />
-          <span><span style={{color:"#FF6B1A"}}>Your Ride</span><span style={{color:"#E8302A"}}>, Your Fun</span></span>
+          <img src="/qorz_portrait_logo.png" alt="QORZ" />
+          <span><span style={{color:"#FF6B1A"}}>Your City</span><span style={{color:"#E8302A"}}>. Your Ride. Your Time</span></span>
           <div className="yrel-splash-loader" />
         </div>
       )}
@@ -2723,7 +2723,7 @@ export default function Home() {
         <header className={`topbar yrel-fixed-header${splashVisible || authOpen ? " yrel-chrome-hidden" : ""}`}>
           <button className="header-menu-button header-menu-left" onClick={() => { if (menuOpen) { setMenuOpen(false); setMenuSection("list"); } else { setBottomPanel(null); setMenuOpen(true); setMenuSection("list"); } }} aria-label="Toggle menu"><Menu size={23} /></button>
           <div className="yrel-header-customer yrel-header-customer-clean">
-            <img className="yrel-header-app-icon" src="/qorz-logo.svg" alt="QORZ Customer"/>
+            <img className="yrel-header-app-icon" src="/qorz_main_logo.png" alt="QORZ Customer"/>
             <div className="yrel-header-identity"><strong>{customer?.full_name || "Welcome to QORZ"}</strong><small>{customer?.customer_code || "Your city. Your ride. Your time."}</small></div>
           </div>
           <button className="yrel-header-notifications" type="button" aria-label="Open notifications" onClick={() => { setMenuOpen(false); markCurrentNotificationsAsRead(); setBottomPanel("notifications"); }}>
@@ -3579,7 +3579,7 @@ export default function Home() {
         <span className="yrel-app-version">Version 1.0</span>
         <img
           className="yrel-footer-logo"
-          src="/qorz-logo.svg"
+          src="/qorz_main_logo.png"
           alt="QORZ logo"
         />
       </footer>
@@ -3587,7 +3587,7 @@ export default function Home() {
       {authOpen && (
         <div className="yrel-login-screen" role="dialog" aria-modal="true" aria-label="Customer account">
           <div className="yrel-login-content">
-            <div className="yrel-login-brandline"><img className="yrel-login-logo" src="/qorz-logo.svg" alt="QORZ" /><h1>Welcome to QORZ</h1><p>Login with your mobile number</p></div>
+            <div className="yrel-login-brandline"><img className="yrel-login-logo" src="/qorz_portrait_logo.png" alt="QORZ" /><h1>Welcome to QORZ</h1><p>Login with your mobile number</p></div>
             <div className="yrel-login-form">
               <label className="wide-field" style={{ display: "block", width: "100%", marginBottom: 22 }}>
                 <span className="yrel-mobile-prompt">Mobile Number</span>
