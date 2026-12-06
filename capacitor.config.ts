@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.yrel.app',
-  appName: 'YREL',
+  appId: 'com.qorz.customer',
+  appName: 'QORZ Customer',
   webDir: 'www',
   server: {
     url: 'https://aveeswa.in',
