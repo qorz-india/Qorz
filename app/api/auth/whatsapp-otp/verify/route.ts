@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
     const accessResult = await accessResponse.json().catch(() => ({}));
     const verifiedDigits = String(accessResult?.message || "").replace(/\D/g, "").slice(-10);
     if (!accessResponse.ok || accessResult?.type !== "success" || verifiedDigits !== digits) {
-      console.error("YREL MSG91 access-token validation failed", {
+      console.error("QORZ MSG91 access-token validation failed", {
         status: accessResponse.status,
         type: accessResult?.type || null
       });
@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (user?.user_metadata?.account_type && user.user_metadata.account_type !== "customer") {
-      return NextResponse.json({ error: "This number belongs to a different YREL account type." }, { status: 403 });
+      return NextResponse.json({ error: "This number belongs to a different QORZ account type." }, { status: 403 });
     }
 
     const temporaryPassword = randomBytes(32).toString("hex");
@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ session: signedIn.session, userId: user.id });
   } catch (error) {
-    console.error("YREL MSG91 WhatsApp OTP verify/session error", error instanceof Error ? error.message : "Unknown error");
+    console.error("QORZ MSG91 WhatsApp OTP verify/session error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "OTP verification or customer sign-in could not be completed. Please try again." }, { status: 500 });
   }
 }
