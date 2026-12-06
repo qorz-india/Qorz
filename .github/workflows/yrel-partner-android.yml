@@ -105,8 +105,8 @@ jobs:
                       manager.notify(7102, builder.build());
                       SharedPreferences prefs = context.getSharedPreferences("yrel_partner_alert_settings", android.content.Context.MODE_PRIVATE);
                       Intent alert = new Intent();
-                      alert.setClassName(context, "com.yrel.partner.PartnerOnlineService");
-                      alert.setAction("com.yrel.partner.BOOKING_ALERT");
+                      alert.setClassName(context, "com.qorz.partner.PartnerOnlineService");
+                      alert.setAction("com.qorz.partner.BOOKING_ALERT");
                       alert.putExtra("tone", prefs.getString("tone", "yrel_default"));
                       alert.putExtra("volume", prefs.getFloat("volume", 1.0f));
                       alert.putExtra("vibration", prefs.getBoolean("vibration", true));
@@ -144,10 +144,10 @@ jobs:
         run: test -s android/app/src/main/res/raw/yrel_booking_tone.mp3
       - name: Install QORZ Partner native background service and permissions
         run: |
-          mkdir -p android/app/src/main/java/com/yrel/partner android/app/src/main/res/drawable-nodpi
+          mkdir -p android/app/src/main/java/com/qorz/partner android/app/src/main/res/drawable-nodpi
           cp public/qorz-floating-bubble.png android/app/src/main/res/drawable-nodpi/yrel_bubble_icon.png
-          cp native/partner/android/PartnerBackgroundPlugin.java android/app/src/main/java/com/yrel/partner/
-          cp native/partner/android/PartnerOnlineService.java android/app/src/main/java/com/yrel/partner/
+          cp native/partner/android/PartnerBackgroundPlugin.java android/app/src/main/java/com/qorz/partner/
+          cp native/partner/android/PartnerOnlineService.java android/app/src/main/java/com/qorz/partner/
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET
@@ -166,17 +166,17 @@ jobs:
           for name in perms:
             if name not in existing: ET.SubElement(root,"uses-permission",{a+"name":name})
           app=root.find("application")
-          if not any(x.get(a+"name")=="com.yrel.partner.PartnerOnlineService" for x in app.findall("service")):
-            ET.SubElement(app,"service",{a+"name":"com.yrel.partner.PartnerOnlineService",a+"exported":"false",a+"foregroundServiceType":"location|mediaPlayback"})
+          if not any(x.get(a+"name")=="com.qorz.partner.PartnerOnlineService" for x in app.findall("service")):
+            ET.SubElement(app,"service",{a+"name":"com.qorz.partner.PartnerOnlineService",a+"exported":"false",a+"foregroundServiceType":"location|mediaPlayback"})
           tree.write(p,encoding="utf-8",xml_declaration=True)
-          main=Path("android/app/src/main/java/com/yrel/partner/MainActivity.java")
+          main=Path("android/app/src/main/java/com/qorz/partner/MainActivity.java")
           if not main.exists():
             candidates=list(Path("android/app/src/main/java").rglob("MainActivity.java"))
             if not candidates: raise SystemExit("Generated MainActivity.java not found")
             main=candidates[0]
           s=main.read_text()
           if "PartnerBackgroundPlugin.class" not in s:
-            s=s.replace("import com.getcapacitor.BridgeActivity;","import com.getcapacitor.BridgeActivity;\nimport com.yrel.partner.PartnerBackgroundPlugin;")
+            s=s.replace("import com.getcapacitor.BridgeActivity;","import com.getcapacitor.BridgeActivity;\nimport com.qorz.partner.PartnerBackgroundPlugin;")
             s=s.replace("public class MainActivity extends BridgeActivity {","public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(PartnerBackgroundPlugin.class);\n        super.onCreate(savedInstanceState);\n    }")
             main.write_text(s)
           gradle=Path("android/app/build.gradle")
