@@ -4,7 +4,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 // before removing server.url; the current www directory is only a placeholder.
 const config: CapacitorConfig = {
   appId: "com.qorz.partner",
-  appName: "QORZ Partner",
+  appName: "QORZ Hero",
   webDir: "www",
   server: { url: "https://qorz.in/partner", androidScheme: "https", cleartext: false },
   backgroundColor: "#FFF8F0",
