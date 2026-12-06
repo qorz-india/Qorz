@@ -9,7 +9,7 @@ const TOKEN_TTL_MINUTES = 15;
 const RESEND_COOLDOWN_SECONDS = 60;
 const QORZ_WHATSAPP_TEMPLATE = "yrel_otp_auth";
 const QORZ_WHATSAPP_LANGUAGE = "en_US";
-const QORZ_WHATSAPP_NUMBER = process.env.QORZ_MSG91_WHATSAPP_NUMBER?.trim() || "";
+const QORZ_WHATSAPP_NUMBER = (process.env.QORZ_MSG91_WHATSAPP_NUMBER || process.env.MSG91_WHATSAPP_NUMBER || "").trim();
 
 export async function POST(request: NextRequest) {
   try {
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const authKey = (process.env.QORZ_MSG91_AUTH_KEY)?.trim();
+    const authKey = (process.env.QORZ_MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY)?.trim();
     const integratedNumber = QORZ_WHATSAPP_NUMBER;
     const templateName = QORZ_WHATSAPP_TEMPLATE;
     const languageCode = QORZ_WHATSAPP_LANGUAGE;
