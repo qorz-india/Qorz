@@ -7,6 +7,7 @@ import { Geolocation } from "@capacitor/geolocation";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { jsPDF } from "jspdf";
 import { supabase } from "@/lib/supabase";
+import { calculateQorzFinalFare } from "@/lib/qorz-fares";
 import { CarFront, ClipboardList, Clock3, LogOut, MapPin, Phone, ShieldCheck, UserRound, Wallet, RefreshCw, CheckCircle2, Power, Navigation, LocateFixed, RadioTower, Bell, ChevronRight, House, Trophy, Menu } from "lucide-react";
 import "./partner.css";
 
@@ -956,48 +957,28 @@ export default function PartnerPage() {
       actualKm=Number(actualKm.toFixed(2));
       const d=b.booking_details||{};
       const estimatedKm=Number(d.distance_km??d.distance??0);
-      const vehicle=String(b.vehicle_type||"").toLowerCase();
       const service=String(d.service||b.service_type||"cab").toLowerCase();
       const area=String(d.area||b.service_type||"city").toLowerCase();
-      let rate=0;
-      let baseFare=Math.round(Number(b.estimated_fare||0));
-      let estimatedFareDistance=estimatedKm;
-      let billableKm=actualKm;
-      if(service==="cab"&&area.includes("outstation")){
-        const rates:Record<string,{rate:number;bata:number}>={hatchback:{rate:15,bata:300},sedan:{rate:16,bata:350},ertiga:{rate:18,bata:400},mpv:{rate:18,bata:400},crysta:{rate:25,bata:500},suv:{rate:25,bata:500}};
-        const item=Object.entries(rates).find(([key])=>vehicle.includes(key))?.[1]||{rate:16,bata:350};
-        rate=item.rate;baseFare=Math.round(Number(b.estimated_fare||0)-estimatedKm*rate);
-      }else if(service==="cab"){
-        const ac=String(d.ac_preference||"").toLowerCase()==="ac";
-        const nightDate=new Date(b.scheduled_at||b.created_at);
-        const night=Number.isFinite(nightDate.getTime())&&(vehicle.includes("auto")?(nightDate.getHours()>=22||nightDate.getHours()<5):(nightDate.getHours()>=23||nightDate.getHours()<5));
-        if(vehicle.includes("auto")){rate=night?27:18;baseFare=Math.round(Number(b.estimated_fare||0)-estimatedKm*rate);}
-        else{
-          const cityRates:Record<string,{min:number;day:number;ac:number}>={hatchback:{min:105,day:18,ac:22},sedan:{min:119,day:20,ac:24},ertiga:{min:159,day:22,ac:25},mpv:{min:159,day:22,ac:25},crysta:{min:179,day:26,ac:28},suv:{min:179,day:26,ac:28}};
-          const item=Object.entries(cityRates).find(([key])=>vehicle.includes(key))?.[1]||{min:119,day:20,ac:24};
-          rate=ac?item.ac:item.day;baseFare=Math.round(Number(b.estimated_fare||0)-estimatedKm*rate);
-        }
-      }else if(service==="driver"&&area.includes("outstation")&&String(d.trip_type||"").toLowerCase()==="one-way"){
-        rate=2;baseFare=1000-estimatedKm*rate;
-      }else if(service==="rental"&&area.includes("outstation")){
-        const rates:Record<string,{rate:number;bata:number}>={hatchback:{rate:12,bata:300},sedan:{rate:13,bata:350},ertiga:{rate:16,bata:400},mpv:{rate:16,bata:400},crysta:{rate:20,bata:500},suv:{rate:20,bata:500}};
-        const item=Object.entries(rates).find(([key])=>vehicle.includes(key))?.[1]||{rate:13,bata:350};
-        rate=item.rate;estimatedFareDistance=Math.max(estimatedKm*2,Number(d.days||1)*300);billableKm=Math.max(actualKm,Number(d.days||1)*300);baseFare=Math.round(Number(b.estimated_fare||0)-estimatedFareDistance*rate);
-      }else if(service==="rental"&&area.includes("city")){
-        rate=Number(d.rental_extra_km_charge||0);billableKm=Math.max(0,actualKm-Number(d.rental_included_km||0));baseFare=Math.round(Number(b.estimated_fare||0));
-      }else{
-        rate=0;baseFare=Number(b.estimated_fare||0);
-      }
-      if(!Number.isFinite(baseFare))baseFare=0;
-      const kmFare=Math.round(billableKm*rate);
-      const arrived=Date.parse(String(d.driver_arrived_at||""));
-      const started=Date.parse(String(d.trip_started_at||""));
-      const waitingMinutes=Number.isFinite(arrived)&&Number.isFinite(started)?Math.max(0,Math.ceil((started-arrived)/60000)-5):0;
-      const waitingFare=Number((waitingMinutes*1.5).toFixed(2));
-      const totalFare=Number((baseFare+kmFare+waitingFare).toFixed(2));
-      const deviated=estimatedKm>0&&actualKm>estimatedKm*1.2;
       const finishedAt=new Date().toISOString();
-      const finalDetails={...d,estimated_km_at_booking:estimatedKm,actual_travelled_km:actualKm,billable_km:billableKm,base_fare:baseFare,per_km_rate:rate,km_fare:kmFare,waiting_minutes:waitingMinutes,waiting_charge:waitingFare,total_fare:totalFare,payment_mode:d.payment_mode||"Cash",route_deviated:deviated,trip_finished_at:finishedAt,gps_points_count:gps.length};
+      const fareBreakdown=calculateQorzFinalFare({
+        service,
+        area,
+        vehicle:String(b.vehicle_type||""),
+        tripType:String(d.trip_type||"round-trip"),
+        estimatedFare:Number(b.estimated_fare||0),
+        estimatedKm,
+        actualKm,
+        days:Number(d.days||1),
+        details:d,
+        startedAt:typeof d.trip_started_at==="string"?d.trip_started_at:null,
+        finishedAt,
+        arrivedAt:typeof d.driver_arrived_at==="string"?d.driver_arrived_at:null,
+        scheduledAt:b.scheduled_at,
+        createdAt:b.created_at,
+      });
+      const {baseFare,billableKm,perKmRate:rate,kmFare,extraHours,extraHourRate,extraHourFare,waitingMinutes,waitingFare,totalFare}=fareBreakdown;
+      const deviated=estimatedKm>0&&actualKm>estimatedKm*1.2;
+      const finalDetails={...d,estimated_km_at_booking:estimatedKm,actual_travelled_km:actualKm,billable_km:billableKm,base_fare:baseFare,per_km_rate:rate,km_fare:kmFare,extra_hours:extraHours,extra_hour_rate:extraHourRate,extra_hour_charge:extraHourFare,duration_hours:fareBreakdown.durationHours,billed_hours:fareBreakdown.billedHours,waiting_minutes:waitingMinutes,waiting_charge:waitingFare,total_fare:totalFare,payment_mode:d.payment_mode||"Cash",route_deviated:deviated,trip_finished_at:finishedAt,gps_points_count:gps.length};
       const {error:updateError}=await supabase.from("bookings").update({status:"completed",payment_amount:totalFare,payment_method:finalDetails.payment_mode,payment_status:"pending",booking_details:finalDetails}).eq("id",b.id).eq("assigned_driver_id",session.user.id);
       if(updateError)throw updateError;
       setBookings(rows=>rows.map(row=>row.id===b.id?{...row,status:"completed",payment_amount:totalFare,booking_details:finalDetails}:row));
@@ -1007,7 +988,7 @@ export default function PartnerPage() {
       const doc=new jsPDF({unit:"mm",format:"a4"});
       try{const logo=new Image();logo.crossOrigin="anonymous";logo.src="/qorz_main_logo.png";await new Promise<void>((resolve,reject)=>{logo.onload=()=>resolve();logo.onerror=()=>reject(new Error("logo"));});doc.addImage(logo,"PNG",16,8,30,13);}catch{doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("QORZ",16,20);}
       doc.setTextColor(40,40,40);doc.setFontSize(16);doc.text("Trip Bill",16,31);doc.setFont("helvetica","normal");doc.setFontSize(10);
-      const billRows=["Booking ID: "+b.booking_code,"Date: "+new Date(finishedAt).toLocaleString("en-IN"),"Pickup: "+b.pickup,"Drop: "+(b.dropoff||"—"),"Estimated KM: "+estimatedKm.toFixed(2)+" km","Actual Travelled KM: "+actualKm.toFixed(2)+" km","Base Fare: ₹"+baseFare,"Billable distance: "+billableKm.toFixed(2)+" km × ₹"+rate+" = ₹"+kmFare,"Waiting: "+waitingMinutes+" min × ₹1.50 = ₹"+waitingFare,"Payment mode: "+String(finalDetails.payment_mode)];
+      const billingLine=service==="driver"&&!area.includes("outstation")?"Extra hours: "+extraHours+" × ₹"+extraHourRate+" = ₹"+extraHourFare:service==="rental"&&area.includes("city")?"Extra distance: "+billableKm.toFixed(2)+" km × ₹"+rate+" = ₹"+kmFare+"; extra hours: "+extraHours+" × ₹"+extraHourRate+" = ₹"+extraHourFare:"Billable distance: "+billableKm.toFixed(2)+" km × ₹"+rate+" = ₹"+kmFare;const billRows=["Booking ID: "+b.booking_code,"Date: "+new Date(finishedAt).toLocaleString("en-IN"),"Pickup: "+b.pickup,"Drop: "+(b.dropoff||"—"),"Estimated KM: "+estimatedKm.toFixed(2)+" km","Actual Travelled KM: "+actualKm.toFixed(2)+" km","Base Fare: ₹"+baseFare,billingLine,"Waiting: "+waitingMinutes+" min × ₹1.50 = ₹"+waitingFare,"Payment mode: "+String(finalDetails.payment_mode)];
       let y=42;for(const row of billRows){const lines=doc.splitTextToSize(row,178);doc.text(lines,16,y);y+=lines.length*6+2;}
       y+=4;doc.setFont("helvetica","bold");doc.setFontSize(15);doc.setTextColor(230,91,22);doc.text("TOTAL: INR "+totalFare,16,y);
       y+=12;doc.setFontSize(10);doc.setTextColor(45,45,45);doc.text("Actual travelled route (GPS trace)",16,y);y+=5;
