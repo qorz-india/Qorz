@@ -67,9 +67,9 @@ Deno.serve(async (req) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const serviceAccountRaw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
+  const serviceAccountRaw = Deno.env.get("QORZ_FIREBASE_SERVICE_ACCOUNT_JSON");
   if (!supabaseUrl || !anonKey || !serviceRoleKey) return json({ error: "Supabase function environment is incomplete" }, 500);
-  if (!serviceAccountRaw) return json({ error: "FIREBASE_SERVICE_ACCOUNT_JSON secret is not configured" }, 503);
+  if (!serviceAccountRaw) return json({ error: "QORZ_FIREBASE_SERVICE_ACCOUNT_JSON secret is not configured" }, 503);
 
   let body: any;
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON body" }, 400); }
@@ -118,7 +118,7 @@ Deno.serve(async (req) => {
   if (!uniqueTokens.length) return json({ message: "Eligible Partners are online but have not registered an FCM token", targets: targetIds.length, sent: 0 });
 
   let serviceAccount: any;
-  try { serviceAccount = JSON.parse(serviceAccountRaw); } catch { return json({ error: "FIREBASE_SERVICE_ACCOUNT_JSON must contain valid service-account JSON" }, 500); }
+  try { serviceAccount = JSON.parse(serviceAccountRaw); } catch { return json({ error: "QORZ_FIREBASE_SERVICE_ACCOUNT_JSON must contain valid service-account JSON" }, 500); }
   if (!serviceAccount.project_id || !serviceAccount.client_email || !serviceAccount.private_key) {
     return json({ error: "Firebase service account is missing project_id, client_email or private_key" }, 500);
   }
@@ -131,7 +131,7 @@ Deno.serve(async (req) => {
       yrel_booking: "true",
       booking_id: booking.id,
       booking_code: booking.booking_code || "",
-      title: "New YREL Booking",
+      title: "New QORZ Booking",
       pickup: booking.pickup || "Pickup",
       drop: booking.dropoff || "Drop",
       fare: String(booking.estimated_fare || 0),
