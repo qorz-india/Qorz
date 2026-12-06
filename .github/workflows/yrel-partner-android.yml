@@ -17,7 +17,7 @@ on:
       - 'native/partner/**'
       - 'public/yrel-partner-app-icon.png'
       - 'public/qorz-partner-app-icon.svg'
-      - 'public/qorz-floating-bubble.png'
+      - 'public/qorz-floating-bubble.png'\n      - 'public/qorz-logo.svg'\n      - 'public/qorz-partner-app-icon.svg'
       - 'capacitor.partner.config.ts'
       - 'package.json'
       - 'firebase/google-services.json'
