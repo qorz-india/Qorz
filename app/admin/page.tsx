@@ -117,7 +117,7 @@ export default function AdminPage() {
                 const result = await supabase.auth.setSession({ access_token, refresh_token });
                 error = result.error;
               } else {
-                setMessage("Google returned to YREL Hero, but no login token was included. Please try again.");
+                setMessage("Google returned to QORZ Admin, but no login token was included. Please try again.");
               }
             }
             if (error) setMessage(error.message);
@@ -214,7 +214,7 @@ export default function AdminPage() {
   }
 
   async function cancelBookingAndRefund(b: Booking) {
-    if (!window.confirm("Cancel booking "+b.booking_code+"? Any captured payment will be credited to the customer's YREL wallet.")) return;
+    if (!window.confirm("Cancel booking "+b.booking_code+"? Any captured payment will be credited to the customer's QORZ wallet.")) return;
     setSavingId(b.id);
     const {data:{session}}=await supabase.auth.getSession();
     const response=await fetch("/api/admin/cancel-booking",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(session?.access_token||"")},body:JSON.stringify({bookingId:b.id})});
@@ -369,7 +369,7 @@ export default function AdminPage() {
     })];
     const csv = rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(",")).join(String.fromCharCode(10));
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a"); link.href = url; link.download = "yrel-bookings.csv"; link.click(); URL.revokeObjectURL(url);
+    const link = document.createElement("a"); link.href = url; link.download = "qorz-bookings.csv"; link.click(); URL.revokeObjectURL(url);
   }
 
   function exportCurrentData() {
@@ -383,7 +383,7 @@ export default function AdminPage() {
     else if(section==="wallet") rows=[["Last Updated","Driver ID","Balance","Online Blocked"],...wallets.filter(x=>within(x.updated_at)).map(x=>[x.updated_at,x.driver_user_id,Number(x.balance).toFixed(2),x.is_online_blocked?"Yes":"No"])];
     else rows=[["Metric","Value"],["Total bookings",stats.total],["Total customers",customers.length],["Total drivers",drivers.length],["Completed fare",stats.revenue.toFixed(2)]];
     const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join(String.fromCharCode(10));
-    const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="yrel-admin-"+section+"-"+new Date().toISOString().slice(0,10)+".csv";link.click();URL.revokeObjectURL(url);
+    const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="qorz-admin-"+section+"-"+new Date().toISOString().slice(0,10)+".csv";link.click();URL.revokeObjectURL(url);
   }
   function exportCurrentPdf(){window.print();}
 
@@ -398,18 +398,18 @@ export default function AdminPage() {
     { id: "operations", label: "SOS & Broadcast", icon: Bell }
   ] as const;
 
-  if (authLoading) return <main className="admin-auth"><div className="admin-auth-card"><img className="admin-mark" src="/yrel_logo_new.png" alt="YREL"/><p>Loading secure admin access…</p></div></main>;
+  if (authLoading) return <main className="admin-auth"><div className="admin-auth-card"><img className="admin-mark" src="/qorz-logo.svg" alt="QORZ"/><p>Loading secure admin access…</p></div></main>;
 
   if (!user) return (
     <main className="admin-auth">
       <div className="admin-auth-card">
-        <img className="admin-mark" src="/yrel_logo_new.png" alt="YREL"/>
-        <span className="admin-kicker">YREL CONTROL CENTRE</span>
+        <img className="admin-mark" src="/qorz-logo.svg" alt="QORZ"/>
+        <span className="admin-kicker">QORZ CONTROL CENTRE</span>
         <h1>Admin sign in</h1>
         <p>Sign in with your authorised Google account to manage bookings, customers and driver partners.</p>
         <button className="admin-primary admin-login-btn" onClick={login} disabled={loginBusy}>{loginBusy ? "Opening Google…" : "Continue with Google"}</button>
         {message && <p className="admin-error">{message}</p>}
-        <a className="admin-back" href="/">← Back to YREL Customer App</a>
+        <a className="admin-back" href="/">← Back to QORZ Customer App</a>
       </div>
     </main>
   );
@@ -421,7 +421,7 @@ export default function AdminPage() {
         <h1>Admin access not enabled</h1>
         <p>This Google account is signed in, but it has not been granted the secure <b>admin</b> role. Customer accounts cannot access the Admin Panel.</p>
         <button className="admin-outline" onClick={() => supabase.auth.signOut()}><LogOut size={17}/> Sign out</button>
-        <a className="admin-back" href="/">← Back to YREL Customer App</a>
+        <a className="admin-back" href="/">← Back to QORZ Customer App</a>
       </div>
     </main>
   );
@@ -429,7 +429,7 @@ export default function AdminPage() {
   return (
     <main className="admin-app">
       <aside className={`admin-sidebar ${mobileNav ? "open" : ""}`}>
-        <div className="admin-brand"><img className="admin-brand-icon" src="/yrel_logo_new.png" alt="YREL"/><div><b>YREL</b><small>ADMIN CONSOLE</small></div><button className="admin-close-nav" onClick={() => setMobileNav(false)}><X size={19}/></button></div>
+        <div className="admin-brand"><img className="admin-brand-icon" src="/qorz-logo.svg" alt="QORZ"/><div><b>QORZ</b><small>ADMIN CONSOLE</small></div><button className="admin-close-nav" onClick={() => setMobileNav(false)}><X size={19}/></button></div>
         <div className="admin-nav-label">WORKSPACE</div>
         {nav.map(item => { const Icon = item.icon; return <button key={item.id} className={`admin-nav-item ${section === item.id ? "selected" : ""}`} onClick={() => { setSection(item.id); setMobileNav(false); }}><Icon size={19}/><span>{item.label}</span>{item.id === "drivers" && stats.pendingDrivers > 0 && <em>{stats.pendingDrivers}</em>}</button>; })}
         <div className="admin-sidebar-bottom"><div className="admin-secure"><ShieldCheck size={18}/><span>Secure admin session</span></div><button onClick={() => supabase.auth.signOut()}><LogOut size={18}/> Sign out</button></div>
@@ -438,12 +438,12 @@ export default function AdminPage() {
       <section className="admin-main">
         <header className="admin-topbar">
           <button className="admin-menu-toggle" onClick={() => setMobileNav(true)}><Menu size={21}/></button>
-          <div className="admin-brand-heading"><img className="admin-header-app-icon" src="/yrel_logo_new.png" alt="YREL Hero"/><div><span className="admin-kicker">YREL OPERATIONS</span><h1>{nav.find(n => n.id === section)?.label}</h1></div></div>
+          <div className="admin-brand-heading"><img className="admin-header-app-icon" src="/qorz-logo.svg" alt="QORZ Admin"/><div><span className="admin-kicker">QORZ OPERATIONS</span><h1>{nav.find(n => n.id === section)?.label}</h1></div></div>
           <div className="admin-top-actions"><input aria-label="Export from date" className="admin-input admin-export-date" type="date" value={exportFrom} onChange={e=>setExportFrom(e.target.value)}/><input aria-label="Export to date" className="admin-input admin-export-date" type="date" value={exportTo} onChange={e=>setExportTo(e.target.value)}/><button className="admin-outline" onClick={exportCurrentData}><Download size={15}/> Excel / CSV</button><button className="admin-outline" onClick={exportCurrentPdf}>PDF</button><span className="admin-live"><i/> LIVE DATA</span><button className="admin-icon-btn" onClick={() => void loadData()} title="Refresh"><RefreshCw size={18}/></button><div className="admin-avatar">{String(user.email || "A").charAt(0).toUpperCase()}</div></div>
         </header>
         {message && <div className="admin-message"><CircleAlert size={17}/>{message}<button onClick={() => setMessage("")}><X size={16}/></button></div>}
         {section === "overview" && <>
-          <div className="admin-welcome"><div><h2>Good to see you, Admin.</h2><p>Here’s what’s happening across your YREL bookings today.</p></div><button className="admin-outline" onClick={() => void loadData()}><RefreshCw size={16}/> Refresh data</button></div>
+          <div className="admin-welcome"><div><h2>Good to see you, Admin.</h2><p>Here’s what’s happening across your QORZ bookings today.</p></div><button className="admin-outline" onClick={() => void loadData()}><RefreshCw size={16}/> Refresh data</button></div>
           {bookings.filter(b=>b.booking_details?.route_deviated===true).length>0&&<div className="admin-message" role="alert"><CircleAlert size={18}/><div><b>Route Deviation Alerts · {bookings.filter(b=>b.booking_details?.route_deviated===true).length}</b><div>{bookings.filter(b=>b.booking_details?.route_deviated===true).slice(0,5).map(b=><p key={b.id} style={{margin:"5px 0"}}>{b.booking_code}: {Number(b.booking_details?.actual_travelled_km||0).toFixed(2)} km actual vs {Number(b.booking_details?.estimated_km_at_booking||0).toFixed(2)} km estimated ({Number(b.booking_details?.actual_travelled_km||0)>0&&Number(b.booking_details?.estimated_km_at_booking||0)>0?Math.round((Number(b.booking_details?.actual_travelled_km||0)/Number(b.booking_details?.estimated_km_at_booking||0)-1)*100):0}% over).</p>)}</div></div></div>}
           <div className="admin-stat-grid">
             <Stat icon={ClipboardList} label="Total bookings" value={stats.total} note="All recorded requests" onClick={()=>{setBookingStatusFilter("all");setSection("bookings");}}/>
@@ -458,13 +458,13 @@ export default function AdminPage() {
           </div>
         </>}
         {section === "bookings" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head admin-booking-head"><div><h3>All bookings</h3><p>Search and manage customer booking requests.</p></div><div className="admin-actions"><button className="admin-primary" disabled={savingId==="new-booking"} onClick={()=>void createDirectBooking()}>+ Direct booking</button><button className="admin-primary" onClick={exportBookings}><Download size={16}/> Export CSV</button></div></div><div className="admin-toolbar"><select className="admin-select" value={bookingStatusFilter} onChange={e=>setBookingStatusFilter(e.target.value)}><option value="all">All statuses</option>{statusOptions.map(s=><option key={s} value={s}>{s.replaceAll("_"," ")}</option>)}</select><label className="admin-search"><Search size={18}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search booking ID, customer, phone or location"/></label><span>{filteredBookings.length} bookings</span></div><BookingTable rows={filteredBookings} customerById={customerById} onStatus={updateBooking} savingId={savingId} onPayment={editPayment} onCancelRefund={cancelBookingAndRefund} drivers={drivers.filter(d => d.approval_status === "approved")}/></div>}
-        {section === "customers" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head"><div><h3>Customers</h3><p>Customer profiles created in YREL.</p></div><span className="admin-count">{customers.length} total</span></div><div className="admin-table-wrap"><table><thead><tr><th>Customer</th><th>Phone</th><th>Customer ID</th><th>Bookings</th><th>Profile controls</th></tr></thead><tbody>{customers.map(c => <tr key={c.id}><td><b>{c.full_name || "Customer"}</b><small className="admin-subcell">{c.is_blocked ? "Blocked" : "Active"}</small></td><td>{maskPhone(c.phone)}</td><td className="admin-mono">{c.id.slice(0,12)}…</td><td>{bookings.filter(b => b.user_id === c.id).length}</td><td><div className="admin-actions"><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void editCustomer(c)}>Edit</button><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void toggleCustomerBlock(c)}>{c.is_blocked ? "Unblock" : "Block"}</button><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void deleteCustomerProfile(c)}>Delete account</button></div></td></tr>)}</tbody></table>{customers.length === 0 && <div className="admin-empty">No customer profiles found.</div>}</div></div>}
+        {section === "customers" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head"><div><h3>Customers</h3><p>Customer profiles created in QORZ.</p></div><span className="admin-count">{customers.length} total</span></div><div className="admin-table-wrap"><table><thead><tr><th>Customer</th><th>Phone</th><th>Customer ID</th><th>Bookings</th><th>Profile controls</th></tr></thead><tbody>{customers.map(c => <tr key={c.id}><td><b>{c.full_name || "Customer"}</b><small className="admin-subcell">{c.is_blocked ? "Blocked" : "Active"}</small></td><td>{maskPhone(c.phone)}</td><td className="admin-mono">{c.id.slice(0,12)}…</td><td>{bookings.filter(b => b.user_id === c.id).length}</td><td><div className="admin-actions"><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void editCustomer(c)}>Edit</button><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void toggleCustomerBlock(c)}>{c.is_blocked ? "Unblock" : "Block"}</button><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void deleteCustomerProfile(c)}>Delete account</button></div></td></tr>)}</tbody></table>{customers.length === 0 && <div className="admin-empty">No customer profiles found.</div>}</div></div>}
         {section === "wallet" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head"><div><h3>Driver Wallets</h3><p>Manage driver wallet balances and access controls.</p></div><span className="admin-count">{wallets.length} wallets</span></div><div className="admin-table-wrap"><table><thead><tr><th>Driver</th><th>Partner type</th><th>Available balance</th><th>Online access</th><th>Last updated</th><th>Admin controls</th></tr></thead><tbody>{wallets.map(w=>{const d=drivers.find(x=>x.user_id===w.driver_user_id);return <tr key={w.driver_user_id}><td><b>{d?.full_name || "Partner"}</b><small className="admin-subcell">{maskPhone(d?.phone) || w.driver_user_id.slice(0,12)+"…"}</small></td><td>{d?.driver_type==="cab_driver"?"Cab Driver":d?.driver_type==="spare_driver"?"Spare Driver":"—"}</td><td><b>₹{Number(w.balance).toFixed(2)}</b></td><td>{w.is_online_blocked || Number(w.balance)<=-200 ? <StatusPill value="blocked"/> : <StatusPill value="active"/>}</td><td>{new Date(w.updated_at).toLocaleString("en-IN")}</td><td><div className="admin-actions"><button className="admin-outline" onClick={()=>void adjustWallet(w,"recharge")}>Recharge</button><button className="admin-outline" onClick={()=>void adjustWallet(w,"adjustment")}>Add / Deduct</button></div></td></tr>})}</tbody></table>{wallets.length===0&&<div className="admin-empty">No driver wallets found.</div>}</div></div>}
         {section === "drivers" && <PartnerManagement/>}
         {section === "analytics" && <AnalyticsPanel bookings={bookings} customers={customers} drivers={drivers}/>}
         {section === "settings" && <AdminBusinessSettings/>}
         {section === "operations" && <AdminOperations/>}
-        <footer className="admin-footer"><span>© {new Date().getFullYear()} YREL Technologies Private Limited</span><span>Admin Console · Version 1.0</span></footer>
+        <footer className="admin-footer"><span>© {new Date().getFullYear()} QORZ Technologies</span><span>Admin Console · Version 1.0</span></footer>
         {loading && <div className="admin-loading"><RefreshCw size={15}/> Syncing latest data…</div>}
       </section>
     </main>
