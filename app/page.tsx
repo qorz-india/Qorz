@@ -374,6 +374,7 @@ export default function Home() {
   const [seatBookings, setSeatBookings] = useState<SeatShareBooking[]>([]);
 
   const [fareCard, setFareCard] = useState<QorzFareCard>(DEFAULT_QORZ_FARE_CARD);
+  const [fareCardVersion, setFareCardVersion] = useState<string | null>(null);
   const [session, setSession] = useState<any>(null);
   const [authReady, setAuthReady] = useState(false);
   const [splashVisible, setSplashVisible] = useState(true);
@@ -433,7 +434,7 @@ export default function Home() {
       .then(async response => {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Fare card unavailable");
-        if (active && result.fareCard) setFareCard(result.fareCard as QorzFareCard);
+        if (active && result.fareCard) { setFareCard(result.fareCard as QorzFareCard); setFareCardVersion(typeof result.updatedAt === "string" ? result.updatedAt : null); }
       })
       .catch(error => console.warn("QORZ fare card:", error));
     return () => { active = false; };
@@ -2195,6 +2196,8 @@ export default function Home() {
       pickup_lng: pickupPoint?.lon ?? null,
       drop_lat: dropPoint?.lat ?? null,
       drop_lng: dropPoint?.lon ?? null,
+      fare_card_snapshot: fareCard,
+      fare_card_version: fareCardVersion,
     };
 
     setBusy(true);
