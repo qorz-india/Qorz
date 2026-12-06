@@ -1,13 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="YREL"
+        android:label="QORZ"
         android:allowBackup="false"
         android:supportsRtl="true"
         android:theme="@style/YrelSystemBarsTheme">
         <activity
             android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
             android:exported="true">
-            <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://aveeswa.in/" />
+            <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://qorz.in/" />
             <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -17,7 +17,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="aveeswa.in" />
+                <data android:scheme="https" android:host="qorz.in" />
             </intent-filter>
         </activity>
     </application>
