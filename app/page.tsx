@@ -8,7 +8,7 @@ import { Geolocation } from "@capacitor/geolocation";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { jsPDF } from "jspdf";
 import { supabase } from "@/lib/supabase";
-import { CITY_CAB, OUTSTATION, RENTAL_CITY, RENTAL_CITY_PACKAGES, calculateQorzFareQuote } from "@/lib/qorz-fares";
+import { RENTAL_CITY, RENTAL_CITY_PACKAGES, calculateQorzFareQuote } from "@/lib/qorz-fares";
 import PlatformInstallOptions from "./components/PlatformInstallOptions";
 import {
   ArrowRight, ArrowDownUp, CarFront, CarTaxiFront, Car, BusFront, Check, Clock3, MapPin, Menu, ShieldCheck,
