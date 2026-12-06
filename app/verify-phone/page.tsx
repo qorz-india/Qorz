@@ -40,7 +40,7 @@ export default function VerifyPhonePage() {
   return (
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "#fff8ed" }}>
       <section style={{ width: "100%", maxWidth: 420, padding: 28, borderRadius: 22, background: "#fff", boxShadow: "0 12px 40px rgba(80,45,10,.10)", textAlign: "center" }}>
-        <img src="/qorz-logo.svg" alt="QORZ" style={{ width: 170, height: 110, objectFit: "contain", display: "block", margin: "0 auto 18px", background: "transparent" }}/>
+        <img src="/qorz_main_logo.png" alt="QORZ" style={{ width: 170, height: 110, objectFit: "contain", display: "block", margin: "0 auto 18px", background: "transparent" }}/>
         <h1 style={{ margin: "0 0 12px", color: "#30251d" }}>QORZ Mobile Verification</h1>
         <p style={{ color: "#6d6258", lineHeight: 1.6 }}>{message}</p>
         {done && <p style={{ color: "#287a45", fontWeight: 700 }}>Redirecting to login…</p>}
