@@ -17,7 +17,7 @@ on:
       - 'native/partner/**'
       - 'public/yrel-partner-app-icon.png'
       - 'public/YREL_Partner_App_Icon_New.png'
-      - 'public/yrel_bubble_icon.png'
+      - 'public/qorz-floating-bubble.png'
       - 'capacitor.partner.config.ts'
       - 'package.json'
       - 'firebase/google-services.json'
@@ -143,7 +143,7 @@ jobs:
       - name: Install YREL Partner native background service and permissions
         run: |
           mkdir -p android/app/src/main/java/com/yrel/partner android/app/src/main/res/drawable-nodpi
-          cp public/yrel_bubble_icon.png android/app/src/main/res/drawable-nodpi/yrel_bubble_icon.png
+          cp public/qorz-floating-bubble.png android/app/src/main/res/drawable-nodpi/yrel_bubble_icon.png
           cp native/partner/android/PartnerBackgroundPlugin.java android/app/src/main/java/com/yrel/partner/
           cp native/partner/android/PartnerOnlineService.java android/app/src/main/java/com/yrel/partner/
           python3 - <<'PY'
