@@ -8,6 +8,7 @@ import { Geolocation } from "@capacitor/geolocation";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { jsPDF } from "jspdf";
 import { supabase } from "@/lib/supabase";
+import { CITY_CAB, OUTSTATION, RENTAL_CITY, RENTAL_CITY_PACKAGES, calculateQorzFareQuote } from "@/lib/qorz-fares";
 import PlatformInstallOptions from "./components/PlatformInstallOptions";
 import {
   ArrowRight, ArrowDownUp, CarFront, CarTaxiFront, Car, BusFront, Check, Clock3, MapPin, Menu, ShieldCheck,
@@ -109,36 +110,6 @@ type SeatShareBooking = {
 const PHONE_STORAGE_KEY = "yrel_pending_customer_phone";
 const BOOKING_DRAFT_STORAGE_KEY = "yrel_booking_draft_v1";
 const SAVED_LOCATIONS_KEY = "yrel_saved_locations_v1";
-
-const CITY_CAB: Record<string, { min: number; nonAc: number; ac: number }> = {
-  Hatchback: { min: 105, nonAc: 18, ac: 22 },
-  Sedan: { min: 119, nonAc: 20, ac: 24 },
-  Ertiga: { min: 159, nonAc: 22, ac: 25 },
-  Crysta: { min: 179, nonAc: 26, ac: 28 },
-};
-
-const OUTSTATION: Record<string, { round: number; one: number; bata: number }> = {
-  Hatchback: { round: 12, one: 15, bata: 300 },
-  Sedan: { round: 13, one: 16, bata: 350 },
-  Ertiga: { round: 16, one: 18, bata: 400 },
-  Crysta: { round: 20, one: 25, bata: 500 },
-};
-
-const RENTAL_CITY: Record<
-  string,
-  { fares: number[]; kmPerHour: number; extraKm: number; extraHour: number }
-> = {
-  Hatchback: { fares: [1150, 2150, 3150], kmPerHour: 10, extraKm: 18, extraHour: 250 },
-  Sedan: { fares: [1300, 2400, 3500], kmPerHour: 10, extraKm: 20, extraHour: 275 },
-  MPV: { fares: [1650, 3050, 4450], kmPerHour: 10, extraKm: 22, extraHour: 350 },
-  SUV: { fares: [1900, 3500, 5100], kmPerHour: 10, extraKm: 26, extraHour: 400 },
-};
-
-const RENTAL_CITY_PACKAGES = [
-  { hours: 4, km: 40 },
-  { hours: 8, km: 80 },
-  { hours: 12, km: 120 },
-];
 
 const DRIVER_VEHICLES = ["Hatchback", "Sedan", "SUV"];
 
@@ -1646,91 +1617,18 @@ export default function Home() {
     return () => { cancelled = true; maps.forEach((map) => { try { map.remove(); } catch {} }); routeMapRef.current = null; };
   }, [pickupPoint, dropPoint, routeGeometry, currentPosition]);
 
-  const fare = useMemo(() => {
-    const travelDate =
-      date && time ? new Date(`${date}T${time}`) : new Date();
-
-    const hour = travelDate.getHours();
-    const autoNight = hour >= 22 || hour < 5;
-    const cabNight = hour >= 23 || hour < 5;
-
-    if (service === "cab" && bookingArea === "city") {
-      if (ride === "Auto") {
-        const base = distance
-          ? Math.max(36, 36 + Math.max(0, distance - 2) * 18)
-          : 0;
-
-        return base ? (autoNight ? base * 1.5 : base) : 0;
-      }
-
-      const rate = CITY_CAB[ride];
-
-      const base =
-        rate && distance
-          ? Math.max(
-              rate.min,
-              rate.min +
-                Math.max(0, distance - 4) *
-                  (ac === "AC" ? rate.ac : rate.nonAc)
-            )
-          : 0;
-
-      return base ? base + (cabNight ? 50 : 0) : 0;
-    }
-
-    if (service === "cab" && bookingArea === "outstation") {
-      const rate = OUTSTATION[ride];
-      return rate && distance
-        ? distance * rate.one + rate.bata
-        : 0;
-    }
-
-    if (service === "driver" && area === "city") {
-      return tripType === "round-trip"
-        ? 299 + Math.max(0, hours - 2) * 60 * 2.5
-        : 399 + Math.max(0, hours - 2) * 60 * 2.5;
-    }
-
-        if (service === "driver" && area === "outstation") {
-      if (tripType === "one-way") {
-        return distance !== null
-          ? 1000 + Math.max(0, distance - 250) * 2
-          : 0;
-      }
-
-      return days === 1 ? 1300 : 1499 * days;
-    }
-
-    if (service === "rental" && rentalBookingArea === "city") {
-      return RENTAL_CITY[ride]?.fares[packageIndex] || 0;
-    }
-
-    if (service === "rental" && rentalBookingArea === "outstation") {
-      const rate = OUTSTATION[ride];
-      const totalKm = distance ? distance * 2 : 0;
-
-      return rate
-        ? Math.max(totalKm, days * 300) * rate.round +
-            rate.bata * days
-        : 0;
-    }
-
-    return 0;
-  }, [
+  const fare = useMemo(() => calculateQorzFareQuote({
     service,
-    bookingArea,
-    rentalBookingArea,
-    area,
-    ride,
+    area: (service === "cab" ? bookingArea : service === "rental" ? rentalBookingArea : area) || "city",
+    vehicle: ride,
+    distanceKm: distance,
     ac,
-    distance,
     tripType,
-    days,
     hours,
+    days,
     packageIndex,
-    date,
-    time,
-  ]);
+    scheduledAt: date && time ? `${date}T${time}` : null,
+  }), [service, bookingArea, rentalBookingArea, area, ride, distance, ac, tripType, hours, days, packageIndex, date, time]);
 
   function recenterRouteMap() {
     const map = routeMapRef.current;
@@ -2123,41 +2021,17 @@ export default function Home() {
   }
 
   function getVehicleFare(vehicle: Ride) {
-    const travelDate = date && time ? new Date(`${date}T${time}`) : new Date();
-    const hour = travelDate.getHours();
-    const autoNight = hour >= 22 || hour < 5;
-    const cabNight = hour >= 23 || hour < 5;
-    const cabRateKey = vehicle;
-    const rentalRateKey = vehicle === "Ertiga" ? "MPV" : vehicle === "Crysta" ? "SUV" : vehicle;
-
-    if (service === "cab" && bookingArea === "city") {
-      if (vehicle === "Auto") {
-        const base = distance ? Math.max(36, 36 + Math.max(0, distance - 2) * 18) : 0;
-        return base ? (autoNight ? base * 1.5 : base) : 0;
-      }
-      const rate = CITY_CAB[cabRateKey];
-      const base = rate && distance
-        ? Math.max(rate.min, rate.min + Math.max(0, distance - 4) * (ac === "AC" ? rate.ac : rate.nonAc))
-        : 0;
-      return base ? base + (cabNight ? 50 : 0) : 0;
-    }
-
-    if (service === "cab" && bookingArea === "outstation") {
-      const rate = OUTSTATION[cabRateKey];
-      return rate && distance ? distance * rate.one + rate.bata : 0;
-    }
-
-    if (service === "rental" && rentalBookingArea === "city") {
-      return RENTAL_CITY[rentalRateKey]?.fares[packageIndex] || 0;
-    }
-
-    if (service === "rental" && rentalBookingArea === "outstation") {
-      const rate = OUTSTATION[cabRateKey];
-      const totalKm = distance ? distance * 2 : 0;
-      return rate ? Math.max(totalKm, days * 300) * rate.round + rate.bata * days : 0;
-    }
-
-    return 0;
+    return calculateQorzFareQuote({
+      service: service as "cab" | "rental",
+      area: (service === "cab" ? bookingArea : rentalBookingArea) || "city",
+      vehicle,
+      distanceKm: distance,
+      ac,
+      tripType,
+      days,
+      packageIndex,
+      scheduledAt: date && time ? `${date}T${time}` : null,
+    });
   }
 
   async function book(overrideRide?: Ride) {
