@@ -7,7 +7,6 @@ on:
     paths:
       - 'app/admin/**'
       - 'app/icon.svg'
-      - 'app/icon.svg'
       - 'capacitor.admin.config.ts'
       - 'package.json'
       - '.github/workflows/yrel-hero-android.yml'
@@ -17,7 +16,7 @@ permissions:
 
 jobs:
   android:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/work/yrel-partner-final-dec02' || github.ref == 'refs/heads/work/yrel-customer-brand-refresh-final-dec03' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/work/yrel-partner-final-dec02' || github.ref == 'refs/heads/work/yrel-customer-brand-refresh-final-dec03' || github.ref == 'refs/heads/qorz/native-foundation-2026-12-06' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout QORZ
