@@ -8,6 +8,6 @@
   "display": "standalone",
   "orientation": "portrait",
   "theme_color": "#FF6B00",
-  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }],
+  "icons": [{ "src": "/qorz_customer_icon_.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }],
   "background_color": "#FFF8F0"
 }
