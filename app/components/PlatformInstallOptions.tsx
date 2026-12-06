@@ -24,7 +24,17 @@ export default function PlatformInstallOptions({ className = "" }: { className?:
     return () => window.removeEventListener("beforeinstallprompt", handlePrompt);
   }, []);
 
-  const installAndroid = async () => {\n    if (!installPrompt) {\n      window.alert("To install QORZ, open your browser menu and choose Install app or Add to Home screen.");\n      return;\n    }\n    await installPrompt.prompt();\n    await installPrompt.userChoice;\n    setInstallPrompt(null);\n  };\n\n  const installIOS = async () => {
+  const installAndroid = async () => {
+    if (!installPrompt) {
+      window.alert("To install QORZ, open your browser menu and choose Install app or Add to Home screen.");
+      return;
+    }
+    await installPrompt.prompt();
+    await installPrompt.userChoice;
+    setInstallPrompt(null);
+  };
+
+  const installIOS = async () => {
     // iOS does not expose a web API that can directly invoke Add to Home Screen.
     // Open the native share sheet where Safari exposes the Add to Home Screen action.
     if (navigator.share) {
