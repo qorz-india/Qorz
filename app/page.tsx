@@ -904,7 +904,7 @@ export default function Home() {
   }
 
   async function cancelSeatShareBooking(booking: SeatShareBooking) {
-    if (!session?.user || booking.customer_user_id !== session.user.id) return;
+    if (!session?.user) return;
     if (booking.status !== "confirmed" || !booking.seat_share_trips?.departure_at || new Date(booking.seat_share_trips.departure_at).getTime() <= Date.now()) {
       setNotice("This Seat Sharing booking can no longer be cancelled in the app.");
       return;
