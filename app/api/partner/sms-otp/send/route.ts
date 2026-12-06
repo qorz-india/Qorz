@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
       partnerUser = data.users.find(user => user.phone === phone && user.user_metadata?.account_type === "partner") || null;
       if (partnerUser || data.users.length < 1000) break;
     }
-    if (!partnerUser) return NextResponse.json({ error: "This mobile number is not registered as a YREL Partner." }, { status: 404 });
+    if (!partnerUser) return NextResponse.json({ error: "This mobile number is not registered as a QORZ Partner." }, { status: 404 });
 
     const { data: previous, error: previousError } = await admin.from("yrel_partner_otp_challenges").select("created_at").eq("phone", phone).maybeSingle();
     if (previousError) throw previousError;
@@ -52,18 +52,18 @@ export async function POST(request: NextRequest) {
     const templateId = configured && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(configured) ? configured : DEFAULT_TEMPLATE_ID;
     const upstream = await fetch("https://api.startmessaging.com/otp/send", {
       method: "POST", headers: { "Content-Type": "application/json", "X-API-Key": apiKey },
-      body: JSON.stringify({ phoneNumber: phone, templateId, variables: { otp, appName: "YREL Partner" } }),
+      body: JSON.stringify({ phoneNumber: phone, templateId, variables: { otp, appName: "QORZ Partner" } }),
       cache: "no-store"
     });
     const result = await upstream.json().catch(() => ({}));
     if (!upstream.ok || result.success !== true) {
       await admin.from("yrel_partner_otp_challenges").delete().eq("phone", phone);
-      console.error("YREL Partner SMS send rejected", { status: upstream.status, message: result?.message || result?.error });
+      console.error("QORZ Partner SMS send rejected", { status: upstream.status, message: result?.message || result?.error });
       return NextResponse.json({ error: result?.message || "Could not send Partner SMS OTP." }, { status: 502 });
     }
     return NextResponse.json({ message: "Partner SMS OTP sent.", expiresInSeconds: TTL_MINUTES * 60 });
   } catch (error) {
-    console.error("YREL Partner SMS send error", error instanceof Error ? error.message : "Unknown error");
+    console.error("QORZ Partner SMS send error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Unable to send Partner SMS OTP. Please try again." }, { status: 500 });
   }
 }
