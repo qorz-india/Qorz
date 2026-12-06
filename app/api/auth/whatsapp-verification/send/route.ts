@@ -12,7 +12,7 @@ const RESEND_COOLDOWN_SECONDS = 60;
 // Keep these values aligned with the approved Partner WhatsApp authentication template.
 const QORZ_WHATSAPP_TEMPLATE = "yrel_otp_auth";
 const QORZ_WHATSAPP_LANGUAGE = "en_US";
-const QORZ_WHATSAPP_NUMBER = process.env.QORZ_MSG91_WHATSAPP_NUMBER?.trim() || "";
+const QORZ_WHATSAPP_NUMBER = (process.env.QORZ_MSG91_WHATSAPP_NUMBER || process.env.MSG91_WHATSAPP_NUMBER || "").trim();
 const QORZ_WHATSAPP_NAMESPACE = "f898de91_17cd_423e_b0eb_f516cf30ac35";
 
 export async function POST(request: NextRequest) {
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const authKey = (process.env.QORZ_MSG91_AUTH_KEY)?.trim();
+    const authKey = (process.env.QORZ_MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY)?.trim();
     const integratedNumber = QORZ_WHATSAPP_NUMBER;
     const templateName = QORZ_WHATSAPP_TEMPLATE;
     const languageCode = QORZ_WHATSAPP_LANGUAGE;
