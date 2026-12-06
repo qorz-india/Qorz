@@ -1,4 +1,4 @@
-package com.yrel.partner;
+package com.qorz.partner;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
