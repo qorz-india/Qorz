@@ -82,6 +82,7 @@ type Booking = {
 };
 type DriverWallet = { balance: number; is_online_blocked: boolean };
 type WalletTransaction = { id: string; transaction_type: string; amount: number; balance_after: number; description: string | null; payment_status: string; created_at: string; reference_id: string | null };
+type SeatShareTrip = { id: string; driver_user_id: string; pickup: string; dropoff: string; departure_at: string; total_seats: number; available_seats: number; fare_per_seat: number; status: string; created_at: string };
 
 export default function PartnerPage() {
   const [session, setSession] = useState<any>(null);
@@ -123,11 +124,20 @@ export default function PartnerPage() {
   const [driverLocation, setDriverLocation] = useState<{lat:number; lng:number} | null>(null);
   const [presenceBusy, setPresenceBusy] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [tab, setTab] = useState<"home" | "earnings" | "rewards" | "trips" | "account" | "invoices">("home");
+  const [tab, setTab] = useState<"home" | "earnings" | "rewards" | "trips" | "account" | "invoices" | "seat-share">("home");
   const [accountPage, setAccountPage] = useState<"menu" | "profile" | "documents" | "vehicle" | "help" | "notifications" | "settings">("menu");
   const [tripFilter, setTripFilter] = useState<"active" | "completed" | "all">("active");
   const [wallet, setWallet] = useState<DriverWallet | null>(null);
   const [walletTransactions, setWalletTransactions] = useState<WalletTransaction[]>([]);
+  const [seatShareTrips, setSeatShareTrips] = useState<SeatShareTrip[]>([]);
+  const [seatShareLoading, setSeatShareLoading] = useState(false);
+  const [seatShareSaving, setSeatShareSaving] = useState(false);
+  const [seatSharePickup, setSeatSharePickup] = useState("");
+  const [seatShareDropoff, setSeatShareDropoff] = useState("");
+  const [seatShareDate, setSeatShareDate] = useState("");
+  const [seatShareTime, setSeatShareTime] = useState("");
+  const [seatShareSeats, setSeatShareSeats] = useState(3);
+  const [seatShareFare, setSeatShareFare] = useState("200");
   const [incomingBooking, setIncomingBooking] = useState<Booking | null>(null);
   const [activeTrip, setActiveTrip] = useState<Booking | null>(null);
   const [tripGpsPath, setTripGpsPath] = useState<{lat:number;lng:number;at:string}[]>([]);
@@ -613,6 +623,78 @@ export default function PartnerPage() {
       setError(e instanceof Error ? e.message : "Could not upload and submit your KYC. Please try again.");
     } finally { setBusy(false); }
   }
+  async function loadSeatShareTrips() {
+    if (!session?.user || profile?.driver_type !== "cab_driver") return;
+    setSeatShareLoading(true);
+    try {
+      const { data, error } = await supabase.from("seat_share_trips")
+        .select("id,driver_user_id,pickup,dropoff,departure_at,total_seats,available_seats,fare_per_seat,status,created_at")
+        .eq("driver_user_id", session.user.id)
+        .order("departure_at", { ascending: true });
+      if (error) throw error;
+      setSeatShareTrips((data || []) as SeatShareTrip[]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load your Seat Sharing trips.");
+    } finally {
+      setSeatShareLoading(false);
+    }
+  }
+
+  async function publishSeatShareTrip() {
+    if (!session?.user || !profile || profile.driver_type !== "cab_driver" || profile.approval_status !== "approved" || !profile.is_active) {
+      setError("Only active, approved cab partners can publish Seat Sharing trips.");
+      return;
+    }
+    if (!seatSharePickup.trim() || !seatShareDropoff.trim() || seatSharePickup.trim().toLowerCase() === seatShareDropoff.trim().toLowerCase()) {
+      setError("Enter different pickup and drop locations.");
+      return;
+    }
+    if (!seatShareDate || !seatShareTime || new Date(`${seatShareDate}T${seatShareTime}`).getTime() <= Date.now()) {
+      setError("Choose a future departure date and time.");
+      return;
+    }
+    const fare = Number(seatShareFare);
+    if (!Number.isFinite(fare) || fare <= 0 || seatShareSeats < 1 || seatShareSeats > 4) {
+      setError("Enter a valid fare and choose between 1 and 4 seats.");
+      return;
+    }
+    setSeatShareSaving(true); setError("");
+    try {
+      const { data, error } = await supabase.from("seat_share_trips").insert({
+        driver_user_id: session.user.id,
+        pickup: seatSharePickup.trim(),
+        dropoff: seatShareDropoff.trim(),
+        departure_at: new Date(`${seatShareDate}T${seatShareTime}`).toISOString(),
+        total_seats: seatShareSeats,
+        available_seats: seatShareSeats,
+        fare_per_seat: Number(fare.toFixed(2)),
+        status: "published",
+      }).select("*").single();
+      if (error) throw error;
+      setSeatShareTrips(rows => [...rows, data as SeatShareTrip].sort((a,b)=>new Date(a.departure_at).getTime()-new Date(b.departure_at).getTime()));
+      setSeatSharePickup(""); setSeatShareDropoff(""); setSeatShareDate(""); setSeatShareTime("");
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not publish this trip.");
+    } finally {
+      setSeatShareSaving(false);
+    }
+  }
+
+  async function cancelSeatShareTrip(trip: SeatShareTrip) {
+    if (!window.confirm("Cancel this Seat Sharing trip? Confirmed customer seat bookings will also be cancelled.")) return;
+    setSeatShareSaving(true); setError("");
+    try {
+      const { error } = await supabase.rpc("cancel_seat_share_trip", { p_trip_id: trip.id });
+      if (error) throw error;
+      await loadSeatShareTrips();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not cancel this Seat Sharing trip.");
+    } finally {
+      setSeatShareSaving(false);
+    }
+  }
+
   function downloadPlatformInvoice(t: WalletTransaction) {
     const item = /subscription/i.test(t.transaction_type + " " + (t.description || "")) ? "Monthly Subscription" : "Lead Fee for Booking ID " + (t.reference_id || "N/A");
     const amount = Number(t.amount || 0).toLocaleString("en-IN", {minimumFractionDigits:2,maximumFractionDigits:2});
@@ -1199,7 +1281,18 @@ export default function PartnerPage() {
         
         <section className="partner-map-card partner-home-map"><iframe ref={partnerMapRef} title="QORZ Hero driver map" src={mapSrc} onLoad={sendPartnerMapState}/><button className="partner-map-recenter" type="button" onClick={locateMe} aria-label="Locate me"><LocateFixed size={21}/></button></section>
         {walletAmount<0&&<button className="partner-wallet-alert" onClick={()=>setTab("earnings")}><Wallet/><span><b>Wallet balance ₹{walletAmount.toFixed(2)}</b><small>{walletAmount< -200?"Recharge required to go online":"Within your credit limit"}</small></span><ChevronRight/></button>}
+        {profile.driver_type==="cab_driver"&&<button type="button" className="partner-outline" style={{width:"100%",margin:"12px 0"}} onClick={()=>{setTab("seat-share");void loadSeatShareTrips();}}>Manage Seat Sharing trips <ChevronRight size={16}/></button>}
         <section className="partner-quick-stats"><article><span>Today’s trips</span><b>{completed.filter(b=>new Date(b.created_at).toDateString()===today.toDateString()).length}</b><small>Completed</small></article><article><span>This month</span><b>₹{monthFare.toLocaleString("en-IN")}</b><small>Trip estimate*</small></article><article><span>Active trips</span><b>{active.length}</b><small>In progress</small></article></section>
+      </>}
+      {tab==="seat-share"&&<><section className="partner-page-title"><span className="partner-kicker">OUTSTATION & AIRPORT ROUTES</span><h1>Seat Sharing</h1><p>Publish a future trip and make available seats visible to eligible customers.</p></section>
+        <section className="partner-panel"><div className="partner-panel-head"><div><h2>Publish a trip</h2><p>Only approved cab partners can publish trips.</p></div><button className="partner-outline" onClick={()=>void loadSeatShareTrips()} disabled={seatShareLoading}><RefreshCw size={15}/> Refresh</button></div>
+          <label className="partner-setting-label">Pickup location<input className="partner-setting-select" value={seatSharePickup} onChange={e=>setSeatSharePickup(e.target.value)} placeholder="Enter pickup city / area"/></label>
+          <label className="partner-setting-label">Drop location<input className="partner-setting-select" value={seatShareDropoff} onChange={e=>setSeatShareDropoff(e.target.value)} placeholder="Enter destination city / area"/></label>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}><label className="partner-setting-label">Departure date<input className="partner-setting-select" type="date" min={new Date().toLocaleDateString("en-CA")} value={seatShareDate} onChange={e=>setSeatShareDate(e.target.value)}/></label><label className="partner-setting-label">Departure time<input className="partner-setting-select" type="time" value={seatShareTime} onChange={e=>setSeatShareTime(e.target.value)}/></label></div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}><label className="partner-setting-label">Seats available<select className="partner-setting-select" value={seatShareSeats} onChange={e=>setSeatShareSeats(Number(e.target.value))}>{[1,2,3,4].map(n=><option key={n} value={n}>{n} seat(s)</option>)}</select></label><label className="partner-setting-label">Fare per seat (₹)<input className="partner-setting-select" type="number" min="1" step="1" value={seatShareFare} onChange={e=>setSeatShareFare(e.target.value)}/></label></div>
+          <button type="button" className="partner-primary" disabled={seatShareSaving} onClick={()=>void publishSeatShareTrip()}>{seatShareSaving?"Publishing…":"Publish Seat Sharing trip"}</button>
+        </section>
+        <section className="partner-panel"><div className="partner-panel-head"><div><h2>My published trips</h2><p>Track remaining seats and cancel future trips.</p></div></div>{seatShareLoading?<p>Loading trips…</p>:seatShareTrips.length===0?<div className="partner-empty"><CarFront/><b>No Seat Sharing trips</b><span>Publish an outstation or airport trip to get started.</span></div>:seatShareTrips.map(trip=><article className="partner-wallet-row" key={trip.id}><div><b>{trip.pickup} → {trip.dropoff}</b><small>{new Date(trip.departure_at).toLocaleString("en-IN")} · {trip.available_seats}/{trip.total_seats} seats available</small><small>₹{Number(trip.fare_per_seat).toFixed(2)} per seat · {trip.status}</small></div><div>{trip.status==="published"&&new Date(trip.departure_at).getTime()>Date.now()&&<button type="button" className="partner-link" disabled={seatShareSaving} onClick={()=>void cancelSeatShareTrip(trip)}>Cancel trip</button>}</div></article>)}</section>
       </>}
       {tab==="earnings"&&<><section className="partner-page-title"><span className="partner-kicker">MONEY & PAYOUTS</span><h1>Earnings & Wallet</h1><p>Track trip earnings and wallet activity.</p></section><section className="partner-earning-hero"><span>COMPLETED TRIP ESTIMATE*</span><strong>₹{completedFare.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</strong><div><span>This month</span><b>₹{monthFare.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</b></div></section><section className="partner-panel"><div className="partner-panel-head"><div><span className="partner-kicker">DRIVER WALLET</span><h2><Wallet/> Available balance</h2></div><button onClick={()=>void loadPartner()}><RefreshCw size={17}/></button></div><div className="partner-wallet-balance"><span>AVAILABLE BALANCE</span><strong>₹{walletAmount.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</strong><small>{wallet?.is_online_blocked||walletAmount< -200?"Online access blocked · Recharge required":walletAmount<0?"Within the ₹200 negative limit":"Wallet active"}</small></div><div className="partner-recharge-row"><div><b>Wallet recharge</b><small>Minimum recharge ₹100</small></div><button disabled title="Payment gateway details will be connected later">Recharge wallet</button></div><div className="partner-wallet-rule">Negative balance is allowed up to ₹200. Below −₹200, online access is paused. A successful recharge restores access automatically.</div><h3 className="partner-wallet-title">Wallet history & deductions</h3>{walletTransactions.length===0?<div className="partner-empty"><Wallet/><b>No wallet activity yet</b><span>Recharges and commission deductions appear here.</span></div>:walletTransactions.map(t=><article className="partner-wallet-row" key={t.id}><div><b>{t.transaction_type.replaceAll("_"," ")}</b><small>{new Date(t.created_at).toLocaleString("en-IN")} · {t.description||"Wallet transaction"}</small></div><div><strong className={["recharge","refund","credit"].includes(t.transaction_type)?"credit":"debit"}>{["recharge","refund","credit"].includes(t.transaction_type)?"+":"−"}₹{Number(t.amount).toFixed(2)}</strong><small>Balance ₹{Number(t.balance_after).toFixed(2)}</small></div></article>)}</section><p className="partner-footnote">*Trip estimates are not confirmed driver payouts.</p><button className="partner-primary" onClick={()=>setTab("invoices")}>My Invoices</button></>}
       {tab==="invoices"&&<><section className="partner-page-title"><span className="partner-kicker">QORZ PLATFORM FEES</span><h1>My Invoices</h1><p>Download monthly subscription and lead-fee invoices.</p></section><section className="partner-panel">{walletTransactions.filter(t=>["subscription","lead_fee","commission"].includes(t.transaction_type.toLowerCase()) || /subscription|lead fee/i.test(t.description||"")).length===0?<div className="partner-empty"><Wallet/><b>No platform invoices yet</b><span>Monthly subscription and lead-fee invoices will appear here.</span></div>:walletTransactions.filter(t=>["subscription","lead_fee","commission"].includes(t.transaction_type.toLowerCase()) || /subscription|lead fee/i.test(t.description||"")).map(t=><article className="partner-wallet-row" key={t.id}><div><b>{/subscription/i.test(t.transaction_type+" "+(t.description||""))?"Monthly Subscription":"Lead Fee · "+(t.reference_id||"Booking")}</b><small>{new Date(t.created_at).toLocaleDateString("en-IN")} · {t.payment_status}</small></div><div><strong>₹{Number(t.amount).toFixed(2)} + GST</strong><button className="partner-link" onClick={()=>downloadPlatformInvoice(t)}>Download Invoice</button></div></article>)}</section></>}
