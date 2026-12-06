@@ -979,6 +979,7 @@ export default function PartnerPage() {
       setBookings(rows=>rows.map(row=>row.id===b.id?{...row,...updatedBooking}:row));
       setActiveTrip(null);setTripGpsPath([]);setTripEta(null);setTripDistance(null);
       await loadPartner();
+      if(result.driverOnlineUpdateWarning) setError("Trip completed and bill saved, but Hero online status could not be refreshed. Please check your availability.");
       const doc=new jsPDF({unit:"mm",format:"a4"});
       try{const logo=new Image();logo.crossOrigin="anonymous";logo.src="/qorz_main_logo.png";await new Promise<void>((resolve,reject)=>{logo.onload=()=>resolve();logo.onerror=()=>reject(new Error("logo"));});doc.addImage(logo,"PNG",16,8,30,13);}catch{doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("QORZ",16,20);}
       doc.setTextColor(40,40,40);doc.setFontSize(16);doc.text("Trip Bill",16,31);doc.setFont("helvetica","normal");doc.setFontSize(10);
