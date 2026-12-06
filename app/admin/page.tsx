@@ -170,7 +170,7 @@ export default function AdminPage() {
     }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: "https://aveeswa.in/admin" }
+      options: { redirectTo: "https://www.qorz.in/admin" }
     });
     if (error) { setMessage(error.message); setLoginBusy(false); }
   }
