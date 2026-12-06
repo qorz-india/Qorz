@@ -521,7 +521,7 @@ export default function Home() {
 
   const words = {
     en: {
-      tagline: "Your city. Your fun. Just YREL it.",
+      tagline: "Your city. Your ride. Your time.",
       pickup: "Pickup location",
       drop: "Destination",
       book: "Book now",
@@ -855,7 +855,7 @@ export default function Home() {
       const rate=Number(details.per_km_rate||0),billable=Number(details.billable_km??actual);
       const doc=new jsPDF({unit:"mm",format:"a4"});
       doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("YREL",16,20);
-      try{const response=await fetch("/yrel_logo_new.png");if(response.ok){const blob=await response.blob();const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Logo read failed"));reader.readAsDataURL(blob);});doc.addImage(data,"PNG",16,7,28,12);}}catch{}
+      try{const response=await fetch("/qorz_main_logo.png");if(response.ok){const blob=await response.blob();const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Logo read failed"));reader.readAsDataURL(blob);});doc.addImage(data,"PNG",16,7,28,12);}}catch{}
       doc.setTextColor(40,40,40);doc.setFontSize(16);doc.text("Trip Bill",16,31);doc.setFont("helvetica","normal");doc.setFontSize(10);
       const rows=["Booking ID: "+booking.booking_code,"Date: "+new Date(booking.created_at).toLocaleString("en-IN"),"Pickup: "+booking.pickup,"Drop: "+(booking.dropoff||"—"),"Estimated KM: "+estimated.toFixed(2)+" km","Actual Travelled KM: "+actual.toFixed(2)+" km","Base Fare: ₹"+base,"KM Fare: "+billable.toFixed(2)+" km × ₹"+rate+" = ₹"+kmFare,"Waiting Charge: ₹"+waiting,"Payment Mode: "+String(details.payment_mode||booking.payment_method||"Cash")];
       let y=42;for(const row of rows){const lines=doc.splitTextToSize(row,178);doc.text(lines,16,y);y+=lines.length*6+2;}
@@ -900,7 +900,7 @@ export default function Home() {
       .maybeSingle();
     setCancellingBookingId(null);
     if (error) {
-      setNotice("Booking cancellation failed. Please try again or contact YREL Support.");
+      setNotice("Booking cancellation failed. Please try again or contact QORZ Support.");
       return;
     }
     if (!cancelled) {
@@ -980,7 +980,7 @@ export default function Home() {
       const user = (await supabase.auth.getUser()).data.user;
       const metadata = user?.user_metadata || {};
       const email = user?.email || null;
-      const displayName = String(metadata.full_name || metadata.name || email?.split("@")[0] || "YREL Customer");
+      const displayName = String(metadata.full_name || metadata.name || email?.split("@")[0] || "QORZ Customer");
       const authPhone = String(user?.phone || metadata.phone || "");
       const { data: created, error: createError } = await supabase.from("customers").upsert({
         id: userId, full_name: displayName, phone: authPhone || null,
@@ -1265,14 +1265,14 @@ export default function Home() {
         const p = feature.properties || {};
         const coords = feature.geometry?.coordinates || [pinMapCoords[1], pinMapCoords[0]];
         const lat = Number(coords[1]), lon = Number(coords[0]);
-        if (!isIndia(lat, lon)) { setNotice("YREL currently supports locations within India only."); return; }
+        if (!isIndia(lat, lon)) { setNotice("QORZ currently supports locations within India only."); return; }
         const name = p.name || p.street || p.locality || mapLocationQuery.trim();
         const city = p.city || p.town || p.village || p.municipality || p.locality || "";
         const state = p.state || "";
         place = { name, city, state, lat, lon, label: [name, city, state].filter(Boolean).join(", ") };
       } else {
         const lat = pinMapCoords[0], lon = pinMapCoords[1];
-        if (!isIndia(lat, lon)) { setNotice("YREL currently supports locations within India only."); return; }
+        if (!isIndia(lat, lon)) { setNotice("QORZ currently supports locations within India only."); return; }
         const response = await fetch("https://photon.komoot.io/reverse?lat=" + lat + "&lon=" + lon + "&lang=en");
         const json = await response.json();
         const p = json.features?.[0]?.properties || {};
@@ -1504,7 +1504,7 @@ export default function Home() {
         lat = position.coords.latitude;
         lon = position.coords.longitude;
       }
-      if (!isIndia(lat, lon)) { setNotice("YREL currently supports locations within India only."); return; }
+      if (!isIndia(lat, lon)) { setNotice("QORZ currently supports locations within India only."); return; }
       setSearchCenter({ lat, lon });
       setCurrentPosition({ lat, lon });
       setLocationPermissionDenied(false);
@@ -2590,7 +2590,7 @@ export default function Home() {
         }
       `}</style>
       <style jsx global>{`
-        /* YREL Customer App brand refresh: visual styles only. */
+        /* QORZ Customer App brand refresh: visual styles only. */
         :root{--yrel-orange:#FF6B00;--yrel-orange-deep:#E85D00;--yrel-yellow:#FFC107;--yrel-red:#D32F2F;--yrel-cream:#FFF8F0;--yrel-ink:#111;--yrel-muted:#5A5A5A;--yrel-border:#F1E2D5;--yrel-shadow-soft:0 4px 16px rgba(60,35,15,.07)}
         html,body,.site-shell{background:#FFF8F0!important;color:#111!important}body{font-family:Manrope,'Plus Jakarta Sans',Arial,sans-serif!important}.site-shell{background-image:none!important}
         .topbar,.yrel-fixed-header{background:rgba(255,248,240,.94)!important;border-color:#F1E2D5!important}
@@ -2723,7 +2723,7 @@ export default function Home() {
         <header className={`topbar yrel-fixed-header${splashVisible || authOpen ? " yrel-chrome-hidden" : ""}`}>
           <button className="header-menu-button header-menu-left" onClick={() => { if (menuOpen) { setMenuOpen(false); setMenuSection("list"); } else { setBottomPanel(null); setMenuOpen(true); setMenuSection("list"); } }} aria-label="Toggle menu"><Menu size={23} /></button>
           <div className="yrel-header-customer yrel-header-customer-clean">
-            <img className="yrel-header-app-icon" src="/qorz_main_logo.png" alt="YREL Customer"/>
+            <img className="yrel-header-app-icon" src="/qorz_main_logo.png" alt="QORZ Customer"/>
             <div className="yrel-header-identity"><strong>{customer?.full_name || "Welcome to YREL"}</strong><small>{customer?.customer_code || "Your ride, your fun"}</small></div>
           </div>
           <button className="yrel-header-notifications" type="button" aria-label="Open notifications" onClick={() => { setMenuOpen(false); markCurrentNotificationsAsRead(); setBottomPanel("notifications"); }}>
@@ -2801,7 +2801,7 @@ export default function Home() {
                   <h3>Booking information</h3><p>Customers are responsible for providing a correct contact number, pickup, destination and travel time.</p>
                   <h3>Fare and service</h3><p>Review the estimated fare and service details before booking. Additional distance or time may incur extra charges.</p>
                   <h3>Safety</h3><p>Check driver and vehicle details before starting the trip. Share the OTP only with the driver when required.</p>
-                  <h3>Support</h3><p>Contact YREL Support for service-related questions.</p>
+                  <h3>Support</h3><p>Contact QORZ Support for service-related questions.</p>
                 </>}
                 {menuSection === "cancellation" && <>
                   <p>Cancellation charges depend on the driver's arrival status.</p>
@@ -3504,12 +3504,12 @@ export default function Home() {
             {bottomPanel === "support" ? (
               <div className="app-menu-detail support-actions">
                 <p>Our support team is here to help with your YREL ride.</p>
-                <div className="support-call-card"><div><small>YREL Customer Support</small><strong>Call us: 011 6965 2687</strong></div><a href="tel:01169652687">Call</a></div>
+                <div className="support-call-card"><div><small>QORZ Customer Support</small><strong>Call us: 011 6965 2687</strong></div><a href="tel:01169652687">Call</a></div>
                 <div className="support-icon-actions" aria-label="Support contact options">
-                  <a className="support-call" href="tel:01169652687" aria-label="Call YREL Support" title="Call"><Phone size={22} /></a>
+                  <a className="support-call" href="tel:01169652687" aria-label="Call QORZ Support" title="Call"><Phone size={22} /></a>
                   <a className="support-whatsapp" href="https://wa.me/911169652687" target="_blank" rel="noreferrer" aria-label="WhatsApp Support" title="WhatsApp"><MessageCircle size={22} /></a>
                   <a className="support-chat" href="https://wa.me/911169652687?text=Hello%20YREL%20Support" target="_blank" rel="noreferrer" aria-label="Chat with YREL" title="Chat"><Headphones size={22} /></a>
-                  <a className="support-email" href="mailto:yrelcabs@gmail.com" aria-label="Email YREL Support" title="Email"><Mail size={22} /></a>
+                  <a className="support-email" href="mailto:yrelcabs@gmail.com" aria-label="Email QORZ Support" title="Email"><Mail size={22} /></a>
                 </div>
                 <button type="button" className="yrel-emergency-sos" onClick={() => { if (window.confirm("Call India emergency services 112 now? Use this only for an immediate safety emergency.")) window.location.href = "tel:112"; }}><ShieldCheck size={17} /> Emergency SOS · Call 112</button>
               </div>
