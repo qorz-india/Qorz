@@ -25,7 +25,7 @@ export default function AdminBusinessSettings(){
    <label style={{display:"flex",alignItems:"center",gap:8,margin:"12px 0"}}><input type="checkbox" checked={data.fare.surge_enabled} onChange={e=>update("fare","surge_enabled",e.target.checked)}/> Surge pricing enabled</label><button className="admin-primary" disabled={busy} onClick={()=>void save("fare")}><Save size={15}/> Save fare settings</button>
   </section>
   <section className="admin-panel"><div className="admin-panel-head"><div><h3>Promo / Coupon</h3><p>Create a customer discount code.</p></div></div>
-   <label className="admin-setting-label">Promo code<input className="admin-input" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} placeholder="YREL10"/></label>
+   <label className="admin-setting-label">Promo code<input className="admin-input" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} placeholder="QORZ10"/></label>
    <label className="admin-setting-label">Discount %<input className="admin-input" type="number" value={discount} onChange={e=>setDiscount(e.target.value)}/></label>
    <label className="admin-setting-label">Maximum discount ₹<input className="admin-input" type="number" value={max} onChange={e=>setMax(e.target.value)}/></label>
    <label className="admin-setting-label">Expiry date<input className="admin-input" type="date" value={expiry} onChange={e=>setExpiry(e.target.value)}/></label>
