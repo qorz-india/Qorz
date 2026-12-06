@@ -304,7 +304,7 @@ const VehicleIcon = ({ vehicle }: { vehicle: string }) => {
 };
 
 const RoadAnimation = () => (
-  <div className="yrel-road-animation" aria-label="YREL auto rickshaw, uniformed driver and passenger cab">
+  <div className="yrel-road-animation" aria-label="QORZ auto rickshaw, uniformed driver and passenger cab">
     <div className="road-surface"><span className="road-markings" /></div>
     <svg className="road-auto-illustration" viewBox="0 0 150 90" role="img" aria-label="Auto rickshaw">
       <g stroke="#263238" strokeWidth="3" strokeLinejoin="round">
@@ -330,7 +330,7 @@ const RoadAnimation = () => (
       <path d="M40 29 Q48 34 56 29" fill="none" stroke="#5b3428" strokeWidth="2" strokeLinecap="round"/>
       <circle cx="41" cy="25" r="2" fill="#263238"/><circle cx="56" cy="25" r="2" fill="#263238"/>
     </svg>
-    <svg className="road-cab-illustration" viewBox="0 0 170 90" role="img" aria-label="YREL passenger cab">
+    <svg className="road-cab-illustration" viewBox="0 0 170 90" role="img" aria-label="QORZ passenger cab">
       <g stroke="#263238" strokeWidth="3" strokeLinejoin="round">
         <path d="M14 55 L26 34 Q31 26 45 26 L106 26 Q119 27 128 42 L143 55 L153 58 L153 72 L12 72 Z" fill="#fffaf1"/>
         <path d="M37 33 L72 33 L72 50 L28 50 Z" fill="#b9e3f2"/>
@@ -601,7 +601,7 @@ export default function Home() {
         handles.push(errorHandle);
         const receivedHandle = await PushNotifications.addListener("pushNotificationReceived", (notification) => {
           setPushBanner({
-            title: notification.title || "YREL Update",
+            title: notification.title || "QORZ Update",
             body: notification.body || "You have a new booking update.",
           });
           if (session?.user?.id) void loadBookings(session.user.id);
@@ -701,12 +701,12 @@ export default function Home() {
     if (!receiptData) return;
     const b = receiptData.booking;
     const esc = (value: unknown) => String(value ?? "").replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;", "\"":"&quot;"}[ch] || ch));
-    const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>YREL Receipt ${esc(b.booking_code)}</title><style>body{font:16px Arial,sans-serif;color:#20242b;padding:24px;max-width:720px;margin:auto}header{text-align:center;border-bottom:2px solid #f47716;padding-bottom:16px}h1{color:#ed6b0b}.row{padding:12px 0;border-bottom:1px solid #eee}.note{background:#fff4ec;padding:16px;border-radius:10px;line-height:1.5}.fare{font-size:22px;color:#ed6b0b;font-weight:bold}</style></head><body><header><h1>YREL</h1><b>YREL - Your Ride Your Fun</b><p>Booking facilitated by YREL Platform</p></header><h2>Customer Trip Receipt</h2><div class="row">Booking ID: <b>${esc(b.booking_code)}</b></div><div class="row">Service Provider: <b>${esc(receiptData.driverName)} - Independent Partner Driver</b></div><div class="row">Vehicle No: <b>${esc(receiptData.vehicleNo)}</b></div><div class="row">Trip: <b>${esc(b.pickup)} → ${esc(b.dropoff || "—")}</b></div><div class="row">Fare: <b class="fare">${esc(money(Number(b.estimated_fare || 0)))}</b></div><div class="row">Payment: <b>Paid Directly to Driver - ${esc(receiptData.paymentMode)}</b></div><p class="note">Transport service provided by Independent Partner, not by YREL. YREL is only a technology platform.</p><p>Generated ${new Date().toLocaleString("en-IN")}</p></body></html>`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QORZ Receipt ${esc(b.booking_code)}</title><style>body{font:16px Arial,sans-serif;color:#20242b;padding:24px;max-width:720px;margin:auto}header{text-align:center;border-bottom:2px solid #f47716;padding-bottom:16px}h1{color:#ed6b0b}.row{padding:12px 0;border-bottom:1px solid #eee}.note{background:#fff4ec;padding:16px;border-radius:10px;line-height:1.5}.fare{font-size:22px;color:#ed6b0b;font-weight:bold}</style></head><body><header><h1>QORZ</h1><b>QORZ - Your city. Your ride. Your time.</b><p>Booking facilitated by QORZ Platform</p></header><h2>Customer Trip Receipt</h2><div class="row">Booking ID: <b>${esc(b.booking_code)}</b></div><div class="row">Service Provider: <b>${esc(receiptData.driverName)} - Independent Partner Driver</b></div><div class="row">Vehicle No: <b>${esc(receiptData.vehicleNo)}</b></div><div class="row">Trip: <b>${esc(b.pickup)} → ${esc(b.dropoff || "—")}</b></div><div class="row">Fare: <b class="fare">${esc(money(Number(b.estimated_fare || 0)))}</b></div><div class="row">Payment: <b>Paid Directly to Driver - ${esc(receiptData.paymentMode)}</b></div><p class="note">Transport service provided by Independent Partner, not by QORZ. QORZ is only a technology platform.</p><p>Generated ${new Date().toLocaleString("en-IN")}</p></body></html>`;
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `YREL-Receipt-${String(b.booking_code).replace(/[^a-zA-Z0-9-]/g, "")}.html`;
+    link.download = `QORZ-Receipt-${String(b.booking_code).replace(/[^a-zA-Z0-9-]/g, "")}.html`;
     document.body.appendChild(link); link.click(); link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
@@ -854,7 +854,7 @@ export default function Home() {
       const total=Math.round(Number(details.total_fare??booking.payment_amount??base+kmFare+waiting));
       const rate=Number(details.per_km_rate||0),billable=Number(details.billable_km??actual);
       const doc=new jsPDF({unit:"mm",format:"a4"});
-      doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("YREL",16,20);
+      doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("QORZ",16,20);
       try{const response=await fetch("/qorz_main_logo.png");if(response.ok){const blob=await response.blob();const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Logo read failed"));reader.readAsDataURL(blob);});doc.addImage(data,"PNG",16,7,28,12);}}catch{}
       doc.setTextColor(40,40,40);doc.setFontSize(16);doc.text("Trip Bill",16,31);doc.setFont("helvetica","normal");doc.setFontSize(10);
       const rows=["Booking ID: "+booking.booking_code,"Date: "+new Date(booking.created_at).toLocaleString("en-IN"),"Pickup: "+booking.pickup,"Drop: "+(booking.dropoff||"—"),"Estimated KM: "+estimated.toFixed(2)+" km","Actual Travelled KM: "+actual.toFixed(2)+" km","Base Fare: ₹"+base,"KM Fare: "+billable.toFixed(2)+" km × ₹"+rate+" = ₹"+kmFare,"Waiting Charge: ₹"+waiting,"Payment Mode: "+String(details.payment_mode||booking.payment_method||"Cash")];
@@ -863,12 +863,12 @@ export default function Home() {
       doc.setFontSize(10);doc.setTextColor(45,45,45);doc.text("Actual travelled route (GPS trace)",16,y);y+=5;
       if(gps.length>1){const xs=gps.map(p=>Number(p.lng)),ys=gps.map(p=>Number(p.lat)),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);const pts=gps.map(p=>({x:18+(Number(p.lng)-minX)/Math.max(.00001,maxX-minX)*174,y:y+28-(Number(p.lat)-minY)/Math.max(.00001,maxY-minY)*26}));doc.setDrawColor(244,107,0);doc.setLineWidth(1.3);for(let i=1;i<pts.length;i++)doc.line(pts[i-1].x,pts[i-1].y,pts[i].x,pts[i].y);doc.setFillColor(229,57,53);doc.circle(pts[0].x,pts[0].y,1.8,"F");doc.setFillColor(46,157,87);doc.circle(pts[pts.length-1].x,pts[pts.length-1].y,1.8,"F");}
       else{doc.setFontSize(9);doc.text("GPS route trace is not available.",16,y+8);}
-      doc.setFontSize(8);doc.setTextColor(130,130,130);doc.text("YREL · Your city. Your ride. Your time.",16,285);
-      const fileName="YREL-Bill-"+booking.booking_code+".pdf",blob=doc.output("blob");
+      doc.setFontSize(8);doc.setTextColor(130,130,130);doc.text("QORZ · Your city. Your ride. Your time.",16,285);
+      const fileName="QORZ-Bill-"+booking.booking_code+".pdf",blob=doc.output("blob");
       if(shareOnWhatsApp){
         const file=new File([blob],fileName,{type:"application/pdf"}),nav=navigator as any;
-        const message="YREL Trip Bill "+booking.booking_code+" · Actual KM "+actual.toFixed(2)+" · Total ₹"+total;
-        if(nav.share&&nav.canShare?.({files:[file]})){try{await nav.share({files:[file],title:"YREL Trip Bill",text:message});}catch{}}
+        const message="QORZ Trip Bill "+booking.booking_code+" · Actual KM "+actual.toFixed(2)+" · Total ₹"+total;
+        if(nav.share&&nav.canShare?.({files:[file]})){try{await nav.share({files:[file],title:"QORZ Trip Bill",text:message});}catch{}}
         else{doc.save(fileName);window.open("https://wa.me/?text="+encodeURIComponent(message),"_blank");}
       }else doc.save(fileName);
     }catch(e){setNotice(e instanceof Error?"Could not download trip bill: "+e.message:"Could not download trip bill.");}
@@ -3720,7 +3720,7 @@ export default function Home() {
               <p><b>Trip:</b> {receiptData.booking.pickup} → {receiptData.booking.dropoff || "—"}</p>
               <p><b>Fare:</b> {money(Number(receiptData.booking.estimated_fare || 0))}</p>
               <p><b>Payment:</b> Paid Directly to Driver - {receiptData.paymentMode}</p>
-              <p style={{background:"#fff4ec",padding:14,borderRadius:12,lineHeight:1.5}}>Transport service provided by Independent Partner, not by YREL. YREL is only a technology platform.</p>
+              <p style={{background:"#fff4ec",padding:14,borderRadius:12,lineHeight:1.5}}>Transport service provided by Independent Partner, not by QORZ. QORZ is only a technology platform.</p>
             </div>
             <button type="button" className="book-button full yrel-primary-action yrel-receipt-actions" onClick={saveReceiptFile}><FileText size={18}/> Download Receipt</button><button type="button" className="yrel-secondary-action yrel-receipt-actions" onClick={()=>window.print()}>Print / Save as PDF</button>
             <button type="button" className="yrel-secondary-action" onClick={()=>setReceiptData(null)}>Back to My Bookings</button>
