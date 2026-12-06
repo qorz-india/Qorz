@@ -59,7 +59,7 @@ const normalize = (value: unknown) => String(value ?? "").trim().toLowerCase();
 const isNightTime = (value: string | null | undefined, startHour: number) => {
   const date = value ? new Date(value) : new Date();
   if (!Number.isFinite(date.getTime())) return false;
-  const hour = date.getHours();
+  const hour = Number(new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23" }).format(date));
   return hour >= startHour || hour < 5;
 };
 const vehicleRate = <T,>(rates: Record<string, T>, vehicle: string): T | undefined => {
