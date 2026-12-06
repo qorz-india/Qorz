@@ -22,7 +22,7 @@ on:
       - 'public/qorz-partner-app-icon.svg'
       - 'capacitor.partner.config.ts'
       - 'package.json'
-      - 'firebase/google-services.json'
+      - 'firebase/qorz-google-services.json'
       - '.github/workflows/yrel-partner-android.yml'
 
 permissions:
@@ -187,7 +187,7 @@ jobs:
           PY
       - name: Configure Firebase for QORZ Partner
         run: |
-          cp firebase/google-services.json android/app/google-services.json
+          test -s firebase/qorz-google-services.json || { echo 'QORZ Firebase config is required; refusing to use legacy Firebase.'; exit 1; }\n          cp firebase/qorz-google-services.json android/app/google-services.json
           python3 - <<'PY'
           from pathlib import Path
           root = Path("android/build.gradle")
