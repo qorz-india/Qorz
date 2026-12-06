@@ -2,32 +2,32 @@ import type { Metadata, Viewport } from "next";
 import "./global.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://aveeswa.in"),
+  metadataBase: new URL("https://qorz.in"),
   title: {
-    default: "YREL — Your Ride, Your Fun",
-    template: "%s | YREL"
+    default: "QORZ Customer — Your City. Your Ride. Your Time.",
+    template: "%s | QORZ Customer"
   },
-  description: "Book city rides, outstation journeys, professional drivers and cab rentals with YREL.",
-  applicationName: "YREL",
+  description: "Book city rides, outstation journeys, professional drivers and cab rentals with QORZ.",
+  applicationName: "QORZ Customer",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
-    title: "YREL",
+    title: "QORZ Customer",
     statusBarStyle: "default"
   },
   formatDetection: {
     telephone: false
   },
   icons: {
-    icon: [{ url: "/yrel-web-favicon.jpg", type: "image/jpeg", sizes: "512x512" }],
-    shortcut: ["/yrel-web-favicon.jpg"],
-    apple: [{ url: "/yrel-web-favicon.jpg", type: "image/jpeg", sizes: "512x512" }]
+    icon: [{ url: "/qorz_customer_icon_.png", type: "image/jpeg", sizes: "512x512" }],
+    shortcut: ["/qorz_customer_icon_.png"],
+    apple: [{ url: "/qorz_customer_icon_.png", type: "image/jpeg", sizes: "512x512" }]
   },
   openGraph: {
-    title: "YREL — Your Ride, Your Fun",
+    title: "QORZ Customer — Your City. Your Ride. Your Time.",
     description: "Every journey, thoughtfully connected.",
-    url: "https://aveeswa.in",
-    siteName: "YREL",
+    url: "https://qorz.in",
+    siteName: "QORZ Customer",
     type: "website"
   }
 };
