@@ -1,0 +1,13 @@
+{
+  "id": "/admin",
+  "name": "QORZ Admin",
+  "short_name": "QORZ Admin",
+  "description": "QORZ Admin operations dashboard",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF8F0",
+  "theme_color": "#FF6B00",
+  "icons": [{ "src": "/qorz_admin_app_icon_transparent.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}
