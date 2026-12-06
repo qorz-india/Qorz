@@ -98,7 +98,7 @@ export function calculateQorzFareQuote(input: QorzFareQuoteInput): number {
 
   if (input.service === "driver" && input.area === "city") {
     const base = tripType === "one-way" ? DRIVER_CITY.oneWayBase : DRIVER_CITY.roundTripBase;
-    return roundMoney(base + Math.max(0, Math.ceil(hours) - DRIVER_CITY.includedHours) * DRIVER_CITY.extraHour);
+    return roundMoney(base + Math.max(0, hours - DRIVER_CITY.includedHours) * DRIVER_CITY.extraHour);
   }
 
   if (input.service === "driver" && input.area === "outstation") {
