@@ -15,7 +15,7 @@ on:
       - 'supabase/migrations/**'
       - 'supabase/functions/notify-partner-booking/**'
       - 'native/partner/**'
-      - 'public/yrel-partner-app-icon.png'
+      - 'public/qorz-partner-app-icon.svg'
       - 'public/qorz-partner-app-icon.svg'
       - 'public/qorz-floating-bubble.png'
       - 'public/qorz-logo.svg'
