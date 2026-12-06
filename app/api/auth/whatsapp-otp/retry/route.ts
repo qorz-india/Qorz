@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ reqId: result.message || reqId, message: "WhatsApp OTP resent." });
   } catch (error) {
-    console.error("YREL MSG91 WhatsApp OTP retry error", error instanceof Error ? error.message : "Unknown error");
+    console.error("QORZ MSG91 WhatsApp OTP retry error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Unable to resend WhatsApp OTP right now." }, { status: 500 });
   }
 }
