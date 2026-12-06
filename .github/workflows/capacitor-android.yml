@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   android:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/work/yrel-partner-final-dec02' || github.ref == 'refs/heads/work/yrel-customer-brand-refresh-final-dec03' || github.ref == 'refs/heads/work/yrel-v2-partner-alert-map-dec03' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/work/yrel-partner-final-dec02' || github.ref == 'refs/heads/work/yrel-customer-brand-refresh-final-dec03' || github.ref == 'refs/heads/work/yrel-v2-partner-alert-map-dec03' || github.ref == 'refs/heads/qorz/brand-consistency-fixes-2026-12-06' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout QORZ
