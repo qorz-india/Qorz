@@ -7,7 +7,8 @@ import { Geolocation } from "@capacitor/geolocation";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { jsPDF } from "jspdf";
 import { supabase } from "@/lib/supabase";
-import { calculateQorzFinalFare } from "@/lib/qorz-fares";
+import { calculateQorzFinalFare, DEFAULT_QORZ_FARE_CARD } from "@/lib/qorz-fares";
+import type { QorzFareCard } from "@/lib/qorz-fares";
 import { CarFront, ClipboardList, Clock3, LogOut, MapPin, Phone, ShieldCheck, UserRound, Wallet, RefreshCw, CheckCircle2, Power, Navigation, LocateFixed, RadioTower, Bell, ChevronRight, House, Trophy, Menu } from "lucide-react";
 import "./partner.css";
 
@@ -960,6 +961,7 @@ export default function PartnerPage() {
       const service=String(d.service||b.service_type||"cab").toLowerCase();
       const area=String(d.area||b.service_type||"city").toLowerCase();
       const finishedAt=new Date().toISOString();
+      const fareCard=(d.fare_card_snapshot&&typeof d.fare_card_snapshot==="object"?d.fare_card_snapshot:DEFAULT_QORZ_FARE_CARD) as QorzFareCard;
       const fareBreakdown=calculateQorzFinalFare({
         service,
         area,
@@ -975,7 +977,7 @@ export default function PartnerPage() {
         arrivedAt:typeof d.driver_arrived_at==="string"?d.driver_arrived_at:null,
         scheduledAt:b.scheduled_at,
         createdAt:b.created_at,
-      });
+      }, fareCard);
       const {baseFare,billableKm,perKmRate:rate,kmFare,extraHours,extraHourRate,extraHourFare,waitingMinutes,waitingFare,totalFare}=fareBreakdown;
       const deviated=estimatedKm>0&&actualKm>estimatedKm*1.2;
       const finalDetails={...d,estimated_km_at_booking:estimatedKm,actual_travelled_km:actualKm,billable_km:billableKm,base_fare:baseFare,per_km_rate:rate,km_fare:kmFare,extra_hours:extraHours,extra_hour_rate:extraHourRate,extra_hour_charge:extraHourFare,duration_hours:fareBreakdown.durationHours,billed_hours:fareBreakdown.billedHours,waiting_minutes:waitingMinutes,waiting_charge:waitingFare,total_fare:totalFare,payment_mode:d.payment_mode||"Cash",route_deviated:deviated,trip_finished_at:finishedAt,gps_points_count:gps.length};
