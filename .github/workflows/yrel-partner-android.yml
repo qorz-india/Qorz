@@ -190,6 +190,18 @@ jobs:
           test -s firebase/qorz-google-services.json || { echo 'QORZ Firebase config is required; refusing to use legacy Firebase.'; exit 1; }
           cp firebase/qorz-google-services.json android/app/google-services.json
           python3 - <<'PY'
+          import json
+          from pathlib import Path
+          cfg = json.loads(Path("firebase/qorz-google-services.json").read_text())
+          packages = [c.get("client_info", {}).get("android_client_info", {}).get("package_name") for c in cfg.get("client", [])]
+          if "com.qorz.partner" not in packages:
+              raise SystemExit(f"Firebase package mismatch: expected com.qorz.partner, found {packages}")
+          gradle = Path("android/app/build.gradle").read_text()
+          if 'applicationId "com.qorz.partner"' not in gradle and "applicationId 'com.qorz.partner'" not in gradle:
+              raise SystemExit("Generated Android applicationId is not com.qorz.partner")
+          print("Verified QORZ Partner Firebase and Android package: com.qorz.partner")
+          PY
+          python3 - <<'PY'
           from pathlib import Path
           root = Path("android/build.gradle")
           root_text = root.read_text()
