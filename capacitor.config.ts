@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'QORZ Customer',
   webDir: 'www',
   server: {
-    url: 'https://aveeswa.in',
+    url: 'https://www.qorz.in',
     androidScheme: 'https',
     cleartext: false,
   },
