@@ -49,7 +49,12 @@ export async function POST(request: NextRequest) {
     const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: customer, error: customerError } = await db.from("customers").select("id,is_blocked").eq("id", auth.user.id).maybeSingle();
     if (customerError) throw customerError;
-    if (customer?.is_blocked) return NextResponse.json({ error: "This customer account is temporarily blocked. Please contact QORZ support." }, { status: 403 });
+    if (!customer) return NextResponse.json({ error: "Complete your customer profile before booking." }, { status: 403 });
+    if (customer.is_blocked) return NextResponse.json({ error: "This customer account is temporarily blocked. Please contact QORZ support." }, { status: 403 });
+    const activeStatuses = ["requested", "searching", "assigned", "accepted", "driver_assigned", "driver_arrived", "in_progress"];
+    const { data: activeBooking, error: activeError } = await db.from("bookings").select("id,booking_code").eq("user_id", auth.user.id).eq("service_type", serviceType).in("status", activeStatuses).limit(1).maybeSingle();
+    if (activeError) throw activeError;
+    if (activeBooking) return NextResponse.json({ error: "You already have an active booking for this service. Complete or cancel it before creating another.", bookingCode: activeBooking.booking_code }, { status: 409 });
 
     const { data: fareRow, error: fareError } = await db.from("yrel_business_settings").select("value,updated_at").eq("key", "fare_card").maybeSingle();
     if (fareError) throw fareError;
