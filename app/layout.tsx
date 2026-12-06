@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     telephone: false
   },
   icons: {
-    icon: [{ url: "/qorz_customer_icon_.png", type: "image/jpeg", sizes: "512x512" }],
+    icon: [{ url: "/qorz_customer_icon_.png", type: "image/png", sizes: "512x512" }],
     shortcut: ["/qorz_customer_icon_.png"],
     apple: [{ url: "/qorz_customer_icon_.png", type: "image/jpeg", sizes: "512x512" }]
   },
