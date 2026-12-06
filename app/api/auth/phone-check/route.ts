@@ -16,13 +16,13 @@ export async function POST(request: NextRequest) {
     const admin = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data, error } = await admin.rpc("yrel_lookup_auth_phone", { p_phone: `+91${mobile}` });
     if (error) {
-      console.error("YREL phone lookup error", error.message);
+      console.error("QORZ phone lookup error", error.message);
       return NextResponse.json({ error: "Could not check this mobile number. Please try again." }, { status: 500 });
     }
     const user = Array.isArray(data) ? data[0] : null;
     if (!user) return NextResponse.json({ registered: false });
     if (user.account_type !== "customer") {
-      return NextResponse.json({ error: "This mobile number is not registered as a YREL Customer account." }, { status: 409 });
+      return NextResponse.json({ error: "This mobile number is not registered as a QORZ Customer account." }, { status: 409 });
     }
     return NextResponse.json({ registered: true, userId: user.user_id, phoneVerified: user.phone_confirmed });
   } catch {
