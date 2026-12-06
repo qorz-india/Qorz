@@ -967,7 +967,7 @@ export default function PartnerPage() {
       const actualKm=Number(result.actualKm||0);
       const d=b.booking_details||{};
       const estimatedKm=Number(d.distance_km??d.distance??0);
-      const service=String(d.service||b.service_type||"cab").toLowerCase();
+      const serviceLabel=String(d.service||b.service_type||"cab").toLowerCase();const service=serviceLabel.includes("driver")?"driver":serviceLabel.includes("rental")?"rental":"cab";
       const area=String(d.area||b.service_type||"city").toLowerCase();
       const finishedAt=String(result.finalDetails?.trip_finished_at||new Date().toISOString());
       const fareBreakdown=result.fareBreakdown;
@@ -982,7 +982,7 @@ export default function PartnerPage() {
       const doc=new jsPDF({unit:"mm",format:"a4"});
       try{const logo=new Image();logo.crossOrigin="anonymous";logo.src="/qorz_main_logo.png";await new Promise<void>((resolve,reject)=>{logo.onload=()=>resolve();logo.onerror=()=>reject(new Error("logo"));});doc.addImage(logo,"PNG",16,8,30,13);}catch{doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("QORZ",16,20);}
       doc.setTextColor(40,40,40);doc.setFontSize(16);doc.text("Trip Bill",16,31);doc.setFont("helvetica","normal");doc.setFontSize(10);
-      const billingLine=service==="driver"&&!area.includes("outstation")?"Extra hours: "+extraHours+" × ₹"+extraHourRate+" = ₹"+extraHourFare:service==="rental"&&area.includes("city")?"Extra distance: "+billableKm.toFixed(2)+" km × ₹"+rate+" = ₹"+kmFare+"; extra hours: "+extraHours+" × ₹"+extraHourRate+" = ₹"+extraHourFare:"Billable distance: "+billableKm.toFixed(2)+" km × ₹"+rate+" = ₹"+kmFare;const billRows=["Booking ID: "+b.booking_code,"Date: "+new Date(finishedAt).toLocaleString("en-IN"),"Pickup: "+b.pickup,"Drop: "+(b.dropoff||"—"),"Estimated KM: "+estimatedKm.toFixed(2)+" km","Actual Travelled KM: "+actualKm.toFixed(2)+" km","Base Fare: ₹"+baseFare,billingLine,"Waiting: "+waitingMinutes+" min × ₹1.50 = ₹"+waitingFare,"Payment mode: "+String(finalDetails.payment_mode)];
+      const billingLine=service==="driver"&&!area.includes("outstation")?"Extra hours: "+extraHours+" × ₹"+extraHourRate+" = ₹"+extraHourFare:service==="rental"&&area.includes("city")?"Extra distance: "+billableKm.toFixed(2)+" km × ₹"+rate+" = ₹"+kmFare+"; extra hours: "+extraHours+" × ₹"+extraHourRate+" = ₹"+extraHourFare:"Billable distance: "+billableKm.toFixed(2)+" km × ₹"+rate+" = ₹"+kmFare;const billRows=["Booking ID: "+b.booking_code,"Date: "+new Date(finishedAt).toLocaleString("en-IN"),"Pickup: "+b.pickup,"Drop: "+(b.dropoff||"—"),"Estimated KM: "+estimatedKm.toFixed(2)+" km","Actual Travelled KM: "+actualKm.toFixed(2)+" km","Base Fare: ₹"+baseFare,billingLine,"Waiting: "+waitingMinutes+" min × ₹"+Number(finalDetails.waiting_per_minute||1.5)+" = ₹"+waitingFare,"Payment mode: "+String(finalDetails.payment_mode)];
       let y=42;for(const row of billRows){const lines=doc.splitTextToSize(row,178);doc.text(lines,16,y);y+=lines.length*6+2;}
       y+=4;doc.setFont("helvetica","bold");doc.setFontSize(15);doc.setTextColor(230,91,22);doc.text("TOTAL: INR "+totalFare,16,y);
       y+=12;doc.setFontSize(10);doc.setTextColor(45,45,45);doc.text("Actual travelled route (GPS trace)",16,y);y+=5;
