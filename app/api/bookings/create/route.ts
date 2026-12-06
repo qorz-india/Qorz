@@ -56,9 +56,14 @@ export async function POST(request: NextRequest) {
     if (activeError) throw activeError;
     if (activeBooking) return NextResponse.json({ error: "You already have an active booking for this service. Complete or cancel it before creating another.", bookingCode: activeBooking.booking_code }, { status: 409 });
 
-    const { data: fareRow, error: fareError } = await db.from("yrel_business_settings").select("value,updated_at").eq("key", "fare_card").maybeSingle();
+    const [{ data: fareRow, error: fareError }, { data: commissionRow, error: commissionError }] = await Promise.all([
+      db.from("yrel_business_settings").select("value,updated_at").eq("key", "fare_card").maybeSingle(),
+      db.from("yrel_business_settings").select("value,updated_at").eq("key", "commission").maybeSingle(),
+    ]);
     if (fareError) throw fareError;
+    if (commissionError) throw commissionError;
     const fareCard = (fareRow?.value || DEFAULT_QORZ_FARE_CARD) as QorzFareCard;
+    const commissionSnapshot = commissionRow?.value || { auto: 0, cab: 5, spare_driver: 7, city_local_base: 30 };
     const quote = calculateQorzFareQuote({
       service: service as "cab" | "driver" | "rental",
       area: area as "city" | "outstation",
@@ -82,6 +87,8 @@ export async function POST(request: NextRequest) {
       area,
       fare_card_snapshot: fareCard,
       fare_card_version: fareRow?.updated_at || "default",
+      commission_snapshot: commissionSnapshot,
+      commission_version: commissionRow?.updated_at || "default",
       fare_quoted_at: now,
       server_calculated_fare: quote,
       ...(details.booking_schedule === "now" ? { search_started_at: now } : {}),
