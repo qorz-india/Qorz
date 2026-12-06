@@ -1,13 +1,13 @@
 {
   "id": "/partner",
-  "name": "QORZ Partner",
-  "short_name": "QORZ Partner",
-  "description": "QORZ Partner driver and service app",
+  "name": "QORZ Hero",
+  "short_name": "QORZ Hero",
+  "description": "QORZ Hero driver and service app",
   "start_url": "/partner",
   "scope": "/partner",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#FFF4EC",
+  "background_color": "#FFF8F0",
   "theme_color": "#FF6B00",
-  "icons": [{ "src": "/qorz-partner-app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "icons": [{ "src": "/qorz_hero_icon.png", "sizes": "any", "type": "image/png", "purpose": "any" }]
 }
