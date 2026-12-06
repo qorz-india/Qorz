@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     if (user?.user_metadata?.account_type &&
         user.user_metadata.account_type !== accountType) {
       return NextResponse.json(
-        { error: "This mobile number belongs to a different YREL account type." },
+        { error: "This mobile number belongs to a different QORZ account type." },
         { status: 403 }
       );
     }
@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
     if (accountType === "partner" &&
         (!user || user.user_metadata?.account_type !== "partner")) {
       return NextResponse.json(
-        { error: "This mobile number is not registered as a YREL Partner." },
+        { error: "This mobile number is not registered as a QORZ Partner." },
         { status: 404 }
       );
     }
@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
       await publicAuth.auth.signInWithPassword({ phone, password: temporaryPassword });
 
     if (signInError || !signedIn.session) {
-      throw signInError || new Error("Could not create the verified YREL session.");
+      throw signInError || new Error("Could not create the verified QORZ session.");
     }
 
     return NextResponse.json({
@@ -137,11 +137,11 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error(
-      "YREL MSG91 Widget verification/session error:",
+      "QORZ MSG91 Widget verification/session error:",
       error instanceof Error ? error.message : "Unknown error"
     );
     return NextResponse.json(
-      { error: "MSG91 verification or YREL sign-in failed. Please try again." },
+      { error: "MSG91 verification or QORZ sign-in failed. Please try again." },
       { status: 500 }
     );
   }
