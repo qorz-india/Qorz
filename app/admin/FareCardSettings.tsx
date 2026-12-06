@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import { DEFAULT_QORZ_FARE_CARD } from "@/lib/qorz-fares";
 import type { QorzFareCard } from "@/lib/qorz-fares";
@@ -79,7 +80,7 @@ export default function FareCardSettings() {
   }
 
   const panel = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,180px),1fr))", gap: 12 } as const;
-  const section = (title: string, description: string, children: React.ReactNode) => <section className="admin-panel" style={{ gridColumn: "1/-1" }}><div className="admin-panel-head"><div><h3>{title}</h3><p>{description}</p></div></div><div style={panel}>{children}</div></section>;
+  const section = (title: string, description: string, children: ReactNode) => <section className="admin-panel" style={{ gridColumn: "1/-1" }}><div className="admin-panel-head"><div><h3>{title}</h3><p>{description}</p></div></div><div style={panel}>{children}</div></section>;
 
   return <div className="admin-content-grid" style={{ display: "grid", gridTemplateColumns: "1fr", gap: 14, marginTop: 16 }}>
     <section className="admin-panel" style={{ gridColumn: "1/-1" }}>
