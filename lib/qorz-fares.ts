@@ -8,30 +8,47 @@ export const CITY_CAB: Record<string, { min: number; includedKm: number; nonAc: 
   Ertiga: { min: 159, includedKm: 4, nonAc: 22, ac: 25 },
   Crysta: { min: 179, includedKm: 4, nonAc: 26, ac: 28 },
 };
-
 export const OUTSTATION: Record<string, { round: number; one: number; bata: number }> = {
   Hatchback: { round: 12, one: 15, bata: 300 },
   Sedan: { round: 13, one: 16, bata: 350 },
   Ertiga: { round: 16, one: 18, bata: 400 },
   Crysta: { round: 20, one: 25, bata: 500 },
 };
-
 export const RENTAL_CITY: Record<string, { fares: number[]; kmPerHour: number; extraKm: number; extraHour: number }> = {
   Hatchback: { fares: [1150, 2150, 3150], kmPerHour: 10, extraKm: 18, extraHour: 250 },
   Sedan: { fares: [1300, 2400, 3500], kmPerHour: 10, extraKm: 20, extraHour: 275 },
   MPV: { fares: [1650, 3050, 4450], kmPerHour: 10, extraKm: 22, extraHour: 350 },
   SUV: { fares: [1900, 3500, 5100], kmPerHour: 10, extraKm: 26, extraHour: 400 },
 };
-
 export const RENTAL_CITY_PACKAGES = [
   { hours: 4, km: 40 },
   { hours: 8, km: 80 },
   { hours: 12, km: 120 },
 ] as const;
-
 export const DRIVER_CITY = { roundTripBase: 299, oneWayBase: 399, includedHours: 2, extraHour: 150 };
 export const DRIVER_OUTSTATION = { oneWayBase: 1000, includedKm: 250, extraKm: 2, oneDayRoundTrip: 1300, multiDayRate: 1499 };
 export const WAITING = { freeMinutes: 5, perMinute: 1.5 };
+
+export const DEFAULT_QORZ_FARE_CARD = {
+  cityAuto: { min: 36, includedKm: 2, perKm: 18, nightMultiplier: 1.5, nightStartHour: 22 },
+  cityCab: CITY_CAB,
+  cityCabNight: { startHour: 23, charge: 50 },
+  outstationCab: OUTSTATION,
+  cityRental: RENTAL_CITY,
+  cityRentalPackages: RENTAL_CITY_PACKAGES,
+  outstationRental: {
+    Hatchback: { perKm: 12, driverAllowance: 300 },
+    Sedan: { perKm: 13, driverAllowance: 350 },
+    Ertiga: { perKm: 16, driverAllowance: 400 },
+    MPV: { perKm: 16, driverAllowance: 400 },
+    Crysta: { perKm: 20, driverAllowance: 500 },
+    SUV: { perKm: 20, driverAllowance: 500 },
+  },
+  driverCity: DRIVER_CITY,
+  driverOutstation: DRIVER_OUTSTATION,
+  waiting: WAITING,
+};
+export type QorzFareCard = typeof DEFAULT_QORZ_FARE_CARD;
 
 const safeNumber = (value: unknown, fallback = 0) => {
   const number = Number(value);
@@ -47,12 +64,9 @@ const isNightTime = (value: string | null | undefined, startHour: number) => {
 };
 const vehicleRate = <T,>(rates: Record<string, T>, vehicle: string): T | undefined => {
   const name = normalize(vehicle).replace(/^driver\s*\(/, "").replace(/\)$/, "");
-  const keys = Object.keys(rates);
-  return keys.find(key => name === key.toLowerCase()) 
-    ? rates[keys.find(key => name === key.toLowerCase()) as string]
-    : keys.find(key => name.includes(key.toLowerCase()))
-      ? rates[keys.find(key => name.includes(key.toLowerCase())) as string]
-      : undefined;
+  const key = Object.keys(rates).find(item => name === item.toLowerCase())
+    || Object.keys(rates).find(item => name.includes(item.toLowerCase()));
+  return key ? rates[key] : undefined;
 };
 
 export type QorzFareQuoteInput = {
@@ -68,7 +82,7 @@ export type QorzFareQuoteInput = {
   scheduledAt?: string | null;
 };
 
-export function calculateQorzFareQuote(input: QorzFareQuoteInput): number {
+export function calculateQorzFareQuote(input: QorzFareQuoteInput, card: QorzFareCard = DEFAULT_QORZ_FARE_CARD): number {
   const distance = Math.max(0, safeNumber(input.distanceKm));
   const days = Math.max(1, Math.floor(safeNumber(input.days, 1)));
   const hours = Math.max(0, safeNumber(input.hours, 2));
@@ -81,46 +95,46 @@ export function calculateQorzFareQuote(input: QorzFareQuoteInput): number {
   if (input.service === "cab" && input.area === "city") {
     if (vehicle === "auto") {
       if (distance <= 0) return 0;
-      const dayFare = Math.max(36, 36 + Math.max(0, distance - 2) * 18);
-      return roundMoney(dayFare * (isNightTime(at, 22) ? 1.5 : 1));
+      const auto = card.cityAuto;
+      const dayFare = Math.max(auto.min, auto.min + Math.max(0, distance - auto.includedKm) * auto.perKm);
+      return roundMoney(dayFare * (isNightTime(at, auto.nightStartHour) ? auto.nightMultiplier : 1));
     }
-    const rate = vehicleRate(CITY_CAB, input.vehicle);
+    const rate = vehicleRate(card.cityCab, input.vehicle);
     if (!rate || distance <= 0) return 0;
     const perKm = ac ? rate.ac : rate.nonAc;
-    const nightCharge = isNightTime(at, 23) ? 50 : 0;
+    const nightCharge = isNightTime(at, card.cityCabNight.startHour) ? card.cityCabNight.charge : 0;
     return roundMoney(Math.max(rate.min, rate.min + Math.max(0, distance - rate.includedKm) * perKm) + nightCharge);
   }
 
   if (input.service === "cab" && input.area === "outstation") {
-    const rate = vehicleRate(OUTSTATION, input.vehicle);
+    const rate = vehicleRate(card.outstationCab, input.vehicle);
     return rate && distance > 0 ? roundMoney(distance * rate.one + rate.bata) : 0;
   }
 
   if (input.service === "driver" && input.area === "city") {
-    const base = tripType === "one-way" ? DRIVER_CITY.oneWayBase : DRIVER_CITY.roundTripBase;
-    return roundMoney(base + Math.max(0, hours - DRIVER_CITY.includedHours) * DRIVER_CITY.extraHour);
+    const config = card.driverCity;
+    const base = tripType === "one-way" ? config.oneWayBase : config.roundTripBase;
+    return roundMoney(base + Math.max(0, hours - config.includedHours) * config.extraHour);
   }
 
   if (input.service === "driver" && input.area === "outstation") {
+    const config = card.driverOutstation;
     if (tripType === "one-way") {
-      return distance > 0
-        ? roundMoney(DRIVER_OUTSTATION.oneWayBase + Math.max(0, distance - DRIVER_OUTSTATION.includedKm) * DRIVER_OUTSTATION.extraKm)
-        : 0;
+      return distance > 0 ? roundMoney(config.oneWayBase + Math.max(0, distance - config.includedKm) * config.extraKm) : 0;
     }
-    return roundMoney(days === 1 ? DRIVER_OUTSTATION.oneDayRoundTrip : DRIVER_OUTSTATION.multiDayRate * days);
+    return roundMoney(days === 1 ? config.oneDayRoundTrip : config.multiDayRate * days);
   }
 
   if (input.service === "rental" && input.area === "city") {
     const key = vehicle === "ertiga" ? "MPV" : vehicle === "crysta" ? "SUV" : input.vehicle;
-    return roundMoney(RENTAL_CITY[key]?.fares[packageIndex] || 0);
+    return roundMoney(card.cityRental[key]?.fares[packageIndex] || 0);
   }
 
   if (input.service === "rental" && input.area === "outstation") {
-    const rate = vehicleRate(OUTSTATION, input.vehicle);
+    const rate = vehicleRate(card.outstationRental, input.vehicle);
     if (!rate || distance <= 0) return 0;
-    return roundMoney(Math.max(distance * 2, days * 300) * rate.round + rate.bata * days);
+    return roundMoney(Math.max(distance * 2, days * 300) * rate.perKm + rate.driverAllowance * days);
   }
-
   return 0;
 }
 
@@ -140,7 +154,6 @@ export type QorzFinalFareInput = {
   scheduledAt?: string | null;
   createdAt?: string | null;
 };
-
 export type QorzFinalFare = {
   baseFare: number;
   billableKm: number;
@@ -156,7 +169,7 @@ export type QorzFinalFare = {
   billedHours: number;
 };
 
-export function calculateQorzFinalFare(input: QorzFinalFareInput): QorzFinalFare {
+export function calculateQorzFinalFare(input: QorzFinalFareInput, card: QorzFareCard = DEFAULT_QORZ_FARE_CARD): QorzFinalFare {
   const details = input.details || {};
   const service = normalize(input.service);
   const area = normalize(input.area);
@@ -167,16 +180,13 @@ export function calculateQorzFinalFare(input: QorzFinalFareInput): QorzFinalFare
   const estimatedFare = Math.max(0, safeNumber(input.estimatedFare));
   const startMs = input.startedAt ? Date.parse(input.startedAt) : NaN;
   const endMs = input.finishedAt ? Date.parse(input.finishedAt) : Date.now();
-  const durationHours = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs
-    ? (endMs - startMs) / 3600000
-    : 0;
+  const durationHours = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs ? (endMs - startMs) / 3600000 : 0;
   const billedHours = Math.ceil(durationHours - 1e-9);
   const arrivalMs = input.arrivedAt ? Date.parse(input.arrivedAt) : NaN;
-  const waitingStartMs = startMs;
-  const waitingMinutes = Number.isFinite(arrivalMs) && Number.isFinite(waitingStartMs)
-    ? Math.max(0, Math.ceil((waitingStartMs - arrivalMs) / 60000) - WAITING.freeMinutes)
+  const waitingMinutes = Number.isFinite(arrivalMs) && Number.isFinite(startMs)
+    ? Math.max(0, Math.ceil((startMs - arrivalMs) / 60000) - card.waiting.freeMinutes)
     : 0;
-  const waitingFare = roundMoney(waitingMinutes * WAITING.perMinute);
+  const waitingFare = roundMoney(waitingMinutes * card.waiting.perMinute);
 
   let baseFare = estimatedFare;
   let billableKm = actualKm;
@@ -187,40 +197,40 @@ export function calculateQorzFinalFare(input: QorzFinalFareInput): QorzFinalFare
   let extraHourFare = 0;
 
   if (service === "cab" && area.includes("outstation")) {
-    const rate = vehicleRate(OUTSTATION, input.vehicle) || OUTSTATION.Sedan;
+    const rate = vehicleRate(card.outstationCab, input.vehicle) || card.outstationCab.Sedan;
     baseFare = rate.bata;
     perKmRate = rate.one;
-    billableKm = actualKm;
   } else if (service === "cab") {
     if (vehicle.includes("auto")) {
-      const night = isNightTime(input.scheduledAt || input.createdAt, 22);
-      baseFare = 36 * (night ? 1.5 : 1);
-      perKmRate = 18 * (night ? 1.5 : 1);
-      billableKm = Math.max(0, actualKm - 2);
+      const auto = card.cityAuto;
+      const night = isNightTime(input.scheduledAt || input.createdAt, auto.nightStartHour);
+      baseFare = auto.min * (night ? auto.nightMultiplier : 1);
+      perKmRate = auto.perKm * (night ? auto.nightMultiplier : 1);
+      billableKm = Math.max(0, actualKm - auto.includedKm);
     } else {
-      const rate = vehicleRate(CITY_CAB, input.vehicle) || CITY_CAB.Sedan;
-      const night = isNightTime(input.scheduledAt || input.createdAt, 23);
-      baseFare = rate.min + (night ? 50 : 0);
+      const rate = vehicleRate(card.cityCab, input.vehicle) || card.cityCab.Sedan;
+      const night = isNightTime(input.scheduledAt || input.createdAt, card.cityCabNight.startHour);
+      baseFare = rate.min + (night ? card.cityCabNight.charge : 0);
       perKmRate = normalize(details.ac_preference) === "ac" ? rate.ac : rate.nonAc;
       billableKm = Math.max(0, actualKm - rate.includedKm);
     }
   } else if (service === "driver" && area.includes("outstation") && tripType === "one-way") {
-    baseFare = DRIVER_OUTSTATION.oneWayBase;
-    perKmRate = DRIVER_OUTSTATION.extraKm;
-    billableKm = Math.max(0, actualKm - DRIVER_OUTSTATION.includedKm);
+    baseFare = card.driverOutstation.oneWayBase;
+    perKmRate = card.driverOutstation.extraKm;
+    billableKm = Math.max(0, actualKm - card.driverOutstation.includedKm);
   } else if (service === "driver" && area.includes("outstation")) {
-    baseFare = days === 1 ? DRIVER_OUTSTATION.oneDayRoundTrip : DRIVER_OUTSTATION.multiDayRate * days;
+    baseFare = days === 1 ? card.driverOutstation.oneDayRoundTrip : card.driverOutstation.multiDayRate * days;
     billableKm = 0;
   } else if (service === "driver") {
-    baseFare = tripType === "one-way" ? DRIVER_CITY.oneWayBase : DRIVER_CITY.roundTripBase;
-    extraHourRate = DRIVER_CITY.extraHour;
-    extraHours = Math.max(0, billedHours - DRIVER_CITY.includedHours);
+    baseFare = tripType === "one-way" ? card.driverCity.oneWayBase : card.driverCity.roundTripBase;
+    extraHourRate = card.driverCity.extraHour;
+    extraHours = Math.max(0, billedHours - card.driverCity.includedHours);
     extraHourFare = extraHours * extraHourRate;
     billableKm = 0;
   } else if (service === "rental" && area.includes("outstation")) {
-    const rate = vehicleRate(OUTSTATION, input.vehicle) || OUTSTATION.Sedan;
-    baseFare = rate.bata * days;
-    perKmRate = rate.round;
+    const rate = vehicleRate(card.outstationRental, input.vehicle) || card.outstationRental.Sedan;
+    baseFare = rate.driverAllowance * days;
+    perKmRate = rate.perKm;
     billableKm = Math.max(actualKm, days * 300);
   } else if (service === "rental") {
     baseFare = estimatedFare;
@@ -235,19 +245,9 @@ export function calculateQorzFinalFare(input: QorzFinalFareInput): QorzFinalFare
   baseFare = roundMoney(baseFare);
   extraHourFare = roundMoney(extraHourFare);
   const totalFare = roundMoney(baseFare + kmFare + extraHourFare + waitingFare);
-
   return {
-    baseFare,
-    billableKm: Number(billableKm.toFixed(2)),
-    perKmRate,
-    kmFare,
-    extraHours,
-    extraHourRate,
-    extraHourFare,
-    waitingMinutes,
-    waitingFare,
-    totalFare,
-    durationHours: Number(durationHours.toFixed(2)),
-    billedHours,
+    baseFare, billableKm: Number(billableKm.toFixed(2)), perKmRate, kmFare,
+    extraHours, extraHourRate, extraHourFare, waitingMinutes, waitingFare,
+    totalFare, durationHours: Number(durationHours.toFixed(2)), billedHours,
   };
 }
