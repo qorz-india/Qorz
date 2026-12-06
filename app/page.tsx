@@ -1642,7 +1642,7 @@ export default function Home() {
     hours,
     days,
     packageIndex,
-    scheduledAt: date && time ? `${date}T${time}` : null,
+    scheduledAt: date && time ? new Date(`${date}T${time}`).toISOString() : null,
   }, fareCard), [service, bookingArea, rentalBookingArea, area, ride, distance, ac, tripType, hours, days, packageIndex, date, time, fareCard]);
 
   function recenterRouteMap() {
