@@ -58,7 +58,9 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
-          import cairosvg\n          cairosvg.svg2png(url="app/icon.svg", write_to="/tmp/qorz-admin-icon.png", output_width=512, output_height=512)\n          src = Image.open("/tmp/qorz-admin-icon.png").convert("RGBA")
+          import cairosvg
+          cairosvg.svg2png(url="app/icon.svg", write_to="/tmp/qorz-admin-icon.png", output_width=512, output_height=512)
+          src = Image.open("/tmp/qorz-admin-icon.png").convert("RGBA")
           res = Path("android/app/src/main/res")
           for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
               d = res / ("mipmap-" + density)
