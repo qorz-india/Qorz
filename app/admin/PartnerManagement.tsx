@@ -265,7 +265,7 @@ export default function PartnerManagement() {
     <div className="admin-table-wrap"><table>
       <thead><tr><th>Driver</th><th>Mobile</th><th>Partner type</th><th>Vehicle / Gear</th><th>Joined</th><th>Availability</th><th>Controls</th></tr></thead>
       <tbody>{visibleDrivers.map(driver => <tr key={driver.user_id}>
-        <td><b>{driver.full_name || "YREL Partner"}</b><small className="admin-subcell">{driver.user_id.slice(0, 12)}…</small></td>
+        <td><b>{driver.full_name || "QORZ Partner"}</b><small className="admin-subcell">{driver.user_id.slice(0, 12)}…</small></td>
         <td>{driver.phone || "—"}</td><td>{driver.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"}</td>
         <td>{driver.vehicle_type || driver.gear_type || "—"} {driver.vehicle_number || ""}</td>
         <td>{new Date(driver.created_at).toLocaleDateString("en-IN")}</td>
