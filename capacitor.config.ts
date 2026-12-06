@@ -8,7 +8,7 @@ const config: CapacitorConfig = {
   appName: 'QORZ',
   webDir: 'www',
   server: {
-    url: 'https://aveeswa.in',
+    url: 'https://qorz.in',
     androidScheme: 'https',
     cleartext: false,
   },
