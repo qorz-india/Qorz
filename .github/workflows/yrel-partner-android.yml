@@ -1,4 +1,4 @@
-name: Build YREL Partner Android APK
+name: Build QORZ Hero Android APK
 
 concurrency:
   group: yrel-partner-android-${{ github.ref_name }}
@@ -15,9 +15,9 @@ on:
       - 'supabase/migrations/**'
       - 'supabase/functions/notify-partner-booking/**'
       - 'native/partner/**'
-      - 'public/yrel-partner-app-icon.png'
-      - 'public/YREL_Partner_App_Icon_New.png'
-      - 'public/yrel_bubble_icon.png'
+      - 'public/qorz_hero_icon.png'
+      - 'public/qorz_hero_icon.png'
+      - 'public/qorz_hero_floting_bubble.png'
       - 'capacitor.partner.config.ts'
       - 'package.json'
       - 'firebase/google-services.json'
@@ -30,7 +30,7 @@ jobs:
   android:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout YREL
+      - name: Checkout QORZ
         uses: actions/checkout@v4
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -143,7 +143,7 @@ jobs:
       - name: Install YREL Partner native background service and permissions
         run: |
           mkdir -p android/app/src/main/java/com/yrel/partner android/app/src/main/res/drawable-nodpi
-          cp public/yrel_bubble_icon.png android/app/src/main/res/drawable-nodpi/yrel_bubble_icon.png
+          cp public/qorz_hero_floting_bubble.png android/app/src/main/res/drawable-nodpi/yrel_bubble_icon.png
           cp native/partner/android/PartnerBackgroundPlugin.java android/app/src/main/java/com/yrel/partner/
           cp native/partner/android/PartnerOnlineService.java android/app/src/main/java/com/yrel/partner/
           python3 - <<'PY'
@@ -209,7 +209,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
-          src = Image.open("public/YREL_Partner_App_Icon_New.png").convert("RGBA")
+          src = Image.open("public/qorz_hero_icon.png").convert("RGBA")
           res = Path("android/app/src/main/res")
           for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
               d = res / ("mipmap-" + density)
@@ -262,7 +262,7 @@ jobs:
       - name: Upload Partner APK
         uses: actions/upload-artifact@v4
         with:
-          name: YREL-Partner-APK
+          name: QORZ-Hero-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
