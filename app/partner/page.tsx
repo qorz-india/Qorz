@@ -948,45 +948,37 @@ export default function PartnerPage() {
     setBusy(true);setError("");
     try{
       const lastPoint=latestTripPosition.current;
-      if(lastPoint) await supabase.from("trip_locations").insert({trip_id:b.id,driver_user_id:session.user.id,lat:lastPoint.lat,lng:lastPoint.lng,recorded_at:lastPoint.at,timestamp:lastPoint.at});
-      const {data:points,error:pointsError}=await supabase.from("trip_locations").select("lat,lng,recorded_at").eq("trip_id",b.id).order("recorded_at",{ascending:true});
-      if(pointsError)throw pointsError;
-      const gps=(points||[]) as {lat:number;lng:number;recorded_at:string}[];
-      if(gps.length<2)throw new Error("Actual-distance billing needs at least two GPS points. Keep location enabled and continue the trip for a few seconds.");
-      let actualKm=0;
-      for(let i=1;i<gps.length;i++)actualKm+=distanceKm({lat:Number(gps[i-1].lat),lng:Number(gps[i-1].lng)},{lat:Number(gps[i].lat),lng:Number(gps[i].lng)});
-      actualKm=Number(actualKm.toFixed(2));
+      if(lastPoint) {
+        const {error:pointInsertError}=await supabase.from("trip_locations").insert({
+          trip_id:b.id,driver_user_id:session.user.id,lat:lastPoint.lat,lng:lastPoint.lng,
+          recorded_at:lastPoint.at,timestamp:lastPoint.at
+        });
+        if(pointInsertError) throw pointInsertError;
+      }
+      const {data:sessionData}=await supabase.auth.getSession();
+      const response=await fetch("/api/partner/finish-trip",{
+        method:"POST",
+        headers:{"Content-Type":"application/json",Authorization:"Bearer "+(sessionData.session?.access_token||"")},
+        body:JSON.stringify({bookingId:b.id})
+      });
+      const result=await response.json();
+      if(!response.ok) throw new Error(result.error||"Could not complete trip.");
+      const gps=(result.gps||[]) as {lat:number;lng:number;recorded_at:string}[];
+      const actualKm=Number(result.actualKm||0);
       const d=b.booking_details||{};
       const estimatedKm=Number(d.distance_km??d.distance??0);
       const service=String(d.service||b.service_type||"cab").toLowerCase();
       const area=String(d.area||b.service_type||"city").toLowerCase();
-      const finishedAt=new Date().toISOString();
-      const fareCard=(d.fare_card_snapshot&&typeof d.fare_card_snapshot==="object"?d.fare_card_snapshot:DEFAULT_QORZ_FARE_CARD) as QorzFareCard;
-      const fareBreakdown=calculateQorzFinalFare({
-        service,
-        area,
-        vehicle:String(b.vehicle_type||""),
-        tripType:String(d.trip_type||"round-trip"),
-        estimatedFare:Number(b.estimated_fare||0),
-        estimatedKm,
-        actualKm,
-        days:Number(d.days||1),
-        details:d,
-        startedAt:typeof d.trip_started_at==="string"?d.trip_started_at:null,
-        finishedAt,
-        arrivedAt:typeof d.driver_arrived_at==="string"?d.driver_arrived_at:null,
-        scheduledAt:b.scheduled_at,
-        createdAt:b.created_at,
-      }, fareCard);
+      const finishedAt=String(result.finalDetails?.trip_finished_at||new Date().toISOString());
+      const fareBreakdown=result.fareBreakdown;
+      if(!fareBreakdown||!result.finalDetails||!result.booking) throw new Error("Trip completion response was incomplete.");
       const {baseFare,billableKm,perKmRate:rate,kmFare,extraHours,extraHourRate,extraHourFare,waitingMinutes,waitingFare,totalFare}=fareBreakdown;
-      const deviated=estimatedKm>0&&actualKm>estimatedKm*1.2;
-      const finalDetails={...d,estimated_km_at_booking:estimatedKm,actual_travelled_km:actualKm,billable_km:billableKm,base_fare:baseFare,per_km_rate:rate,km_fare:kmFare,extra_hours:extraHours,extra_hour_rate:extraHourRate,extra_hour_charge:extraHourFare,duration_hours:fareBreakdown.durationHours,billed_hours:fareBreakdown.billedHours,waiting_minutes:waitingMinutes,waiting_charge:waitingFare,total_fare:totalFare,payment_mode:d.payment_mode||"Cash",route_deviated:deviated,trip_finished_at:finishedAt,gps_points_count:gps.length};
-      const {error:updateError}=await supabase.from("bookings").update({status:"completed",payment_amount:totalFare,payment_method:finalDetails.payment_mode,payment_status:"pending",booking_details:finalDetails}).eq("id",b.id).eq("assigned_driver_id",session.user.id);
-      if(updateError)throw updateError;
-      setBookings(rows=>rows.map(row=>row.id===b.id?{...row,status:"completed",payment_amount:totalFare,booking_details:finalDetails}:row));
+      const finalDetails=result.finalDetails;
+      const deviated=Boolean(result.deviated);
+      const updatedBooking=result.booking as Booking;
+      setBookings(rows=>rows.map(row=>row.id===b.id?{...row,...updatedBooking}:row));
       setActiveTrip(null);setTripGpsPath([]);setTripEta(null);setTripDistance(null);
-      await supabase.from("driver_profiles").update({is_online:true,last_seen_at:finishedAt}).eq("user_id",session.user.id);
-      setProfile(current=>current?{...current,is_online:true}:current);
+      await loadPartner();
       const doc=new jsPDF({unit:"mm",format:"a4"});
       try{const logo=new Image();logo.crossOrigin="anonymous";logo.src="/qorz_main_logo.png";await new Promise<void>((resolve,reject)=>{logo.onload=()=>resolve();logo.onerror=()=>reject(new Error("logo"));});doc.addImage(logo,"PNG",16,8,30,13);}catch{doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("QORZ",16,20);}
       doc.setTextColor(40,40,40);doc.setFontSize(16);doc.text("Trip Bill",16,31);doc.setFont("helvetica","normal");doc.setFontSize(10);
@@ -1002,7 +994,7 @@ export default function PartnerPage() {
         const {error:alertError}=await supabase.rpc("yrel_report_route_deviation",{p_booking_id:b.id,p_actual_km:actualKm,p_estimated_km:estimatedKm});
         setError(alertError?"Route deviated. Bill saved; Admin alert could not be queued: "+alertError.message:"Route deviated by more than 20%. Bill generated and Admin alerted.");
       }
-      setCompletedBill({booking:b,details:finalDetails});
+      setCompletedBill({booking:updatedBooking,details:finalDetails});
     }catch(e){setError(e instanceof Error?e.message:"Could not complete trip and generate bill.");}
     finally{setBusy(false);}
   }
