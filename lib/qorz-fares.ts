@@ -163,6 +163,7 @@ export type QorzFinalFare = {
   extraHourRate: number;
   extraHourFare: number;
   waitingMinutes: number;
+  waitingRate: number;
   waitingFare: number;
   totalFare: number;
   durationHours: number;
@@ -247,7 +248,7 @@ export function calculateQorzFinalFare(input: QorzFinalFareInput, card: QorzFare
   const totalFare = roundMoney(baseFare + kmFare + extraHourFare + waitingFare);
   return {
     baseFare, billableKm: Number(billableKm.toFixed(2)), perKmRate, kmFare,
-    extraHours, extraHourRate, extraHourFare, waitingMinutes, waitingFare,
+    extraHours, extraHourRate, extraHourFare, waitingMinutes, waitingRate: card.waiting.perMinute, waitingFare,
     totalFare, durationHours: Number(durationHours.toFixed(2)), billedHours,
   };
 }
