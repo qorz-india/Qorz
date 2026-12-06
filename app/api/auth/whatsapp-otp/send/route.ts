@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
 
     if (!upstream.ok || result?.type !== "success" || typeof result?.message !== "string") {
       const detail = String(result?.message || result?.error || "MSG91 did not accept the OTP request.").slice(0, 220);
-      console.error("YREL MSG91 WhatsApp OTP send rejected", { status: upstream.status, detail });
+      console.error("QORZ MSG91 WhatsApp OTP send rejected", { status: upstream.status, detail });
       return NextResponse.json({ error: detail }, { status: 502 });
     }
 
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
       expiresInSeconds: 900
     });
   } catch (error) {
-    console.error("YREL MSG91 WhatsApp OTP send error", error instanceof Error ? error.message : "Unknown error");
+    console.error("QORZ MSG91 WhatsApp OTP send error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Unable to send WhatsApp OTP right now. Please try again." }, { status: 500 });
   }
 }
