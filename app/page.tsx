@@ -800,7 +800,7 @@ export default function Home() {
     setCancellingBookingId(null);
     if (error || !data) { setNotice("Could not restart driver search. Please try again."); return; }
     try { localStorage.setItem("yrel_search_started_" + booking.id, startedAt); } catch {}
-    setInstantSearchBookingdata;
+    setInstantSearchBooking(data as Booking);
     setSearchScreenMinimized(false);
     setInstantSearchElapsed(0);
     setNotice("");
