@@ -11,10 +11,10 @@ export async function GET() {
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !serviceKey) throw new Error("Fare configuration is not available.");
     const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data, error } = await db.from("yrel_business_settings").select("value").eq("key", "fare_card").maybeSingle();
+    const { data, error } = await db.from("yrel_business_settings").select("value,updated_at").eq("key", "fare_card").maybeSingle();
     if (error) throw error;
     return NextResponse.json(
-      { fareCard: data?.value || DEFAULT_QORZ_FARE_CARD, source: data?.value ? "admin" : "default" },
+      { fareCard: data?.value || DEFAULT_QORZ_FARE_CARD, source: data?.value ? "admin" : "default", updatedAt: data?.updated_at || null },
       { headers: { "Cache-Control": "no-store, max-age=0" } }
     );
   } catch (error) {
