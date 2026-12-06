@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   icons: {
     icon: [{ url: "/qorz_customer_icon_.png", type: "image/png", sizes: "512x512" }],
     shortcut: ["/qorz_customer_icon_.png"],
-    apple: [{ url: "/qorz_customer_icon_.png", type: "image/jpeg", sizes: "512x512" }]
+    apple: [{ url: "/qorz_customer_icon_.png", type: "image/png", sizes: "512x512" }]
   },
   openGraph: {
     title: "QORZ Customer — Your City. Your Ride. Your Time.",
