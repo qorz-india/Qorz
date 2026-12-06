@@ -1,4 +1,4 @@
-name: Build YREL Capacitor Android APK
+name: Build QORZ Customer Android APK
 
 on:
   workflow_dispatch:
@@ -8,12 +8,12 @@ on:
       - 'app/page.tsx'
       - 'app/partner/page.tsx'
       - 'app/layout.tsx'
-      - 'public/yrel-customer-app-icon.png'
-      - 'public/Yrel_customer_app_icon_new.png'
-      - 'public/yrel-favicon.png'
+      - 'public/qorz_customer_icon_.png'
+      - 'public/qorz_customer_icon_.png'
+      - 'public/qorz_customer_icon_.png'
       - 'public/manifest.json'
       - 'public/images/yrel-background.webp'
-      - 'public/yrel-assets/yrel-app-background.png'
+      - 'public/qorz_customer_icon_.png'
       - 'capacitor.config.ts'
       - 'www/**'
       - 'firebase/**'
@@ -27,7 +27,7 @@ jobs:
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/work/yrel-partner-final-dec02' || github.ref == 'refs/heads/work/yrel-customer-brand-refresh-final-dec03' || github.ref == 'refs/heads/work/yrel-v2-partner-alert-map-dec03' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout YREL
+      - name: Checkout QORZ
         uses: actions/checkout@v4
 
       - name: Set up Node.js
@@ -127,7 +127,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
-          src = Image.open("public/Yrel_customer_app_icon_new.png").convert("RGBA")
+          src = Image.open("public/qorz_customer_icon_.png").convert("RGBA")
           res = Path("android/app/src/main/res")
           for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
               d = res / ("mipmap-" + density)
@@ -235,7 +235,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: YREL-Capacitor-debug-APK
+          name: QORZ-Customer-debug-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
