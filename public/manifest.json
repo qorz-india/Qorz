@@ -2,7 +2,7 @@
   "id": "/",
   "name": "QORZ Customer",
   "short_name": "QORZ",
-  "description": "QORZ Customer App — Version 2.0.0. Book your ride with YREL.",
+  "description": "QORZ Customer App — Version 2.0.0. Book your ride with QORZ.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
