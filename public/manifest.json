@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "QORZ — Your City. Your Ride. Your Time.",
-  "short_name": "QORZ",
+  "name": "QORZ Customer",
+  "short_name": "QORZ Customer",
   "description": "QORZ Customer App. Book your ride with QORZ.",
   "start_url": "/",
   "scope": "/",
