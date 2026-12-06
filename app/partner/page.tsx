@@ -153,7 +153,7 @@ export default function PartnerPage() {
   const refreshNativePermissions = useCallback(async () => {
     if (!Capacitor.isNativePlatform()) return;
     try { setNativePermissions(await PartnerBackground.status()); }
-    catch { setError("YREL background permissions could not be checked. Reopen the app and try again."); }
+    catch { setError("QORZ background permissions could not be checked. Reopen the app and try again."); }
   }, []);
   const allNativePermissionsReady = !isNativePartner || (!!nativePermissions && nativePermissions.location && nativePermissions.backgroundLocation && nativePermissions.notifications && nativePermissions.batteryUnrestricted && nativePermissions.overlay && nativePermissions.fullScreenIntent);
 
@@ -442,7 +442,7 @@ export default function PartnerPage() {
       if (!response.ok) throw new Error(result.error || "Could not check mobile number.");
       setAuthStep(result.registered ? "login" : "register");
       setOtpSent(false); setOtp("");
-      setError(result.registered ? "Welcome back. Verify your Partner login with WhatsApp OTP." : "This number is not registered. Create your YREL Partner account.");
+      setError(result.registered ? "Welcome back. Verify your Partner login with WhatsApp OTP." : "This number is not registered. Create your QORZ Partner account.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not check mobile number."); }
     finally { setBusy(false); }
   }
@@ -513,7 +513,7 @@ export default function PartnerPage() {
       if (sessionError) throw sessionError;
       setRegistrationPending(false);
       setOtp(""); setOtpSent(false);
-      setError("Mobile number verified. Complete your Partner profile; YREL Admin approval is required before trips.");
+      setError("Mobile number verified. Complete your Partner profile; QORZ Admin approval is required before trips.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not verify WhatsApp OTP."); }
     finally { setBusy(false); }
   }
@@ -615,7 +615,7 @@ export default function PartnerPage() {
     const item = /subscription/i.test(t.transaction_type + " " + (t.description || "")) ? "Monthly Subscription" : "Lead Fee for Booking ID " + (t.reference_id || "N/A");
     const amount = Number(t.amount || 0).toLocaleString("en-IN", {minimumFractionDigits:2,maximumFractionDigits:2});
     const w = window.open("", "_blank"); if (!w) { setError("Allow pop-ups to download your invoice."); return; }
-    w.document.write("<html><head><title>YREL Platform Invoice</title><style>body{font:16px Arial;padding:32px;color:#222;max-width:760px;margin:auto}h1{color:#f47716}.row{padding:13px 0;border-bottom:1px solid #ddd}.note{background:#fff4ec;padding:16px;margin-top:24px}</style></head><body><h1>YREL</h1><h2>Driver Subscription Invoice</h2><div class=\"row\">Seller: YREL</div><div class=\"row\">Buyer: " + (profile?.full_name || "Driver Partner") + "</div><div class=\"row\">Invoice Date: " + new Date(t.created_at).toLocaleDateString("en-IN") + "</div><div class=\"row\">Item: " + item + "</div><div class=\"row\">Amount: ₹" + amount + " + GST</div><div class=\"row\">Status: " + t.payment_status + "</div><p class=\"note\">This is Platform Fee only. Trip Fare is NOT included.</p><button onclick=\"window.print()\">Download / Print Invoice</button></body></html>");
+    w.document.write("<html><head><title>QORZ Platform Invoice</title><style>body{font:16px Arial;padding:32px;color:#222;max-width:760px;margin:auto}h1{color:#f47716}.row{padding:13px 0;border-bottom:1px solid #ddd}.note{background:#fff4ec;padding:16px;margin-top:24px}</style></head><body><h1>QORZ</h1><h2>Driver Subscription Invoice</h2><div class=\"row\">Seller: YREL</div><div class=\"row\">Buyer: " + (profile?.full_name || "Driver Partner") + "</div><div class=\"row\">Invoice Date: " + new Date(t.created_at).toLocaleDateString("en-IN") + "</div><div class=\"row\">Item: " + item + "</div><div class=\"row\">Amount: ₹" + amount + " + GST</div><div class=\"row\">Status: " + t.payment_status + "</div><p class=\"note\">This is Platform Fee only. Trip Fare is NOT included.</p><button onclick=\"window.print()\">Download / Print Invoice</button></body></html>");
     w.document.close(); w.focus(); w.print();
   }
   async function updateStatus(b: Booking, status: string) {
@@ -673,7 +673,7 @@ export default function PartnerPage() {
   async function toggleOnline() {
     if (!profile || !session?.user) return;
     if (!profile.is_active) {
-      setError(profile.deactivation_reason ? `Your YREL account is inactive: ${profile.deactivation_reason}. Contact YREL support.` : "Your YREL account is inactive. Contact YREL support.");
+      setError(profile.deactivation_reason ? `Your QORZ account is inactive: ${profile.deactivation_reason}. Contact QORZ support.` : "Your QORZ account is inactive. Contact QORZ support.");
       return;
     }
     setPresenceBusy(true);
@@ -698,7 +698,7 @@ export default function PartnerPage() {
       const permissions = await PartnerBackground.status();
       if (!permissions.location || !permissions.backgroundLocation || !permissions.notifications || !permissions.batteryUnrestricted || !permissions.overlay || !permissions.fullScreenIntent) {
         setNativePermissions(permissions);
-        setError("Complete all YREL Partner background permissions before going online.");
+        setError("Complete all QORZ Partner background permissions before going online.");
         setPresenceBusy(false);
         return;
       }
@@ -745,7 +745,7 @@ export default function PartnerPage() {
       catch (serviceError) {
         await supabase.from("driver_profiles").update({is_online:false,last_seen_at:new Date().toISOString()}).eq("user_id",session.user.id);
         setProfile({...onlineProfile,is_online:false});
-        setError(serviceError instanceof Error ? "Could not start YREL background service: "+serviceError.message : "Could not start YREL background service.");
+        setError(serviceError instanceof Error ? "Could not start QORZ background service: "+serviceError.message : "Could not start QORZ background service.");
         setPresenceBusy(false);
         return;
       }
@@ -882,7 +882,7 @@ export default function PartnerPage() {
   async function showPartnerNativeBooking(b:Booking) {
     if (!Capacitor.isNativePlatform()) return;
     const details=b.booking_details||{};
-    try { await PartnerBackground.showBooking({bookingId:b.id,title:"New YREL Booking",pickup:b.pickup,drop:b.dropoff||"—",fare:String(b.estimated_fare||0),km:String(details.distance_km||details.distance||"—"),tone:ringtoneChoice,volume:toneVolume/100,vibration:vibrationEnabled}); } catch {}
+    try { await PartnerBackground.showBooking({bookingId:b.id,title:"New QORZ Booking",pickup:b.pickup,drop:b.dropoff||"—",fare:String(b.estimated_fare||0),km:String(details.distance_km||details.distance||"—"),tone:ringtoneChoice,volume:toneVolume/100,vibration:vibrationEnabled}); } catch {}
   }
   async function stopBookingAlert() {
     stopTone();
@@ -1005,7 +1005,7 @@ export default function PartnerPage() {
       await supabase.from("driver_profiles").update({is_online:true,last_seen_at:finishedAt}).eq("user_id",session.user.id);
       setProfile(current=>current?{...current,is_online:true}:current);
       const doc=new jsPDF({unit:"mm",format:"a4"});
-      try{const logo=new Image();logo.crossOrigin="anonymous";logo.src="/yrel_logo_new.png";await new Promise<void>((resolve,reject)=>{logo.onload=()=>resolve();logo.onerror=()=>reject(new Error("logo"));});doc.addImage(logo,"PNG",16,8,30,13);}catch{doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("YREL",16,20);}
+      try{const logo=new Image();logo.crossOrigin="anonymous";logo.src="/qorz-logo.svg";await new Promise<void>((resolve,reject)=>{logo.onload=()=>resolve();logo.onerror=()=>reject(new Error("logo"));});doc.addImage(logo,"PNG",16,8,30,13);}catch{doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("YREL",16,20);}
       doc.setTextColor(40,40,40);doc.setFontSize(16);doc.text("Trip Bill",16,31);doc.setFont("helvetica","normal");doc.setFontSize(10);
       const billRows=["Booking ID: "+b.booking_code,"Date: "+new Date(finishedAt).toLocaleString("en-IN"),"Pickup: "+b.pickup,"Drop: "+(b.dropoff||"—"),"Estimated KM: "+estimatedKm.toFixed(2)+" km","Actual Travelled KM: "+actualKm.toFixed(2)+" km","Base Fare: ₹"+baseFare,"Billable distance: "+billableKm.toFixed(2)+" km × ₹"+rate+" = ₹"+kmFare,"Waiting: "+waitingMinutes+" min × ₹1.50 = ₹"+waitingFare,"Payment mode: "+String(finalDetails.payment_mode)];
       let y=42;for(const row of billRows){const lines=doc.splitTextToSize(row,178);doc.text(lines,16,y);y+=lines.length*6+2;}
@@ -1013,8 +1013,8 @@ export default function PartnerPage() {
       y+=12;doc.setFontSize(10);doc.setTextColor(45,45,45);doc.text("Actual travelled route (GPS trace)",16,y);y+=5;
       if(gps.length>1){const xs=gps.map(p=>Number(p.lng)),ys=gps.map(p=>Number(p.lat));const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);const pts=gps.map(p=>({x:18+(Number(p.lng)-minX)/Math.max(.00001,maxX-minX)*174,y:y+28-(Number(p.lat)-minY)/Math.max(.00001,maxY-minY)*26}));doc.setDrawColor(244,107,0);doc.setLineWidth(1.3);for(let i=1;i<pts.length;i++)doc.line(pts[i-1].x,pts[i-1].y,pts[i].x,pts[i].y);doc.setFillColor(229,57,53);doc.circle(pts[0].x,pts[0].y,1.8,"F");doc.setFillColor(46,157,87);doc.circle(pts[pts.length-1].x,pts[pts.length-1].y,1.8,"F");}
       else{doc.setFontSize(9);doc.text("No GPS route points were recorded for this trip.",16,y+8);}
-      doc.setFontSize(8);doc.setTextColor(130,130,130);doc.text("YREL · Your city. Your ride. Your time.",16,285);
-      const fileName="YREL-Bill-"+b.booking_code+".pdf";const blob=doc.output("blob");doc.save(fileName);
+      doc.setFontSize(8);doc.setTextColor(130,130,130);doc.text("QORZ Technologies · Smart Mobility for Everyone",16,285);
+      const fileName="QORZ-Bill-"+b.booking_code+".pdf";const blob=doc.output("blob");doc.save(fileName);
       if(deviated){
         const {error:alertError}=await supabase.rpc("yrel_report_route_deviation",{p_booking_id:b.id,p_actual_km:actualKm,p_estimated_km:estimatedKm});
         setError(alertError?"Route deviated. Bill saved; Admin alert could not be queued: "+alertError.message:"Route deviated by more than 20%. Bill generated and Admin alerted.");
@@ -1037,45 +1037,45 @@ export default function PartnerPage() {
     setBusy(false);
   }
 
-  if (!authReady) return <main className="partner-auth"><p>Loading YREL Partner…</p></main>;
+  if (!authReady) return <main className="partner-auth"><p>Loading QORZ Partner…</p></main>;
   if (isNativePartner && !allNativePermissionsReady) {
     const steps = [
       {id:"location",title:"1. Location — Allow all the time",detail:"First allow precise location. Then choose Allow all the time in Android app permissions (if Android asks separately).",ok:!!nativePermissions?.location && !!nativePermissions?.backgroundLocation},
       {id:"notifications",title:"2. Notifications — Allow",detail:"Allow notifications so booking alerts can reach you.",ok:!!nativePermissions?.notifications},
       {id:"battery",title:"3. Battery — Unrestricted",detail:"Set battery usage to Unrestricted / Don't optimize so ride alerts can continue in the background.",ok:!!nativePermissions?.batteryUnrestricted},
-      {id:"overlay",title:"4. Display over other apps — Allow",detail:"Allow YREL Partner to display its draggable floating bubble.",ok:!!nativePermissions?.overlay},
+      {id:"overlay",title:"4. Display over other apps — Allow",detail:"Allow QORZ Partner to display its draggable floating bubble.",ok:!!nativePermissions?.overlay},
       {id:"fullscreen",title:"5. Full-screen alerts — Allow",detail:"Allow full-screen alerts if Android offers this setting (Android 14+).",ok:!!nativePermissions?.fullScreenIntent}
     ];
     return <main className="partner-auth partner-permission-setup" style={{minHeight:"100dvh",padding:"12px 12px",boxSizing:"border-box",display:"grid",placeItems:"center"}}>
       <section className="partner-card partner-permission-card" style={{width:"100%",maxWidth:520,boxSizing:"border-box"}}>
-        <img className="partner-logo" src="/yrel_logo_new.png" alt="YREL"/><span className="partner-eyebrow">YREL PARTNER SETUP</span>
-        <h1>Welcome to YREL Partner</h1><p>Allow these permissions to receive booking alerts while you are online. Complete each step before opening the Partner home screen.</p>
+        <img className="partner-logo" src="/qorz-logo.svg" alt="QORZ"/><span className="partner-eyebrow">QORZ PARTNER SETUP</span>
+        <h1>Welcome to QORZ Partner</h1><p>Allow these permissions to receive booking alerts while you are online. Complete each step before opening the Partner home screen.</p>
         {steps.map(step=><div className="partner-permission-step" key={step.id} style={{padding:"9px 0",borderBottom:"1px solid #eee"}}>
           <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><b>{step.title}</b><span style={{fontWeight:700,color:step.ok?"#16834a":"#b65b18"}}>{step.ok?"Allowed":"Required"}</span></div>
           <p style={{margin:"5px 0",fontSize:13}}>{step.detail}</p>
           {!step.ok&&<button className="partner-primary partner-permission-action" style={{width:"100%"}} disabled={nativePermissionLoading || !nativePermissions} onClick={()=>void requestPartnerPermission(step.id)}>{nativePermissionLoading?"Opening settings…":step.id==="location"?"Allow location":step.id==="notifications"?"Allow notifications":step.id==="battery"?"Open battery settings":step.id==="overlay"?"Allow floating bubble":"Allow full-screen alerts"}</button>}
         </div>)}
         <div className="partner-permission-note" style={{marginTop:10,padding:10,borderRadius:14,background:"#fff4ec"}}>
-          <b>Samsung phones — important</b><p style={{fontSize:14,margin:"6px 0 10px"}}>Settings → Battery → Background usage limits → Never sleeping apps → Add YREL Partner.</p>
-          <button className="partner-outline partner-permission-action" style={{width:"100%"}} onClick={()=>void requestPartnerPermission("app")}>Open YREL Partner app settings</button>
+          <b>Samsung phones — important</b><p style={{fontSize:14,margin:"6px 0 10px"}}>Settings → Battery → Background usage limits → Never sleeping apps → Add QORZ Partner.</p>
+          <button className="partner-outline partner-permission-action" style={{width:"100%"}} onClick={()=>void requestPartnerPermission("app")}>Open QORZ Partner app settings</button>
         </div>
         <button className="partner-primary partner-permission-continue" style={{width:"100%",marginTop:10}} disabled={!allNativePermissionsReady} onClick={()=>void refreshNativePermissions()}>Check permissions and continue</button>
-        <p className="partner-hint">Return to YREL Partner after each Android Settings change; this screen updates automatically.</p>
+        <p className="partner-hint">Return to QORZ Partner after each Android Settings change; this screen updates automatically.</p>
       </section>
     </main>;
   }
-  if (!session) return <main className="partner-auth"><section className="partner-card"><img className="partner-logo" src="/yrel_logo_new.png" alt="YREL"/><span className="partner-eyebrow">YREL DRIVER & PARTNER APP</span>
+  if (!session) return <main className="partner-auth"><section className="partner-card"><img className="partner-logo" src="/qorz-logo.svg" alt="QORZ"/><span className="partner-eyebrow">QORZ DRIVER & PARTNER APP</span>
       {registrationPending ? <>
         <h1>Verify WhatsApp Number</h1><p>Your Partner account has been created. Verify your registered mobile number using WhatsApp OTP.</p>
         <button className="partner-primary" disabled={busy || !normalizedPhone(phone)} onClick={() => void sendPartnerRegistrationOtp()}>{busy ? "Sending…" : otpSent ? "Resend WhatsApp OTP" : "Send WhatsApp OTP"}</button>{otpSent && <><label>6-digit WhatsApp OTP</label><input value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="Enter OTP"/><button className="partner-primary" disabled={busy || !/^\d{6}$/.test(otp)} onClick={() => void verifyPartnerRegistrationOtp()}>{busy ? "Verifying…" : "Verify OTP"}</button></>}
-        <p className="partner-hint">After WhatsApp verification, complete your Partner profile. Your account still requires YREL Admin approval before trips.</p>
+        <p className="partner-hint">After WhatsApp verification, complete your Partner profile. Your account still requires QORZ Admin approval before trips.</p>
       </> : <>
         <h1>{authStep === "phone" ? "Partner Login" : authStep === "login" ? "Verify WhatsApp" : "Create Partner Account"}</h1>
         <label>Mobile number</label><div className="partner-phone-row"><span>+91</span><input value={phone} onChange={e => { setPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setError(""); }} placeholder="10-digit mobile number" inputMode="numeric" autoComplete="tel-national" maxLength={10}/></div>
         
         {authStep === "login" && <><p>Verify your registered Partner mobile number with WhatsApp OTP.</p><button className="partner-primary" disabled={busy || !normalizedPhone(phone)} onClick={() => void sendPartnerLoginOtp()}>{busy ? "Sending…" : otpSent ? "Resend WhatsApp OTP" : "Send WhatsApp OTP"}</button>{otpSent && <><label>6-digit WhatsApp OTP</label><input value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="Enter OTP"/><button className="partner-primary" disabled={busy || !/^\d{6}$/.test(otp)} onClick={() => void verifyPartnerLoginOtp()}>{busy ? "Verifying…" : "Verify & Login"}</button></>}</>}
         {authStep === "register" && <>
-          <p>Create your YREL Partner account with your WhatsApp number. Name, email, vehicle number, driving licence and documents can all be added later.</p>
+          <p>Create your QORZ Partner account with your WhatsApp number. Name, email, vehicle number, driving licence and documents can all be added later.</p>
           <button className="partner-primary" disabled={busy || !normalizedPhone(phone)} onClick={() => void registerPartnerAccount()}>{busy ? "Sending OTP…" : "Create Account with WhatsApp OTP"}</button>
         </>}
         {authStep === "login" && <button className="partner-link" type="button" onClick={() => { setAuthStep("register"); setError(""); }}>New partner? Create an account</button>}{authStep === "register" && <button className="partner-link" onClick={() => { setAuthStep("login"); setPassword(""); setConfirmPassword(""); setError(""); }}>Back to login</button>}
@@ -1083,7 +1083,7 @@ export default function PartnerPage() {
       {error && <p className="partner-error">{error}</p>}</section></main>;
 
   const partnerKycIncomplete = !!profile && (!profile.profile_photo_path || !profile.license_front_path || !profile.license_back_path || (profile.driver_type === "cab_driver" && (!profile.rc_document_path || !profile.bank_proof_path)));
-  if (!profile) return <main className="partner-auth"><section className="partner-card partner-form"><img className="partner-logo" src="/yrel_logo_new.png" alt="YREL"/><span className="partner-eyebrow">PARTNER KYC REGISTRATION</span><h1>Complete your profile</h1><p>Submit your details and documents. YREL Admin will review your application before activation.</p>
+  if (!profile) return <main className="partner-auth"><section className="partner-card partner-form"><img className="partner-logo" src="/qorz-logo.svg" alt="QORZ"/><span className="partner-eyebrow">PARTNER KYC REGISTRATION</span><h1>Complete your profile</h1><p>Submit your details and documents. QORZ Admin will review your application before activation.</p>
     <label>Partner type</label><div className="partner-choice"><button className={driverType === "cab_driver" ? "active" : ""} onClick={() => setDriverType("cab_driver")}>🚕 Cab Driver</button><button className={driverType === "spare_driver" ? "active" : ""} onClick={() => setDriverType("spare_driver")}>🧑‍✈️ Spare Driver</button></div>
     <label>Full name (as per driving licence)</label><input value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Full legal name" autoComplete="name"/>
     <label>Date of birth</label><input type="date" value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)}/>
@@ -1102,7 +1102,7 @@ export default function PartnerPage() {
     <p className="partner-hint">Police verification and medical fitness documents can be added later. Your profile starts pending and offline.</p>
     <button className="partner-primary" disabled={busy} onClick={() => void registerProfile()}>{busy ? "Uploading & submitting…" : "Submit KYC for approval"}</button>{error && <p className="partner-error">{error}</p>}<button className="partner-link" onClick={() => void supabase.auth.signOut()}>Sign out</button></section></main>;
 
-  if (profile.approval_status !== "approved") return <main className="partner-auth"><section className="partner-card"><div className="partner-logo"><ShieldCheck/></div><span className="partner-eyebrow">YREL PARTNER VERIFICATION</span><h1>Approval pending</h1><p>Your {profile.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"} profile has been submitted. You can start receiving trips after YREL Admin approves your account.</p><div className="partner-pending">Status: {profile.approval_status}</div><button className="partner-primary" onClick={() => void loadPartner()}><RefreshCw size={17}/> Check approval</button><button className="partner-link" onClick={() => void supabase.auth.signOut()}>Sign out</button>{error && <p className="partner-error">{error}</p>}</section></main>;
+  if (profile.approval_status !== "approved") return <main className="partner-auth"><section className="partner-card"><div className="partner-logo"><ShieldCheck/></div><span className="partner-eyebrow">QORZ PARTNER VERIFICATION</span><h1>Approval pending</h1><p>Your {profile.driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver"} profile has been submitted. You can start receiving trips after YREL Admin approves your account.</p><div className="partner-pending">Status: {profile.approval_status}</div><button className="partner-primary" onClick={() => void loadPartner()}><RefreshCw size={17}/> Check approval</button><button className="partner-link" onClick={() => void supabase.auth.signOut()}>Sign out</button>{error && <p className="partner-error">{error}</p>}</section></main>;
 
   const active = bookings.filter(b => !["completed","cancelled"].includes(b.status));
   const history = bookings.filter(b => ["completed","cancelled"].includes(b.status));
@@ -1141,7 +1141,7 @@ export default function PartnerPage() {
   if (completedBill) {
     const b=completedBill.booking,d=completedBill.details;
     return <main className="partner-app">
-      <header className="partner-header"><img className="partner-logo small" src="/yrel_logo_new.png" alt="YREL Partner"/><div><b>YREL PARTNER · BILL</b><small>{b.booking_code}</small></div></header>
+      <header className="partner-header"><img className="partner-logo small" src="/qorz-logo.svg" alt="QORZ Partner"/><div><b>QORZ PARTNER · BILL</b><small>{b.booking_code}</small></div></header>
       <div className="partner-shell">
         <section className="partner-panel" style={{marginTop:16}}>
           <span className="partner-kicker">TRIP COMPLETED</span><h2>Bill Information</h2>
@@ -1169,16 +1169,16 @@ export default function PartnerPage() {
     const waitingCharge=Number((extraWaitingMinutes*1.5).toFixed(2));
     const sendTripMap=()=>partnerMapRef.current?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:Number.isFinite(pLat)&&d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:Number.isFinite(dLat)&&(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dLat,lng:dLng}:null,navigationTarget:activeTrip.status==="accepted"?(Number.isFinite(pLat)&&d.pickup_lat!=null?{lat:pLat,lng:pLng}:null):(Number.isFinite(dLat)&&(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dLat,lng:dLng}:null),route:tripGpsPath.map(x=>[x.lng,x.lat])},window.location.origin);
     return <main className="partner-app">
-      <header className="partner-header"><img className="partner-logo small" src="/yrel_logo_new.png" alt="YREL Partner"/><div><b>YREL PARTNER · ACTIVE BOOKING</b><small>{activeTrip.booking_code}</small></div></header>
+      <header className="partner-header"><img className="partner-logo small" src="/qorz-logo.svg" alt="QORZ Partner"/><div><b>QORZ PARTNER · ACTIVE BOOKING</b><small>{activeTrip.booking_code}</small></div></header>
       <div className="partner-shell">
         <section className="partner-panel" style={{marginTop:12}}>
           <div className="partner-trip-top"><b>{activeTrip.booking_code}</b><span className={"partner-status status-"+activeTrip.status}>{activeTrip.status.replaceAll("_"," ")}</span></div>
-          <div className="partner-detail-row"><small>Customer</small><b>{d.customer_name||"YREL Customer"} {d.customer_phone?"· "+d.customer_phone:""}</b></div>
+          <div className="partner-detail-row"><small>Customer</small><b>{d.customer_name||"QORZ Customer"} {d.customer_phone?"· "+d.customer_phone:""}</b></div>
           <div className="partner-route partner-active-route"><p><MapPin/><span><small>PICKUP LOCATION</small><strong>{activeTrip.pickup}</strong></span></p><p><MapPin/><span><small>DROP LOCATION</small><strong>{activeTrip.dropoff||"—"}</strong></span></p></div>
           <div className="partner-trip-meta"><span>{profile?.vehicle_type||activeTrip.vehicle_type||"Registered vehicle"}</span><b>₹{Number(activeTrip.estimated_fare||0).toLocaleString("en-IN")}</b></div>
           <div className="partner-map-card" style={{marginTop:14}}>
             <div className="partner-map-top"><b>LIVE MAP · OPENSTREETMAP</b><button type="button" onClick={locateMe}><LocateFixed size={16}/> Locate Me</button></div>
-            <iframe ref={partnerMapRef} title="YREL active trip live map" src="/partner-map.html" onLoad={sendTripMap} style={{width:"100%",height:"clamp(210px,31vh,300px)",minHeight:210,border:0,borderRadius:18}}/>
+            <iframe ref={partnerMapRef} title="QORZ active trip live map" src="/partner-map.html" onLoad={sendTripMap} style={{width:"100%",height:"clamp(210px,31vh,300px)",minHeight:210,border:0,borderRadius:18}}/>
             <div className="partner-map-caption">{driverLocation?"GPS active":"Waiting for GPS"} · {tripGpsPath.length} GPS points</div>
             <a className="partner-external-nav" href={"https://www.google.com/maps/dir/?api=1&destination="+(activeTrip.status==="accepted"?pLat+","+pLng:dLat+","+dLng)+"&travelmode=driving"} target="_blank" rel="noreferrer"><Navigation size={17}/> Open turn-by-turn navigation</a>
           </div>
@@ -1210,7 +1210,7 @@ export default function PartnerPage() {
   }
   return <main className={"partner-app "+(tab==="home"?"partner-home-active":"partner-dashboard-screen")}>
     <header className="partner-header partner-header-v2">
-      <div className="partner-header-brand" aria-label="YREL Partner"><img src="/yrel_logo_new.png" alt="YREL"/></div>
+      <div className="partner-header-brand" aria-label="QORZ Partner"><img src="/qorz-logo.svg" alt="QORZ"/></div>
       <button type="button" role="switch" aria-checked={!!profile.is_online} aria-label={profile.is_online?"Go offline":"Go online"} className={"partner-header-duty partner-duty-switch "+(profile.is_online?"online":"offline")} onClick={()=>void toggleOnline()} disabled={presenceBusy}>
         <span className="partner-duty-label">{presenceBusy?"PLEASE WAIT":profile.is_online?"ONLINE":"OFFLINE"}</span><span className="partner-duty-track" aria-hidden="true"><span className="partner-duty-thumb"/></span>
       </button>
@@ -1221,18 +1221,18 @@ export default function PartnerPage() {
         <section className="partner-greeting"><div><span>WELCOME BACK</span><h1>Hello, {profile.full_name?.split(" ")[0]||"Partner"} 👋</h1><p>Your next ride starts with one tap.</p></div><div className="partner-avatar">{(profile.full_name||"Y").slice(0,1).toUpperCase()}</div></section>
         
         
-        <section className="partner-map-card partner-home-map"><iframe ref={partnerMapRef} title="YREL driver map" src={mapSrc} onLoad={sendPartnerMapState}/><button className="partner-map-recenter" type="button" onClick={locateMe} aria-label="Locate me"><LocateFixed size={21}/></button></section>
+        <section className="partner-map-card partner-home-map"><iframe ref={partnerMapRef} title="QORZ driver map" src={mapSrc} onLoad={sendPartnerMapState}/><button className="partner-map-recenter" type="button" onClick={locateMe} aria-label="Locate me"><LocateFixed size={21}/></button></section>
         {walletAmount<0&&<button className="partner-wallet-alert" onClick={()=>setTab("earnings")}><Wallet/><span><b>Wallet balance ₹{walletAmount.toFixed(2)}</b><small>{walletAmount< -200?"Recharge required to go online":"Within your credit limit"}</small></span><ChevronRight/></button>}
         <section className="partner-quick-stats"><article><span>Today’s trips</span><b>{completed.filter(b=>new Date(b.created_at).toDateString()===today.toDateString()).length}</b><small>Completed</small></article><article><span>This month</span><b>₹{monthFare.toLocaleString("en-IN")}</b><small>Trip estimate*</small></article><article><span>Active trips</span><b>{active.length}</b><small>In progress</small></article></section>
       </>}
       {tab==="earnings"&&<><section className="partner-page-title"><span className="partner-kicker">MONEY & PAYOUTS</span><h1>Earnings & Wallet</h1><p>Track trip earnings and wallet activity.</p></section><section className="partner-earning-hero"><span>COMPLETED TRIP ESTIMATE*</span><strong>₹{completedFare.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</strong><div><span>This month</span><b>₹{monthFare.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</b></div></section><section className="partner-panel"><div className="partner-panel-head"><div><span className="partner-kicker">DRIVER WALLET</span><h2><Wallet/> Available balance</h2></div><button onClick={()=>void loadPartner()}><RefreshCw size={17}/></button></div><div className="partner-wallet-balance"><span>AVAILABLE BALANCE</span><strong>₹{walletAmount.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</strong><small>{wallet?.is_online_blocked||walletAmount< -200?"Online access blocked · Recharge required":walletAmount<0?"Within the ₹200 negative limit":"Wallet active"}</small></div><div className="partner-recharge-row"><div><b>Wallet recharge</b><small>Minimum recharge ₹100</small></div><button disabled title="Payment gateway details will be connected later">Recharge wallet</button></div><div className="partner-wallet-rule">Negative balance is allowed up to ₹200. Below −₹200, online access is paused. A successful recharge restores access automatically.</div><h3 className="partner-wallet-title">Wallet history & deductions</h3>{walletTransactions.length===0?<div className="partner-empty"><Wallet/><b>No wallet activity yet</b><span>Recharges and commission deductions appear here.</span></div>:walletTransactions.map(t=><article className="partner-wallet-row" key={t.id}><div><b>{t.transaction_type.replaceAll("_"," ")}</b><small>{new Date(t.created_at).toLocaleString("en-IN")} · {t.description||"Wallet transaction"}</small></div><div><strong className={["recharge","refund","credit"].includes(t.transaction_type)?"credit":"debit"}>{["recharge","refund","credit"].includes(t.transaction_type)?"+":"−"}₹{Number(t.amount).toFixed(2)}</strong><small>Balance ₹{Number(t.balance_after).toFixed(2)}</small></div></article>)}</section><p className="partner-footnote">*Trip estimates are not confirmed driver payouts.</p><button className="partner-primary" onClick={()=>setTab("invoices")}>My Invoices</button></>}
-      {tab==="invoices"&&<><section className="partner-page-title"><span className="partner-kicker">YREL PLATFORM FEES</span><h1>My Invoices</h1><p>Download monthly subscription and lead-fee invoices.</p></section><section className="partner-panel">{walletTransactions.filter(t=>["subscription","lead_fee","commission"].includes(t.transaction_type.toLowerCase()) || /subscription|lead fee/i.test(t.description||"")).length===0?<div className="partner-empty"><Wallet/><b>No platform invoices yet</b><span>Monthly subscription and lead-fee invoices will appear here.</span></div>:walletTransactions.filter(t=>["subscription","lead_fee","commission"].includes(t.transaction_type.toLowerCase()) || /subscription|lead fee/i.test(t.description||"")).map(t=><article className="partner-wallet-row" key={t.id}><div><b>{/subscription/i.test(t.transaction_type+" "+(t.description||""))?"Monthly Subscription":"Lead Fee · "+(t.reference_id||"Booking")}</b><small>{new Date(t.created_at).toLocaleDateString("en-IN")} · {t.payment_status}</small></div><div><strong>₹{Number(t.amount).toFixed(2)} + GST</strong><button className="partner-link" onClick={()=>downloadPlatformInvoice(t)}>Download Invoice</button></div></article>)}</section></>}
+      {tab==="invoices"&&<><section className="partner-page-title"><span className="partner-kicker">QORZ PLATFORM FEES</span><h1>My Invoices</h1><p>Download monthly subscription and lead-fee invoices.</p></section><section className="partner-panel">{walletTransactions.filter(t=>["subscription","lead_fee","commission"].includes(t.transaction_type.toLowerCase()) || /subscription|lead fee/i.test(t.description||"")).length===0?<div className="partner-empty"><Wallet/><b>No platform invoices yet</b><span>Monthly subscription and lead-fee invoices will appear here.</span></div>:walletTransactions.filter(t=>["subscription","lead_fee","commission"].includes(t.transaction_type.toLowerCase()) || /subscription|lead fee/i.test(t.description||"")).map(t=><article className="partner-wallet-row" key={t.id}><div><b>{/subscription/i.test(t.transaction_type+" "+(t.description||""))?"Monthly Subscription":"Lead Fee · "+(t.reference_id||"Booking")}</b><small>{new Date(t.created_at).toLocaleDateString("en-IN")} · {t.payment_status}</small></div><div><strong>₹{Number(t.amount).toFixed(2)} + GST</strong><button className="partner-link" onClick={()=>downloadPlatformInvoice(t)}>Download Invoice</button></div></article>)}</section></>}
       {tab==="trips"&&<><section className="partner-page-title"><span className="partner-kicker">YOUR BOOKINGS</span><h1>My trips</h1><p>Manage current rides and review trip history.</p></section><div className="partner-filter"><button className={tripFilter==="active"?"active":""} onClick={()=>setTripFilter("active")}>Active <b>{active.length}</b></button><button className={tripFilter==="completed"?"active":""} onClick={()=>setTripFilter("completed")}>History <b>{history.length}</b></button><button className={tripFilter==="all"?"active":""} onClick={()=>setTripFilter("all")}>All <b>{bookings.length}</b></button></div><section className="partner-panel">{loading&&<p>Loading trips…</p>}{visibleTrips.length===0&&!loading?<div className="partner-empty"><CarFront/><b>No trips found</b><span>Your bookings appear here.</span></div>:visibleTrips.map(b=>renderTrip(b,tripFilter==="active"))}</section></>}
-      {tab==="rewards"&&<><section className="partner-page-title"><span className="partner-kicker">YREL PARTNER CLUB</span><h1>Rewards & progress</h1><p>Your driving milestones.</p></section><section className="partner-reward-hero"><div className="partner-reward-medal">★</div><span>COMPLETED TRIPS</span><strong>{completed.length}</strong><small>Your partner journey</small></section><section className="partner-panel"><h2><ShieldCheck/> Partner milestones</h2>{[1,10,50].map(n=><div className="partner-milestone" key={n}><span>{n===1?"🚗":n===10?"⭐":"🏆"}</span><div><b>{n} completed trips</b><small>{completed.length>=n?"Milestone achieved":(n-completed.length)+" trips to go"}</small></div><em>{completed.length>=n?"UNLOCKED":"IN PROGRESS"}</em></div>)}<p className="partner-footnote">Rewards and incentive payouts will appear when enabled by YREL Admin.</p></section></>}
+      {tab==="rewards"&&<><section className="partner-page-title"><span className="partner-kicker">QORZ PARTNER CLUB</span><h1>Rewards & progress</h1><p>Your driving milestones.</p></section><section className="partner-reward-hero"><div className="partner-reward-medal">★</div><span>COMPLETED TRIPS</span><strong>{completed.length}</strong><small>Your partner journey</small></section><section className="partner-panel"><h2><ShieldCheck/> Partner milestones</h2>{[1,10,50].map(n=><div className="partner-milestone" key={n}><span>{n===1?"🚗":n===10?"⭐":"🏆"}</span><div><b>{n} completed trips</b><small>{completed.length>=n?"Milestone achieved":(n-completed.length)+" trips to go"}</small></div><em>{completed.length>=n?"UNLOCKED":"IN PROGRESS"}</em></div>)}<p className="partner-footnote">Rewards and incentive payouts will appear when enabled by YREL Admin.</p></section></>}
       {tab==="account"&&<><section className="partner-account-head"><div className="partner-avatar large">{(profile.full_name||"Y").slice(0,1).toUpperCase()}</div><div><h1>{profile.full_name||"YREL Partner"}</h1><p>{profile.driver_type==="cab_driver"?"Cab Driver":"Spare Driver"} · <span>Approved partner</span></p><small>{profile.phone||session.user.phone||"Mobile number"}</small></div></section>{accountPage==="menu"?<section className="partner-panel partner-account-menu">{[["profile","Personal profile","Name, mobile and licence details"],["vehicle","Vehicle & work details","Vehicle type, registration and gear"],["documents","Documents & verification","Licence and approval status"],["notifications","Notifications","Booking and account updates"],["help","Help & support","Get help with trips and payments"],["settings","Settings","App preferences and permissions"]].map(item=><button key={item[0]} onClick={()=>setAccountPage(item[0] as any)}><span><b>{item[1]}</b><small>{item[2]}</small></span><ChevronRight/></button>)}<button className="partner-logout" onClick={()=>void supabase.auth.signOut()}><span><b>Sign out</b><small>Securely log out of YREL Partner</small></span><LogOut/></button></section>:<section className="partner-panel"><div className="partner-panel-head"><button className="partner-back" onClick={()=>setAccountPage("menu")}>← Back</button><span className="partner-kicker">ACCOUNT</span></div>{accountPage==="profile"&&<><h2>Personal profile</h2><div className="partner-detail-row"><small>Full name</small><b>{profile.full_name||"—"}</b></div><div className="partner-detail-row"><small>Mobile number</small><b>{profile.phone||session.user.phone||"—"}</b></div><div className="partner-detail-row"><small>Email</small><b>{session.user.email||"—"}</b></div></>}{accountPage==="vehicle"&&<><h2>Vehicle & work details</h2><div className="partner-detail-row"><small>Vehicle type</small><b>{profile.vehicle_type||"Not applicable"}</b></div><div className="partner-detail-row"><small>Registration</small><b>{profile.vehicle_number||"—"}</b></div><div className="partner-detail-row"><small>Transmission</small><b>{profile.gear_type||"—"}</b></div></>}{accountPage==="documents"&&<><h2>Documents & verification</h2><div className="partner-detail-row"><small>Driving licence</small><b>{profile.license_number||"—"}</b></div><div className="partner-detail-row"><small>Approval status</small><b>{profile.approval_status}</b></div></>}{accountPage==="notifications"&&<><h2>Notifications</h2><div className="partner-empty"><Bell/><b>You’re all caught up</b><span>New booking and account updates appear here.</span></div></>}{accountPage==="help"&&<><h2>Help & support</h2><a className="partner-help-link" href="mailto:support@aviswa.in">Email support</a><div className="partner-help-topic"><b>Can’t go online?</b><p>Enable GPS permission and ensure wallet balance is not below −₹200.</p></div><div className="partner-help-topic"><b>Booking not appearing?</b><p>Keep the app open, enable GPS and switch status to Online.</p></div></>}{accountPage==="settings"&&<><h2>Settings</h2>
           <label className="partner-setting-label">Ringtone</label>
           <select className="partner-setting-select" value={ringtoneChoice} onChange={e=>setRingtoneChoice(e.target.value as any)}>
-            <option value="yrel_default">YREL Echo Alert Tone</option>
+            <option value="yrel_default">QORZ Echo Alert Tone</option>
             
             <option value="custom">Choose from Phone</option>
           </select>
@@ -1257,7 +1257,7 @@ export default function PartnerPage() {
       </section>
     </div>}
     <audio ref={bookingAudioRef} src="/sounds/yrel_alert_echo.wav" preload="auto" loop />
-    <footer className="partner-footer">YREL Partner App · Safe rides. Better journeys.</footer>{error&&<div className="partner-toast">{error}<button onClick={()=>setError("")}>×</button></div>}
+    <footer className="partner-footer">QORZ Partner App · Smart mobility. Better journeys.</footer>{error&&<div className="partner-toast">{error}<button onClick={()=>setError("")}>×</button></div>}
   </main>;
 }
 // Partner trip flow: native booking actions, pre-OTP cancellation, and guided navigation.

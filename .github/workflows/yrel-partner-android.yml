@@ -1,4 +1,4 @@
-name: Build YREL Partner Android APK
+name: Build QORZ Partner Android APK
 
 concurrency:
   group: yrel-partner-android-${{ github.ref_name }}
@@ -16,7 +16,7 @@ on:
       - 'supabase/functions/notify-partner-booking/**'
       - 'native/partner/**'
       - 'public/yrel-partner-app-icon.png'
-      - 'public/YREL_Partner_App_Icon_New.png'
+      - 'public/qorz-partner-app-icon.svg'
       - 'public/qorz-floating-bubble.png'
       - 'capacitor.partner.config.ts'
       - 'package.json'
@@ -30,7 +30,7 @@ jobs:
   android:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout YREL
+      - name: Checkout QORZ
         uses: actions/checkout@v4
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -38,7 +38,7 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
-      - name: Type-check YREL web and Partner app
+      - name: Type-check QORZ web and Partner app
         run: npx tsc --noEmit --pretty false
       - name: Patch Firebase messaging for locked-screen booking alerts
         run: |
@@ -63,8 +63,8 @@ jobs:
                       String channelId = "yrel_partner_booking_alert_v2";
                       NotificationManager manager = (NotificationManager) context.getSystemService(NOTIFICATION_SERVICE);
                       if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(channelId) == null) {
-                          NotificationChannel channel = new NotificationChannel(channelId, "YREL Booking Alerts", NotificationManager.IMPORTANCE_HIGH);
-                          channel.setDescription("Continuous YREL booking alert tone and vibration");
+                          NotificationChannel channel = new NotificationChannel(channelId, "QORZ Booking Alerts", NotificationManager.IMPORTANCE_HIGH);
+                          channel.setDescription("Continuous QORZ booking alert tone and vibration");
                           channel.setSound(null, null);
                           channel.enableVibration(true);
                           channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
@@ -80,7 +80,7 @@ jobs:
                           ? new Notification.Builder(context, channelId)
                           : new Notification.Builder(context);
                       builder.setSmallIcon(context.getApplicationInfo().icon)
-                          .setContentTitle(yrelData.getOrDefault("title", "New YREL Booking"))
+                          .setContentTitle(yrelData.getOrDefault("title", "New QORZ Booking"))
                           .setContentText("Vehicle: " + yrelData.getOrDefault("vehicle_type", "—") + " · " + yrelData.getOrDefault("pickup_distance_km", "—") + " km from pickup · " + yrelData.getOrDefault("pickup", "Pickup"))
                           .setCategory(Notification.CATEGORY_ALARM)
                           .setPriority(Notification.PRIORITY_MAX)
@@ -112,7 +112,7 @@ jobs:
                   }
                   PushNotificationsPlugin.sendRemoteMessage(remoteMessage);""")
               p.write_text(s)
-          print("Patched Capacitor FCM service for YREL booking alerts.")
+          print("Patched Capacitor FCM service for QORZ booking alerts.")
           PY
       - name: Prepare dedicated Partner Capacitor configuration
         run: |
@@ -134,13 +134,13 @@ jobs:
                       content = content.replace("mavenCentral()", mirror + "\n        mavenCentral()")
                       path.write_text(content)
           PY
-      - name: Generate YREL booking tone MP3
+      - name: Generate QORZ booking tone MP3
         run: npm run generate:booking-tone
-      - name: Verify bundled YREL Echo Alert WAV
+      - name: Verify bundled QORZ Echo Alert WAV
         run: test -s android/app/src/main/res/raw/yrel_alert_echo.wav && file android/app/src/main/res/raw/yrel_alert_echo.wav && xxd -l 4 android/app/src/main/res/raw/yrel_alert_echo.wav
       - name: Verify legacy ringtone compatibility
         run: test -s android/app/src/main/res/raw/yrel_booking_tone.mp3
-      - name: Install YREL Partner native background service and permissions
+      - name: Install QORZ Partner native background service and permissions
         run: |
           mkdir -p android/app/src/main/java/com/yrel/partner android/app/src/main/res/drawable-nodpi
           cp public/qorz-floating-bubble.png android/app/src/main/res/drawable-nodpi/yrel_bubble_icon.png
@@ -183,7 +183,7 @@ jobs:
             gs=gs.replace("dependencies {","dependencies {\n    implementation 'androidx.core:core:1.15.0'")
             gradle.write_text(gs)
           PY
-      - name: Configure Firebase for YREL Partner
+      - name: Configure Firebase for QORZ Partner
         run: |
           cp firebase/google-services.json android/app/google-services.json
           python3 - <<'PY'
@@ -205,11 +205,11 @@ jobs:
           PY
       - name: Apply Partner launcher icon
         run: |
-          python3 -m pip install --quiet pillow
+          python3 -m pip install --quiet pillow cairosvg
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
-          src = Image.open("public/YREL_Partner_App_Icon_New.png").convert("RGBA")
+          import cairosvg\n          cairosvg.svg2png(url="public/qorz-partner-app-icon.svg",write_to="/tmp/qorz-partner-app-icon.png",output_width=512,output_height=512)\n          src = Image.open("/tmp/qorz-partner-app-icon.png").convert("RGBA")
           res = Path("android/app/src/main/res")
           for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
               d = res / ("mipmap-" + density)
@@ -232,7 +232,7 @@ jobs:
           PY
       - name: Sync Capacitor Partner app
         run: npx cap sync android
-      - name: Set YREL Partner Android version 2.0
+      - name: Set QORZ Partner Android version 2.0
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -262,7 +262,7 @@ jobs:
       - name: Upload Partner APK
         uses: actions/upload-artifact@v4
         with:
-          name: YREL-Partner-APK
+          name: QORZ-Partner-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
