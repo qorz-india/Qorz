@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
-  appId: "com.yrel.hero",
-  appName: "YREL Hero",
+  appId: "com.qorz.admin",
+  appName: "QORZ Admin",
   webDir: "www",
   server: { url: "https://aveeswa.in/admin", androidScheme: "https", cleartext: false },
   backgroundColor: "#FFF8F0",
