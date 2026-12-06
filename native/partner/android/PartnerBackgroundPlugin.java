@@ -1,4 +1,4 @@
-package com.yrel.partner;
+package com.qorz.partner;
 
 import android.Manifest;
 import android.content.Context;
