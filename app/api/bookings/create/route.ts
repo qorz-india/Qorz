@@ -37,8 +37,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Scheduled pickup date and time are invalid." }, { status: 400 });
     }
     const distanceKm = Number(details.distance_km);
-    if (!Number.isFinite(distanceKm) || distanceKm <= 0) {
+    const needsDistance = service === "cab" || area === "outstation";
+    if (needsDistance && (!Number.isFinite(distanceKm) || distanceKm <= 0)) {
       return NextResponse.json({ error: "A valid road distance is required before booking." }, { status: 400 });
+    }
+    const expectedServiceType = service + "_" + area;
+    if (serviceType !== expectedServiceType) {
+      return NextResponse.json({ error: "Service type does not match the selected booking area." }, { status: 400 });
     }
 
     const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
