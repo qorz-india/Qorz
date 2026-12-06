@@ -7,9 +7,9 @@ export const preferredRegion = "bom1";
 
 const TOKEN_TTL_MINUTES = 15;
 const RESEND_COOLDOWN_SECONDS = 60;
-const YREL_WHATSAPP_TEMPLATE = "yrel_otp_auth";
-const YREL_WHATSAPP_LANGUAGE = "en_US";
-const YREL_WHATSAPP_NUMBER = "918147004744";
+const QORZ_WHATSAPP_TEMPLATE = "yrel_otp_auth";
+const QORZ_WHATSAPP_LANGUAGE = "en_US";
+const QORZ_WHATSAPP_NUMBER = process.env.QORZ_MSG91_WHATSAPP_NUMBER?.trim() || "";
 
 export async function POST(request: NextRequest) {
   try {
@@ -27,10 +27,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const authKey = (process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY)?.trim();
-    const integratedNumber = YREL_WHATSAPP_NUMBER;
-    const templateName = YREL_WHATSAPP_TEMPLATE;
-    const languageCode = YREL_WHATSAPP_LANGUAGE;
+    const authKey = (process.env.QORZ_MSG91_AUTH_KEY)?.trim();
+    const integratedNumber = QORZ_WHATSAPP_NUMBER;
+    const templateName = QORZ_WHATSAPP_TEMPLATE;
+    const languageCode = QORZ_WHATSAPP_LANGUAGE;
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -169,7 +169,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error(
-      "YREL WhatsApp OTP send error",
+      "QORZ WhatsApp OTP send error",
       error instanceof Error ? error.message : "Unknown error"
     );
     return NextResponse.json(
