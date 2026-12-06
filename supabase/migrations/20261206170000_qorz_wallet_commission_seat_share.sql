@@ -6,6 +6,10 @@ begin;
 alter table public.driver_wallets
   drop constraint if exists driver_wallet_balance_floor;
 
+create unique index if not exists seat_share_one_active_booking_per_customer_uidx
+  on public.seat_share_bookings (trip_id,customer_user_id)
+  where status = 'confirmed';
+
 create unique index if not exists wallet_transactions_booking_commission_uidx
   on public.wallet_transactions (reference_id)
   where transaction_type = 'commission'
