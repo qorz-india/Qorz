@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const authkey = (process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY || "").trim();
+    const authkey = (process.env.QORZ_MSG91_AUTH_KEY || "").trim();
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
