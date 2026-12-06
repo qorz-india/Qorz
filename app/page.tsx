@@ -800,7 +800,7 @@ export default function Home() {
     setCancellingBookingId(null);
     if (error || !data) { setNotice("Could not restart driver search. Please try again."); return; }
     try { localStorage.setItem("yrel_search_started_" + booking.id, startedAt); } catch {}
-    setInstantSearchBooking(data as Booking);
+    setInstantSearchBookingdata;
     setSearchScreenMinimized(false);
     setInstantSearchElapsed(0);
     setNotice("");
@@ -2164,6 +2164,7 @@ export default function Home() {
         service === "driver" && area === "city" ? hours : null,
       days:
         (service === "driver" && area === "outstation") || (service === "rental" && rentalBookingArea === "outstation") ? days : null,
+      rental_package_index: service === "rental" && rentalBookingArea === "city" ? packageIndex : null,
       rental_package:
         service === "rental" && rentalBookingArea === "city"
           ? `${fareCard.cityRentalPackages[packageIndex].hours} hours / ${fareCard.cityRentalPackages[packageIndex].km} km`
@@ -2202,36 +2203,42 @@ export default function Home() {
 
     setBusy(true);
 
-    const { data, error } = await supabase
-      .from("bookings")
-      .insert({
-        user_id: session.user.id,
-        service_type: serviceLabel,
-        vehicle_type:
-          service === "driver"
-            ? `Driver (${driverVehicle})`
-            : bookingRide,
-        pickup,
-        dropoff: drop,
-        scheduled_at: scheduledAt,
-        estimated_fare: bookingFare,
-        status: "requested",
-        booking_details: schedule === "now" ? { ...details, search_started_at: new Date().toISOString() } : details,
-      })
-      .select("*")
-      .single();
+    let data: Booking | null = null;
+    let error: Error | null = null;
+    try {
+      const response = await fetch("/api/bookings/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session.access_token || "") },
+        body: JSON.stringify({
+          service,
+          area: service === "cab" ? bookingArea : service === "rental" ? rentalBookingArea : area,
+          serviceType: serviceLabel,
+          vehicle: service === "driver" ? `Driver (${driverVehicle})` : bookingRide,
+          pickup,
+          dropoff: drop,
+          scheduledAt,
+          bookingDetails: details,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Booking failed.");
+      data = result.booking as Booking;
+      if (!data?.id) throw new Error("Booking service returned an incomplete response.");
+    } catch (requestError) {
+      error = requestError instanceof Error ? requestError : new Error("Could not create booking.");
+    }
 
     setBusy(false);
 
-    if (error) {
-      setNotice(`Booking failed: ${error.message}`);
+    if (error || !data) {
+      setNotice(`Booking failed: ${error?.message || "No booking was created."}`);
       return;
     }
 
     if (schedule === "now") {
-      void supabase.functions.invoke("notify-partner-booking", { body: { booking_id: (data as Booking).id } }).then(({error:pushError}) => { if (pushError) console.warn("YREL Partner push dispatch:", pushError.message); });
+      void supabase.functions.invoke("notify-partner-booking", { body: { booking_id: data.id } }).then(({error:pushError}) => { if (pushError) console.warn("YREL Partner push dispatch:", pushError.message); });
       const startedAt = new Date().toISOString();
-      const searchingBooking = { ...(data as Booking), booking_details: { ...((data as Booking).booking_details || {}), search_started_at: startedAt } };
+      const searchingBooking = { ...(data as Booking), booking_details: { ...(data.booking_details || {}), search_started_at: startedAt } };
       try { localStorage.setItem("yrel_search_started_" + searchingBooking.id, startedAt); } catch {}
       setInstantSearchBooking(searchingBooking);
       setInstantSearchElapsed(0);
