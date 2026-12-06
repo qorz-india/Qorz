@@ -6,8 +6,8 @@ export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
   try {
-    const hookSecret = process.env.QORZ_SEND_SMS_HOOK_SECRET;
-    const authKey = process.env.QORZ_MSG91_AUTH_KEY;
+    const hookSecret = process.env.QORZ_SEND_SMS_HOOK_SECRET || process.env.SEND_SMS_HOOK_SECRET;
+    const authKey = process.env.QORZ_MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY;
 
     const templateId = process.env.QORZ_MSG91_SMS_TEMPLATE_ID;
 
