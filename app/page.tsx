@@ -135,9 +135,9 @@ const RENTAL_CITY: Record<
 };
 
 const RENTAL_CITY_PACKAGES = [
-  { hours: 4, km: 40 },
-  { hours: 8, km: 80 },
-  { hours: 12, km: 120 },
+  { hours: 1, km: 10 },
+  { hours: 2, km: 20 },
+  { hours: 3, km: 30 },
 ];
 
 const DRIVER_VEHICLES = ["Hatchback", "Sedan", "SUV"];
