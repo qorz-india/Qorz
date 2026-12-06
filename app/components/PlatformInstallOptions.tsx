@@ -13,7 +13,7 @@ export default function PlatformInstallOptions({ className = "" }: { className?:
   useEffect(() => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch((error) => {
-        console.error("YREL service worker registration failed:", error);
+        console.error("QORZ service worker registration failed:", error);
       });
     }
     const handlePrompt = (event: Event) => {
@@ -24,12 +24,12 @@ export default function PlatformInstallOptions({ className = "" }: { className?:
     return () => window.removeEventListener("beforeinstallprompt", handlePrompt);
   }, []);
 
-  const installIOS = async () => {
+  const installAndroid = async () => {\n    if (!installPrompt) {\n      window.alert("To install QORZ, open your browser menu and choose Install app or Add to Home screen.");\n      return;\n    }\n    await installPrompt.prompt();\n    await installPrompt.userChoice;\n    setInstallPrompt(null);\n  };\n\n  const installIOS = async () => {
     // iOS does not expose a web API that can directly invoke Add to Home Screen.
     // Open the native share sheet where Safari exposes the Add to Home Screen action.
     if (navigator.share) {
       try {
-        await navigator.share({ title: "YREL", text: "YREL — Your Ride, Your Fun", url: window.location.origin });
+        await navigator.share({ title: "QORZ", text: "QORZ — Your City. Your Ride. Your Time.", url: window.location.origin });
       } catch {
         // User dismissed the native share sheet.
       }
@@ -37,12 +37,12 @@ export default function PlatformInstallOptions({ className = "" }: { className?:
   };
 
   return (
-    <section className={`yrel-platform-install ${className}`} aria-label="Install YREL app">
+    <section className={`yrel-platform-install ${className}`} aria-label="Install QORZ app">
       <div className="yrel-platform-install-buttons">
-        <a className="yrel-platform-install-button" href="/downloads/YREL-Customer.apk" download="YREL-Customer.apk">
+        <button type="button" className="yrel-platform-install-button" onClick={installAndroid}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.6 9.48 19.44 6.3a.5.5 0 0 0-.87-.5l-1.86 3.22a11.2 11.2 0 0 0-9.42 0L5.43 5.8a.5.5 0 1 0-.87.5L6.4 9.48A9.2 9.2 0 0 0 2.5 17h19a9.2 9.2 0 0 0-3.9-7.52ZM7 13.5a.9.9 0 1 1 0-1.8.9.9 0 0 1 0 1.8Zm10 0a.9.9 0 1 1 0-1.8.9.9 0 0 1 0 1.8ZM5 18h14v1.5a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19.5V18Z"/></svg>
-          <span><strong>Android</strong><small>Download APK</small></span>
-        </a>
+          <span><strong>Android</strong><small>{installPrompt ? "Install QORZ app" : "Install from browser menu"}</small></span>
+        </button>
         <button type="button" className="yrel-platform-install-button" onClick={installIOS}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.37 12.5c.02 2.2 1.93 2.94 1.95 2.95-.02.05-.3 1.04-.99 2.06-.6.9-1.23 1.8-2.22 1.82-.97.02-1.28-.59-2.39-.59-1.1 0-1.45.57-2.36.61-.95.04-1.67-.97-2.27-1.87-1.23-1.8-2.17-5.08-.9-7.3.63-1.1 1.76-1.8 2.98-1.82.93-.02 1.8.65 2.38.65.58 0 1.65-.8 2.78-.68.47.02 1.8.19 2.65 1.43-.07.04-1.58.92-1.61 2.74ZM14.83 6.9c.5-.6.84-1.43.75-2.26-.72.03-1.6.48-2.12 1.08-.46.53-.86 1.37-.75 2.18.8.06 1.62-.4 2.12-1Z"/></svg>
           <span><strong>iPhone / iOS</strong><small>Add to Home Screen</small></span>
