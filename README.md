@@ -1,6 +1,6 @@
 # QORZ — Native foundation migration
 
-This repository is being migrated from the former YREL-branded booking project to QORZ. The migration is being performed on a dedicated working branch; do not deploy this branch to production until the native build and all customer/partner/admin flows have been verified.
+This repository is being migrated from the former QORZ-branded booking project to QORZ. The migration is being performed on a dedicated working branch; do not deploy this branch to production until the native build and all customer/partner/admin flows have been verified.
 
 ## Current verified baseline
 
