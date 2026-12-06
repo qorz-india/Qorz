@@ -51,7 +51,7 @@ jobs:
               if path.exists():
                   content = path.read_text()
                   if mirror not in content:
-                      content = content.replace("mavenCentral()", mirror + "\\n        mavenCentral()")
+                      content = content.replace("mavenCentral()", mirror + "\n        mavenCentral()")
                       path.write_text(content)
           PY
 
