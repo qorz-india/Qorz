@@ -5,7 +5,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 // and verified locally; www/index.html is currently only a placeholder.
 const config: CapacitorConfig = {
   appId: 'com.yrel.app',
-  appName: 'QORZ',
+  appName: 'QORZ Customer',
   webDir: 'www',
   server: {
     url: 'https://qorz.in',
