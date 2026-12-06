@@ -117,6 +117,7 @@ export async function POST(request: NextRequest) {
       duration_hours: fareBreakdown.durationHours,
       billed_hours: fareBreakdown.billedHours,
       waiting_minutes: fareBreakdown.waitingMinutes,
+      waiting_per_minute: fareBreakdown.waitingRate,
       waiting_charge: fareBreakdown.waitingFare,
       total_fare: fareBreakdown.totalFare,
       fare_card_snapshot: fareCard,
