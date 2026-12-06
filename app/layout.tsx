@@ -4,22 +4,21 @@ import "./global.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://qorz.in"),
   title: {
-    default: "QORZ — Your City. Your Ride. Your Time.",
-    template: "%s | QORZ"
+    default: "QORZ Customer — Your City. Your Ride. Your Time.",
+    template: "%s | QORZ Customer"
   },
   description: "Book city rides, outstation journeys, professional drivers and cab rentals with QORZ.",
-  applicationName: "QORZ",
+  applicationName: "QORZ Customer",
   manifest: "/manifest.json",
+  icons: { icon: "/qorz_customer_icon_.png", apple: "/qorz_customer_icon_.png" },
   appleWebApp: {
     capable: true,
-    title: "QORZ",
+    title: "QORZ Customer",
     statusBarStyle: "default"
   },
-  formatDetection: {
-    telephone: false
-  },
+  formatDetection: { telephone: false },
   openGraph: {
-    title: "QORZ — Your City. Your Ride. Your Time.",
+    title: "QORZ Customer — Your City. Your Ride. Your Time.",
     description: "Every journey, thoughtfully connected.",
     url: "https://qorz.in",
     siteName: "QORZ",
