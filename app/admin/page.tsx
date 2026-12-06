@@ -398,12 +398,12 @@ export default function AdminPage() {
     { id: "operations", label: "SOS & Broadcast", icon: Bell }
   ] as const;
 
-  if (authLoading) return <main className="admin-auth"><div className="admin-auth-card"><img className="admin-mark" src="/qorz-logo.svg" alt="QORZ"/><p>Loading secure admin access…</p></div></main>;
+  if (authLoading) return <main className="admin-auth"><div className="admin-auth-card"><img className="admin-mark" src="/qorz_admin_app_icon_transparent.png" alt="QORZ"/><p>Loading secure admin access…</p></div></main>;
 
   if (!user) return (
     <main className="admin-auth">
       <div className="admin-auth-card">
-        <img className="admin-mark" src="/qorz-logo.svg" alt="QORZ"/>
+        <img className="admin-mark" src="/qorz_admin_app_icon_transparent.png" alt="QORZ"/>
         <span className="admin-kicker">QORZ CONTROL CENTRE</span>
         <h1>Admin sign in</h1>
         <p>Sign in with your authorised Google account to manage bookings, customers and driver partners.</p>
@@ -429,7 +429,7 @@ export default function AdminPage() {
   return (
     <main className="admin-app">
       <aside className={`admin-sidebar ${mobileNav ? "open" : ""}`}>
-        <div className="admin-brand"><img className="admin-brand-icon" src="/qorz-logo.svg" alt="QORZ"/><div><b>QORZ</b><small>ADMIN CONSOLE</small></div><button className="admin-close-nav" onClick={() => setMobileNav(false)}><X size={19}/></button></div>
+        <div className="admin-brand"><img className="admin-brand-icon" src="/qorz_admin_app_icon_transparent.png" alt="QORZ"/><div><b>QORZ</b><small>ADMIN CONSOLE</small></div><button className="admin-close-nav" onClick={() => setMobileNav(false)}><X size={19}/></button></div>
         <div className="admin-nav-label">WORKSPACE</div>
         {nav.map(item => { const Icon = item.icon; return <button key={item.id} className={`admin-nav-item ${section === item.id ? "selected" : ""}`} onClick={() => { setSection(item.id); setMobileNav(false); }}><Icon size={19}/><span>{item.label}</span>{item.id === "drivers" && stats.pendingDrivers > 0 && <em>{stats.pendingDrivers}</em>}</button>; })}
         <div className="admin-sidebar-bottom"><div className="admin-secure"><ShieldCheck size={18}/><span>Secure admin session</span></div><button onClick={() => supabase.auth.signOut()}><LogOut size={18}/> Sign out</button></div>
@@ -438,7 +438,7 @@ export default function AdminPage() {
       <section className="admin-main">
         <header className="admin-topbar">
           <button className="admin-menu-toggle" onClick={() => setMobileNav(true)}><Menu size={21}/></button>
-          <div className="admin-brand-heading"><img className="admin-header-app-icon" src="/qorz-logo.svg" alt="QORZ Admin"/><div><span className="admin-kicker">QORZ OPERATIONS</span><h1>{nav.find(n => n.id === section)?.label}</h1></div></div>
+          <div className="admin-brand-heading"><img className="admin-header-app-icon" src="/qorz_admin_app_icon_transparent.png" alt="QORZ Admin"/><div><span className="admin-kicker">QORZ OPERATIONS</span><h1>{nav.find(n => n.id === section)?.label}</h1></div></div>
           <div className="admin-top-actions"><input aria-label="Export from date" className="admin-input admin-export-date" type="date" value={exportFrom} onChange={e=>setExportFrom(e.target.value)}/><input aria-label="Export to date" className="admin-input admin-export-date" type="date" value={exportTo} onChange={e=>setExportTo(e.target.value)}/><button className="admin-outline" onClick={exportCurrentData}><Download size={15}/> Excel / CSV</button><button className="admin-outline" onClick={exportCurrentPdf}>PDF</button><span className="admin-live"><i/> LIVE DATA</span><button className="admin-icon-btn" onClick={() => void loadData()} title="Refresh"><RefreshCw size={18}/></button><div className="admin-avatar">{String(user.email || "A").charAt(0).toUpperCase()}</div></div>
         </header>
         {message && <div className="admin-message"><CircleAlert size={17}/>{message}<button onClick={() => setMessage("")}><X size={16}/></button></div>}
