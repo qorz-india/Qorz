@@ -11,6 +11,7 @@ import {
 import "./admin.css";
 import PartnerManagement from "./PartnerManagement";
 import AdminBusinessSettings from "./BusinessSettings";
+import FareCardSettings from "./FareCardSettings";
 import AdminOperations from "./Operations";
 
 const displayVehicleName = (value?: string | null) => {
@@ -462,7 +463,7 @@ export default function AdminPage() {
         {section === "wallet" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head"><div><h3>Driver Wallets</h3><p>Manage driver wallet balances and access controls.</p></div><span className="admin-count">{wallets.length} wallets</span></div><div className="admin-table-wrap"><table><thead><tr><th>Driver</th><th>Partner type</th><th>Available balance</th><th>Online access</th><th>Last updated</th><th>Admin controls</th></tr></thead><tbody>{wallets.map(w=>{const d=drivers.find(x=>x.user_id===w.driver_user_id);return <tr key={w.driver_user_id}><td><b>{d?.full_name || "Partner"}</b><small className="admin-subcell">{maskPhone(d?.phone) || w.driver_user_id.slice(0,12)+"…"}</small></td><td>{d?.driver_type==="cab_driver"?"Cab Driver":d?.driver_type==="spare_driver"?"Spare Driver":"—"}</td><td><b>₹{Number(w.balance).toFixed(2)}</b></td><td>{w.is_online_blocked || Number(w.balance)<=-200 ? <StatusPill value="blocked"/> : <StatusPill value="active"/>}</td><td>{new Date(w.updated_at).toLocaleString("en-IN")}</td><td><div className="admin-actions"><button className="admin-outline" onClick={()=>void adjustWallet(w,"recharge")}>Recharge</button><button className="admin-outline" onClick={()=>void adjustWallet(w,"adjustment")}>Add / Deduct</button></div></td></tr>})}</tbody></table>{wallets.length===0&&<div className="admin-empty">No driver wallets found.</div>}</div></div>}
         {section === "drivers" && <PartnerManagement/>}
         {section === "analytics" && <AnalyticsPanel bookings={bookings} customers={customers} drivers={drivers}/>}
-        {section === "settings" && <AdminBusinessSettings/>}
+        {section === "settings" && <><AdminBusinessSettings/><FareCardSettings/></>}
         {section === "operations" && <AdminOperations/>}
         <footer className="admin-footer"><span>© {new Date().getFullYear()} QORZ Technologies</span><span>Admin Console · Version 1.0</span></footer>
         {loading && <div className="admin-loading"><RefreshCw size={15}/> Syncing latest data…</div>}
