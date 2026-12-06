@@ -41,6 +41,20 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
+      - name: Add Google Maven Central mirror
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
+          for name in ["android/build.gradle", "android/settings.gradle"]:
+              path = Path(name)
+              if path.exists():
+                  content = path.read_text()
+                  if mirror not in content:
+                      content = content.replace("mavenCentral()", mirror + "\\n        mavenCentral()")
+                      path.write_text(content)
+          PY
+
       - name: Configure Firebase Cloud Messaging
         run: |
           cp firebase/google-services.json android/app/google-services.json
