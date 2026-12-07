@@ -324,9 +324,9 @@ html,body,.site-shell{background:#F6F7F9;color:#0F1B2D}body{font-family:'Plus Ja
   .yrel-home-message p{font-size:11px;line-height:1.45}
 }
 
-/* YREL customer login: exact supplied background image */
+/* QORZ customer login: current brand photography with the original cream overlay and layout preserved */
 .yrel-login-screen{
-  background-image:linear-gradient(rgba(255,250,244,.28),rgba(255,250,244,.28)),url('/yrel-assets/yrel-app-background.png')!important;
+  background-image:linear-gradient(rgba(255,250,244,.28),rgba(255,250,244,.28)),url('/qorz-assets/india_wide_locations_indian_street.jpg')!important;
   background-position:center center!important;
   background-size:cover!important;
   background-repeat:no-repeat!important;
@@ -370,13 +370,13 @@ body{padding:0;margin:0;}
 /* YREL shared original background artwork — keep all existing cards and layout intact */
 .site-shell{
   background-color:#fffaf4;
-  background-image:linear-gradient(rgba(255,250,244,.42),rgba(255,250,244,.42)),url('/yrel-assets/yrel-app-background.png');
+  background-image:linear-gradient(rgba(255,250,244,.42),rgba(255,250,244,.42)),url('/qorz-assets/india_wide_locations_indian_street.jpg');
   background-position:center top;
   background-size:cover;
   background-attachment:fixed;
 }
 .yrel-login-screen,.yrel-splash-screen{
-  background-image:linear-gradient(rgba(255,250,244,.28),rgba(255,250,244,.28)),url('/yrel-assets/yrel-app-background.png');
+  background-image:linear-gradient(rgba(255,250,244,.28),rgba(255,250,244,.28)),url('/qorz-assets/india_wide_locations_indian_street.jpg');
   background-position:center;
   background-size:cover;
   background-attachment:fixed;
