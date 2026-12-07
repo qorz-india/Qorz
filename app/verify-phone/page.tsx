@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 export default function VerifyPhonePage() {
-  const [message, setMessage] = useState("Verifying your YREL mobile number…");
+  const [message, setMessage] = useState("Verifying your QORZ mobile number…");
   const [done, setDone] = useState(false);
 
   useEffect(() => {
@@ -44,7 +44,7 @@ export default function VerifyPhonePage() {
         <h1 style={{ margin: "0 0 12px", color: "#30251d" }}>QORZ Mobile Verification</h1>
         <p style={{ color: "#6d6258", lineHeight: 1.6 }}>{message}</p>
         {done && <p style={{ color: "#287a45", fontWeight: 700 }}>Redirecting to login…</p>}
-        {!done && <Link href="/" style={{ display: "inline-block", marginTop: 14, color: "#d85d19" }}>Back to YREL</Link>}
+        {!done && <Link href="/" style={{ display: "inline-block", marginTop: 14, color: "#d85d19" }}>Back to QORZ</Link>}
       </section>
     </main>
   );
