@@ -1,9 +1,9 @@
-# YREL — premium cab & driver booking website
+# QORZ — premium cab & driver booking website
 
 This project rebuilds the uploaded YREL HTML experience as a Next.js application with Supabase authentication and a PostgreSQL database.
 
 ## Included
-- Premium responsive YREL interface
+- Premium responsive QORZ interface
 - Cab booking: Auto, Hatchback, Sedan and SUV
 - Driver booking request
 - Instant and scheduled booking requests
