@@ -854,8 +854,8 @@ export default function Home() {
       const total=Math.round(Number(details.total_fare??booking.payment_amount??base+kmFare+waiting));
       const rate=Number(details.per_km_rate||0),billable=Number(details.billable_km??actual);
       const doc=new jsPDF({unit:"mm",format:"a4"});
-      doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("YREL",16,20);
-      try{const response=await fetch("/yrel_logo_new.png");if(response.ok){const blob=await response.blob();const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Logo read failed"));reader.readAsDataURL(blob);});doc.addImage(data,"PNG",16,7,28,12);}}catch{}
+      doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("QORZ",16,20);
+      try{const response=await fetch("/qorz_main_logo.png");if(response.ok){const blob=await response.blob();const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Logo read failed"));reader.readAsDataURL(blob);});doc.addImage(data,"PNG",16,7,28,12);}}catch{}
       doc.setTextColor(40,40,40);doc.setFontSize(16);doc.text("Trip Bill",16,31);doc.setFont("helvetica","normal");doc.setFontSize(10);
       const rows=["Booking ID: "+booking.booking_code,"Date: "+new Date(booking.created_at).toLocaleString("en-IN"),"Pickup: "+booking.pickup,"Drop: "+(booking.dropoff||"—"),"Estimated KM: "+estimated.toFixed(2)+" km","Actual Travelled KM: "+actual.toFixed(2)+" km","Base Fare: ₹"+base,"KM Fare: "+billable.toFixed(2)+" km × ₹"+rate+" = ₹"+kmFare,"Waiting Charge: ₹"+waiting,"Payment Mode: "+String(details.payment_mode||booking.payment_method||"Cash")];
       let y=42;for(const row of rows){const lines=doc.splitTextToSize(row,178);doc.text(lines,16,y);y+=lines.length*6+2;}
@@ -2393,17 +2393,18 @@ export default function Home() {
         ? ["Hatchback", "Sedan", "Ertiga", "Crysta"]
         : [];
 
+  // Use the current, verified QORZ assets from public/qorz-assets.
   const vehicleAsset: Record<string, string> = {
-    Auto: "/yrel-assets/autorikshaw_right_side_cutout.png",
-    Hatchback: "/yrel-assets/hatchback_car_cutout.png",
-    Sedan: "/yrel-assets/sedan_car_cutout.png",
-    Ertiga: "/yrel-assets/ertiga_car_cutout.png",
-    Crysta: "/yrel-assets/crysta_car_cutout.png",
+    Auto: "/qorz-assets/autorikshaw_right_side_cutout.png",
+    Hatchback: "/qorz-assets/hatchback_car_rightside_cutout.png",
+    Sedan: "/qorz-assets/sedan_car_rightside_cutout.png",
+    Ertiga: "/qorz-assets/ertiga_car_right_side_cutout.png",
+    Crysta: "/qorz-assets/crysta_car_rightside_cutout.png",
   };
   const defaultProfileIcon = customer?.gender === "male"
-    ? "/yrel-assets/man_rounded.png"
+    ? "/qorz-assets/man_profile_icon.png"
     : customer?.gender === "female"
-      ? "/yrel-assets/woman_rounded.png"
+      ? "/qorz-assets/woman_profile_icon.png"
       : null;
 
   const needsDate =
@@ -2884,15 +2885,15 @@ export default function Home() {
           </div>
           )}
 
-        <div className="service-tabs yrel-service-tiles yrel-fixed-service-actions yrel-home-booking-options" aria-label="Choose a YREL service">
+        <div className="service-tabs yrel-service-tiles yrel-fixed-service-actions yrel-home-booking-options" aria-label="Choose a QORZ service">
           <button type="button" className={`yrel-home-booking-option${selectedHomeService === "cab" ? " selected" : ""}`} onClick={() => { setSelectedHomeService("cab"); changeService("cab"); window.setTimeout(() => document.getElementById("yrel-next-booking-options")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }} aria-label="Book a Cab" aria-pressed={selectedHomeService === "cab"}>
-            <img className="yrel-home-booking-image" src="/bookacab_icon_new.png" alt="Book a Cab" />
+            <img className="yrel-home-booking-image" src="/qorz-assets/bookacab_icon_new.png" alt="Book a Cab" />
           </button>
           <button type="button" className={`yrel-home-booking-option${selectedHomeService === "driver" ? " selected" : ""}`} onClick={() => { setSelectedHomeService("driver"); changeService("driver"); window.setTimeout(() => document.getElementById("yrel-next-booking-options")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }} aria-label="Book a Driver" aria-pressed={selectedHomeService === "driver"}>
-            <img className="yrel-home-booking-image" src="/bookadriver_icon_new.png" alt="Book a Driver" />
+            <img className="yrel-home-booking-image" src="/qorz-assets/bookadriver_icon_new.png" alt="Book a Driver" />
           </button>
           <button type="button" className={`yrel-home-booking-option${selectedHomeService === "rental" ? " selected" : ""}`} onClick={() => { setSelectedHomeService("rental"); changeService("rental"); window.setTimeout(() => document.getElementById("yrel-next-booking-options")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }} aria-label="Cab Rentals" aria-pressed={selectedHomeService === "rental"}>
-            <img className="yrel-home-booking-image" src="/cabrentals_new_icon.png" alt="Cab Rentals" />
+            <img className="yrel-home-booking-image" src="/qorz-assets/cabrentals_new_icon.png" alt="Cab Rentals" />
           </button>
         </div>
 
@@ -3575,12 +3576,12 @@ export default function Home() {
       )}
 
       <footer className={`footer ${authOpen ? "yrel-login-footer" : "yrel-app-footer"}`}>
-        <span>© {new Date().getFullYear()} YREL Technologies</span>
+        <span>© {new Date().getFullYear()} QORZ Technologies</span>
         <span className="yrel-app-version">Version 1.0</span>
         <img
           className="yrel-footer-logo"
           src="/qorz_main_logo.png"
-          alt="YREL logo"
+          alt="QORZ logo"
         />
       </footer>
 
