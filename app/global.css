@@ -34,7 +34,7 @@ img{max-width:100%}
 .yrel-header-identity{display:grid;gap:3px;min-width:0}
 .yrel-header-identity strong{font-size:15px;font-weight:800;letter-spacing:-.03em}
 .yrel-header-identity small{font-size:11px;color:var(--yrel-muted);font-weight:600}
-.yrel-welcome-hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.9fr);align-items:center;gap:12px;min-height:230px;margin:0 0 18px;padding:28px 30px;overflow:hidden;border:1px solid #F3E1D3;border-radius:28px;background:linear-gradient(90deg,rgba(255,249,242,.96) 0%,rgba(255,249,242,.84) 46%,rgba(255,249,242,.18) 100%),url('/images/yrel-background.webp') center 68%/cover;box-shadow:var(--yrel-shadow-soft)}
+.yrel-welcome-hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.9fr);align-items:center;gap:12px;min-height:230px;margin:0 0 18px;padding:28px 30px;overflow:hidden;border:1px solid #F3E1D3;border-radius:28px;background:linear-gradient(90deg,rgba(255,249,242,.96) 0%,rgba(255,249,242,.84) 46%,rgba(255,249,242,.18) 100%),url('/qorz-assets/india_wide_locations_indian_street.jpg') center 68%/cover;box-shadow:var(--yrel-shadow-soft)}
 .yrel-welcome-copy{position:relative;z-index:2;max-width:440px}
 .yrel-welcome-copy .eyebrow{display:inline-block;margin-bottom:12px}
 .yrel-welcome-copy h1{margin:0;color:var(--yrel-ink);font-size:clamp(27px,4vw,43px);line-height:1.06;letter-spacing:-.065em;font-weight:800}
