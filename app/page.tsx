@@ -2338,7 +2338,7 @@ export default function Home() {
     }
 
     if (schedule === "now") {
-      void supabase.functions.invoke("notify-partner-booking", { body: { booking_id: (data as Booking).id } }).then(({error:pushError}) => { if (pushError) console.warn("YREL Partner push dispatch:", pushError.message); });
+      void supabase.functions.invoke("notify-partner-booking", { body: { booking_id: (data as Booking).id } }).then(({error:pushError}) => { if (pushError) console.warn("QORZ Hero push dispatch:", pushError.message); });
       const startedAt = new Date().toISOString();
       const searchingBooking = { ...(data as Booking), booking_details: { ...((data as Booking).booking_details || {}), search_started_at: startedAt } };
       try { localStorage.setItem("yrel_search_started_" + searchingBooking.id, startedAt); } catch {}
@@ -2967,7 +2967,7 @@ export default function Home() {
                         aria-pressed={ride === v}
                         aria-label={`Select ${vehicleName} for ${vehicleFare ? money(vehicleFare) : "fare unavailable"}`}
                       >
-                        <img className="vehicle-row-image" src={vehicleAsset[v]} alt={`${vehicleName} vehicle`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} />
+                        <img className="vehicle-row-image" src={vehicleAsset[v]} alt={`${vehicleName} vehicle`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/qorz-assets/hatchback_car_rightside_cutout.png"; }} />
                         <div className="vehicle-row-middle">
                           <strong>{vehicleName}</strong>
                           <small className="vehicle-row-meta">{String(v).trim().toLowerCase() === "auto" ? "3 Seats" : "4 Seats"} • {ac} • {distance !== null ? `${distance.toFixed(0)} km` : "Distance pending"}</small>
@@ -3224,7 +3224,7 @@ export default function Home() {
                       onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); void book(v as Ride); } }}
                       aria-label={`Book ${vehicleName} rental for ${vehicleFare ? money(vehicleFare) : "fare unavailable"}`}
                     >
-                      <img className="vehicle-row-image" src={vehicleAsset[v]} alt={`${vehicleName} vehicle`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} />
+                      <img className="vehicle-row-image" src={vehicleAsset[v]} alt={`${vehicleName} vehicle`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/qorz-assets/hatchback_car_rightside_cutout.png"; }} />
                       <div className="vehicle-row-middle">
                         <strong>{vehicleName}</strong>
                         {String(v).trim().toLowerCase() !== "auto" && (
