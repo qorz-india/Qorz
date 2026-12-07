@@ -645,3 +645,35 @@ body {
     flex: 1 1 auto !important;
   }
 }
+
+
+/* QORZ login isolation: keep the login flow above all booking and app chrome. */
+body:has(.yrel-login-screen) .yrel-sticky-bookbar,
+body:has(.yrel-login-screen) .yrel-app-footer,
+body:has(.yrel-login-screen) .yrel-bottom-nav,
+body:has(.yrel-login-screen) .topbar,
+body:has(.yrel-login-screen) .yrel-fixed-header {
+  display:none!important;
+}
+.yrel-login-screen {
+  position:fixed!important;
+  inset:0!important;
+  z-index:2147483000!important;
+  width:100vw!important;
+  height:100vh!important;
+  height:100dvh!important;
+  min-height:100dvh!important;
+  box-sizing:border-box!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain!important;
+  padding: max(24px, env(safe-area-inset-top, 0px)) 16px max(24px, env(safe-area-inset-bottom, 0px))!important;
+}
+.yrel-login-content {
+  flex:0 0 auto!important;
+  width:min(100%,460px)!important;
+  max-height:none!important;
+  margin:auto!important;
+}
