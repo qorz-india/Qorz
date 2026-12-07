@@ -153,7 +153,7 @@ export default function PartnerPage() {
   const refreshNativePermissions = useCallback(async () => {
     if (!Capacitor.isNativePlatform()) return;
     try { setNativePermissions(await PartnerBackground.status()); }
-    catch { setError("YREL background permissions could not be checked. Reopen the app and try again."); }
+    catch { setError("QORZ background permissions could not be checked. Reopen the app and try again."); }
   }, []);
   const allNativePermissionsReady = !isNativePartner || (!!nativePermissions && nativePermissions.location && nativePermissions.backgroundLocation && nativePermissions.notifications && nativePermissions.batteryUnrestricted && nativePermissions.overlay && nativePermissions.fullScreenIntent);
 
@@ -1005,7 +1005,7 @@ export default function PartnerPage() {
       await supabase.from("driver_profiles").update({is_online:true,last_seen_at:finishedAt}).eq("user_id",session.user.id);
       setProfile(current=>current?{...current,is_online:true}:current);
       const doc=new jsPDF({unit:"mm",format:"a4"});
-      try{const logo=new Image();logo.crossOrigin="anonymous";logo.src="/qorz_main_logo.png";await new Promise<void>((resolve,reject)=>{logo.onload=()=>resolve();logo.onerror=()=>reject(new Error("logo"));});doc.addImage(logo,"PNG",16,8,30,13);}catch{doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("YREL",16,20);}
+      try{const logo=new Image();logo.crossOrigin="anonymous";logo.src="/qorz_main_logo.png";await new Promise<void>((resolve,reject)=>{logo.onload=()=>resolve();logo.onerror=()=>reject(new Error("logo"));});doc.addImage(logo,"PNG",16,8,30,13);}catch{doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("QORZ",16,20);}
       doc.setTextColor(40,40,40);doc.setFontSize(16);doc.text("Trip Bill",16,31);doc.setFont("helvetica","normal");doc.setFontSize(10);
       const billRows=["Booking ID: "+b.booking_code,"Date: "+new Date(finishedAt).toLocaleString("en-IN"),"Pickup: "+b.pickup,"Drop: "+(b.dropoff||"—"),"Estimated KM: "+estimatedKm.toFixed(2)+" km","Actual Travelled KM: "+actualKm.toFixed(2)+" km","Base Fare: ₹"+baseFare,"Billable distance: "+billableKm.toFixed(2)+" km × ₹"+rate+" = ₹"+kmFare,"Waiting: "+waitingMinutes+" min × ₹1.50 = ₹"+waitingFare,"Payment mode: "+String(finalDetails.payment_mode)];
       let y=42;for(const row of billRows){const lines=doc.splitTextToSize(row,178);doc.text(lines,16,y);y+=lines.length*6+2;}
@@ -1064,7 +1064,7 @@ export default function PartnerPage() {
       </section>
     </main>;
   }
-  if (!session) return <main className="partner-auth"><section className="partner-card"><img className="partner-logo" src="/qorz_main_logo.png" alt="QORZ"/><span className="partner-eyebrow">YREL DRIVER & PARTNER APP</span>
+  if (!session) return <main className="partner-auth"><section className="partner-card"><img className="partner-logo" src="/qorz_main_logo.png" alt="QORZ"/><span className="partner-eyebrow">QORZ HERO APP</span>
       {registrationPending ? <>
         <h1>Verify WhatsApp Number</h1><p>Your Partner account has been created. Verify your registered mobile number using WhatsApp OTP.</p>
         <button className="partner-primary" disabled={busy || !normalizedPhone(phone)} onClick={() => void sendPartnerRegistrationOtp()}>{busy ? "Sending…" : otpSent ? "Resend WhatsApp OTP" : "Send WhatsApp OTP"}</button>{otpSent && <><label>6-digit WhatsApp OTP</label><input value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="Enter OTP"/><button className="partner-primary" disabled={busy || !/^\d{6}$/.test(otp)} onClick={() => void verifyPartnerRegistrationOtp()}>{busy ? "Verifying…" : "Verify OTP"}</button></>}
@@ -1141,7 +1141,7 @@ export default function PartnerPage() {
   if (completedBill) {
     const b=completedBill.booking,d=completedBill.details;
     return <main className="partner-app">
-      <header className="partner-header"><img className="partner-logo small" src="/qorz_main_logo.png" alt="QORZ Hero"/><div><b>YREL PARTNER · BILL</b><small>{b.booking_code}</small></div></header>
+      <header className="partner-header"><img className="partner-logo small" src="/qorz_hero_icon.png" alt="QORZ Hero"/><div><b>YREL PARTNER · BILL</b><small>{b.booking_code}</small></div></header>
       <div className="partner-shell">
         <section className="partner-panel" style={{marginTop:16}}>
           <span className="partner-kicker">TRIP COMPLETED</span><h2>Bill Information</h2>
@@ -1169,7 +1169,7 @@ export default function PartnerPage() {
     const waitingCharge=Number((extraWaitingMinutes*1.5).toFixed(2));
     const sendTripMap=()=>partnerMapRef.current?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:driverLocation,pickup:Number.isFinite(pLat)&&d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:Number.isFinite(dLat)&&(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dLat,lng:dLng}:null,navigationTarget:activeTrip.status==="accepted"?(Number.isFinite(pLat)&&d.pickup_lat!=null?{lat:pLat,lng:pLng}:null):(Number.isFinite(dLat)&&(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dLat,lng:dLng}:null),route:tripGpsPath.map(x=>[x.lng,x.lat])},window.location.origin);
     return <main className="partner-app">
-      <header className="partner-header"><img className="partner-logo small" src="/qorz_main_logo.png" alt="QORZ Hero"/><div><b>YREL PARTNER · ACTIVE BOOKING</b><small>{activeTrip.booking_code}</small></div></header>
+      <header className="partner-header"><img className="partner-logo small" src="/qorz_hero_icon.png" alt="QORZ Hero"/><div><b>YREL PARTNER · ACTIVE BOOKING</b><small>{activeTrip.booking_code}</small></div></header>
       <div className="partner-shell">
         <section className="partner-panel" style={{marginTop:12}}>
           <div className="partner-trip-top"><b>{activeTrip.booking_code}</b><span className={"partner-status status-"+activeTrip.status}>{activeTrip.status.replaceAll("_"," ")}</span></div>
