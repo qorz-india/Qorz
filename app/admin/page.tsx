@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { Capacitor } from "@capacitor/core";
 import {
   Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, Bell, CarFront, Check, Wallet, RadioTower, MapPin,
   ChevronDown, CircleAlert, ClipboardList, Clock3, Download, LayoutDashboard,
@@ -31,12 +30,14 @@ type Driver = { user_id: string; driver_type: string; approval_status: string; c
 type WalletRow = { driver_user_id: string; balance: number; is_online_blocked: boolean; updated_at: string };
 
 const statusOptions = ["requested", "searching", "assigned", "accepted", "in_progress", "completed", "cancelled"];
+const ADMIN_EMAIL = "qorz.india@gmail.com";
 
 export default function AdminPage() {
   const [user, setUser] = useState<any>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loginBusy, setLoginBusy] = useState(false);
+  const [adminPassword, setAdminPassword] = useState("");
   const [section, setSection] = useState<"overview" | "bookings" | "customers" | "drivers" | "wallet" | "analytics" | "settings" | "operations">("overview");
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -70,77 +71,30 @@ export default function AdminPage() {
 
   useEffect(() => {
     let alive = true;
-    let appUrlListener: { remove: () => Promise<void> } | undefined;
     const syncSession = async () => {
       const { data } = await supabase.auth.getSession();
       if (!alive) return;
       const current = data.session?.user || null;
       setUser(current);
-      setIsAdmin(["admin","super_admin","support_admin"].includes(current?.app_metadata?.role));
+      setIsAdmin(
+        current?.email?.toLowerCase() === ADMIN_EMAIL &&
+        ["admin", "super_admin", "support_admin"].includes(current?.app_metadata?.role)
+      );
       setAuthLoading(false);
     };
     void syncSession();
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       const current = session?.user || null;
       setUser(current);
-      setIsAdmin(["admin", "super_admin", "support_admin"].includes(current?.app_metadata?.role));
+      setIsAdmin(
+        current?.email?.toLowerCase() === ADMIN_EMAIL &&
+        ["admin", "super_admin", "support_admin"].includes(current?.app_metadata?.role)
+      );
       setAuthLoading(false);
     });
-
-    if (Capacitor.isNativePlatform()) {
-      void import("@capacitor/app").then(async ({ App }) => {
-        const handledCallbacks = new Set<string>();
-        const handleOAuthCallback = async (callbackUrl: string) => {
-          if (!callbackUrl.startsWith("com.yrel.hero://auth/callback") || handledCallbacks.has(callbackUrl)) return;
-          handledCallbacks.add(callbackUrl);
-          setAuthLoading(true);
-          try {
-            const callback = new URL(callbackUrl);
-            const query = callback.searchParams;
-            const hash = new URLSearchParams(callback.hash.replace(/^#/, ""));
-            const authError = query.get("error_description") || query.get("error") || hash.get("error_description") || hash.get("error");
-            if (authError) {
-              setMessage(decodeURIComponent(authError.replace(/\+/g, " ")));
-              return;
-            }
-
-            const code = query.get("code");
-            let error: { message: string } | null = null;
-            if (code) {
-              const result = await supabase.auth.exchangeCodeForSession(code);
-              error = result.error;
-            } else {
-              // Supabase's current client may use the implicit flow and return tokens in the URL fragment.
-              const access_token = hash.get("access_token");
-              const refresh_token = hash.get("refresh_token");
-              if (access_token && refresh_token) {
-                const result = await supabase.auth.setSession({ access_token, refresh_token });
-                error = result.error;
-              } else {
-                setMessage("Google returned to YREL Hero, but no login token was included. Please try again.");
-              }
-            }
-            if (error) setMessage(error.message);
-          } catch (callbackError) {
-            setMessage(callbackError instanceof Error ? callbackError.message : "Could not complete Google sign-in.");
-          } finally {
-            const { Browser } = await import("@capacitor/browser");
-            await Browser.close().catch(() => undefined);
-            setAuthLoading(false);
-          }
-        };
-
-        appUrlListener = await App.addListener("appUrlOpen", ({ url }) => {
-          void handleOAuthCallback(url);
-        });
-        const launch = await App.getLaunchUrl();
-        if (launch?.url) void handleOAuthCallback(launch.url);
-      }).catch(error => setMessage(error instanceof Error ? error.message : "Could not initialize secure app sign-in."));
-    }
     return () => {
       alive = false;
       listener.subscription.unsubscribe();
-      void appUrlListener?.remove();
     };
   }, []);
 
@@ -149,30 +103,17 @@ export default function AdminPage() {
   async function login() {
     setLoginBusy(true);
     setMessage("");
-    if (Capacitor.isNativePlatform()) {
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: "com.yrel.hero://auth/callback", skipBrowserRedirect: true }
-      });
-      if (error || !data.url) {
-        setMessage(error?.message || "Could not start Google sign-in.");
-        setLoginBusy(false);
-        return;
-      }
-      try {
-        const { Browser } = await import("@capacitor/browser");
-        await Browser.open({ url: data.url, presentationStyle: "fullscreen" });
-      } catch (e) {
-        setMessage(e instanceof Error ? e.message : "Could not open secure Google sign-in.");
-        setLoginBusy(false);
-      }
+    const { error } = await supabase.auth.signInWithPassword({
+      email: ADMIN_EMAIL,
+      password: adminPassword
+    });
+    if (error) {
+      setMessage(error.message);
+      setLoginBusy(false);
       return;
     }
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: "https://aveeswa.in/admin" }
-    });
-    if (error) { setMessage(error.message); setLoginBusy(false); }
+    setAdminPassword("");
+    setLoginBusy(false);
   }
 
   async function updateBooking(id: string, patch: Partial<Booking>) {
@@ -406,8 +347,12 @@ export default function AdminPage() {
         <img className="admin-mark" src="/yrel_logo_new.png" alt="YREL"/>
         <span className="admin-kicker">YREL CONTROL CENTRE</span>
         <h1>Admin sign in</h1>
-        <p>Sign in with your authorised Google account to manage bookings, customers and driver partners.</p>
-        <button className="admin-primary admin-login-btn" onClick={login} disabled={loginBusy}>{loginBusy ? "Opening Google…" : "Continue with Google"}</button>
+        <p>Sign in with the authorised QORZ administrator account.</p>
+        <label className="admin-field-label" htmlFor="admin-email">Admin email</label>
+        <input id="admin-email" className="admin-input" type="email" value={ADMIN_EMAIL} readOnly autoComplete="username" />
+        <label className="admin-field-label" htmlFor="admin-password">Password</label>
+        <input id="admin-password" className="admin-input" type="password" value={adminPassword} onChange={event => setAdminPassword(event.target.value)} placeholder="Enter admin password" autoComplete="current-password" onKeyDown={event => { if (event.key === "Enter" && adminPassword) void login(); }} />
+        <button className="admin-primary admin-login-btn" onClick={login} disabled={loginBusy || !adminPassword.trim()}>{loginBusy ? "Signing in…" : "Sign in"}</button>
         {message && <p className="admin-error">{message}</p>}
         <a className="admin-back" href="/">← Back to YREL Customer App</a>
       </div>
@@ -419,7 +364,7 @@ export default function AdminPage() {
       <div className="admin-auth-card">
         <div className="admin-lock"><ShieldCheck size={30}/></div>
         <h1>Admin access not enabled</h1>
-        <p>This Google account is signed in, but it has not been granted the secure <b>admin</b> role. Customer accounts cannot access the Admin Panel.</p>
+        <p>This account is not authorised for the QORZ Admin Panel. Only the designated administrator with the secure admin role can continue.</p>
         <button className="admin-outline" onClick={() => supabase.auth.signOut()}><LogOut size={17}/> Sign out</button>
         <a className="admin-back" href="/">← Back to YREL Customer App</a>
       </div>
