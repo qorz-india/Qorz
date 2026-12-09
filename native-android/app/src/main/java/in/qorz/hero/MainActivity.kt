@@ -31,8 +31,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private const val QORZ_API = "https://hero.qorz.in"
-private val CanvasCream = Color(0xFFFFF8F1)
-private val CardWhite = Color(0xFFFFFDFA)
+private val CanvasCream = Color.White
+private val CardWhite = Color.White
 private val Ink = Color(0xFF4B3028)
 private val Muted = Color(0xFF8A7469)
 private val Orange = Color(0xFFE76523)
@@ -41,8 +41,8 @@ private val Line = Color(0xFFEADCCD)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(255, 248, 241)
-        window.navigationBarColor = android.graphics.Color.rgb(255, 248, 241)
+        window.statusBarColor = android.graphics.Color.WHITE
+        window.navigationBarColor = android.graphics.Color.WHITE
         window.decorView.systemUiVisibility =
             android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
             android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
@@ -103,7 +103,7 @@ private fun BrandLogo(modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(R.drawable.qorz_main_logo),
         contentDescription = "QORZ",
-        modifier = modifier.size(58.dp).clip(RoundedCornerShape(19.dp))
+        modifier = modifier.width(150.dp).height(82.dp)
     )
 }
 
@@ -156,23 +156,24 @@ private fun PartnerLoginScreen() {
             ) {
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 30.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    BrandLogo()
+                    BrandLogo(Modifier.align(Alignment.CenterHorizontally))
                     Text(
                         "QORZ DRIVER & PARTNER APP",
                         fontSize = 11.sp, fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.5.sp, color = Color(0xFFB65C39)
                     )
                     Text(
-                        if (registerMode) "Create Partner Account" else "Verify WhatsApp",
+                        if (registerMode) "Create Partner Account" else "Partner Login",
                         fontSize = 28.sp, lineHeight = 33.sp,
                         fontWeight = FontWeight.Bold, color = Ink
                     )
                     Text(
                         if (registerMode)
                             "Create your QORZ Partner account with your WhatsApp number. Name, email, vehicle number, driving licence and documents can all be added later."
-                        else "Verify your registered Partner mobile number with WhatsApp OTP.",
+                        else "Log in to your existing QORZ Partner account using your registered WhatsApp number.",
                         fontSize = 14.sp, lineHeight = 21.sp, color = Muted
                     )
                     Text("Mobile number", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
@@ -265,7 +266,7 @@ private fun PartnerLoginScreen() {
                             modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp
                         ) else Text(
                             when {
-                                !phoneChecked -> "CONTINUE"
+                                !phoneChecked -> if (registerMode) "CONTINUE TO SIGN UP" else "CONTINUE TO LOGIN"
                                 !otpSent -> "SEND WHATSAPP OTP"
                                 else -> "VERIFY & LOGIN"
                             },
@@ -277,6 +278,23 @@ private fun PartnerLoginScreen() {
                             onClick = { phoneChecked = false; registerMode = false; error = "" },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Change mobile number", color = Orange, fontWeight = FontWeight.Bold) }
+                    }
+                    TextButton(
+                        onClick = {
+                            registerMode = !registerMode
+                            phoneChecked = false
+                            otpSent = false
+                            otp = ""
+                            error = ""
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (registerMode) "Already have an account? Login" else "Create Partner Account",
+                            color = Orange,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
                     }
                     if (error.isNotBlank()) {
                         Text(error, color = if (error.startsWith("Welcome") || error.startsWith("6-digit") || error.startsWith("Phone verified")) Color(0xFF287A43) else Color(0xFFB23A32), fontSize = 12.sp, lineHeight = 17.sp)
