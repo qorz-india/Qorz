@@ -645,3 +645,10 @@ body {
     flex: 1 1 auto !important;
   }
 }
+
+
+/* QORZ Support emergency shortcuts: simple highlighted text links */
+.support-emergency-links{display:grid;gap:9px;margin-top:20px;padding-top:16px;border-top:1px solid #F1E2D5}
+.support-emergency-links a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:30px;padding:2px 0;color:#E85D00;text-decoration:none;font-size:14px;font-weight:600;line-height:1.35}
+.support-emergency-links a span{color:#111;font-weight:700}
+.support-emergency-links a:focus-visible{outline:2px solid #FF6B00;outline-offset:3px;border-radius:4px}
