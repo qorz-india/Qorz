@@ -49,20 +49,41 @@ class MainActivity : ComponentActivity() {
         setContent { QorzHeroApp() }
     }
 
+    private fun securePrefs() = EncryptedSharedPreferences.create(
+        this, "qorz_partner_secure_session",
+        MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+    )
+
     fun savePartnerSession(accessToken: String, refreshToken: String, userId: String) {
-        val key = MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
-        val prefs = EncryptedSharedPreferences.create(
-            this, "qorz_partner_secure_session", key,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
-        prefs.edit().putString("access_token", accessToken)
-            .putString("refresh_token", refreshToken)
-            .putString("user_id", userId).apply()
+        securePrefs().edit().putString("access_token", accessToken)
+            .putString("refresh_token", refreshToken).putString("user_id", userId).apply()
     }
+
+    fun partnerAccessToken(): String = securePrefs().getString("access_token", "").orEmpty()
+    fun clearPartnerSession() { securePrefs().edit().clear().apply() }
 }
 
 private data class ApiResult(val ok: Boolean, val body: JSONObject, val message: String)
+
+private suspend fun getQorz(path: String, accessToken: String): ApiResult = withContext(Dispatchers.IO) {
+    val connection = (URL("$QORZ_API$path").openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 15000
+        readTimeout = 20000
+        setRequestProperty("Accept", "application/json")
+        setRequestProperty("Authorization", "Bearer $accessToken")
+        setRequestProperty("Cache-Control", "no-store")
+    }
+    try {
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        val json = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+        ApiResult(code in 200..299, json, json.optString("error").ifBlank { "Request failed ($code)." })
+    } finally { connection.disconnect() }
+}
 
 private suspend fun postQorz(path: String, payload: JSONObject): ApiResult = withContext(Dispatchers.IO) {
     val connection = (URL("$QORZ_API$path").openConnection() as HttpURLConnection).apply {
@@ -86,14 +107,22 @@ private suspend fun postQorz(path: String, payload: JSONObject): ApiResult = wit
 
 @Composable
 private fun QorzHeroApp() {
+    val activity = androidx.compose.ui.platform.LocalContext.current as MainActivity
     var showSplash by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(1600); showSplash = false }
+    var showDashboard by remember { mutableStateOf(activity.partnerAccessToken().isNotBlank()) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(1000); showSplash = false }
     MaterialTheme(colorScheme = lightColorScheme(
         primary = Orange, onPrimary = Color.White,
         background = CanvasCream, surface = CardWhite, onSurface = Ink
     )) {
         Surface(Modifier.fillMaxSize(), color = CanvasCream) {
-            if (showSplash) SplashScreen() else PartnerLoginScreen()
+            when {
+                showSplash -> SplashScreen()
+                showDashboard -> PartnerDashboardScreen(
+                    onLogout = { activity.clearPartnerSession(); showDashboard = false }
+                )
+                else -> PartnerLoginScreen(onLoginSuccess = { showDashboard = true })
+            }
         }
     }
 }
@@ -115,7 +144,83 @@ private fun SplashScreen() {
 }
 
 @Composable
-private fun PartnerLoginScreen() {
+private fun PartnerDashboardScreen(onLogout: () -> Unit) {
+    val activity = androidx.compose.ui.platform.LocalContext.current as MainActivity
+    val scope = rememberCoroutineScope()
+    var loading by remember { mutableStateOf(true) }
+    var message by remember { mutableStateOf("") }
+    var partner by remember { mutableStateOf<JSONObject?>(null) }
+
+    suspend fun loadDashboard() {
+        loading = true
+        message = ""
+        try {
+            val result = getQorz("/api/partner/native-dashboard", activity.partnerAccessToken())
+            if (result.ok) {
+                partner = result.body.optJSONObject("partner")
+            } else {
+                message = result.message
+                if (result.message.contains("Session expired", ignoreCase = true) ||
+                    result.message.contains("sign-in required", ignoreCase = true)) onLogout()
+            }
+        } catch (e: Exception) {
+            message = e.message ?: "Could not load dashboard."
+        } finally { loading = false }
+    }
+
+    LaunchedEffect(Unit) { loadDashboard() }
+    val p = partner
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFFF7F7F7)).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column {
+                Text("QORZ PARTNER", color = Orange, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                Text("Dashboard", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            }
+            TextButton(onClick = onLogout) { Text("LOG OUT", color = Orange, fontWeight = FontWeight.Bold) }
+        }
+        if (loading) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Orange)
+            }
+        } else if (p != null) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Welcome", color = Muted, fontSize = 13.sp)
+                Text(p.optString("name", "QORZ Partner"), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(p.optString("phone"), color = Muted, fontSize = 14.sp)
+                HorizontalDivider(color = Line)
+                Text("ACCOUNT STATUS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(p.optString("approvalStatus", "pending").replaceFirstChar { it.uppercase() }, color = if (p.optString("approvalStatus") == "approved") Color(0xFF287A43) else Orange, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Application: " + p.optString("applicationStatus", "pending").replace('_', ' '), color = Muted, fontSize = 13.sp)
+                if (p.optBoolean("isBlocked") || !p.optBoolean("isActive", true)) {
+                    Text("Your account is currently restricted. Please contact QORZ support.", color = Color(0xFFB23A32), fontSize = 13.sp)
+                }
+            }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("VEHICLE DETAILS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(p.optString("vehicleType").ifBlank { "Vehicle details pending" }, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(p.optString("vehicleNumber").ifBlank { "Vehicle number not added" }, color = Muted, fontSize = 14.sp)
+                if (p.optString("gearType").isNotBlank()) Text("Transmission: " + p.optString("gearType"), color = Muted, fontSize = 13.sp)
+            }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("WALLET BALANCE", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("₹" + String.format("%.2f", p.optDouble("walletBalance", 0.0)), color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text(p.optString("walletCurrency", "INR"), color = Muted, fontSize = 12.sp)
+            }
+            Button(onClick = { scope.launch { loadDashboard() } }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
+                Text("REFRESH DETAILS", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+        } else {
+            Text(message.ifBlank { "Partner dashboard could not be loaded." }, color = Color(0xFFB23A32), fontSize = 14.sp)
+            Button(onClick = { scope.launch { loadDashboard() } }, colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("TRY AGAIN") }
+        }
+    }
+}
+
+@Composable
+private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     val activity = androidx.compose.ui.platform.LocalContext.current as MainActivity
     val scope = rememberCoroutineScope()
     var phone by remember { mutableStateOf("") }
@@ -266,7 +371,8 @@ private fun PartnerLoginScreen() {
                                     } else {
                                         activity.savePartnerSession(access, refresh, userId)
                                         otp = ""; otpSent = false
-                                        error = "Phone verified. Partner session securely saved. Dashboard setup is next."
+                                        error = ""
+                                        onLoginSuccess()
                                     }
                                 }
                             }
