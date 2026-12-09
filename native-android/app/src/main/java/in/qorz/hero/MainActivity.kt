@@ -393,7 +393,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp
                         ) else Text(
                             when {
-                                !phoneChecked -> if (registerMode) "SEND SIGN-UP OTP" else "SEND LOGIN OTP"
+                                !phoneChecked -> if (registerMode) "CREATE ACCOUNT" else "LOGIN"
                                 !otpSent -> if (registerMode) "SEND SIGN-UP OTP" else "SEND LOGIN OTP"
                                 else -> "VERIFY & LOGIN"
                             },
