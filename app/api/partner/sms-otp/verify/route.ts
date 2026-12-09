@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
       partnerUser = data.users.find(user => user.phone === phone && user.user_metadata?.account_type === "partner") || null;
       if (partnerUser || data.users.length < 1000) break;
     }
-    if (!partnerUser) return NextResponse.json({ error: "This number is not registered as a YREL Partner." }, { status: 403 });
+    if (!partnerUser) return NextResponse.json({ error: "This number is not registered as a QORZ Partner." }, { status: 403 });
 
     const temporaryPassword = randomBytes(32).toString("hex");
     const { data: updated, error: updateError } = await admin.auth.admin.updateUserById(partnerUser.id, {
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
     if (signInError || !signedIn.session) throw signInError || new Error("Could not create Partner session.");
     return NextResponse.json({ session: signedIn.session, userId: updated.user.id });
   } catch (error) {
-    console.error("YREL Partner SMS verify error", error instanceof Error ? error.message : "Unknown error");
+    console.error("QORZ Partner SMS verify error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Partner OTP verification or sign-in failed. Please try again." }, { status: 500 });
   }
 }
