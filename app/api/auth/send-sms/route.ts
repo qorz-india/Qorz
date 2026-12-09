@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
           Accept: "application/json"
         },
         body: JSON.stringify({
-          var1: "YREL"
+          var1: "QORZ"
         }),
         cache: "no-store",
         signal: AbortSignal.timeout(4000)
