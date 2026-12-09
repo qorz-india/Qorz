@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
       }, { onConflict: "user_id" });
       if (applicationError) {
         await admin.auth.admin.deleteUser(data.user.id);
-        console.error("YREL partner application record error", applicationError.message);
+        console.error("QORZ partner application record error", applicationError.message);
         return NextResponse.json({ error: "Your partner application could not be saved. Please try again." }, { status: 500 });
       }
     }
@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
       message: "Account created. Verify your mobile number to continue."
     }, { status: 201 });
   } catch (error) {
-    console.error("YREL registration error", error instanceof Error ? error.message : "Unknown error");
+    console.error("QORZ registration error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Unable to create account right now." }, { status: 500 });
   }
 }
