@@ -490,6 +490,8 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     var phoneChecked by remember { mutableStateOf(false) }
     var isRegistered by remember { mutableStateOf<Boolean?>(null) }
 
+    var autoVerifyAttempted by remember { mutableStateOf(false) }
+
     fun request(path: String, values: JSONObject, onSuccess: (JSONObject) -> Unit) {
         scope.launch {
             busy = true
@@ -503,12 +505,40 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
         }
     }
 
+    fun verifyOtp() {
+        if (busy || otp.length != 6) return
+        autoVerifyAttempted = true
+        request(
+            "/api/partner/whatsapp-otp/verify",
+            JSONObject().put("phone", phone).put("otp", otp)
+        ) { result ->
+            val session = result.optJSONObject("session")
+            val access = session?.optString("access_token").orEmpty()
+            val refresh = session?.optString("refresh_token").orEmpty()
+            val userId = result.optString("userId")
+            if (access.isBlank() || refresh.isBlank() || userId.isBlank()) {
+                error = "Verification succeeded but the Partner session was incomplete."
+            } else {
+                activity.savePartnerSession(access, refresh, userId)
+                otp = ""; otpSent = false
+                error = ""
+                onLoginSuccess()
+            }
+        }
+    }
+
+    LaunchedEffect(otp, otpSent, busy) {
+        if (otpSent && otp.length == 6 && !busy && !autoVerifyAttempted) verifyOtp()
+        if (otp.length < 6) autoVerifyAttempted = false
+    }
+
     Box(
         Modifier.fillMaxSize().background(CanvasCream).imePadding(),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.TopCenter
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+            Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .padding(horizontal = 22.dp).padding(top = 20.dp, bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Card(
@@ -553,7 +583,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             value = phone,
                             onValueChange = {
                                 phone = it.filter(Char::isDigit).take(10)
-                                error = ""; phoneChecked = false; isRegistered = null; otpSent = false; otp = ""
+                                error = ""; phoneChecked = false; isRegistered = null; otpSent = false; otp = ""; autoVerifyAttempted = false
                             },
                             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                             singleLine = true,
@@ -567,17 +597,26 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     }
                     AnimatedVisibility(otpSent) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("6-digit WhatsApp OTP", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
+                            Text("Enter the 6-digit WhatsApp OTP", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                             OutlinedTextField(
                                 value = otp,
-                                onValueChange = { otp = it.filter(Char::isDigit).take(6) },
-                                modifier = Modifier.fillMaxWidth(),
+                                onValueChange = {
+                                    otp = it.filter(Char::isDigit).take(6)
+                                    if (it.filter(Char::isDigit).length < 6) autoVerifyAttempted = false
+                                },
+                                modifier = Modifier.fillMaxWidth().height(66.dp),
                                 singleLine = true,
-                                placeholder = { Text("Enter OTP") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                placeholder = { Text("•  •  •  •  •  •", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                textStyle = androidx.compose.ui.text.TextStyle(
+                                    color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                                    letterSpacing = 7.sp, textAlign = TextAlign.Center
+                                ),
+                                visualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
                                 shape = RoundedCornerShape(14.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = Orange, unfocusedBorderColor = Line
+                                    focusedBorderColor = Orange, unfocusedBorderColor = Line,
+                                    cursorColor = Orange
                                 )
                             )
                         }
@@ -604,6 +643,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                                         ) {
                                             otpSent = true
                                             otp = ""
+                                            autoVerifyAttempted = false
                                             error = "6-digit WhatsApp OTP sent. Enter it below."
                                         }
                                     }
@@ -618,27 +658,11 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                                         "/api/partner/whatsapp-otp/send",
                                         JSONObject().put("phone", phone)
                                     ) {
-                                        otpSent = true; otp = ""
+                                        otpSent = true; otp = ""; autoVerifyAttempted = false
                                         error = "6-digit WhatsApp OTP sent. Enter it below."
                                     }
                                 }
-                                else -> request(
-                                    "/api/partner/whatsapp-otp/verify",
-                                    JSONObject().put("phone", phone).put("otp", otp)
-                                ) { result ->
-                                    val session = result.optJSONObject("session")
-                                    val access = session?.optString("access_token").orEmpty()
-                                    val refresh = session?.optString("refresh_token").orEmpty()
-                                    val userId = result.optString("userId")
-                                    if (access.isBlank() || refresh.isBlank() || userId.isBlank()) {
-                                        error = "Verification succeeded but the Partner session was incomplete."
-                                    } else {
-                                        activity.savePartnerSession(access, refresh, userId)
-                                        otp = ""; otpSent = false
-                                        error = ""
-                                        onLoginSuccess()
-                                    }
-                                }
+                                else -> verifyOtp()
                             }
                         },
                         enabled = !busy && phone.length == 10 &&
