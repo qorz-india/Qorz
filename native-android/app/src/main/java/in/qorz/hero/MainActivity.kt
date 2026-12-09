@@ -302,7 +302,16 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, onRefresh: () -> 
         item {
             Card(shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                 Box(Modifier.fillMaxWidth().height(245.dp)) {
-                    NativePartnerMap(Modifier.fillMaxSize())
+                    Box(
+                        Modifier.fillMaxSize().background(Color(0xFFE9EDF1)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "Map temporarily paused for crash testing",
+                            color = Muted,
+                            fontSize = 12.sp
+                        )
+                    }
                     Surface(Modifier.align(Alignment.TopStart).padding(12.dp), shape = RoundedCornerShape(12.dp), color = Color.White) {
                         Text("Live map · OpenStreetMap", Modifier.padding(10.dp), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
