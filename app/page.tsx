@@ -16,10 +16,10 @@ import {
 } from "lucide-react";
 
 
-const YREL_OSM_ATTRIBUTION = "OpenStreetMap contributors";
+const QORZ_OSM_ATTRIBUTION = "OpenStreetMap contributors";
 function ensureYrelShortbread(L: any, map: any) {
   const layer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    attribution: YREL_OSM_ATTRIBUTION,
+    attribution: QORZ_OSM_ATTRIBUTION,
     subdomains: ["a", "b", "c"],
     maxZoom: 19,
     crossOrigin: true,
@@ -304,7 +304,7 @@ const VehicleIcon = ({ vehicle }: { vehicle: string }) => {
 };
 
 const RoadAnimation = () => (
-  <div className="yrel-road-animation" aria-label="YREL auto rickshaw, uniformed driver and passenger cab">
+  <div className="yrel-road-animation" aria-label="QORZ auto rickshaw, uniformed driver and passenger cab">
     <div className="road-surface"><span className="road-markings" /></div>
     <svg className="road-auto-illustration" viewBox="0 0 150 90" role="img" aria-label="Auto rickshaw">
       <g stroke="#263238" strokeWidth="3" strokeLinejoin="round">
@@ -330,7 +330,7 @@ const RoadAnimation = () => (
       <path d="M40 29 Q48 34 56 29" fill="none" stroke="#5b3428" strokeWidth="2" strokeLinecap="round"/>
       <circle cx="41" cy="25" r="2" fill="#263238"/><circle cx="56" cy="25" r="2" fill="#263238"/>
     </svg>
-    <svg className="road-cab-illustration" viewBox="0 0 170 90" role="img" aria-label="YREL passenger cab">
+    <svg className="road-cab-illustration" viewBox="0 0 170 90" role="img" aria-label="QORZ passenger cab">
       <g stroke="#263238" strokeWidth="3" strokeLinejoin="round">
         <path d="M14 55 L26 34 Q31 26 45 26 L106 26 Q119 27 128 42 L143 55 L153 58 L153 72 L12 72 Z" fill="#fffaf1"/>
         <path d="M37 33 L72 33 L72 50 L28 50 Z" fill="#b9e3f2"/>
@@ -521,7 +521,7 @@ export default function Home() {
 
   const words = {
     en: {
-      tagline: "Your city. Your fun. Just YREL it.",
+      tagline: "Your city. Your fun. Just QORZ it.",
       pickup: "Pickup location",
       drop: "Destination",
       book: "Book now",
@@ -566,7 +566,7 @@ export default function Home() {
           }
         }
       } catch (error) {
-        console.error("YREL startup location permission:", error);
+        console.error("QORZ startup location permission:", error);
         if (!cancelled) setLocationPermissionDenied(true);
       }
       // Push permission and FCM registration are handled after customer sign-in below.
@@ -592,16 +592,16 @@ export default function Home() {
             platform: "android",
             updated_at: new Date().toISOString(),
           }, { onConflict: "fcm_token" });
-          if (error) console.error("YREL FCM token save failed:", error);
+          if (error) console.error("QORZ FCM token save failed:", error);
         });
         handles.push(registrationHandle);
         const errorHandle = await PushNotifications.addListener("registrationError", (error) => {
-          console.error("YREL FCM registration failed:", error);
+          console.error("QORZ FCM registration failed:", error);
         });
         handles.push(errorHandle);
         const receivedHandle = await PushNotifications.addListener("pushNotificationReceived", (notification) => {
           setPushBanner({
-            title: notification.title || "YREL Update",
+            title: notification.title || "QORZ Update",
             body: notification.body || "You have a new booking update.",
           });
           if (session?.user?.id) void loadBookings(session.user.id);
@@ -615,7 +615,7 @@ export default function Home() {
         handles.push(actionHandle);
         await PushNotifications.register();
       } catch (error) {
-        console.warn("YREL FCM setup:", error);
+        console.warn("QORZ FCM setup:", error);
       }
     })();
     return () => {
@@ -680,7 +680,7 @@ export default function Home() {
       if (userId) {
         const { error } = await supabase.from("customer_saved_locations").insert({ user_id: userId, label: place.label, place });
         if (error) {
-          console.error("YREL saved location Supabase insert failed:", error);
+          console.error("QORZ saved location Supabase insert failed:", error);
           // Keep the location on this device if cloud sync is temporarily unavailable.
           // Never silently discard a location the customer just saved.
           setNotice(error.code === "23505"
@@ -701,12 +701,12 @@ export default function Home() {
     if (!receiptData) return;
     const b = receiptData.booking;
     const esc = (value: unknown) => String(value ?? "").replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;", "\"":"&quot;"}[ch] || ch));
-    const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>YREL Receipt ${esc(b.booking_code)}</title><style>body{font:16px Arial,sans-serif;color:#20242b;padding:24px;max-width:720px;margin:auto}header{text-align:center;border-bottom:2px solid #f47716;padding-bottom:16px}h1{color:#ed6b0b}.row{padding:12px 0;border-bottom:1px solid #eee}.note{background:#fff4ec;padding:16px;border-radius:10px;line-height:1.5}.fare{font-size:22px;color:#ed6b0b;font-weight:bold}</style></head><body><header><h1>YREL</h1><b>YREL - Your Ride Your Fun</b><p>Booking facilitated by YREL Platform</p></header><h2>Customer Trip Receipt</h2><div class="row">Booking ID: <b>${esc(b.booking_code)}</b></div><div class="row">Service Provider: <b>${esc(receiptData.driverName)} - Independent Partner Driver</b></div><div class="row">Vehicle No: <b>${esc(receiptData.vehicleNo)}</b></div><div class="row">Trip: <b>${esc(b.pickup)} → ${esc(b.dropoff || "—")}</b></div><div class="row">Fare: <b class="fare">${esc(money(Number(b.estimated_fare || 0)))}</b></div><div class="row">Payment: <b>Paid Directly to Driver - ${esc(receiptData.paymentMode)}</b></div><p class="note">Transport service provided by Independent Partner, not by YREL. YREL is only a technology platform.</p><p>Generated ${new Date().toLocaleString("en-IN")}</p></body></html>`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QORZ Receipt ${esc(b.booking_code)}</title><style>body{font:16px Arial,sans-serif;color:#20242b;padding:24px;max-width:720px;margin:auto}header{text-align:center;border-bottom:2px solid #f47716;padding-bottom:16px}h1{color:#ed6b0b}.row{padding:12px 0;border-bottom:1px solid #eee}.note{background:#fff4ec;padding:16px;border-radius:10px;line-height:1.5}.fare{font-size:22px;color:#ed6b0b;font-weight:bold}</style></head><body><header><h1>QORZ</h1><b>QORZ - Your Ride Your Fun</b><p>Booking facilitated by QORZ Platform</p></header><h2>Customer Trip Receipt</h2><div class="row">Booking ID: <b>${esc(b.booking_code)}</b></div><div class="row">Service Provider: <b>${esc(receiptData.driverName)} - Independent Partner Driver</b></div><div class="row">Vehicle No: <b>${esc(receiptData.vehicleNo)}</b></div><div class="row">Trip: <b>${esc(b.pickup)} → ${esc(b.dropoff || "—")}</b></div><div class="row">Fare: <b class="fare">${esc(money(Number(b.estimated_fare || 0)))}</b></div><div class="row">Payment: <b>Paid Directly to Driver - ${esc(receiptData.paymentMode)}</b></div><p class="note">Transport service provided by Independent Partner, not by QORZ. QORZ is only a technology platform.</p><p>Generated ${new Date().toLocaleString("en-IN")}</p></body></html>`;
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `YREL-Receipt-${String(b.booking_code).replace(/[^a-zA-Z0-9-]/g, "")}.html`;
+    link.download = `QORZ-Receipt-${String(b.booking_code).replace(/[^a-zA-Z0-9-]/g, "")}.html`;
     document.body.appendChild(link); link.click(); link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
@@ -854,8 +854,8 @@ export default function Home() {
       const total=Math.round(Number(details.total_fare??booking.payment_amount??base+kmFare+waiting));
       const rate=Number(details.per_km_rate||0),billable=Number(details.billable_km??actual);
       const doc=new jsPDF({unit:"mm",format:"a4"});
-      doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("YREL",16,20);
-      try{const response=await fetch("/yrel_logo_new.png");if(response.ok){const blob=await response.blob();const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Logo read failed"));reader.readAsDataURL(blob);});doc.addImage(data,"PNG",16,7,28,12);}}catch{}
+      doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("QORZ",16,20);
+      try{const response=await fetch("/qorz_main_logo.png");if(response.ok){const blob=await response.blob();const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Logo read failed"));reader.readAsDataURL(blob);});doc.addImage(data,"PNG",16,7,28,12);}}catch{}
       doc.setTextColor(40,40,40);doc.setFontSize(16);doc.text("Trip Bill",16,31);doc.setFont("helvetica","normal");doc.setFontSize(10);
       const rows=["Booking ID: "+booking.booking_code,"Date: "+new Date(booking.created_at).toLocaleString("en-IN"),"Pickup: "+booking.pickup,"Drop: "+(booking.dropoff||"—"),"Estimated KM: "+estimated.toFixed(2)+" km","Actual Travelled KM: "+actual.toFixed(2)+" km","Base Fare: ₹"+base,"KM Fare: "+billable.toFixed(2)+" km × ₹"+rate+" = ₹"+kmFare,"Waiting Charge: ₹"+waiting,"Payment Mode: "+String(details.payment_mode||booking.payment_method||"Cash")];
       let y=42;for(const row of rows){const lines=doc.splitTextToSize(row,178);doc.text(lines,16,y);y+=lines.length*6+2;}
@@ -863,12 +863,12 @@ export default function Home() {
       doc.setFontSize(10);doc.setTextColor(45,45,45);doc.text("Actual travelled route (GPS trace)",16,y);y+=5;
       if(gps.length>1){const xs=gps.map(p=>Number(p.lng)),ys=gps.map(p=>Number(p.lat)),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);const pts=gps.map(p=>({x:18+(Number(p.lng)-minX)/Math.max(.00001,maxX-minX)*174,y:y+28-(Number(p.lat)-minY)/Math.max(.00001,maxY-minY)*26}));doc.setDrawColor(244,107,0);doc.setLineWidth(1.3);for(let i=1;i<pts.length;i++)doc.line(pts[i-1].x,pts[i-1].y,pts[i].x,pts[i].y);doc.setFillColor(229,57,53);doc.circle(pts[0].x,pts[0].y,1.8,"F");doc.setFillColor(46,157,87);doc.circle(pts[pts.length-1].x,pts[pts.length-1].y,1.8,"F");}
       else{doc.setFontSize(9);doc.text("GPS route trace is not available.",16,y+8);}
-      doc.setFontSize(8);doc.setTextColor(130,130,130);doc.text("YREL · Your city. Your ride. Your time.",16,285);
-      const fileName="YREL-Bill-"+booking.booking_code+".pdf",blob=doc.output("blob");
+      doc.setFontSize(8);doc.setTextColor(130,130,130);doc.text("QORZ · Your city. Your ride. Your time.",16,285);
+      const fileName="QORZ-Bill-"+booking.booking_code+".pdf",blob=doc.output("blob");
       if(shareOnWhatsApp){
         const file=new File([blob],fileName,{type:"application/pdf"}),nav=navigator as any;
-        const message="YREL Trip Bill "+booking.booking_code+" · Actual KM "+actual.toFixed(2)+" · Total ₹"+total;
-        if(nav.share&&nav.canShare?.({files:[file]})){try{await nav.share({files:[file],title:"YREL Trip Bill",text:message});}catch{}}
+        const message="QORZ Trip Bill "+booking.booking_code+" · Actual KM "+actual.toFixed(2)+" · Total ₹"+total;
+        if(nav.share&&nav.canShare?.({files:[file]})){try{await nav.share({files:[file],title:"QORZ Trip Bill",text:message});}catch{}}
         else{doc.save(fileName);window.open("https://wa.me/?text="+encodeURIComponent(message),"_blank");}
       }else doc.save(fileName);
     }catch(e){setNotice(e instanceof Error?"Could not download trip bill: "+e.message:"Could not download trip bill.");}
@@ -900,7 +900,7 @@ export default function Home() {
       .maybeSingle();
     setCancellingBookingId(null);
     if (error) {
-      setNotice("Booking cancellation failed. Please try again or contact YREL Support.");
+      setNotice("Booking cancellation failed. Please try again or contact QORZ Support.");
       return;
     }
     if (!cancelled) {
@@ -980,7 +980,7 @@ export default function Home() {
       const user = (await supabase.auth.getUser()).data.user;
       const metadata = user?.user_metadata || {};
       const email = user?.email || null;
-      const displayName = String(metadata.full_name || metadata.name || email?.split("@")[0] || "YREL Customer");
+      const displayName = String(metadata.full_name || metadata.name || email?.split("@")[0] || "QORZ Customer");
       const authPhone = String(user?.phone || metadata.phone || "");
       const { data: created, error: createError } = await supabase.from("customers").upsert({
         id: userId, full_name: displayName, phone: authPhone || null,
@@ -1090,7 +1090,7 @@ export default function Home() {
     if(!trackingBookingId)return;
     const trip=bookings.find(item=>item.id===trackingBookingId);
     const d=trip?.booking_details||{};
-    const message={type:"YREL_MAP_UPDATE",driver:Number.isFinite(Number(d.driver_latitude))&&Number.isFinite(Number(d.driver_longitude))?{lat:Number(d.driver_latitude),lng:Number(d.driver_longitude)}:null,pickup:d.pickup_lat!=null?{lat:Number(d.pickup_lat),lng:Number(d.pickup_lng)}:null,drop:(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:Number(d.drop_lat??d.dropoff_lat),lng:Number(d.drop_lng??d.dropoff_lng)}:null,route:trackingRoute.map(p=>[p.lng,p.lat])};
+    const message={type:"QORZ_MAP_UPDATE",driver:Number.isFinite(Number(d.driver_latitude))&&Number.isFinite(Number(d.driver_longitude))?{lat:Number(d.driver_latitude),lng:Number(d.driver_longitude)}:null,pickup:d.pickup_lat!=null?{lat:Number(d.pickup_lat),lng:Number(d.pickup_lng)}:null,drop:(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:Number(d.drop_lat??d.dropoff_lat),lng:Number(d.drop_lng??d.dropoff_lng)}:null,route:trackingRoute.map(p=>[p.lng,p.lat])};
     document.getElementById("yrel-customer-live-map")?.querySelector("iframe")?.contentWindow?.postMessage(message,window.location.origin);
   },[trackingBookingId,bookings,trackingRoute]);
 
@@ -1184,7 +1184,7 @@ export default function Home() {
     const d=bookings.find(row=>row.id===trackingBookingId)?.booking_details||{};
     const lat=Number(d.driver_latitude),lng=Number(d.driver_longitude);
     const pLat=Number(d.pickup_lat),pLng=Number(d.pickup_lng),dropLat=Number(d.drop_lat??d.dropoff_lat),dropLng=Number(d.drop_lng??d.dropoff_lng);
-    document.getElementById("yrel-customer-live-map")?.querySelector("iframe")?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:Number.isFinite(lat)&&Number.isFinite(lng)?{lat,lng}:null,pickup:d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dropLat,lng:dropLng}:null},window.location.origin);
+    document.getElementById("yrel-customer-live-map")?.querySelector("iframe")?.contentWindow?.postMessage({type:"QORZ_MAP_UPDATE",driver:Number.isFinite(lat)&&Number.isFinite(lng)?{lat,lng}:null,pickup:d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dropLat,lng:dropLng}:null},window.location.origin);
   },[trackingBookingId,bookings]);
   useEffect(() => {
     if (!seatShareEligible) {
@@ -1213,12 +1213,12 @@ export default function Home() {
         }
         mapInstance = L.map(el, { minZoom: 1 }).setView(pinMapCoords, 14);
       } catch (error) {
-        console.error("YREL pin map initialization failed:", error);
+        console.error("QORZ pin map initialization failed:", error);
         setNotice("Map could not load. Please check your internet connection and try again.");
         return;
       }
       const tileLayer = ensureYrelShortbread(L, mapInstance);
-      tileLayer.on("tileerror", () => console.warn("YREL pin map tile failed to load."));
+      tileLayer.on("tileerror", () => console.warn("QORZ pin map tile failed to load."));
       const pinColor = pinMapTarget === "pickup" ? "#16A34A" : "#D32F2F";
       const marker = L.marker(pinMapCoords, { draggable: true, icon: L.divIcon({className:"",html:'<span style="display:block;width:32px;height:32px;background:'+pinColor+';border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[38,38],iconAnchor:[19,36]}) }).addTo(mapInstance);
       const update = (latlng: any) => setPinMapCoords([latlng.lat, latlng.lng]);
@@ -1265,14 +1265,14 @@ export default function Home() {
         const p = feature.properties || {};
         const coords = feature.geometry?.coordinates || [pinMapCoords[1], pinMapCoords[0]];
         const lat = Number(coords[1]), lon = Number(coords[0]);
-        if (!isIndia(lat, lon)) { setNotice("YREL currently supports locations within India only."); return; }
+        if (!isIndia(lat, lon)) { setNotice("QORZ currently supports locations within India only."); return; }
         const name = p.name || p.street || p.locality || mapLocationQuery.trim();
         const city = p.city || p.town || p.village || p.municipality || p.locality || "";
         const state = p.state || "";
         place = { name, city, state, lat, lon, label: [name, city, state].filter(Boolean).join(", ") };
       } else {
         const lat = pinMapCoords[0], lon = pinMapCoords[1];
-        if (!isIndia(lat, lon)) { setNotice("YREL currently supports locations within India only."); return; }
+        if (!isIndia(lat, lon)) { setNotice("QORZ currently supports locations within India only."); return; }
         const response = await fetch("https://photon.komoot.io/reverse?lat=" + lat + "&lon=" + lon + "&lang=en");
         const json = await response.json();
         const p = json.features?.[0]?.properties || {};
@@ -1329,7 +1329,7 @@ export default function Home() {
         }
       }
     } catch (error) {
-      console.error("Unable to restore YREL booking draft:", error);
+      console.error("Unable to restore QORZ booking draft:", error);
       localStorage.removeItem(BOOKING_DRAFT_STORAGE_KEY);
     } finally {
       setDraftRestored(true);
@@ -1351,7 +1351,7 @@ export default function Home() {
     try {
       localStorage.setItem(BOOKING_DRAFT_STORAGE_KEY, JSON.stringify(draft));
     } catch (error) {
-      console.error("Unable to save YREL booking draft:", error);
+      console.error("Unable to save QORZ booking draft:", error);
     }
   }, [
     draftRestored, service, area, tripType, ride, ac,
@@ -1490,7 +1490,7 @@ export default function Home() {
           permission = await Geolocation.requestPermissions();
         }
         if (permission.location !== "granted" && permission.coarseLocation !== "granted") {
-          setNotice("Location permission is required. Allow YREL location access in Android Settings.");
+          setNotice("Location permission is required. Allow QORZ location access in Android Settings.");
           return;
         }
         const position = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 20000 });
@@ -1504,7 +1504,7 @@ export default function Home() {
         lat = position.coords.latitude;
         lon = position.coords.longitude;
       }
-      if (!isIndia(lat, lon)) { setNotice("YREL currently supports locations within India only."); return; }
+      if (!isIndia(lat, lon)) { setNotice("QORZ currently supports locations within India only."); return; }
       setSearchCenter({ lat, lon });
       setCurrentPosition({ lat, lon });
       setLocationPermissionDenied(false);
@@ -1522,10 +1522,10 @@ export default function Home() {
         setPickupPoint({ name: "Current location", label: "Current location", lat, lon });
       }
     } catch (error: any) {
-      console.error("YREL location error:", error);
+      console.error("QORZ location error:", error);
       const message = error?.message || "";
       setNotice(message.toLowerCase().includes("permission")
-        ? "Location permission is required. Allow YREL location access in Android Settings."
+        ? "Location permission is required. Allow QORZ location access in Android Settings."
         : "Could not get your current location. Turn on device Location and try again.");
     } finally { setLocating(false); }
   }
@@ -1590,7 +1590,7 @@ export default function Home() {
         if (!el) return;
         const map = L.map(el, { zoomControl: false, scrollWheelZoom: false, attributionControl: true, minZoom: 1 });
         const tileLayer = ensureYrelShortbread(L, map);
-        tileLayer.on("tileerror", () => console.warn("YREL route map tile failed to load."));
+        tileLayer.on("tileerror", () => console.warn("QORZ route map tile failed to load."));
         const hasRoute = Boolean(pickupPoint && dropPoint);
         if (currentPosition) {
           L.circleMarker([currentPosition.lat, currentPosition.lon], {
@@ -2338,7 +2338,7 @@ export default function Home() {
     }
 
     if (schedule === "now") {
-      void supabase.functions.invoke("notify-partner-booking", { body: { booking_id: (data as Booking).id } }).then(({error:pushError}) => { if (pushError) console.warn("YREL Partner push dispatch:", pushError.message); });
+      void supabase.functions.invoke("notify-partner-booking", { body: { booking_id: (data as Booking).id } }).then(({error:pushError}) => { if (pushError) console.warn("QORZ Partner push dispatch:", pushError.message); });
       const startedAt = new Date().toISOString();
       const searchingBooking = { ...(data as Booking), booking_details: { ...((data as Booking).booking_details || {}), search_started_at: startedAt } };
       try { localStorage.setItem("yrel_search_started_" + searchingBooking.id, startedAt); } catch {}
@@ -2421,7 +2421,7 @@ export default function Home() {
     <main className="site-shell">
 
       <style jsx global>{`
-        /* Mobile layout fixes: preserve the approved YREL design while preventing clipped controls. */
+        /* Mobile layout fixes: preserve the approved QORZ design while preventing clipped controls. */
         @media(max-width:640px){
           .booking-card .location-input{min-width:0;gap:8px;padding-left:12px!important;padding-right:12px!important;}
           .booking-card .location-input input{flex:1 1 0!important;width:0!important;min-width:0!important;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px!important;}
@@ -2590,7 +2590,7 @@ export default function Home() {
         }
       `}</style>
       <style jsx global>{`
-        /* YREL Customer App brand refresh: visual styles only. */
+        /* QORZ Customer App brand refresh: visual styles only. */
         :root{--yrel-orange:#FF6B00;--yrel-orange-deep:#E85D00;--yrel-yellow:#FFC107;--yrel-red:#D32F2F;--yrel-cream:#FFF8F0;--yrel-ink:#111;--yrel-muted:#5A5A5A;--yrel-border:#F1E2D5;--yrel-shadow-soft:0 4px 16px rgba(60,35,15,.07)}
         html,body,.site-shell{background:#FFF8F0!important;color:#111!important}body{font-family:Manrope,'Plus Jakarta Sans',Arial,sans-serif!important}.site-shell{background-image:none!important}
         .topbar,.yrel-fixed-header{background:rgba(255,248,240,.94)!important;border-color:#F1E2D5!important}
@@ -2713,8 +2713,8 @@ export default function Home() {
         `}</style>
 
       {splashVisible && (
-        <div className="yrel-splash-screen" role="status" aria-label="YREL loading">
-          <img src="/qorz_main_logo.png" alt="YREL" />
+        <div className="yrel-splash-screen" role="status" aria-label="QORZ loading">
+          <img src="/qorz_main_logo.png" alt="QORZ" />
           <span><span style={{color:"#FF6B1A"}}>Your Ride</span><span style={{color:"#E8302A"}}>, Your Fun</span></span>
           <div className="yrel-splash-loader" />
         </div>
@@ -2723,8 +2723,8 @@ export default function Home() {
         <header className={`topbar yrel-fixed-header${splashVisible || authOpen ? " yrel-chrome-hidden" : ""}`}>
           <button className="header-menu-button header-menu-left" onClick={() => { if (menuOpen) { setMenuOpen(false); setMenuSection("list"); } else { setBottomPanel(null); setMenuOpen(true); setMenuSection("list"); } }} aria-label="Toggle menu"><Menu size={23} /></button>
           <div className="yrel-header-customer yrel-header-customer-clean">
-            <img className="yrel-header-app-icon" src="/qorz_main_logo.png" alt="YREL Customer"/>
-            <div className="yrel-header-identity"><strong>{customer?.full_name || "Welcome to YREL"}</strong><small>{customer?.customer_code || "Your ride, your fun"}</small></div>
+            <img className="yrel-header-app-icon" src="/qorz_main_logo.png" alt="QORZ Customer"/>
+            <div className="yrel-header-identity"><strong>{customer?.full_name || "Welcome to QORZ"}</strong><small>{customer?.customer_code || "Your ride, your fun"}</small></div>
           </div>
           <button className="yrel-header-notifications" type="button" aria-label="Open notifications" onClick={() => { setMenuOpen(false); markCurrentNotificationsAsRead(); setBottomPanel("notifications"); }}>
             <Bell size={23} strokeWidth={2} aria-hidden="true" />
@@ -2773,7 +2773,7 @@ export default function Home() {
             ) : (
               <div className="app-menu-detail">
                 {menuSection === "how" && <>
-                  <p>Four simple steps to get moving with YREL.</p>
+                  <p>Four simple steps to get moving with QORZ.</p>
                   <div className="yrel-info-card-grid">
                     <article className="yrel-info-card"><span><CarFront size={21}/></span><div><b>1. Choose a service</b><small>Select Cab, Driver or Cab Rentals.</small></div></article>
                     <article className="yrel-info-card"><span><MapPin size={21}/></span><div><b>2. Add your locations</b><small>Enter pickup and destination, then review the route.</small></div></article>
@@ -2782,7 +2782,7 @@ export default function Home() {
                   </div>
                 </>}
                 {menuSection === "services" && <>
-                  <p>Choose the YREL service that fits your journey.</p>
+                  <p>Choose the QORZ service that fits your journey.</p>
                   <div className="yrel-info-card-grid">
                     <article className="yrel-service-info-card"><span><CarFront size={22}/></span><div><b>Book a Cab</b><small>City and outstation rides with clear fare estimates.</small></div><button type="button" onClick={()=>{changeService("cab");setMenuOpen(false);setMenuSection("list");window.scrollTo({top:0,behavior:"smooth"});}}>Book Now <ArrowRight size={16}/></button></article>
                     <article className="yrel-service-info-card"><span><UserRound size={22}/></span><div><b>Book a Driver</b><small>A professional driver for your own vehicle.</small></div><button type="button" onClick={()=>{changeService("driver");setMenuOpen(false);setMenuSection("list");window.scrollTo({top:0,behavior:"smooth"});}}>Book Now <ArrowRight size={16}/></button></article>
@@ -2791,17 +2791,17 @@ export default function Home() {
                   </div>
                 </>}
                 {menuSection === "privacy" && <>
-                  <p>YREL uses information needed to provide bookings and customer support.</p>
+                  <p>QORZ uses information needed to provide bookings and customer support.</p>
                   <h3>Information we use</h3><p>Your name, mobile number, account details, pickup and destination, and booking details.</p>
                   <h3>How we use information</h3><p>To manage bookings, contact drivers, provide customer support, maintain safety and improve our service.</p>
                   <h3>Contact</h3><p>For privacy questions, contact yrelcabs@gmail.com.</p>
                 </>}
                 {menuSection === "terms" && <>
-                  <p>The following basic terms apply when you make a booking using YREL.</p>
+                  <p>The following basic terms apply when you make a booking using QORZ.</p>
                   <h3>Booking information</h3><p>Customers are responsible for providing a correct contact number, pickup, destination and travel time.</p>
                   <h3>Fare and service</h3><p>Review the estimated fare and service details before booking. Additional distance or time may incur extra charges.</p>
                   <h3>Safety</h3><p>Check driver and vehicle details before starting the trip. Share the OTP only with the driver when required.</p>
-                  <h3>Support</h3><p>Contact YREL Support for service-related questions.</p>
+                  <h3>Support</h3><p>Contact QORZ Support for service-related questions.</p>
                 </>}
                 {menuSection === "cancellation" && <>
                   <p>Cancellation charges depend on the driver's arrival status.</p>
@@ -2884,7 +2884,7 @@ export default function Home() {
           </div>
           )}
 
-        <div className="service-tabs yrel-service-tiles yrel-fixed-service-actions yrel-home-booking-options" aria-label="Choose a YREL service">
+        <div className="service-tabs yrel-service-tiles yrel-fixed-service-actions yrel-home-booking-options" aria-label="Choose a QORZ service">
           <button type="button" className={`yrel-home-booking-option${selectedHomeService === "cab" ? " selected" : ""}`} onClick={() => { setSelectedHomeService("cab"); changeService("cab"); window.setTimeout(() => document.getElementById("yrel-next-booking-options")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }} aria-label="Book a Cab" aria-pressed={selectedHomeService === "cab"}>
             <img className="yrel-home-booking-image" src="/bookacab_icon_new.png" alt="Book a Cab" />
           </button>
@@ -3411,9 +3411,9 @@ export default function Home() {
             )}
         </div>
 
-<section className="yrel-welcome-hero" aria-label="YREL ride booking">
+<section className="yrel-welcome-hero" aria-label="QORZ ride booking">
           <div className="yrel-welcome-copy yrel-home-message">
-            <h1 className="yrel-home-message-heading"><span>YOUR CITY. YOUR FUN.</span><em>JUST YREL IT.</em></h1>
+            <h1 className="yrel-home-message-heading"><span>YOUR CITY. YOUR FUN.</span><em>JUST QORZ IT.</em></h1>
             <strong className="yrel-home-message-subtitle">We find the joy in your journey.</strong>
             <p>On time. Trusted drivers. Honest fares. On every ride, no surge.</p>
           </div>
@@ -3427,13 +3427,13 @@ export default function Home() {
       <PlatformInstallOptions className="yrel-home-install-options" />
 
       <section className="trust-strip" id="how">
-        <div><img src="/images/home/reliable-bookings.jpg" alt="Driver handing car keys to a happy customer beside a white cab" loading="lazy" /><span><b>Reliable bookings</b><small>Clear booking updates from YREL</small></span></div>
+        <div><img src="/images/home/reliable-bookings.jpg" alt="Driver handing car keys to a happy customer beside a white cab" loading="lazy" /><span><b>Reliable bookings</b><small>Clear booking updates from QORZ</small></span></div>
         <div><img src="/images/home/india-wide-locations.jpg" alt="Indian street with a yellow auto, white cabs and palm trees" loading="lazy" /><span><b>India-wide locations</b><small>Search cities, towns and villages</small></span></div>
         <div><img src="/images/home/simple-scheduling.jpg" alt="Man holding a phone with a calendar beside a white cab" loading="lazy" /><span><b>Simple scheduling</b><small>Choose a time that works</small></span></div>
       </section>
 
-      <section className="dashboard-brand-banner dashboard-brand-banner-bottom" aria-label="YREL tagline">
-        <h1 className="yrel-tagline-colors"><span>Your City,</span> <em>Your Fun,</em> <strong>Just YREL it..!</strong></h1>
+      <section className="dashboard-brand-banner dashboard-brand-banner-bottom" aria-label="QORZ tagline">
+        <h1 className="yrel-tagline-colors"><span>Your City,</span> <em>Your Fun,</em> <strong>Just QORZ it..!</strong></h1>
         <p><span className="banner-live-dot" /> Instant Booking <i>•</i> Pan India Service</p>
       </section>
 
@@ -3451,7 +3451,7 @@ export default function Home() {
               <div className="advance-confirmation-route"><span>Pickup</span><strong>{advanceConfirmationBooking.pickup}</strong></div>
               {advanceConfirmationBooking.dropoff && <div className="advance-confirmation-route"><span>Destination</span><strong>{advanceConfirmationBooking.dropoff}</strong></div>}
             </div>
-            <p className="advance-confirmation-notify">YREL will notify you when a driver is assigned.</p>
+            <p className="advance-confirmation-notify">QORZ will notify you when a driver is assigned.</p>
             <button type="button" className="advance-confirmation-gotit" onClick={() => setAdvanceConfirmationBooking(null)}>Got it</button>
           </section>
         </div>
@@ -3464,14 +3464,14 @@ export default function Home() {
       )}
 
       {instantSearchBooking && !searchScreenMinimized && (
-        <section className="instant-search-screen" role="dialog" aria-live="polite" aria-label="Searching for an available YREL partner">
+        <section className="instant-search-screen" role="dialog" aria-live="polite" aria-label="Searching for an available QORZ partner">
           <div className="instant-search-radar" role="img" aria-label="Searching for nearby drivers">
             <span className="instant-search-radar-sweep" />
             <img className="instant-search-radar-pin" src="/yrel-assets/location_pin.gif" alt="" />
           </div>
           <h2 className="instant-search-title">Searching for drivers</h2>
           <small className="instant-search-elapsed">{String(Math.floor(instantSearchElapsed / 60)).padStart(2,"0")}:{String(instantSearchElapsed % 60).padStart(2,"0")}</small>
-          <p>We are checking for an available YREL partner near your pickup location.</p>
+          <p>We are checking for an available QORZ partner near your pickup location.</p>
           <small>Booking ID: {instantSearchBooking.booking_code}</small>
           {instantSearchElapsed < 60 ? (
             <button className="instant-search-cancel" onClick={() => cancelSearchAndGoHome(instantSearchBooking)} disabled={cancellingBookingId===instantSearchBooking.id}>{cancellingBookingId===instantSearchBooking.id ? "Cancelling…" : "Cancel"}</button>
@@ -3503,24 +3503,24 @@ export default function Home() {
             </div>
             {bottomPanel === "support" ? (
               <div className="app-menu-detail support-actions">
-                <p>Our support team is here to help with your YREL ride.</p>
-                <div className="support-call-card"><div><small>YREL Customer Support</small><strong>Call us: 011 6965 2687</strong></div><a href="tel:01169652687">Call</a></div>
+                <p>Our support team is here to help with your QORZ ride.</p>
+                <div className="support-call-card"><div><small>QORZ Customer Support</small><strong>Call us: 011 6965 2687</strong></div><a href="tel:01169652687">Call</a></div>
                 <div className="support-icon-actions" aria-label="Support contact options">
-                  <a className="support-call" href="tel:01169652687" aria-label="Call YREL Support" title="Call"><Phone size={22} /></a>
+                  <a className="support-call" href="tel:01169652687" aria-label="Call QORZ Support" title="Call"><Phone size={22} /></a>
                   <a className="support-whatsapp" href="https://wa.me/911169652687" target="_blank" rel="noreferrer" aria-label="WhatsApp Support" title="WhatsApp"><MessageCircle size={22} /></a>
-                  <a className="support-chat" href="https://wa.me/911169652687?text=Hello%20YREL%20Support" target="_blank" rel="noreferrer" aria-label="Chat with YREL" title="Chat"><Headphones size={22} /></a>
-                  <a className="support-email" href="mailto:yrelcabs@gmail.com" aria-label="Email YREL Support" title="Email"><Mail size={22} /></a>
+                  <a className="support-chat" href="https://wa.me/911169652687?text=Hello%20QORZ%20Support" target="_blank" rel="noreferrer" aria-label="Chat with QORZ" title="Chat"><Headphones size={22} /></a>
+                  <a className="support-email" href="mailto:yrelcabs@gmail.com" aria-label="Email QORZ Support" title="Email"><Mail size={22} /></a>
                 </div>
                 <button type="button" className="yrel-emergency-sos" onClick={() => { if (window.confirm("Call India emergency services 112 now? Use this only for an immediate safety emergency.")) window.location.href = "tel:112"; }}><ShieldCheck size={17} /> Emergency SOS · Call 112</button>
               </div>
             ) : bottomPanel === "bookings" ? (
               <div className="app-menu-detail">
-                {!session ? <div className="history-empty"><ClipboardList size={30}/><b>Login to view your bookings</b></div> : bookings.length + seatBookings.length === 0 ? <div className="history-empty"><ClipboardList size={30}/><b>No bookings yet</b><span>Your YREL trips will appear here.</span></div> : <>
+                {!session ? <div className="history-empty"><ClipboardList size={30}/><b>Login to view your bookings</b></div> : bookings.length + seatBookings.length === 0 ? <div className="history-empty"><ClipboardList size={30}/><b>No bookings yet</b><span>Your QORZ trips will appear here.</span></div> : <>
                   <div className="history-filters" role="tablist" aria-label="Filter bookings">
                     {(["active","completed","cancelled"] as const).map((filter) => <button key={filter} role="tab" aria-selected={bookingFilter===filter} className={bookingFilter===filter ? "active" : ""} onClick={() => setBookingFilter(filter)}>{filter === "active" ? "Upcoming" : filter === "completed" ? "Completed" : "Cancelled"}</button>)}
                   </div>
                   <div className="history-list">
-                    {bookings.filter((b) => { const s=b.status.toLowerCase(); return bookingFilter==="all" || (bookingFilter==="completed" && s==="completed") || (bookingFilter==="cancelled" && s==="cancelled") || (bookingFilter==="active" && !["completed","cancelled"].includes(s)); }).map((b) => <article className="history-item" key={b.id}><div className="history-icon"><CarFront size={18} /></div><div className="history-main"><b>{b.booking_code}</b><span>{b.service_type.replaceAll("_"," ")} · {displayVehicleName(b.vehicle_type) || "YREL service"}</span><small>{b.pickup} → {b.dropoff || "—"}</small><small>{new Date(b.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</small><div className="history-actions">{b.status.toLowerCase() === "completed" && <button type="button" className="history-action-track" onClick={() => void downloadDriverReceipt(b)}><FileText size={15}/> Receipt</button>}{["requested","accepted","assigned","driver_assigned","driver_arrived"].includes(b.status.toLowerCase()) && <button type="button" className="history-action-cancel" disabled={cancellingBookingId===b.id} onClick={() => cancelCustomerBooking(b)}><Ban size={15}/>{cancellingBookingId===b.id ? "Cancelling…" : "Cancel Booking"}</button>}{["requested","accepted","assigned","driver_assigned","driver_arrived","ongoing","in_progress"].includes(b.status.toLowerCase()) && <button type="button" className="history-action-track history-action-live" onClick={() => { if (isAdvanceBooking(b)) { openAdvanceBookingConfirmation(b); } else if (b.status.toLowerCase() === "requested") { const elapsed=Math.floor((Date.now()-new Date(b.created_at).getTime())/1000); setInstantSearchSeconds(Math.max(1,60-elapsed)); setInstantSearchBooking(b); setSearchScreenMinimized(false); setBottomPanel(null); setMenuOpen(false); } else { setTrackingBookingId(trackingBookingId===b.id ? null : b.id); } }}><MapPin size={15}/>{isAdvanceBooking(b) ? "Live Track" : b.status.toLowerCase() === "requested" ? "Live Track" : trackingBookingId===b.id ? "Hide Tracking" : "Track Driver"}</button>}</div>{b.status.toLowerCase()==="completed"&&<div style={{display:"flex",gap:8,marginTop:8}}><button type="button" className="history-action-track" onClick={()=>void downloadCustomerTripBill(b,false)}><FileText size={15}/> Download Bill</button><button type="button" className="history-action-track" onClick={()=>void downloadCustomerTripBill(b,true)}><MessageCircle size={15}/> Share on WhatsApp</button></div>}{trackingBookingId===b.id && <div className="driver-tracking-panel"><span><b>Status:</b> {b.status.replaceAll("_"," ")}</span>{typeof b.booking_details?.driver_name === "string" && <span><b>Driver:</b> {b.booking_details.driver_name}</span>}{typeof b.booking_details?.driver_phone === "string" && <a href={"tel:"+b.booking_details.driver_phone}><b>Call:</b> {b.booking_details.driver_phone}</a>}{typeof b.booking_details?.vehicle_number === "string" && <span><b>Vehicle:</b> {b.booking_details.vehicle_number}</span>}{typeof b.booking_details?.driver_eta_minutes === "number" && <span><b>ETA:</b> {b.booking_details.driver_eta_minutes} min</span>}{typeof b.booking_details?.driver_distance_km === "number" && <span><b>Distance:</b> {b.booking_details.driver_distance_km.toFixed(1)} km</span>}<button type="button" className="yrel-emergency-sos" onClick={() => { if (window.confirm("Call India emergency services (112) now? Use this only for an immediate safety emergency.")) window.location.href = "tel:112"; }}><ShieldCheck size={17} /> Emergency SOS · Call 112</button></div>}</div><div className="history-right"><b>{money(Number(b.estimated_fare))}</b><span className={"status status-"+b.status.toLowerCase()}>{b.status.replaceAll("_"," ")}</span></div></article>)}
+                    {bookings.filter((b) => { const s=b.status.toLowerCase(); return bookingFilter==="all" || (bookingFilter==="completed" && s==="completed") || (bookingFilter==="cancelled" && s==="cancelled") || (bookingFilter==="active" && !["completed","cancelled"].includes(s)); }).map((b) => <article className="history-item" key={b.id}><div className="history-icon"><CarFront size={18} /></div><div className="history-main"><b>{b.booking_code}</b><span>{b.service_type.replaceAll("_"," ")} · {displayVehicleName(b.vehicle_type) || "QORZ service"}</span><small>{b.pickup} → {b.dropoff || "—"}</small><small>{new Date(b.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</small><div className="history-actions">{b.status.toLowerCase() === "completed" && <button type="button" className="history-action-track" onClick={() => void downloadDriverReceipt(b)}><FileText size={15}/> Receipt</button>}{["requested","accepted","assigned","driver_assigned","driver_arrived"].includes(b.status.toLowerCase()) && <button type="button" className="history-action-cancel" disabled={cancellingBookingId===b.id} onClick={() => cancelCustomerBooking(b)}><Ban size={15}/>{cancellingBookingId===b.id ? "Cancelling…" : "Cancel Booking"}</button>}{["requested","accepted","assigned","driver_assigned","driver_arrived","ongoing","in_progress"].includes(b.status.toLowerCase()) && <button type="button" className="history-action-track history-action-live" onClick={() => { if (isAdvanceBooking(b)) { openAdvanceBookingConfirmation(b); } else if (b.status.toLowerCase() === "requested") { const elapsed=Math.floor((Date.now()-new Date(b.created_at).getTime())/1000); setInstantSearchSeconds(Math.max(1,60-elapsed)); setInstantSearchBooking(b); setSearchScreenMinimized(false); setBottomPanel(null); setMenuOpen(false); } else { setTrackingBookingId(trackingBookingId===b.id ? null : b.id); } }}><MapPin size={15}/>{isAdvanceBooking(b) ? "Live Track" : b.status.toLowerCase() === "requested" ? "Live Track" : trackingBookingId===b.id ? "Hide Tracking" : "Track Driver"}</button>}</div>{b.status.toLowerCase()==="completed"&&<div style={{display:"flex",gap:8,marginTop:8}}><button type="button" className="history-action-track" onClick={()=>void downloadCustomerTripBill(b,false)}><FileText size={15}/> Download Bill</button><button type="button" className="history-action-track" onClick={()=>void downloadCustomerTripBill(b,true)}><MessageCircle size={15}/> Share on WhatsApp</button></div>}{trackingBookingId===b.id && <div className="driver-tracking-panel"><span><b>Status:</b> {b.status.replaceAll("_"," ")}</span>{typeof b.booking_details?.driver_name === "string" && <span><b>Driver:</b> {b.booking_details.driver_name}</span>}{typeof b.booking_details?.driver_phone === "string" && <a href={"tel:"+b.booking_details.driver_phone}><b>Call:</b> {b.booking_details.driver_phone}</a>}{typeof b.booking_details?.vehicle_number === "string" && <span><b>Vehicle:</b> {b.booking_details.vehicle_number}</span>}{typeof b.booking_details?.driver_eta_minutes === "number" && <span><b>ETA:</b> {b.booking_details.driver_eta_minutes} min</span>}{typeof b.booking_details?.driver_distance_km === "number" && <span><b>Distance:</b> {b.booking_details.driver_distance_km.toFixed(1)} km</span>}<button type="button" className="yrel-emergency-sos" onClick={() => { if (window.confirm("Call India emergency services (112) now? Use this only for an immediate safety emergency.")) window.location.href = "tel:112"; }}><ShieldCheck size={17} /> Emergency SOS · Call 112</button></div>}</div><div className="history-right"><b>{money(Number(b.estimated_fare))}</b><span className={"status status-"+b.status.toLowerCase()}>{b.status.replaceAll("_"," ")}</span></div></article>)}
                     {seatBookings.filter((b) => { const s=b.status.toLowerCase(); return bookingFilter==="all" || (bookingFilter==="completed" && s==="completed") || (bookingFilter==="cancelled" && s==="cancelled") || (bookingFilter==="active" && !["completed","cancelled"].includes(s)); }).map((b) => <article className="history-item" key={b.id}><div className="history-icon"><Users size={18} /></div><div className="history-main"><b>{b.booking_code}</b><span>Seat Sharing · {b.seats_booked} seat(s)</span><small>{b.seat_share_trips?.pickup || "Pickup"} → {b.seat_share_trips?.dropoff || "Destination"}</small><small>{new Date(b.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</small></div><div className="history-right"><b>{money(Number(b.total_fare))}</b><span className={"status status-"+b.status.toLowerCase()}>{b.status.replaceAll("_"," ")}</span></div></article>)}
                   </div>
                 </>}
@@ -3552,15 +3552,15 @@ export default function Home() {
         const trip=bookings.find(item=>item.id===trackingBookingId); if(!trip) return null;
         const d=trip.booking_details||{}; const lat=Number(d.driver_latitude),lng=Number(d.driver_longitude);
         const pLat=Number(d.pickup_lat),pLng=Number(d.pickup_lng),dropLat=Number(d.drop_lat??d.dropoff_lat),dropLng=Number(d.drop_lng??d.dropoff_lng);
-        const sendMap=()=>document.getElementById("yrel-customer-live-map")?.querySelector("iframe")?.contentWindow?.postMessage({type:"YREL_MAP_UPDATE",driver:Number.isFinite(lat)&&Number.isFinite(lng)?{lat,lng}:null,pickup:d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dropLat,lng:dropLng}:null,route:trackingRoute.map(p=>[p.lng,p.lat])},window.location.origin);
+        const sendMap=()=>document.getElementById("yrel-customer-live-map")?.querySelector("iframe")?.contentWindow?.postMessage({type:"QORZ_MAP_UPDATE",driver:Number.isFinite(lat)&&Number.isFinite(lng)?{lat,lng}:null,pickup:d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dropLat,lng:dropLng}:null,route:trackingRoute.map(p=>[p.lng,p.lat])},window.location.origin);
         return <div role="dialog" aria-modal="true" aria-label="Live trip tracking" style={{position:"fixed",inset:0,zIndex:12000,background:"#fff",display:"flex",flexDirection:"column",overflowY:"auto"}}>
           <div style={{display:"flex",alignItems:"center",gap:12,padding:"14px 16px",borderBottom:"1px solid #eee"}}><button type="button" onClick={()=>{dismissedTrackingBookingIdRef.current=trip.id;setTrackingBookingId(null);}} aria-label="Back" style={{border:0,background:"transparent",fontSize:26}}>←</button><div><b>Live Trip Tracking</b><small style={{display:"block"}}>{trip.booking_code}</small></div></div>
           <div style={{padding:16}}>
-            <div id="yrel-customer-live-map" style={{height:300,borderRadius:18,overflow:"hidden",background:"#fff"}}><iframe title="YREL customer live map" src="/partner-map.html" onLoad={sendMap} style={{width:"100%",height:"100%",border:0}}/></div>
-            <div style={{padding:"14px 0",display:"flex",alignItems:"center",gap:12}}>{typeof d.driver_photo_url==="string"&&d.driver_photo_url.startsWith("http")&&<img src={d.driver_photo_url} alt="Driver" style={{width:54,height:54,borderRadius:"50%",objectFit:"cover"}}/>}<div><b>{String(d.driver_name||"YREL Driver")}</b><span style={{display:"block"}}>{String(d.vehicle_number||trip.vehicle_type||"Vehicle details pending")}</span></div>{typeof d.driver_phone==="string"&&d.driver_phone.length>0&&<div style={{display:"flex",gap:10,marginTop:12}}><a className="book-button" href={"tel:"+String(d.driver_phone)}><Phone size={16}/> Call</a><a className="book-button" href={"https://wa.me/91"+String(d.driver_phone).replace(/\D/g,"")} target="_blank" rel="noreferrer"><MessageCircle size={16}/> Chat</a></div>}</div>
+            <div id="yrel-customer-live-map" style={{height:300,borderRadius:18,overflow:"hidden",background:"#fff"}}><iframe title="QORZ customer live map" src="/partner-map.html" onLoad={sendMap} style={{width:"100%",height:"100%",border:0}}/></div>
+            <div style={{padding:"14px 0",display:"flex",alignItems:"center",gap:12}}>{typeof d.driver_photo_url==="string"&&d.driver_photo_url.startsWith("http")&&<img src={d.driver_photo_url} alt="Driver" style={{width:54,height:54,borderRadius:"50%",objectFit:"cover"}}/>}<div><b>{String(d.driver_name||"QORZ Driver")}</b><span style={{display:"block"}}>{String(d.vehicle_number||trip.vehicle_type||"Vehicle details pending")}</span></div>{typeof d.driver_phone==="string"&&d.driver_phone.length>0&&<div style={{display:"flex",gap:10,marginTop:12}}><a className="book-button" href={"tel:"+String(d.driver_phone)}><Phone size={16}/> Call</a><a className="book-button" href={"https://wa.me/91"+String(d.driver_phone).replace(/\D/g,"")} target="_blank" rel="noreferrer"><MessageCircle size={16}/> Chat</a></div>}</div>
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}><div><small>ETA</small><b style={{display:"block"}}>{typeof d.driver_eta_minutes==="number"?d.driver_eta_minutes+" min":"Updating…"}</b></div><div><small>Distance</small><b style={{display:"block"}}>{typeof d.driver_distance_km==="number"?d.driver_distance_km.toFixed(1)+" km":"Updating…"}</b></div></div>
             <div style={{marginTop:14}}><small>Status</small><b style={{display:"block"}}>{trip.status.replaceAll("_"," ")}</b><small style={{display:"block",marginTop:8}}>Pickup: {trip.pickup}</small><small style={{display:"block"}}>Drop: {trip.dropoff||"—"}</small></div>
-            {trip.status.toLowerCase()==="driver_arrived"&&customerTripOtp&&<div style={{marginTop:16,padding:16,borderRadius:16,background:"#fff2e8",border:"1px solid #f0d2bc",textAlign:"center"}}><small style={{display:"block",fontWeight:800,letterSpacing:1,color:"#a84d25"}}>YOUR TRIP START OTP</small><strong style={{display:"block",fontSize:32,letterSpacing:10,color:"#b92d3c",margin:"8px 0"}}>{customerTripOtp}</strong><span style={{fontSize:12,color:"#755548"}}>Show this OTP to your YREL Partner driver to start the trip.</span></div>}
+            {trip.status.toLowerCase()==="driver_arrived"&&customerTripOtp&&<div style={{marginTop:16,padding:16,borderRadius:16,background:"#fff2e8",border:"1px solid #f0d2bc",textAlign:"center"}}><small style={{display:"block",fontWeight:800,letterSpacing:1,color:"#a84d25"}}>YOUR TRIP START OTP</small><strong style={{display:"block",fontSize:32,letterSpacing:10,color:"#b92d3c",margin:"8px 0"}}>{customerTripOtp}</strong><span style={{fontSize:12,color:"#755548"}}>Show this OTP to your QORZ Partner driver to start the trip.</span></div>}
             {trip.status.toLowerCase()==="driver_arrived"&&Boolean(d.driver_arrived_at)&&(()=>{const elapsed=Math.max(0,Math.floor((customerWaitingClock-new Date(String(d.driver_arrived_at)).getTime())/1000));const extra=Math.max(0,Math.ceil((elapsed-300)/60));return <div style={{marginTop:12,padding:13,borderRadius:14,background:"#fffaf4",border:"1px solid #eadccd"}}><b>Driver waiting</b><strong style={{display:"block",fontSize:22,color:"#d95619"}}>{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,"0")}</strong><small>First 5 minutes free · Extra waiting charge ₹{(extra*1.5).toFixed(2)}</small></div>;})()}
             {["requested","accepted","assigned","driver_assigned","driver_arrived"].includes(trip.status.toLowerCase())&&<button type="button" className="history-action-cancel" style={{marginTop:18}} disabled={cancellingBookingId===trip.id} onClick={()=>void cancelCustomerBooking(trip)}>{cancellingBookingId===trip.id?"Cancelling…":"Cancel Booking"}</button>}
             <button type="button" className="yrel-emergency-sos" style={{width:"100%",marginTop:12}} onClick={()=>{if(window.confirm("Call India emergency services 112 now?"))window.location.href="tel:112";}}><ShieldCheck size={17}/> Emergency SOS · Call 112</button>
@@ -3575,12 +3575,12 @@ export default function Home() {
       )}
 
       <footer className={`footer ${authOpen ? "yrel-login-footer" : "yrel-app-footer"}`}>
-        <span>© {new Date().getFullYear()} YREL Technologies</span>
+        <span>© {new Date().getFullYear()} QORZ Technologies</span>
         <span className="yrel-app-version">Version 1.0</span>
         <img
           className="yrel-footer-logo"
           src="/qorz_main_logo.png"
-          alt="YREL logo"
+          alt="QORZ logo"
         />
       </footer>
 
@@ -3639,7 +3639,7 @@ export default function Home() {
         <div className="modal-backdrop yrel-profile-backdrop" role="dialog" aria-modal="true" aria-labelledby="customer-profile-title">
           <div className="auth-modal yrel-profile-modal" onClick={(e) => e.stopPropagation()}>
             <button className="yrel-modal-close" type="button" aria-label="Skip profile setup" onClick={skipCustomerProfile}>×</button>
-            <div className="modal-symbol"><UserRound /></div><span className="eyebrow">WELCOME TO YREL</span>
+            <div className="modal-symbol"><UserRound /></div><span className="eyebrow">WELCOME TO QORZ</span>
             <h2 id="customer-profile-title">Complete Your Profile</h2>
             <div className="yrel-customer-id"><span>YOUR CUSTOMER ID</span><strong>{customer.customer_code || "Creating..."}</strong></div>
             <p>Your dashboard is ready. Add a few details to complete your profile.</p>
@@ -3711,7 +3711,7 @@ export default function Home() {
           }`}</style>
           <section className="auth-modal yrel-receipt-print" style={{maxWidth:560,maxHeight:"88vh",overflowY:"auto"}} onClick={e=>e.stopPropagation()}>
             <button type="button" className="yrel-modal-close" aria-label="Close receipt" onClick={()=>setReceiptData(null)}>×</button>
-            <div style={{textAlign:"center",borderBottom:"2px solid #f47716",paddingBottom:16}}><h2 style={{color:"#ed6b0b",marginBottom:4}}>YREL</h2><b>YREL - Your Ride Your Fun</b><p style={{margin:"8px 0 0",color:"#777"}}>Booking facilitated by YREL Platform</p></div>
+            <div style={{textAlign:"center",borderBottom:"2px solid #f47716",paddingBottom:16}}><h2 style={{color:"#ed6b0b",marginBottom:4}}>QORZ</h2><b>QORZ - Your Ride Your Fun</b><p style={{margin:"8px 0 0",color:"#777"}}>Booking facilitated by QORZ Platform</p></div>
             <h3 id="yrel-receipt-title">Customer Trip Receipt</h3>
             <div className="yrel-receipt-content">
               <p><b>Booking ID:</b> {receiptData.booking.booking_code}</p>
@@ -3720,7 +3720,7 @@ export default function Home() {
               <p><b>Trip:</b> {receiptData.booking.pickup} → {receiptData.booking.dropoff || "—"}</p>
               <p><b>Fare:</b> {money(Number(receiptData.booking.estimated_fare || 0))}</p>
               <p><b>Payment:</b> Paid Directly to Driver - {receiptData.paymentMode}</p>
-              <p style={{background:"#fff4ec",padding:14,borderRadius:12,lineHeight:1.5}}>Transport service provided by Independent Partner, not by YREL. YREL is only a technology platform.</p>
+              <p style={{background:"#fff4ec",padding:14,borderRadius:12,lineHeight:1.5}}>Transport service provided by Independent Partner, not by QORZ. QORZ is only a technology platform.</p>
             </div>
             <button type="button" className="book-button full yrel-primary-action yrel-receipt-actions" onClick={saveReceiptFile}><FileText size={18}/> Download Receipt</button><button type="button" className="yrel-secondary-action yrel-receipt-actions" onClick={()=>window.print()}>Print / Save as PDF</button>
             <button type="button" className="yrel-secondary-action" onClick={()=>setReceiptData(null)}>Back to My Bookings</button>
