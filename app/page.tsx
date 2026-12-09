@@ -106,9 +106,9 @@ type SeatShareBooking = {
   } | null;
 };
 
-const PHONE_STORAGE_KEY = "yrel_pending_customer_phone";
-const BOOKING_DRAFT_STORAGE_KEY = "yrel_booking_draft_v1";
-const SAVED_LOCATIONS_KEY = "yrel_saved_locations_v1";
+const PHONE_STORAGE_KEY = "qorz_pending_customer_phone";
+const BOOKING_DRAFT_STORAGE_KEY = "qorz_booking_draft_v1";
+const SAVED_LOCATIONS_KEY = "qorz_saved_locations_v1";
 
 const CITY_CAB: Record<string, { min: number; nonAc: number; ac: number }> = {
   Hatchback: { min: 105, nonAc: 18, ac: 22 },
@@ -304,7 +304,7 @@ const VehicleIcon = ({ vehicle }: { vehicle: string }) => {
 };
 
 const RoadAnimation = () => (
-  <div className="yrel-road-animation" aria-label="QORZ auto rickshaw, uniformed driver and passenger cab">
+  <div className="qorz-road-animation" aria-label="QORZ auto rickshaw, uniformed driver and passenger cab">
     <div className="road-surface"><span className="road-markings" /></div>
     <svg className="road-auto-illustration" viewBox="0 0 150 90" role="img" aria-label="Auto rickshaw">
       <g stroke="#263238" strokeWidth="3" strokeLinejoin="round">
@@ -478,7 +478,7 @@ export default function Home() {
     const hasOpenScreen = Boolean(receiptData || trackingBookingId || bottomPanel || menuOpen || authOpen || instantSearchBooking || activeSearch);
     const onPopState = () => { closeTopScreen(); };
     if (hasOpenScreen) {
-      window.history.pushState({ yrelScreen: true }, "", window.location.href);
+      window.history.pushState({ qorzScreen: true }, "", window.location.href);
       window.addEventListener("popstate", onPopState);
     }
     let listener: { remove: () => Promise<void> } | undefined;
@@ -631,7 +631,7 @@ export default function Home() {
   }, [pushBanner]);
 
   function openLocationSettings() {
-    window.location.href = "intent://settings#Intent;action=android.settings.APPLICATION_DETAILS_SETTINGS;data=package:com.yrel.app;end";
+    window.location.href = "intent://settings#Intent;action=android.settings.APPLICATION_DETAILS_SETTINGS;data=package:com.qorz.app;end";
   }
 
   async function loadSavedLocations(userId?: string) {
@@ -749,7 +749,7 @@ export default function Home() {
 
   function markCurrentNotificationsAsRead() {
     if (!session?.user?.id) return;
-    const storageKey = "yrel_read_notifications_" + session.user.id;
+    const storageKey = "qorz_read_notifications_" + session.user.id;
     const currentKeys = bookings.map(notificationKey);
     setReadNotificationKeys((previous) => {
       const next = Array.from(new Set([...previous, ...currentKeys]));
@@ -791,13 +791,13 @@ export default function Home() {
             ? storedStart
             : null;
         const localStart = (() => {
-          try { return localStorage.getItem("yrel_search_started_" + activeSearch.id); } catch { return null; }
+          try { return localStorage.getItem("qorz_search_started_" + activeSearch.id); } catch { return null; }
         })();
         const startValue: string | number =
           validStoredStart ?? localStart ?? activeSearch.created_at;
         const startMs = new Date(startValue).getTime();
         const safeStart = Number.isFinite(startMs) ? new Date(startMs).toISOString() : activeSearch.created_at;
-        try { localStorage.setItem("yrel_search_started_" + activeSearch.id, safeStart); } catch {}
+        try { localStorage.setItem("qorz_search_started_" + activeSearch.id, safeStart); } catch {}
         setInstantSearchBooking({ ...activeSearch, booking_details: { ...(activeSearch.booking_details || {}), search_started_at: safeStart } });
         setSearchScreenMinimized(false);
         setInstantSearchElapsed(Math.max(0, Math.floor((Date.now() - new Date(safeStart).getTime()) / 1000)));
@@ -813,7 +813,7 @@ export default function Home() {
     const { data, error } = await supabase.from("bookings").update({ status: "requested", booking_details: details }).eq("id", booking.id).eq("user_id", session.user.id).select("*").single();
     setCancellingBookingId(null);
     if (error || !data) { setNotice("Could not restart driver search. Please try again."); return; }
-    try { localStorage.setItem("yrel_search_started_" + booking.id, startedAt); } catch {}
+    try { localStorage.setItem("qorz_search_started_" + booking.id, startedAt); } catch {}
     setInstantSearchBooking(data as Booking);
     setSearchScreenMinimized(false);
     setInstantSearchElapsed(0);
@@ -827,7 +827,7 @@ export default function Home() {
     const { error } = await supabase.from("bookings").update({ status: "cancelled", booking_details: details }).eq("id", booking.id).eq("user_id", session.user.id).eq("status", "requested");
     setCancellingBookingId(null);
     if (error) { setNotice("Booking cancellation failed. Please try again."); return; }
-    try { localStorage.removeItem("yrel_search_started_" + booking.id); } catch {}
+    try { localStorage.removeItem("qorz_search_started_" + booking.id); } catch {}
     await loadBookings(session.user.id);
     setInstantSearchBooking(null);
     setBottomPanel(null);
@@ -1049,7 +1049,7 @@ export default function Home() {
     if (!userId) return;
     const refresh = () => { void loadBookings(userId); };
     const timer = window.setInterval(refresh, 5000);
-    const channel = supabase.channel("yrel-customer-booking-live-"+userId)
+    const channel = supabase.channel("qorz-customer-booking-live-"+userId)
       .on("postgres_changes", {event:"*",schema:"public",table:"bookings",filter:"user_id=eq."+userId}, refresh)
       .subscribe();
     return () => { window.clearInterval(timer); void supabase.removeChannel(channel); };
@@ -1091,7 +1091,7 @@ export default function Home() {
     const trip=bookings.find(item=>item.id===trackingBookingId);
     const d=trip?.booking_details||{};
     const message={type:"QORZ_MAP_UPDATE",driver:Number.isFinite(Number(d.driver_latitude))&&Number.isFinite(Number(d.driver_longitude))?{lat:Number(d.driver_latitude),lng:Number(d.driver_longitude)}:null,pickup:d.pickup_lat!=null?{lat:Number(d.pickup_lat),lng:Number(d.pickup_lng)}:null,drop:(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:Number(d.drop_lat??d.dropoff_lat),lng:Number(d.drop_lng??d.dropoff_lng)}:null,route:trackingRoute.map(p=>[p.lng,p.lat])};
-    document.getElementById("yrel-customer-live-map")?.querySelector("iframe")?.contentWindow?.postMessage(message,window.location.origin);
+    document.getElementById("qorz-customer-live-map")?.querySelector("iframe")?.contentWindow?.postMessage(message,window.location.origin);
   },[trackingBookingId,bookings,trackingRoute]);
 
 
@@ -1100,7 +1100,7 @@ export default function Home() {
     setReadNotificationKeys([]);
     if (!session?.user?.id) return;
     try {
-      const stored = localStorage.getItem("yrel_read_notifications_" + session.user.id);
+      const stored = localStorage.getItem("qorz_read_notifications_" + session.user.id);
       const parsed = stored ? JSON.parse(stored) : [];
       setReadNotificationKeys(Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === "string") : []);
     } catch { setReadNotificationKeys([]); }
@@ -1116,17 +1116,17 @@ export default function Home() {
       return;
     }
     try {
-      if (window.sessionStorage.getItem("yrel_oauth_in_progress") === "1") {
-        window.sessionStorage.removeItem("yrel_oauth_in_progress");
-        window.sessionStorage.setItem("yrel_splash_seen_v2", "1");
+      if (window.sessionStorage.getItem("qorz_oauth_in_progress") === "1") {
+        window.sessionStorage.removeItem("qorz_oauth_in_progress");
+        window.sessionStorage.setItem("qorz_splash_seen_v2", "1");
         setSplashVisible(false);
         return;
       }
-      if (window.sessionStorage.getItem("yrel_splash_seen_v2") === "1") {
+      if (window.sessionStorage.getItem("qorz_splash_seen_v2") === "1") {
         setSplashVisible(false);
         return;
       }
-      window.sessionStorage.setItem("yrel_splash_seen_v2", "1");
+      window.sessionStorage.setItem("qorz_splash_seen_v2", "1");
     } catch { /* Keep the splash visible even if storage is unavailable. */ }
     setSplashVisible(true);
     const splashTimer = window.setTimeout(() => setSplashVisible(false), 2600);
@@ -1143,7 +1143,7 @@ export default function Home() {
       const stored = instantSearchBooking.booking_details?.search_started_at;
       const safeStored =
         typeof stored === "string" || typeof stored === "number" ? stored : null;
-      const local = (() => { try { return localStorage.getItem("yrel_search_started_" + instantSearchBooking.id); } catch { return null; } })();
+      const local = (() => { try { return localStorage.getItem("qorz_search_started_" + instantSearchBooking.id); } catch { return null; } })();
       const value: string | number =
         safeStored ?? local ?? instantSearchBooking.created_at;
       const parsed = new Date(value).getTime();
@@ -1157,7 +1157,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!instantSearchBooking?.id) return;
-    const channel = supabase.channel(`yrel-booking-${instantSearchBooking.id}`)
+    const channel = supabase.channel(`qorz-booking-${instantSearchBooking.id}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "bookings", filter: `id=eq.${instantSearchBooking.id}` }, (payload) => {
         const updated = payload.new as Booking;
         if (["accepted", "assigned", "driver_assigned", "driver_arrived", "ongoing"].includes((updated.status || "").toLowerCase())) {
@@ -1172,7 +1172,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!trackingBookingId) return;
-    const channel=supabase.channel("yrel-customer-live-"+trackingBookingId)
+    const channel=supabase.channel("qorz-customer-live-"+trackingBookingId)
       .on("postgres_changes",{event:"UPDATE",schema:"public",table:"bookings",filter:"id=eq."+trackingBookingId},payload=>{
         const updated=payload.new as Booking;
         setBookings(rows=>rows.map(row=>row.id===updated.id?{...row,...updated}:row));
@@ -1184,7 +1184,7 @@ export default function Home() {
     const d=bookings.find(row=>row.id===trackingBookingId)?.booking_details||{};
     const lat=Number(d.driver_latitude),lng=Number(d.driver_longitude);
     const pLat=Number(d.pickup_lat),pLng=Number(d.pickup_lng),dropLat=Number(d.drop_lat??d.dropoff_lat),dropLng=Number(d.drop_lng??d.dropoff_lng);
-    document.getElementById("yrel-customer-live-map")?.querySelector("iframe")?.contentWindow?.postMessage({type:"QORZ_MAP_UPDATE",driver:Number.isFinite(lat)&&Number.isFinite(lng)?{lat,lng}:null,pickup:d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dropLat,lng:dropLng}:null},window.location.origin);
+    document.getElementById("qorz-customer-live-map")?.querySelector("iframe")?.contentWindow?.postMessage({type:"QORZ_MAP_UPDATE",driver:Number.isFinite(lat)&&Number.isFinite(lng)?{lat,lng}:null,pickup:d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dropLat,lng:dropLng}:null},window.location.origin);
   },[trackingBookingId,bookings]);
   useEffect(() => {
     if (!seatShareEligible) {
@@ -1203,11 +1203,11 @@ export default function Home() {
     let script: HTMLScriptElement | null = null;
     const initMap = () => {
       const L = (window as any).L;
-      const el = document.getElementById("yrel-pin-map");
+      const el = document.getElementById("qorz-pin-map");
       if (!L || typeof L.map !== "function" || !el || cancelled) return;
       try {
         if ((el as any)._leaflet_id) {
-          try { (window as any).__yrelPinMap?.remove(); } catch {}
+          try { (window as any).__qorzPinMap?.remove(); } catch {}
           el.replaceChildren();
           delete (el as any)._leaflet_id;
         }
@@ -1225,20 +1225,20 @@ export default function Home() {
       mapInstance.on("click", (event: any) => { marker.setLatLng(event.latlng); update(event.latlng); });
       marker.on("dragend", () => update(marker.getLatLng()));
       window.setTimeout(() => mapInstance?.invalidateSize(), 180);
-      (window as any).__yrelPinMap = mapInstance;
+      (window as any).__qorzPinMap = mapInstance;
     };
     if ((window as any).L?.map) initMap();
     else {
-      if (!document.querySelector('link[data-yrel-leaflet]')) {
+      if (!document.querySelector('link[data-qorz-leaflet]')) {
         const link = document.createElement("link");
         link.rel = "stylesheet"; link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
-        link.dataset.yrelLeaflet = "1"; document.head.appendChild(link);
+        link.dataset.qorzLeaflet = "1"; document.head.appendChild(link);
       }
-      script = document.querySelector('script[data-yrel-leaflet]') as HTMLScriptElement | null;
+      script = document.querySelector('script[data-qorz-leaflet]') as HTMLScriptElement | null;
       if (!script) {
         script = document.createElement("script");
         script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
-        script.dataset.yrelLeaflet = "1";
+        script.dataset.qorzLeaflet = "1";
         script.async = true;
         document.body.appendChild(script);
       }
@@ -1250,7 +1250,7 @@ export default function Home() {
         }, { once: true });
       }
     }
-    return () => { cancelled = true; try { mapInstance?.remove(); } catch {} if ((window as any).__yrelPinMap === mapInstance) (window as any).__yrelPinMap = null; };
+    return () => { cancelled = true; try { mapInstance?.remove(); } catch {} if ((window as any).__qorzPinMap === mapInstance) (window as any).__qorzPinMap = null; };
   }, [pinMapTarget]);
 
   async function saveSelectedMapPin(saveForLater = false) {
@@ -1294,12 +1294,12 @@ export default function Home() {
   // Restore unfinished booking form after WhatsApp OTP login.
   useEffect(() => {
     try {
-      const restoreAfterLogin = sessionStorage.getItem("yrel_restore_booking_after_login") === "1";
-      sessionStorage.removeItem("yrel_restore_booking_after_login");
+      const restoreAfterLogin = sessionStorage.getItem("qorz_restore_booking_after_login") === "1";
+      sessionStorage.removeItem("qorz_restore_booking_after_login");
       const savedDraft = restoreAfterLogin
-        ? (sessionStorage.getItem("yrel_booking_draft_oauth") || localStorage.getItem(BOOKING_DRAFT_STORAGE_KEY))
+        ? (sessionStorage.getItem("qorz_booking_draft_oauth") || localStorage.getItem(BOOKING_DRAFT_STORAGE_KEY))
         : null;
-      sessionStorage.removeItem("yrel_booking_draft_oauth");
+      sessionStorage.removeItem("qorz_booking_draft_oauth");
       if (!restoreAfterLogin) localStorage.removeItem(BOOKING_DRAFT_STORAGE_KEY);
       if (savedDraft) {
         const draft = JSON.parse(savedDraft);
@@ -1365,7 +1365,7 @@ export default function Home() {
     if (!activeSearch) return;
     const closeSuggestions = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest(".yrel-single-location-field")) return;
+      if (target?.closest(".qorz-single-location-field")) return;
       setActiveSearch(null);
       setPickupOptions([]);
       setDropOptions([]);
@@ -1622,22 +1622,22 @@ export default function Home() {
         window.setTimeout(() => map.invalidateSize(), 100);
       };
       // The route map belongs only inside the booking form.
-      createMap("yrel-route-map", true);
+      createMap("qorz-route-map", true);
     };
     if ((window as any).L) mountMaps();
     else {
-      if (!document.querySelector('link[data-yrel-leaflet]')) {
+      if (!document.querySelector('link[data-qorz-leaflet]')) {
         const link = document.createElement("link");
         link.rel = "stylesheet";
         link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
-        link.dataset.yrelLeaflet = "1";
+        link.dataset.qorzLeaflet = "1";
         document.head.appendChild(link);
       }
-      let script = document.querySelector('script[data-yrel-leaflet]') as HTMLScriptElement | null;
+      let script = document.querySelector('script[data-qorz-leaflet]') as HTMLScriptElement | null;
       if (!script) {
         script = document.createElement("script");
         script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
-        script.dataset.yrelLeaflet = "1";
+        script.dataset.qorzLeaflet = "1";
         document.body.appendChild(script);
       }
       if ((window as any).L) mountMaps();
@@ -2341,7 +2341,7 @@ export default function Home() {
       void supabase.functions.invoke("notify-partner-booking", { body: { booking_id: (data as Booking).id } }).then(({error:pushError}) => { if (pushError) console.warn("QORZ Partner push dispatch:", pushError.message); });
       const startedAt = new Date().toISOString();
       const searchingBooking = { ...(data as Booking), booking_details: { ...((data as Booking).booking_details || {}), search_started_at: startedAt } };
-      try { localStorage.setItem("yrel_search_started_" + searchingBooking.id, startedAt); } catch {}
+      try { localStorage.setItem("qorz_search_started_" + searchingBooking.id, startedAt); } catch {}
       setInstantSearchBooking(searchingBooking);
       setInstantSearchElapsed(0);
       setNotice("");
@@ -2394,16 +2394,16 @@ export default function Home() {
         : [];
 
   const vehicleAsset: Record<string, string> = {
-    Auto: "/yrel-assets/autorikshaw_right_side_cutout.png",
-    Hatchback: "/yrel-assets/hatchback_car_cutout.png",
-    Sedan: "/yrel-assets/sedan_car_cutout.png",
-    Ertiga: "/yrel-assets/ertiga_car_cutout.png",
-    Crysta: "/yrel-assets/crysta_car_cutout.png",
+    Auto: "/qorz-assets/autorikshaw_right_side_cutout.png",
+    Hatchback: "/qorz-assets/hatchback_car_cutout.png",
+    Sedan: "/qorz-assets/sedan_car_cutout.png",
+    Ertiga: "/qorz-assets/ertiga_car_cutout.png",
+    Crysta: "/qorz-assets/crysta_car_cutout.png",
   };
   const defaultProfileIcon = customer?.gender === "male"
-    ? "/yrel-assets/man_rounded.png"
+    ? "/qorz-assets/man_rounded.png"
     : customer?.gender === "female"
-      ? "/yrel-assets/woman_rounded.png"
+      ? "/qorz-assets/woman_rounded.png"
       : null;
 
   const needsDate =
@@ -2427,53 +2427,53 @@ export default function Home() {
           .booking-card .location-input input{flex:1 1 0!important;width:0!important;min-width:0!important;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px!important;}
           .booking-card .location-input .gps-button{flex:0 0 42px!important;width:42px!important;}
           .site-shell{padding-bottom:calc(160px + env(safe-area-inset-bottom,0px))!important;}
-          .yrel-bottom-nav-redesign{bottom:env(safe-area-inset-bottom,0px)!important;}
-          .yrel-home-install-options{scroll-margin-bottom:calc(88px + env(safe-area-inset-bottom,0px));}
+          .qorz-bottom-nav-redesign{bottom:env(safe-area-inset-bottom,0px)!important;}
+          .qorz-home-install-options{scroll-margin-bottom:calc(88px + env(safe-area-inset-bottom,0px));}
         }
         @supports(height:100dvh){.site-shell{min-height:100dvh;}}
 
-        .yrel-fixed-header{display:flex;align-items:center;gap:16px}
-        .yrel-header-customer-clean{flex:1;min-width:0;margin-left:0}
-        .yrel-header-notifications{position:relative;width:48px;height:48px;border:0;border-radius:50%;background:#fff;color:#f36b0b;display:grid;place-items:center;box-shadow:0 2px 12px rgba(15,27,45,.10);cursor:pointer;flex:none}
-        .yrel-notification-count{position:absolute;right:-3px;top:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:#e53935;color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center;border:2px solid #fff}
-        .yrel-service-tiles{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px!important;align-items:center;justify-items:center;margin:18px 0 22px!important}
-        .yrel-service-tile,.yrel-service-tile.active{width:100%!important;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#0f1b2d!important}
-        .yrel-service-tile:focus-visible{outline:2px solid #f36b0b;outline-offset:4px;border-radius:8px}
-        .yrel-service-tile>span:last-child{font-size:14px!important;font-weight:800!important;line-height:1.2;color:#0f1b2d!important;white-space:nowrap}
-        .yrel-service-art{height:90px;width:100%;display:flex;align-items:center;justify-content:center;font-size:66px;line-height:1;background:transparent!important;box-shadow:none!important;border:0!important}
-        .yrel-cab-art,.yrel-driver-art,.yrel-rental-art{filter:drop-shadow(0 5px 4px rgba(15,27,45,.10))}
-        .yrel-tagline-colors{background:transparent!important;box-shadow:none!important;border:0!important;text-align:center}
-        .yrel-tagline-colors span{color:#0f1b2d!important}.yrel-tagline-colors em{color:#f36b0b!important;font-style:normal}.yrel-tagline-colors strong{color:#7b2cbf!important}
-        .yrel-bottom-nav-redesign{height:68px!important;min-height:68px!important;background:#fff!important;box-shadow:0 -5px 18px rgba(15,27,45,.10)!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));padding:4px 8px!important;gap:2px!important}
-        .yrel-bottom-nav-redesign>button{height:60px!important;min-width:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;color:#77808d!important;background:transparent!important;border:0!important;border-radius:12px!important;font-weight:800!important;font-size:11px!important}
-        .yrel-bottom-nav-redesign>button svg{width:24px;height:24px}
-        .yrel-bottom-nav-redesign>button.active{color:#f36b0b!important;background:#fff1e7!important}
-        .yrel-bottom-nav-redesign>button.active svg{color:#f36b0b!important}
-        .yrel-bottom-profile-photo,.yrel-profile-initial{width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid #929aa5;display:grid;place-items:center}
-        .yrel-bottom-nav-redesign>button.active .yrel-bottom-profile-photo{border:2px solid #f36b0b}
-        .yrel-profile-initial{background:#fff1e7;color:#f36b0b;font-weight:900;font-size:16px}
-        .yrel-profile-generic-icon{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#fff1e7;color:#f36b0b;border:2px solid #f36b0b}
-        .app-panel-profile-avatar{width:42px;height:42px;min-width:42px;border-radius:50%;overflow:hidden;background:#fff1e7;border:2px solid #f36b0b;display:grid;place-items:center}.app-panel-profile-avatar img{width:100%;height:100%;object-fit:cover}.app-panel-profile-avatar .yrel-profile-generic-icon{width:100%;height:100%;border:0}
-        @media(max-width:420px){.yrel-service-tiles{gap:6px!important}.yrel-service-art{height:82px;font-size:58px}.yrel-service-tile>span:last-child{font-size:12px!important}}
-        .site-shell{background:linear-gradient(rgba(255,255,255,.65),rgba(255,255,255,.65)),url('/yrel-assets/yrel-background.jpg') center top/cover fixed no-repeat!important}
-        .yrel-fixed-header{background:rgba(255,255,255,.5)!important;backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important}
-        .yrel-bottom-nav-redesign{background:rgba(255,255,255,.5)!important;backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important}
-        .yrel-service-art{width:90px!important;height:90px!important;flex:none;border-radius:50%;background:#FFE8D6!important;color:#FF6B00!important;display:flex;align-items:center;justify-content:center}
-        .yrel-home-booking-options{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:center!important;gap:12px!important;width:100%!important;margin:14px 0!important}
-        .yrel-home-booking-option{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-width:0!important;height:116px!important;min-height:0!important;padding:4px!important;margin:0!important;overflow:visible!important;border:2px solid transparent!important;border-radius:12px!important;background:transparent!important;box-shadow:none!important;cursor:pointer!important;appearance:none!important;-webkit-appearance:none!important}
-        .yrel-home-booking-option.selected{border-color:#168447!important}
-        .yrel-home-booking-image{display:block!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center!important;margin:0!important}
-        .yrel-home-booking-option:focus-visible{outline:2px solid #168447!important;outline-offset:2px!important}
-        #yrel-next-booking-options{scroll-margin-top:92px!important}
-        @media(max-width:380px){.yrel-home-booking-options{gap:6px!important}.yrel-home-booking-option{height:104px!important;padding:3px!important}}
-        .yrel-fixed-service-actions{margin:12px 0 16px!important;gap:8px!important}
-        .yrel-fixed-service-actions .yrel-service-tile{min-height:112px!important;padding:8px 4px!important;border:1px solid rgba(243,107,11,.24)!important;border-radius:14px!important;background:rgba(255,255,255,.78)!important;box-shadow:0 3px 12px rgba(15,27,45,.06)!important;gap:5px!important}
-        .yrel-fixed-service-actions .yrel-service-tile.active{background:#fff0e4!important;border:1.5px solid #f36b0b!important}
-        .yrel-fixed-service-actions .yrel-service-tile>span:last-child{font-size:13px!important;font-weight:900!important;color:#172234!important;text-align:center;white-space:normal!important}
-        .yrel-fixed-service-actions .yrel-service-image{width:100%!important;height:68px!important;max-width:116px!important;object-fit:contain!important}
-        .yrel-service-art svg{color:#FF6B00!important}
-        .yrel-header-notifications{background:transparent!important;color:#FF6B00!important;box-shadow:none!important}
-        .yrel-header-notifications .yrel-bell-gif{width:42px;height:42px;object-fit:contain;display:block;background:transparent}
+        .qorz-fixed-header{display:flex;align-items:center;gap:16px}
+        .qorz-header-customer-clean{flex:1;min-width:0;margin-left:0}
+        .qorz-header-notifications{position:relative;width:48px;height:48px;border:0;border-radius:50%;background:#fff;color:#f36b0b;display:grid;place-items:center;box-shadow:0 2px 12px rgba(15,27,45,.10);cursor:pointer;flex:none}
+        .qorz-notification-count{position:absolute;right:-3px;top:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:#e53935;color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center;border:2px solid #fff}
+        .qorz-service-tiles{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px!important;align-items:center;justify-items:center;margin:18px 0 22px!important}
+        .qorz-service-tile,.qorz-service-tile.active{width:100%!important;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#0f1b2d!important}
+        .qorz-service-tile:focus-visible{outline:2px solid #f36b0b;outline-offset:4px;border-radius:8px}
+        .qorz-service-tile>span:last-child{font-size:14px!important;font-weight:800!important;line-height:1.2;color:#0f1b2d!important;white-space:nowrap}
+        .qorz-service-art{height:90px;width:100%;display:flex;align-items:center;justify-content:center;font-size:66px;line-height:1;background:transparent!important;box-shadow:none!important;border:0!important}
+        .qorz-cab-art,.qorz-driver-art,.qorz-rental-art{filter:drop-shadow(0 5px 4px rgba(15,27,45,.10))}
+        .qorz-tagline-colors{background:transparent!important;box-shadow:none!important;border:0!important;text-align:center}
+        .qorz-tagline-colors span{color:#0f1b2d!important}.qorz-tagline-colors em{color:#f36b0b!important;font-style:normal}.qorz-tagline-colors strong{color:#7b2cbf!important}
+        .qorz-bottom-nav-redesign{height:68px!important;min-height:68px!important;background:#fff!important;box-shadow:0 -5px 18px rgba(15,27,45,.10)!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));padding:4px 8px!important;gap:2px!important}
+        .qorz-bottom-nav-redesign>button{height:60px!important;min-width:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;color:#77808d!important;background:transparent!important;border:0!important;border-radius:12px!important;font-weight:800!important;font-size:11px!important}
+        .qorz-bottom-nav-redesign>button svg{width:24px;height:24px}
+        .qorz-bottom-nav-redesign>button.active{color:#f36b0b!important;background:#fff1e7!important}
+        .qorz-bottom-nav-redesign>button.active svg{color:#f36b0b!important}
+        .qorz-bottom-profile-photo,.qorz-profile-initial{width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid #929aa5;display:grid;place-items:center}
+        .qorz-bottom-nav-redesign>button.active .qorz-bottom-profile-photo{border:2px solid #f36b0b}
+        .qorz-profile-initial{background:#fff1e7;color:#f36b0b;font-weight:900;font-size:16px}
+        .qorz-profile-generic-icon{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#fff1e7;color:#f36b0b;border:2px solid #f36b0b}
+        .app-panel-profile-avatar{width:42px;height:42px;min-width:42px;border-radius:50%;overflow:hidden;background:#fff1e7;border:2px solid #f36b0b;display:grid;place-items:center}.app-panel-profile-avatar img{width:100%;height:100%;object-fit:cover}.app-panel-profile-avatar .qorz-profile-generic-icon{width:100%;height:100%;border:0}
+        @media(max-width:420px){.qorz-service-tiles{gap:6px!important}.qorz-service-art{height:82px;font-size:58px}.qorz-service-tile>span:last-child{font-size:12px!important}}
+        .site-shell{background:linear-gradient(rgba(255,255,255,.65),rgba(255,255,255,.65)),url('/qorz-assets/qorz-background.jpg') center top/cover fixed no-repeat!important}
+        .qorz-fixed-header{background:rgba(255,255,255,.5)!important;backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important}
+        .qorz-bottom-nav-redesign{background:rgba(255,255,255,.5)!important;backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important}
+        .qorz-service-art{width:90px!important;height:90px!important;flex:none;border-radius:50%;background:#FFE8D6!important;color:#FF6B00!important;display:flex;align-items:center;justify-content:center}
+        .qorz-home-booking-options{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:center!important;gap:12px!important;width:100%!important;margin:14px 0!important}
+        .qorz-home-booking-option{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-width:0!important;height:116px!important;min-height:0!important;padding:4px!important;margin:0!important;overflow:visible!important;border:2px solid transparent!important;border-radius:12px!important;background:transparent!important;box-shadow:none!important;cursor:pointer!important;appearance:none!important;-webkit-appearance:none!important}
+        .qorz-home-booking-option.selected{border-color:#168447!important}
+        .qorz-home-booking-image{display:block!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center!important;margin:0!important}
+        .qorz-home-booking-option:focus-visible{outline:2px solid #168447!important;outline-offset:2px!important}
+        #qorz-next-booking-options{scroll-margin-top:92px!important}
+        @media(max-width:380px){.qorz-home-booking-options{gap:6px!important}.qorz-home-booking-option{height:104px!important;padding:3px!important}}
+        .qorz-fixed-service-actions{margin:12px 0 16px!important;gap:8px!important}
+        .qorz-fixed-service-actions .qorz-service-tile{min-height:112px!important;padding:8px 4px!important;border:1px solid rgba(243,107,11,.24)!important;border-radius:14px!important;background:rgba(255,255,255,.78)!important;box-shadow:0 3px 12px rgba(15,27,45,.06)!important;gap:5px!important}
+        .qorz-fixed-service-actions .qorz-service-tile.active{background:#fff0e4!important;border:1.5px solid #f36b0b!important}
+        .qorz-fixed-service-actions .qorz-service-tile>span:last-child{font-size:13px!important;font-weight:900!important;color:#172234!important;text-align:center;white-space:normal!important}
+        .qorz-fixed-service-actions .qorz-service-image{width:100%!important;height:68px!important;max-width:116px!important;object-fit:contain!important}
+        .qorz-service-art svg{color:#FF6B00!important}
+        .qorz-header-notifications{background:transparent!important;color:#FF6B00!important;box-shadow:none!important}
+        .qorz-header-notifications .qorz-bell-gif{width:42px;height:42px;object-fit:contain;display:block;background:transparent}
         .vehicle-grid .vehicle-option{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:8px 4px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:8px!important;min-width:0}
         .vehicle-grid .vehicle-option .vehicle-photo{width:100%!important;max-width:132px!important;height:78px!important;object-fit:contain!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;cursor:pointer}
         .vehicle-grid .vehicle-option span{font-weight:700}
@@ -2481,10 +2481,10 @@ export default function Home() {
         .vehicle-grid .vehicle-option.selected{outline:0!important}
         .vehicle-grid .vehicle-option.selected .vehicle-photo{transform:scale(1.04)}
         .vehicle-grid .vehicle-option.seat-share-option .vehicle-photo{max-width:100px!important}
-        .yrel-fixed-service-actions{margin:16px 0 20px!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
-        .yrel-fixed-service-actions .yrel-service-tile{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important}
-        .yrel-fixed-service-actions .yrel-service-image{width:100px;height:84px;max-width:100%;object-fit:contain;display:block;background:transparent;border:0;box-shadow:none;filter:none}
-        .yrel-fixed-service-actions .yrel-service-tile>span:last-child{font-size:13px!important;font-weight:800!important;white-space:nowrap}
+        .qorz-fixed-service-actions{margin:16px 0 20px!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
+        .qorz-fixed-service-actions .qorz-service-tile{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important}
+        .qorz-fixed-service-actions .qorz-service-image{width:100px;height:84px;max-width:100%;object-fit:contain;display:block;background:transparent;border:0;box-shadow:none;filter:none}
+        .qorz-fixed-service-actions .qorz-service-tile>span:last-child{font-size:13px!important;font-weight:800!important;white-space:nowrap}
         .vehicle-list{display:flex;flex-direction:column;gap:10px;width:100%;margin:12px 0 18px}
         .vehicle-row{width:100%;min-height:96px;display:grid;grid-template-columns:112px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 0;background:transparent;border:0;border-bottom:1px solid rgba(120,100,85,.16);box-shadow:none;border-radius:0;cursor:pointer;text-align:left}
         .vehicle-row-image{width:108px;height:76px;object-fit:contain;background:transparent;border:0;box-shadow:none;display:block}
@@ -2501,63 +2501,63 @@ export default function Home() {
         .selected-route-text b{color:#f36b0b;flex:none}
         .selected-route-inline>button{border:1px solid #f36b0b;border-radius:8px;background:#fff;color:#c95408;padding:6px 9px;font-size:12px;font-weight:800}
         .booking-card .location-input{min-height:44px!important;padding-top:5px!important;padding-bottom:5px!important}
-        .yrel-map-wrap{position:relative;width:100vw;margin-left:calc(50% - 50vw)}
-        .yrel-real-map{width:100%;height:220px;border-radius:0!important;border:0!important;box-shadow:none!important}
-        .yrel-map-recenter{position:absolute;right:12px;bottom:12px;z-index:500;width:40px;height:40px;border:0;border-radius:50%;background:#fff;color:#e9650b;box-shadow:0 2px 10px rgba(0,0,0,.22);display:grid;place-items:center}
+        .qorz-map-wrap{position:relative;width:100vw;margin-left:calc(50% - 50vw)}
+        .qorz-real-map{width:100%;height:220px;border-radius:0!important;border:0!important;box-shadow:none!important}
+        .qorz-map-recenter{position:absolute;right:12px;bottom:12px;z-index:500;width:40px;height:40px;border:0;border-radius:50%;background:#fff;color:#e9650b;box-shadow:0 2px 10px rgba(0,0,0,.22);display:grid;place-items:center}
         .seat-share-start-price{display:block;font-size:11px;font-weight:600;color:#78685e;margin-top:3px}
         .seat-share-inline{display:flex;align-items:center;gap:12px;margin:12px 0;padding:0;border:0;background:transparent;box-shadow:none;font-weight:800}
         .seat-share-inline img{width:64px;height:56px;object-fit:contain;background:transparent}
-        .yrel-real-map{width:100%;height:190px;border-radius:12px;overflow:hidden;background:#eee}
-        .yrel-hero-real-map{width:42%;min-width:120px;height:150px;border-radius:12px;overflow:hidden;background:#eee}
+        .qorz-real-map{width:100%;height:190px;border-radius:12px;overflow:hidden;background:#eee}
+        .qorz-hero-real-map{width:42%;min-width:120px;height:150px;border-radius:12px;overflow:hidden;background:#eee}
         .pin-map-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
         .pin-map-actions .pin-map-confirm{width:100%}
-        @media(max-width:390px){.vehicle-row{grid-template-columns:84px minmax(0,1fr) auto;gap:7px;min-height:86px}.vehicle-row-image{width:82px;height:64px}.vehicle-row-fare{font-size:12px}.vehicle-row-ac button{padding:4px 7px;font-size:10px}.yrel-fixed-service-actions .yrel-service-image{height:72px}}
+        @media(max-width:390px){.vehicle-row{grid-template-columns:84px minmax(0,1fr) auto;gap:7px;min-height:86px}.vehicle-row-image{width:82px;height:64px}.vehicle-row-fare{font-size:12px}.vehicle-row-ac button{padding:4px 7px;font-size:10px}.qorz-fixed-service-actions .qorz-service-image{height:72px}}
         .pin-location-link .pin-location-gif{width:20px;height:20px;object-fit:contain;vertical-align:middle;background:transparent}
-        .yrel-profile-default-icon{width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid #929aa5;display:block}
-        .yrel-bottom-nav-redesign>button.active .yrel-profile-default-icon{border-color:#f36b0b}
+        .qorz-profile-default-icon{width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid #929aa5;display:block}
+        .qorz-bottom-nav-redesign>button.active .qorz-profile-default-icon{border-color:#f36b0b}
         .booking-card{background:rgba(255,255,255,.90)!important;border:1px solid #000!important;box-shadow:0 4px 18px rgba(0,0,0,.10)!important;backdrop-filter:blur(2px)!important;-webkit-backdrop-filter:blur(2px)!important}
         .booking-card .booking-switch-row{gap:7px!important}
         .booking-card .schedule-row,.booking-card .compact-choice{gap:6px!important}
         .booking-card .schedule-row .pill,.booking-card .compact-choice .choice{padding-top:5px!important;padding-bottom:5px!important;min-height:32px!important;line-height:1.1!important}
         .booking-card .location-input{background:#fff!important;border:1px solid #FFD9B3!important}
         .instant-search-radar{position:relative;width:150px;height:150px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(255,107,0,.12) 0 16%,transparent 17% 100%);overflow:hidden}
-        .instant-search-radar:before,.instant-search-radar:after{content:"";position:absolute;border:2px solid rgba(255,107,0,.35);border-radius:50%;inset:12px;animation:yrel-radar-pulse 2s ease-out infinite}
+        .instant-search-radar:before,.instant-search-radar:after{content:"";position:absolute;border:2px solid rgba(255,107,0,.35);border-radius:50%;inset:12px;animation:qorz-radar-pulse 2s ease-out infinite}
         .instant-search-radar:after{animation-delay:1s}
-        .instant-search-radar-sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 72%,rgba(255,107,0,.38) 100%);animation:yrel-radar-spin 1.6s linear infinite}
-        .instant-search-radar-pin{position:relative;z-index:2;width:54px;height:54px;object-fit:contain;animation:yrel-pin-pulse 1s ease-in-out infinite}
-        @keyframes yrel-radar-spin{to{transform:rotate(360deg)}}
-        @keyframes yrel-radar-pulse{0%{transform:scale(.65);opacity:.8}100%{transform:scale(1.35);opacity:0}}
-        @keyframes yrel-pin-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+        .instant-search-radar-sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 72%,rgba(255,107,0,.38) 100%);animation:qorz-radar-spin 1.6s linear infinite}
+        .instant-search-radar-pin{position:relative;z-index:2;width:54px;height:54px;object-fit:contain;animation:qorz-pin-pulse 1s ease-in-out infinite}
+        @keyframes qorz-radar-spin{to{transform:rotate(360deg)}}
+        @keyframes qorz-radar-pulse{0%{transform:scale(.65);opacity:.8}100%{transform:scale(1.35);opacity:0}}
+        @keyframes qorz-pin-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
         .booking-card .location-input input{background:transparent!important}
         .instant-search-screen h2.instant-search-title{color:#00A651!important;font-size:18px!important;font-weight:800!important;text-align:center;background:transparent!important;box-shadow:none!important;border:0!important}
-        .instant-search-screen h2.instant-search-title::after{content:"";display:inline-block;width:1.25em;text-align:left;animation:yrel-search-dots 1s steps(4,end) infinite}
+        .instant-search-screen h2.instant-search-title::after{content:"";display:inline-block;width:1.25em;text-align:left;animation:qorz-search-dots 1s steps(4,end) infinite}
         .instant-search-elapsed{display:block;margin:8px 0 12px;color:#858b94;font-size:13px;font-weight:500;text-align:center}
-        @keyframes yrel-search-dots{0%{content:""}25%{content:"."}50%{content:".."}75%,100%{content:"..."}}
+        @keyframes qorz-search-dots{0%{content:""}25%{content:"."}50%{content:".."}75%,100%{content:"..."}}
         /* Shared white service panel with a defined right/bottom edge shadow. */
-        .yrel-fixed-service-actions{width:100%!important;box-sizing:border-box!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:center!important;gap:8px!important;margin:12px 0 18px!important;padding:10px 8px!important;border:1px solid rgba(255,255,255,.98)!important;border-radius:18px!important;background:#fff!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;box-shadow:5px 6px 0 rgba(15,27,45,.10),7px 9px 16px rgba(15,27,45,.10)!important}
-        .yrel-fixed-service-actions .yrel-service-tile,.yrel-fixed-service-actions .yrel-service-tile.active{position:relative!important;min-width:0!important;min-height:108px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:6px!important;padding:6px 3px 10px!important;border:0!important;border-radius:10px!important;background:transparent!important;box-shadow:none!important}
-        .yrel-fixed-service-actions .yrel-service-tile.active{background:rgba(255,244,236,.42)!important}
-        .yrel-fixed-service-actions .yrel-service-tile.active::after{content:""!important;position:absolute!important;left:0!important;right:-5px!important;bottom:1px!important;height:4px!important;border-radius:0 5px 5px 0!important;background:#f36b0b!important;box-shadow:4px 3px 7px rgba(243,107,11,.42)!important}
-        .yrel-fixed-service-actions .yrel-service-image{width:100%!important;height:70px!important;max-width:112px!important;object-fit:contain!important;display:block!important;background:transparent!important;border:0!important;box-shadow:none!important}
-        .yrel-fixed-service-actions .yrel-service-tile>span:last-child{font-size:13px!important;font-weight:900!important;line-height:1.15!important;color:#172234!important;text-align:center!important;white-space:normal!important}
+        .qorz-fixed-service-actions{width:100%!important;box-sizing:border-box!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:center!important;gap:8px!important;margin:12px 0 18px!important;padding:10px 8px!important;border:1px solid rgba(255,255,255,.98)!important;border-radius:18px!important;background:#fff!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;box-shadow:5px 6px 0 rgba(15,27,45,.10),7px 9px 16px rgba(15,27,45,.10)!important}
+        .qorz-fixed-service-actions .qorz-service-tile,.qorz-fixed-service-actions .qorz-service-tile.active{position:relative!important;min-width:0!important;min-height:108px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:6px!important;padding:6px 3px 10px!important;border:0!important;border-radius:10px!important;background:transparent!important;box-shadow:none!important}
+        .qorz-fixed-service-actions .qorz-service-tile.active{background:rgba(255,244,236,.42)!important}
+        .qorz-fixed-service-actions .qorz-service-tile.active::after{content:""!important;position:absolute!important;left:0!important;right:-5px!important;bottom:1px!important;height:4px!important;border-radius:0 5px 5px 0!important;background:#f36b0b!important;box-shadow:4px 3px 7px rgba(243,107,11,.42)!important}
+        .qorz-fixed-service-actions .qorz-service-image{width:100%!important;height:70px!important;max-width:112px!important;object-fit:contain!important;display:block!important;background:transparent!important;border:0!important;box-shadow:none!important}
+        .qorz-fixed-service-actions .qorz-service-tile>span:last-child{font-size:13px!important;font-weight:900!important;line-height:1.15!important;color:#172234!important;text-align:center!important;white-space:normal!important}
         /* Contain Leaflet layers inside their map frames so they cannot cover dialogs or other tabs. */
-        .yrel-real-map,.yrel-pin-map,.yrel-hero-real-map{position:relative!important;z-index:0!important;isolation:isolate!important;overflow:hidden!important}
-        .yrel-real-map .leaflet-container,.yrel-pin-map .leaflet-container,.yrel-hero-real-map .leaflet-container{position:relative!important;z-index:0!important}
-        .yrel-real-map .leaflet-pane,.yrel-pin-map .leaflet-pane,.yrel-hero-real-map .leaflet-pane{z-index:1!important}
-        .yrel-real-map .leaflet-top,.yrel-real-map .leaflet-bottom,.yrel-pin-map .leaflet-top,.yrel-pin-map .leaflet-bottom{z-index:2!important}
+        .qorz-real-map,.qorz-pin-map,.qorz-hero-real-map{position:relative!important;z-index:0!important;isolation:isolate!important;overflow:hidden!important}
+        .qorz-real-map .leaflet-container,.qorz-pin-map .leaflet-container,.qorz-hero-real-map .leaflet-container{position:relative!important;z-index:0!important}
+        .qorz-real-map .leaflet-pane,.qorz-pin-map .leaflet-pane,.qorz-hero-real-map .leaflet-pane{z-index:1!important}
+        .qorz-real-map .leaflet-top,.qorz-real-map .leaflet-bottom,.qorz-pin-map .leaflet-top,.qorz-pin-map .leaflet-bottom{z-index:2!important}
 
         /* Correct mobile home layout: use the actual service tile classes rendered above. */
         @media (max-width: 640px) {
           .site-shell { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important; }
-          .footer.yrel-app-footer { margin: 0 !important; padding: 4px 8px !important; min-height: 0 !important; }
-          .yrel-home-booking-options {
+          .footer.qorz-app-footer { margin: 0 !important; padding: 4px 8px !important; min-height: 0 !important; }
+          .qorz-home-booking-options {
             display: grid !important;
             grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
             align-items: center !important;
             gap: 8px !important;
             margin: 10px 0 14px !important;
           }
-          .yrel-home-booking-options .yrel-home-booking-option {
+          .qorz-home-booking-options .qorz-home-booking-option {
             width: 100% !important;
             height: 116px !important;
             min-height: 116px !important;
@@ -2568,7 +2568,7 @@ export default function Home() {
             overflow: hidden !important;
             box-sizing: border-box !important;
           }
-          .yrel-home-booking-options .yrel-home-booking-image {
+          .qorz-home-booking-options .qorz-home-booking-image {
             display: block !important;
             width: 100% !important;
             height: 88px !important;
@@ -2578,65 +2578,65 @@ export default function Home() {
             object-position: center !important;
             margin: 0 auto !important;
           }
-          .yrel-home-booking-options .yrel-home-booking-image[src*="bookadriver_icon_new"] {
+          .qorz-home-booking-options .qorz-home-booking-image[src*="bookadriver_icon_new"] {
             transform: scale(.78) !important;
             transform-origin: center !important;
           }
         }
         @media (max-width: 380px) {
-          .yrel-home-booking-options { gap: 5px !important; }
-          .yrel-home-booking-options .yrel-home-booking-option { height: 108px !important; min-height: 108px !important; }
-          .yrel-home-booking-options .yrel-home-booking-image { height: 82px !important; max-height: 82px !important; }
+          .qorz-home-booking-options { gap: 5px !important; }
+          .qorz-home-booking-options .qorz-home-booking-option { height: 108px !important; min-height: 108px !important; }
+          .qorz-home-booking-options .qorz-home-booking-image { height: 82px !important; max-height: 82px !important; }
         }
       `}</style>
       <style jsx global>{`
         /* QORZ Customer App brand refresh: visual styles only. */
-        :root{--yrel-orange:#FF6B00;--yrel-orange-deep:#E85D00;--yrel-yellow:#FFC107;--yrel-red:#D32F2F;--yrel-cream:#FFF8F0;--yrel-ink:#111;--yrel-muted:#5A5A5A;--yrel-border:#F1E2D5;--yrel-shadow-soft:0 4px 16px rgba(60,35,15,.07)}
+        :root{--qorz-orange:#FF6B00;--qorz-orange-deep:#E85D00;--qorz-yellow:#FFC107;--qorz-red:#D32F2F;--qorz-cream:#FFF8F0;--qorz-ink:#111;--qorz-muted:#5A5A5A;--qorz-border:#F1E2D5;--qorz-shadow-soft:0 4px 16px rgba(60,35,15,.07)}
         html,body,.site-shell{background:#FFF8F0!important;color:#111!important}body{font-family:Manrope,'Plus Jakarta Sans',Arial,sans-serif!important}.site-shell{background-image:none!important}
-        .topbar,.yrel-fixed-header{background:rgba(255,248,240,.94)!important;border-color:#F1E2D5!important}
+        .topbar,.qorz-fixed-header{background:rgba(255,248,240,.94)!important;border-color:#F1E2D5!important}
         .booking-card,.auth-modal,.app-menu-panel,.pin-map-panel,.advance-confirmation-card,.fare-panel,.seat-share-panel,.history-item,.notification-card,.route-summary-card,.dashboard-brand-banner,.trust-strip{background:#fff!important;border:1px solid #F1E2D5!important;border-radius:16px!important;box-shadow:0 6px 22px rgba(70,42,20,.08)!important}
         .booking-card{border:0!important;outline:0!important;backdrop-filter:none!important;padding:16px!important}
         .location-input{height:56px!important;min-height:56px!important;border:1px solid #E8D9CC!important;border-radius:12px!important;background:#fff!important;box-shadow:none!important}.location-input input{font-size:14px!important;color:#111!important}
         .location-shortcuts{gap:14px!important}.pin-location-link{color:#E85D00!important;text-decoration:none!important}.saved-location-link{color:#5A5A5A!important}.gps-button{background:#FF6B00!important;color:#fff!important;border-radius:12px!important}
-        .yrel-fixed-service-actions{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
-        .yrel-fixed-service-actions .yrel-service-tile,.yrel-fixed-service-actions .yrel-service-tile.active{height:140px!important;min-height:140px!important;padding:10px!important;gap:8px!important;border:1px solid #F1E2D5!important;border-radius:16px!important;background:#fff!important;box-shadow:0 4px 16px rgba(60,35,15,.07)!important}
-        .yrel-fixed-service-actions .yrel-service-image{width:120px!important;height:90px!important;min-height:90px!important;max-width:100%!important;object-fit:contain!important;object-position:center!important}.yrel-fixed-service-actions .yrel-service-tile>span:last-child{font-size:14px!important;font-weight:800!important;color:#111!important;text-align:center!important;white-space:normal!important}
-        .yrel-fixed-service-actions .yrel-service-tile.active{border:1.5px solid #FF6B00!important;background:#FFF5EC!important}.yrel-fixed-service-actions .yrel-service-tile.active:after{display:none!important}
+        .qorz-fixed-service-actions{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+        .qorz-fixed-service-actions .qorz-service-tile,.qorz-fixed-service-actions .qorz-service-tile.active{height:140px!important;min-height:140px!important;padding:10px!important;gap:8px!important;border:1px solid #F1E2D5!important;border-radius:16px!important;background:#fff!important;box-shadow:0 4px 16px rgba(60,35,15,.07)!important}
+        .qorz-fixed-service-actions .qorz-service-image{width:120px!important;height:90px!important;min-height:90px!important;max-width:100%!important;object-fit:contain!important;object-position:center!important}.qorz-fixed-service-actions .qorz-service-tile>span:last-child{font-size:14px!important;font-weight:800!important;color:#111!important;text-align:center!important;white-space:normal!important}
+        .qorz-fixed-service-actions .qorz-service-tile.active{border:1.5px solid #FF6B00!important;background:#FFF5EC!important}.qorz-fixed-service-actions .qorz-service-tile.active:after{display:none!important}
         .book-button,.advance-confirmation-gotit,.pin-map-confirm{height:52px!important;min-height:52px!important;border-radius:14px!important;background:#FF6B00!important;color:#fff!important;box-shadow:none!important;font-size:15px!important;font-weight:800!important;transition:transform .15s ease!important}.book-button:active,.advance-confirmation-gotit:active,.pin-map-confirm:active{transform:scale(.97)!important}
-        .yrel-secondary-action{height:48px!important;min-height:48px!important;border:1px solid #FF6B00!important;border-radius:14px!important;background:#fff!important;color:#E85D00!important}
+        .qorz-secondary-action{height:48px!important;min-height:48px!important;border:1px solid #FF6B00!important;border-radius:14px!important;background:#fff!important;color:#E85D00!important}
         .schedule-row,.choice-row{background:#FFF8F0!important;border:1px solid #F1E2D5!important;border-radius:14px!important}.pill,.choice{height:44px!important;min-height:44px!important;border-radius:12px!important;color:#5A5A5A!important}.pill.active,.choice.active{background:#FF6B00!important;color:#fff!important}
         .vehicle-list{gap:10px!important}.vehicle-row{min-height:88px!important;grid-template-columns:80px minmax(0,1fr) auto!important;gap:12px!important;padding:12px!important;border:1px solid #F1E2D5!important;border-radius:16px!important;background:#fff!important;box-shadow:0 3px 12px rgba(60,35,15,.05)!important}.vehicle-row-image{width:80px!important;height:60px!important;object-fit:contain!important}.vehicle-row-middle{gap:5px!important}.vehicle-row-middle>strong{font-size:15px!important;font-weight:800!important}.vehicle-row-ac{display:none!important}.vehicle-row-fare{font-size:18px!important;color:#111!important}.vehicle-row-arrow{color:#FF6B00!important}
-        .yrel-bottom-nav-redesign{background:rgba(255,255,255,.97)!important;box-shadow:0 -4px 18px rgba(50,30,15,.10)!important;border-top:1px solid #F1E2D5!important}.yrel-bottom-nav-redesign>button{color:#777!important}.yrel-bottom-nav-redesign>button.active{color:#FF6B00!important;background:#FFF1E6!important}.yrel-bottom-profile-photo,.yrel-profile-default-icon,.yrel-profile-initial{border-color:#FF6B00!important}
+        .qorz-bottom-nav-redesign{background:rgba(255,255,255,.97)!important;box-shadow:0 -4px 18px rgba(50,30,15,.10)!important;border-top:1px solid #F1E2D5!important}.qorz-bottom-nav-redesign>button{color:#777!important}.qorz-bottom-nav-redesign>button.active{color:#FF6B00!important;background:#FFF1E6!important}.qorz-bottom-profile-photo,.qorz-profile-default-icon,.qorz-profile-initial{border-color:#FF6B00!important}
         .app-panel-backdrop{background:rgba(255,248,240,.98)!important;backdrop-filter:none!important}.bottom-info-panel{background:#FFF8F0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
         .notification-topline{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:3px!important}.notification-topline time{font-size:12px!important;color:#777!important}.notification-status{display:inline-flex!important;width:max-content!important;padding:5px 10px!important;border-radius:999px!important;background:#FFF1E6!important;color:#9A4B00!important;font-size:11px!important}.status-completed{background:#E8F5E9!important;color:#237A35!important}.status-cancelled{background:#FDECEC!important;color:#D32F2F!important}.notification-content p{display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;overflow:hidden!important;color:#5A5A5A!important}
-        .compact-profile-panel{color:#111!important}.compact-profile-row{border-color:#F1E2D5!important}.compact-profile-row small,.compact-profile-hint{color:#5A5A5A!important}.yrel-profile-default-icon{border:2px solid #FF6B00!important}
+        .compact-profile-panel{color:#111!important}.compact-profile-row{border-color:#F1E2D5!important}.compact-profile-row small,.compact-profile-hint{color:#5A5A5A!important}.qorz-profile-default-icon{border:2px solid #FF6B00!important}
         .support-call-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px;margin:14px 0;border:1px solid #F1E2D5;border-radius:16px;background:#fff}.support-call-card strong{font-size:17px;color:#111}.support-call-card a{height:44px;padding:0 16px;border-radius:12px;background:#FF6B00;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800}
         .support-icon-actions a{min-height:78px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:7px!important;color:#FF6B00!important;background:#fff!important;border:1px solid #F1E2D5!important;border-radius:14px!important}.support-icon-actions a:after{font-size:11px;font-weight:800;color:#5A5A5A}.support-call:after{content:'Call Now'}.support-whatsapp:after{content:'WhatsApp'}.support-chat:after{content:'Help'}.support-email:after{content:'Mail Us'}
-        .yrel-emergency-sos{background:#D32F2F!important;border:1px solid #D32F2F!important;color:#fff!important;border-radius:14px!important;min-height:52px!important}
-        .yrel-login-screen{background:#FFF8F0!important;background-image:none!important}.yrel-login-content{background:#fff!important;border:1px solid #F1E2D5!important;border-radius:24px!important;box-shadow:0 12px 34px rgba(60,35,15,.12)!important;backdrop-filter:none!important}.yrel-login-brandline h1{font-size:22px!important;color:#111!important}.yrel-login-brandline p{color:#5A5A5A!important}.yrel-login-install-options,.yrel-home-install-options{display:none!important}.yrel-terms-note a{color:#E85D00!important;text-decoration:underline!important;text-underline-offset:3px}
-        .yrel-custom-otp input{height:56px!important;min-height:56px!important;border:1px solid #E8D9CC!important;border-radius:12px!important;background:#fff!important;color:#111!important}.yrel-custom-otp button:not(.book-button){color:#E85D00!important}
-        .yrel-splash-screen{background:#FFF8F0!important;background-image:none!important}.yrel-splash-screen img{animation:yrel-logo-enter 1.5s ease both!important}.yrel-splash-screen>span{animation:yrel-text-enter 1.1s ease .45s both!important;color:#8B1E1E!important}.yrel-splash-loader{background:#FF6B00!important}
-        .footer{min-height:42px;margin:0!important;padding:12px 16px!important;background:#fff!important;color:#5A5A5A!important;border-top:1px solid #F1E2D5!important;display:flex!important;justify-content:space-between!important;gap:8px!important}.footer .yrel-footer-logo{display:none!important}.footer .yrel-app-version{margin-left:auto!important;color:#5A5A5A!important}.dashboard-brand-banner-bottom{display:none!important}
+        .qorz-emergency-sos{background:#D32F2F!important;border:1px solid #D32F2F!important;color:#fff!important;border-radius:14px!important;min-height:52px!important}
+        .qorz-login-screen{background:#FFF8F0!important;background-image:none!important}.qorz-login-content{background:#fff!important;border:1px solid #F1E2D5!important;border-radius:24px!important;box-shadow:0 12px 34px rgba(60,35,15,.12)!important;backdrop-filter:none!important}.qorz-login-brandline h1{font-size:22px!important;color:#111!important}.qorz-login-brandline p{color:#5A5A5A!important}.qorz-login-install-options,.qorz-home-install-options{display:none!important}.qorz-terms-note a{color:#E85D00!important;text-decoration:underline!important;text-underline-offset:3px}
+        .qorz-custom-otp input{height:56px!important;min-height:56px!important;border:1px solid #E8D9CC!important;border-radius:12px!important;background:#fff!important;color:#111!important}.qorz-custom-otp button:not(.book-button){color:#E85D00!important}
+        .qorz-splash-screen{background:#FFF8F0!important;background-image:none!important}.qorz-splash-screen img{animation:qorz-logo-enter 1.5s ease both!important}.qorz-splash-screen>span{animation:qorz-text-enter 1.1s ease .45s both!important;color:#8B1E1E!important}.qorz-splash-loader{background:#FF6B00!important}
+        .footer{min-height:42px;margin:0!important;padding:12px 16px!important;background:#fff!important;color:#5A5A5A!important;border-top:1px solid #F1E2D5!important;display:flex!important;justify-content:space-between!important;gap:8px!important}.footer .qorz-footer-logo{display:none!important}.footer .qorz-app-version{margin-left:auto!important;color:#5A5A5A!important}.dashboard-brand-banner-bottom{display:none!important}
         .instant-search-screen{background:#FFF8F0!important}.instant-search-screen h2.instant-search-title{color:#E85D00!important}
         .leaflet-control-attribution{font-size:9px!important;line-height:1.2!important;padding:2px 5px!important;right:4px!important;bottom:4px!important;border-radius:4px!important}.leaflet-control-attribution a{color:#5A5A5A!important}
         .route-distance{color:#111!important}.route-addresses span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .service-tab,.vehicle-option{transition:transform .18s ease,box-shadow .18s ease!important}.service-tab:active,.vehicle-option:active{transform:scale(.97)!important}
-        @keyframes yrel-logo-enter{0%{opacity:0;transform:scale(.86)}100%{opacity:1;transform:scale(1)}}@keyframes yrel-text-enter{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}
-        @media(max-width:640px){.yrel-fixed-service-actions .yrel-service-tile,.yrel-fixed-service-actions .yrel-service-tile.active{height:128px!important;min-height:128px!important;padding:8px 5px!important}.yrel-fixed-service-actions .yrel-service-image{height:82px!important;min-height:82px!important}.vehicle-row{grid-template-columns:80px minmax(0,1fr) auto!important}.support-icon-actions{gap:8px!important}.footer{font-size:10px!important}.yrel-login-content{padding:28px 20px!important}}
-        @media(prefers-reduced-motion:reduce){.yrel-splash-screen img,.yrel-splash-screen>span{animation:none!important}}
-        .yrel-real-map,.yrel-pin-map{background:#FFF8F0!important}.yrel-real-map .leaflet-tile-pane,.yrel-pin-map .leaflet-tile-pane{background:#FFF8F0!important}.yrel-real-map .leaflet-control-attribution{position:absolute!important;right:4px!important;bottom:4px!important;max-width:75%!important;white-space:normal!important}@keyframes yrel-map-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}.yrel-tagline-colors strong{color:#8B1E1E!important}
-        .yrel-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.12),rgba(255,248,240,.04)),url('/yrel-assets/yrel-background.jpg')!important;background-position:center!important;background-size:cover!important;border:0!important;box-shadow:none!important}.yrel-tagline-colors strong{color:#8B1E1E!important}.compact-profile-row:nth-child(2)>b{text-transform:capitalize!important}.yrel-profile-install-options{margin-top:18px!important}.yrel-login-content:focus-within{background:#fff!important}
-        .location-shortcuts .pin-location-link:not(.saved-location-link){min-height:38px!important;padding:0!important;border:0!important;outline:0!important;border-radius:0!important;background:transparent!important;color:#E85D00!important;box-shadow:none!important;text-decoration:none!important;display:inline-flex!important;align-items:center!important;gap:6px!important}.location-shortcuts .pin-location-link:not(.saved-location-link):focus,.location-shortcuts .pin-location-link:not(.saved-location-link):active{border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important}.location-shortcuts .saved-location-link{padding:7px 0!important;background:transparent!important;color:#5A5A5A!important}.vehicle-row-meta{font-size:11px!important;color:#5A5A5A!important;font-weight:600!important}.yrel-login-screen:has(.phone-number-input:focus){backdrop-filter:blur(8px)!important}.yrel-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.10),rgba(255,248,240,.02)),url('/yrel-assets/yrel-background.jpg')!important}
-        .yrel-info-card-grid{display:grid!important;gap:10px!important;margin:12px 0!important}.quick-searches{position:absolute;z-index:25;top:calc(100% + 8px);left:0;right:0;display:grid;gap:6px;padding:12px;background:#fff;border:1px solid #F1E2D5;border-radius:14px;box-shadow:0 8px 22px rgba(60,35,15,.12)}.quick-searches>b{padding:4px 8px;color:#5A5A5A;font-size:11px;letter-spacing:.04em}.quick-searches button{display:flex;align-items:center;gap:9px;padding:10px;border:0;border-radius:9px;background:#fff;color:#111;text-align:left;font-size:12px}.quick-searches button svg{color:#FF6B00}.quick-searches button:active{background:#FFF1E6}.yrel-info-card,.yrel-service-info-card{display:flex!important;align-items:center!important;gap:12px!important;padding:14px!important;border:1px solid #F1E2D5!important;border-radius:16px!important;background:#fff!important;box-shadow:0 4px 14px rgba(60,35,15,.05)!important}.yrel-info-card>span,.yrel-service-info-card>span{width:42px!important;height:42px!important;flex:0 0 42px!important;display:grid!important;place-items:center!important;border-radius:13px!important;background:#FFF1E6!important;color:#FF6B00!important}.yrel-info-card>div,.yrel-service-info-card>div{flex:1!important;min-width:0!important;display:grid!important;gap:5px!important}.yrel-info-card b,.yrel-service-info-card b{font-size:14px!important;color:#111!important}.yrel-info-card small,.yrel-service-info-card small{font-size:12px!important;color:#5A5A5A!important;line-height:1.45!important}.yrel-service-info-card>button{display:inline-flex!important;align-items:center!important;gap:5px!important;padding:8px 10px!important;border:0!important;border-radius:10px!important;background:#FFF1E6!important;color:#E85D00!important;font-size:11px!important;font-weight:800!important;white-space:nowrap!important}
-        @media(max-width:380px){.yrel-service-info-card{flex-wrap:wrap!important}.yrel-service-info-card>button{margin-left:54px!important}}
+        @keyframes qorz-logo-enter{0%{opacity:0;transform:scale(.86)}100%{opacity:1;transform:scale(1)}}@keyframes qorz-text-enter{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}
+        @media(max-width:640px){.qorz-fixed-service-actions .qorz-service-tile,.qorz-fixed-service-actions .qorz-service-tile.active{height:128px!important;min-height:128px!important;padding:8px 5px!important}.qorz-fixed-service-actions .qorz-service-image{height:82px!important;min-height:82px!important}.vehicle-row{grid-template-columns:80px minmax(0,1fr) auto!important}.support-icon-actions{gap:8px!important}.footer{font-size:10px!important}.qorz-login-content{padding:28px 20px!important}}
+        @media(prefers-reduced-motion:reduce){.qorz-splash-screen img,.qorz-splash-screen>span{animation:none!important}}
+        .qorz-real-map,.qorz-pin-map{background:#FFF8F0!important}.qorz-real-map .leaflet-tile-pane,.qorz-pin-map .leaflet-tile-pane{background:#FFF8F0!important}.qorz-real-map .leaflet-control-attribution{position:absolute!important;right:4px!important;bottom:4px!important;max-width:75%!important;white-space:normal!important}@keyframes qorz-map-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}.qorz-tagline-colors strong{color:#8B1E1E!important}
+        .qorz-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.12),rgba(255,248,240,.04)),url('/qorz-assets/qorz-background.jpg')!important;background-position:center!important;background-size:cover!important;border:0!important;box-shadow:none!important}.qorz-tagline-colors strong{color:#8B1E1E!important}.compact-profile-row:nth-child(2)>b{text-transform:capitalize!important}.qorz-profile-install-options{margin-top:18px!important}.qorz-login-content:focus-within{background:#fff!important}
+        .location-shortcuts .pin-location-link:not(.saved-location-link){min-height:38px!important;padding:0!important;border:0!important;outline:0!important;border-radius:0!important;background:transparent!important;color:#E85D00!important;box-shadow:none!important;text-decoration:none!important;display:inline-flex!important;align-items:center!important;gap:6px!important}.location-shortcuts .pin-location-link:not(.saved-location-link):focus,.location-shortcuts .pin-location-link:not(.saved-location-link):active{border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important}.location-shortcuts .saved-location-link{padding:7px 0!important;background:transparent!important;color:#5A5A5A!important}.vehicle-row-meta{font-size:11px!important;color:#5A5A5A!important;font-weight:600!important}.qorz-login-screen:has(.phone-number-input:focus){backdrop-filter:blur(8px)!important}.qorz-welcome-hero{background-image:linear-gradient(90deg,rgba(255,248,240,.10),rgba(255,248,240,.02)),url('/qorz-assets/qorz-background.jpg')!important}
+        .qorz-info-card-grid{display:grid!important;gap:10px!important;margin:12px 0!important}.quick-searches{position:absolute;z-index:25;top:calc(100% + 8px);left:0;right:0;display:grid;gap:6px;padding:12px;background:#fff;border:1px solid #F1E2D5;border-radius:14px;box-shadow:0 8px 22px rgba(60,35,15,.12)}.quick-searches>b{padding:4px 8px;color:#5A5A5A;font-size:11px;letter-spacing:.04em}.quick-searches button{display:flex;align-items:center;gap:9px;padding:10px;border:0;border-radius:9px;background:#fff;color:#111;text-align:left;font-size:12px}.quick-searches button svg{color:#FF6B00}.quick-searches button:active{background:#FFF1E6}.qorz-info-card,.qorz-service-info-card{display:flex!important;align-items:center!important;gap:12px!important;padding:14px!important;border:1px solid #F1E2D5!important;border-radius:16px!important;background:#fff!important;box-shadow:0 4px 14px rgba(60,35,15,.05)!important}.qorz-info-card>span,.qorz-service-info-card>span{width:42px!important;height:42px!important;flex:0 0 42px!important;display:grid!important;place-items:center!important;border-radius:13px!important;background:#FFF1E6!important;color:#FF6B00!important}.qorz-info-card>div,.qorz-service-info-card>div{flex:1!important;min-width:0!important;display:grid!important;gap:5px!important}.qorz-info-card b,.qorz-service-info-card b{font-size:14px!important;color:#111!important}.qorz-info-card small,.qorz-service-info-card small{font-size:12px!important;color:#5A5A5A!important;line-height:1.45!important}.qorz-service-info-card>button{display:inline-flex!important;align-items:center!important;gap:5px!important;padding:8px 10px!important;border:0!important;border-radius:10px!important;background:#FFF1E6!important;color:#E85D00!important;font-size:11px!important;font-weight:800!important;white-space:nowrap!important}
+        @media(max-width:380px){.qorz-service-info-card{flex-wrap:wrap!important}.qorz-service-info-card>button{margin-left:54px!important}}
 
         .app-panel-backdrop:not(.bottom-panel-backdrop){position:fixed!important;inset:0!important;align-items:stretch!important;justify-content:stretch!important;padding:0!important;background:#FFF8F0!important;backdrop-filter:none!important}
         .app-panel-backdrop:not(.bottom-panel-backdrop) .app-menu-panel{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;margin:0!important;border-radius:0!important;padding:24px 18px calc(28px + env(safe-area-inset-bottom))!important;background:#FFF8F0!important;box-shadow:none!important}
-        .yrel-sticky-bookbar{position:fixed!important;left:0!important;right:0!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;z-index:55!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;padding:10px 14px!important;background:rgba(255,255,255,.98)!important;border-top:1px solid #F1E2D5!important;box-shadow:0 -6px 20px rgba(60,35,15,.10)!important}
-        .yrel-sticky-fare{display:grid!important;gap:2px!important;min-width:78px!important}.yrel-sticky-fare small{font-size:10px!important;color:#5A5A5A!important}.yrel-sticky-fare strong{font-size:18px!important;color:#111!important}.yrel-sticky-bookbar .book-button{flex:1!important;max-width:280px!important}
+        .qorz-sticky-bookbar{position:fixed!important;left:0!important;right:0!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;z-index:55!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;padding:10px 14px!important;background:rgba(255,255,255,.98)!important;border-top:1px solid #F1E2D5!important;box-shadow:0 -6px 20px rgba(60,35,15,.10)!important}
+        .qorz-sticky-fare{display:grid!important;gap:2px!important;min-width:78px!important}.qorz-sticky-fare small{font-size:10px!important;color:#5A5A5A!important}.qorz-sticky-fare strong{font-size:18px!important;color:#111!important}.qorz-sticky-bookbar .book-button{flex:1!important;max-width:280px!important}
         .vehicle-row.selected{border:1.5px solid #FF6B00!important;background:#FFF5EC!important}
         .rental-package-info{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;margin:14px 0!important}.rental-package-info>div{display:grid!important;gap:4px!important;padding:12px 8px!important;text-align:center!important;background:#FFF8F0!important;border:1px solid #F1E2D5!important;border-radius:12px!important}.rental-package-info strong{font-size:14px!important;color:#111!important}.rental-package-info small{font-size:10px!important;color:#5A5A5A!important}
-        @media(max-width:640px){.yrel-sticky-bookbar{padding:9px 12px!important}.yrel-sticky-bookbar .book-button{font-size:13px!important;max-width:none!important}.yrel-sticky-fare strong{font-size:16px!important}}
+        @media(max-width:640px){.qorz-sticky-bookbar{padding:9px 12px!important}.qorz-sticky-bookbar .book-button{font-size:13px!important;max-width:none!important}.qorz-sticky-fare strong{font-size:16px!important}}
 
       
         /* Full-screen menu subpages and card-based information layout. */
@@ -2649,86 +2649,86 @@ export default function Home() {
         .app-menu-options button{min-height:58px!important;background:#fff!important;border:1px solid #F1E2D5!important;border-radius:14px!important;box-shadow:0 3px 12px rgba(60,35,15,.04)!important}
         .app-menu-options button:active{transform:scale(.985)!important}
         .fare-panel .book-button{position:fixed!important;left:14px!important;right:14px!important;bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;z-index:55!important;width:calc(100% - 28px)!important}
-        .yrel-sticky-bookbar{position:fixed!important;left:0!important;right:0!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;z-index:55!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;padding:10px 14px!important;background:rgba(255,255,255,.98)!important;border-top:1px solid #F1E2D5!important;box-shadow:0 -6px 20px rgba(60,35,15,.10)!important}
-        .yrel-sticky-fare{display:grid!important;gap:2px!important;min-width:78px!important}.yrel-sticky-fare small{font-size:10px!important;color:#5A5A5A!important}.yrel-sticky-fare strong{font-size:18px!important;color:#111!important}.yrel-sticky-bookbar .book-button{flex:1!important;max-width:280px!important}
+        .qorz-sticky-bookbar{position:fixed!important;left:0!important;right:0!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;z-index:55!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;padding:10px 14px!important;background:rgba(255,255,255,.98)!important;border-top:1px solid #F1E2D5!important;box-shadow:0 -6px 20px rgba(60,35,15,.10)!important}
+        .qorz-sticky-fare{display:grid!important;gap:2px!important;min-width:78px!important}.qorz-sticky-fare small{font-size:10px!important;color:#5A5A5A!important}.qorz-sticky-fare strong{font-size:18px!important;color:#111!important}.qorz-sticky-bookbar .book-button{flex:1!important;max-width:280px!important}
         .vehicle-row.selected{border:1.5px solid #FF6B00!important;background:#FFF5EC!important}
         .rental-package-info{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;margin:14px 0!important}.rental-package-info>div{display:grid!important;gap:4px!important;padding:12px 8px!important;text-align:center!important;background:#FFF8F0!important;border:1px solid #F1E2D5!important;border-radius:12px!important}.rental-package-info strong{font-size:14px!important;color:#111!important}.rental-package-info small{font-size:10px!important;color:#5A5A5A!important}
         .vehicle-row-fare{transition:transform .2s ease,color .2s ease!important}.vehicle-row-meta{font-size:11px!important;color:#5A5A5A!important;font-weight:600!important}
-        @media(max-width:640px){.yrel-sticky-bookbar{padding:9px 12px!important}.yrel-sticky-bookbar .book-button{font-size:13px!important;max-width:none!important}.yrel-sticky-fare strong{font-size:16px!important}.app-menu-panel{padding:20px 16px!important}}
+        @media(max-width:640px){.qorz-sticky-bookbar{padding:9px 12px!important}.qorz-sticky-bookbar .book-button{font-size:13px!important;max-width:none!important}.qorz-sticky-fare strong{font-size:16px!important}.app-menu-panel{padding:20px 16px!important}}
 
 
         /* Customer home screen polish requested Dec 2026 */
-        .topbar.yrel-fixed-header{position:fixed!important;top:env(safe-area-inset-top,0px)!important;left:0!important;right:0!important;width:100%!important;box-sizing:border-box!important;background:rgba(0,0,0,.70)!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.12)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;z-index:1000!important;margin:0!important}
-        .yrel-header-identity strong,.yrel-header-identity small{color:#fff!important}.yrel-header-identity small{opacity:.92!important}.topbar.yrel-fixed-header .header-menu-button,.topbar.yrel-fixed-header .yrel-header-notifications{color:#FF6B00!important}.topbar.yrel-fixed-header .yrel-header-app-icon{object-fit:contain!important}
-        .dashboard-brand-banner-bottom{display:none!important}.yrel-welcome-hero{display:none!important}
+        .topbar.qorz-fixed-header{position:fixed!important;top:env(safe-area-inset-top,0px)!important;left:0!important;right:0!important;width:100%!important;box-sizing:border-box!important;background:rgba(0,0,0,.70)!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.12)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;z-index:1000!important;margin:0!important}
+        .qorz-header-identity strong,.qorz-header-identity small{color:#fff!important}.qorz-header-identity small{opacity:.92!important}.topbar.qorz-fixed-header .header-menu-button,.topbar.qorz-fixed-header .qorz-header-notifications{color:#FF6B00!important}.topbar.qorz-fixed-header .qorz-header-app-icon{object-fit:contain!important}
+        .dashboard-brand-banner-bottom{display:none!important}.qorz-welcome-hero{display:none!important}
         .trust-strip{display:grid!important;grid-template-columns:1fr!important;gap:10px!important;padding:14px!important;margin:16px 0!important}
         .trust-strip>div{display:flex!important;align-items:center!important;gap:14px!important;min-height:82px!important;padding:8px!important;text-align:left!important}
         .trust-strip>div>img{width:76px!important;height:76px!important;flex:0 0 76px!important;object-fit:cover!important;border-radius:13px!important;display:block!important}
         .trust-strip>div>span{display:grid!important;gap:5px!important;min-width:0!important;text-align:left!important;margin:0!important;padding:0!important}
         .trust-strip b,.trust-strip small{display:block!important;text-align:left!important;margin:0!important;line-height:1.35!important}
-        .footer.yrel-app-footer{min-height:0!important;height:auto!important;box-sizing:border-box!important;margin:0!important;padding:4px 12px!important;gap:4px!important;line-height:1.2!important;white-space:nowrap!important;justify-content:center!important;align-items:center!important;font-size:10px!important}
-        .footer.yrel-app-footer .yrel-app-version{margin:0 0 0 4px!important;flex:0 0 auto!important}
-        .footer.yrel-app-footer>span:first-child{flex:0 1 auto!important;min-width:0!important}
-        @media(max-width:420px){.footer.yrel-app-footer{font-size:9px!important;padding:4px 8px!important}}
+        .footer.qorz-app-footer{min-height:0!important;height:auto!important;box-sizing:border-box!important;margin:0!important;padding:4px 12px!important;gap:4px!important;line-height:1.2!important;white-space:nowrap!important;justify-content:center!important;align-items:center!important;font-size:10px!important}
+        .footer.qorz-app-footer .qorz-app-version{margin:0 0 0 4px!important;flex:0 0 auto!important}
+        .footer.qorz-app-footer>span:first-child{flex:0 1 auto!important;min-width:0!important}
+        @media(max-width:420px){.footer.qorz-app-footer{font-size:9px!important;padding:4px 8px!important}}
 
-        .yrel-single-location-flow{display:grid!important;grid-template-columns:1fr!important;gap:8px!important}.yrel-single-location-field{position:relative!important;grid-column:1/-1!important}.yrel-single-location-field .location-input{display:flex!important;gap:7px!important}.yrel-single-location-field .gps-button{flex:0 0 38px!important;width:38px!important;min-width:38px!important;padding:0!important}.yrel-location-chip{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:3px 10px!important;padding:9px 12px!important;border:1px solid #F1E2D5!important;border-radius:11px!important;background:#fff!important}.yrel-location-chip small{grid-column:1/-1!important;color:#9A4B00!important;font-size:10px!important;font-weight:800!important;text-transform:uppercase!important}.yrel-location-chip strong{min-width:0!important;overflow-wrap:anywhere!important;font-size:12px!important}.yrel-location-chip button,.selected-route-inline button{border:0!important;background:#FFF1E6!important;color:#E85D00!important;border-radius:8px!important;padding:6px 10px!important;font-weight:800!important}.yrel-single-location-flow .selected-route-inline{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 10px!important;border:1px solid #F1E2D5!important;border-radius:10px!important;background:#fff!important;font-size:11px!important}
+        .qorz-single-location-flow{display:grid!important;grid-template-columns:1fr!important;gap:8px!important}.qorz-single-location-field{position:relative!important;grid-column:1/-1!important}.qorz-single-location-field .location-input{display:flex!important;gap:7px!important}.qorz-single-location-field .gps-button{flex:0 0 38px!important;width:38px!important;min-width:38px!important;padding:0!important}.qorz-location-chip{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:3px 10px!important;padding:9px 12px!important;border:1px solid #F1E2D5!important;border-radius:11px!important;background:#fff!important}.qorz-location-chip small{grid-column:1/-1!important;color:#9A4B00!important;font-size:10px!important;font-weight:800!important;text-transform:uppercase!important}.qorz-location-chip strong{min-width:0!important;overflow-wrap:anywhere!important;font-size:12px!important}.qorz-location-chip button,.selected-route-inline button{border:0!important;background:#FFF1E6!important;color:#E85D00!important;border-radius:8px!important;padding:6px 10px!important;font-weight:800!important}.qorz-single-location-flow .selected-route-inline{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 10px!important;border:1px solid #F1E2D5!important;border-radius:10px!important;background:#fff!important;font-size:11px!important}
 
         /* Final responsive alignment and interaction polish */
-        .topbar.yrel-fixed-header{min-height:68px!important;padding:8px max(14px,env(safe-area-inset-right,0px)) 8px max(14px,env(safe-area-inset-left,0px))!important;gap:12px!important}
-        .topbar.yrel-fixed-header .header-menu-button{color:#FF6B00!important;background:transparent!important;border:0!important;box-shadow:none!important;flex:0 0 38px!important;width:38px!important;height:42px!important}
-        .topbar.yrel-fixed-header .yrel-header-app-icon{width:42px!important;height:42px!important;flex:0 0 42px!important}
-        .yrel-header-identity{min-width:0!important;display:flex!important;flex-direction:column!important;gap:2px!important}
-        .yrel-header-identity strong{font-size:14px!important;line-height:1.2!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
-        .yrel-header-identity small{font-size:10px!important;line-height:1.2!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
-        .yrel-header-notifications{width:40px!important;height:40px!important;flex:0 0 40px!important;color:#FF6B00!important}
-        .yrel-header-notifications svg{color:#FF6B00!important}
+        .topbar.qorz-fixed-header{min-height:68px!important;padding:8px max(14px,env(safe-area-inset-right,0px)) 8px max(14px,env(safe-area-inset-left,0px))!important;gap:12px!important}
+        .topbar.qorz-fixed-header .header-menu-button{color:#FF6B00!important;background:transparent!important;border:0!important;box-shadow:none!important;flex:0 0 38px!important;width:38px!important;height:42px!important}
+        .topbar.qorz-fixed-header .qorz-header-app-icon{width:42px!important;height:42px!important;flex:0 0 42px!important}
+        .qorz-header-identity{min-width:0!important;display:flex!important;flex-direction:column!important;gap:2px!important}
+        .qorz-header-identity strong{font-size:14px!important;line-height:1.2!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+        .qorz-header-identity small{font-size:10px!important;line-height:1.2!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+        .qorz-header-notifications{width:40px!important;height:40px!important;flex:0 0 40px!important;color:#FF6B00!important}
+        .qorz-header-notifications svg{color:#FF6B00!important}
         .site-shell{padding-top:calc(68px + env(safe-area-inset-top,0px))!important}
         .booking-card{scroll-margin-top:84px!important}
-        .yrel-single-location-flow{gap:10px!important}
-        .yrel-single-location-field .location-input{align-items:center!important;min-height:58px!important;padding:0 9px 0 13px!important;gap:8px!important}
-        .yrel-single-location-field .location-input input{min-width:0!important;flex:1 1 auto!important;line-height:1.35!important}
-        .yrel-single-location-field .gps-button{width:38px!important;height:38px!important;min-height:38px!important;display:grid!important;place-items:center!important}
-        .yrel-location-chip{min-height:64px!important;align-content:center!important}
-        .yrel-location-chip strong{font-size:13px!important;line-height:1.35!important}
-        .yrel-location-chip button,.selected-route-inline button{min-height:34px!important;white-space:nowrap!important}
-        .yrel-fixed-service-actions{align-items:stretch!important}
-        .yrel-fixed-service-actions .yrel-service-tile,.yrel-fixed-service-actions .yrel-service-tile.active{height:148px!important;min-height:148px!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:space-between!important;overflow:hidden!important}
-        .yrel-fixed-service-actions .yrel-service-image{display:block!important;width:100%!important;height:94px!important;min-height:94px!important;max-width:132px!important;flex:0 0 94px!important;object-fit:contain!important;object-position:center center!important;margin:0 auto!important}
-        .yrel-fixed-service-actions .yrel-service-tile>span:last-child{width:100%!important;min-height:30px!important;display:flex!important;align-items:center!important;justify-content:center!important;line-height:1.2!important}
+        .qorz-single-location-flow{gap:10px!important}
+        .qorz-single-location-field .location-input{align-items:center!important;min-height:58px!important;padding:0 9px 0 13px!important;gap:8px!important}
+        .qorz-single-location-field .location-input input{min-width:0!important;flex:1 1 auto!important;line-height:1.35!important}
+        .qorz-single-location-field .gps-button{width:38px!important;height:38px!important;min-height:38px!important;display:grid!important;place-items:center!important}
+        .qorz-location-chip{min-height:64px!important;align-content:center!important}
+        .qorz-location-chip strong{font-size:13px!important;line-height:1.35!important}
+        .qorz-location-chip button,.selected-route-inline button{min-height:34px!important;white-space:nowrap!important}
+        .qorz-fixed-service-actions{align-items:stretch!important}
+        .qorz-fixed-service-actions .qorz-service-tile,.qorz-fixed-service-actions .qorz-service-tile.active{height:148px!important;min-height:148px!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:space-between!important;overflow:hidden!important}
+        .qorz-fixed-service-actions .qorz-service-image{display:block!important;width:100%!important;height:94px!important;min-height:94px!important;max-width:132px!important;flex:0 0 94px!important;object-fit:contain!important;object-position:center center!important;margin:0 auto!important}
+        .qorz-fixed-service-actions .qorz-service-tile>span:last-child{width:100%!important;min-height:30px!important;display:flex!important;align-items:center!important;justify-content:center!important;line-height:1.2!important}
         .trust-strip{grid-template-columns:1fr!important;align-items:stretch!important}
         .trust-strip>div{box-sizing:border-box!important;min-height:94px!important;height:94px!important;display:flex!important;align-items:center!important}
         .trust-strip>div>img{width:76px!important;height:76px!important;object-fit:cover!important;flex:0 0 76px!important}
         .trust-strip>div>span{flex:1 1 auto!important}
         .trust-strip b{font-size:14px!important;color:#252525!important}
         .trust-strip small{font-size:12px!important;color:#6A625D!important}
-        .footer.yrel-app-footer{position:relative!important;margin-bottom:4px!important;background:rgba(255,255,255,.92)!important;border-top:1px solid #F1E2D5!important}
-        .book-button:disabled,.yrel-primary-action:disabled{opacity:.55!important;cursor:not-allowed!important;filter:saturate(.65)!important}
-        .book-button:not(:disabled),.yrel-secondary-action,.yrel-location-chip button,.selected-route-inline button{transition:transform .16s ease,box-shadow .16s ease,background-color .16s ease!important}
-        .book-button:not(:disabled):active,.yrel-secondary-action:active,.yrel-location-chip button:active,.selected-route-inline button:active{transform:scale(.98)!important}
+        .footer.qorz-app-footer{position:relative!important;margin-bottom:4px!important;background:rgba(255,255,255,.92)!important;border-top:1px solid #F1E2D5!important}
+        .book-button:disabled,.qorz-primary-action:disabled{opacity:.55!important;cursor:not-allowed!important;filter:saturate(.65)!important}
+        .book-button:not(:disabled),.qorz-secondary-action,.qorz-location-chip button,.selected-route-inline button{transition:transform .16s ease,box-shadow .16s ease,background-color .16s ease!important}
+        .book-button:not(:disabled):active,.qorz-secondary-action:active,.qorz-location-chip button:active,.selected-route-inline button:active{transform:scale(.98)!important}
         .notice[role="alert"],.notice{border-radius:12px!important;line-height:1.45!important;overflow-wrap:anywhere!important}
-        .spin{animation:yrel-spin .9s linear infinite}@keyframes yrel-spin{to{transform:rotate(360deg)}}
+        .spin{animation:qorz-spin .9s linear infinite}@keyframes qorz-spin{to{transform:rotate(360deg)}}
         @media(min-width:700px){.trust-strip{grid-template-columns:repeat(3,minmax(0,1fr))!important}.trust-strip>div{height:auto!important;min-height:112px!important}.trust-strip>div>img{width:84px!important;height:84px!important;flex-basis:84px!important}}
-        @media(max-width:380px){.topbar.yrel-fixed-header{gap:7px!important;padding-left:9px!important;padding-right:9px!important}.yrel-header-identity strong{font-size:12px!important}.yrel-header-notifications{width:36px!important;height:36px!important;flex-basis:36px!important}.yrel-fixed-service-actions{gap:6px!important}.yrel-fixed-service-actions .yrel-service-tile,.yrel-fixed-service-actions .yrel-service-tile.active{height:136px!important;min-height:136px!important;padding:7px 4px!important}.yrel-fixed-service-actions .yrel-service-image{height:82px!important;min-height:82px!important;flex-basis:82px!important}.trust-strip>div{gap:10px!important}}
+        @media(max-width:380px){.topbar.qorz-fixed-header{gap:7px!important;padding-left:9px!important;padding-right:9px!important}.qorz-header-identity strong{font-size:12px!important}.qorz-header-notifications{width:36px!important;height:36px!important;flex-basis:36px!important}.qorz-fixed-service-actions{gap:6px!important}.qorz-fixed-service-actions .qorz-service-tile,.qorz-fixed-service-actions .qorz-service-tile.active{height:136px!important;min-height:136px!important;padding:7px 4px!important}.qorz-fixed-service-actions .qorz-service-image{height:82px!important;min-height:82px!important;flex-basis:82px!important}.trust-strip>div{gap:10px!important}}
         @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
         `}</style>
 
       {splashVisible && (
-        <div className="yrel-splash-screen" role="status" aria-label="QORZ loading">
+        <div className="qorz-splash-screen" role="status" aria-label="QORZ loading">
           <img src="/qorz_main_logo.png" alt="QORZ" />
           <span><span style={{color:"#FF6B1A"}}>Your Ride</span><span style={{color:"#E8302A"}}>, Your Fun</span></span>
-          <div className="yrel-splash-loader" />
+          <div className="qorz-splash-loader" />
         </div>
       )}
       {!authOpen && (
-        <header className={`topbar yrel-fixed-header${splashVisible || authOpen ? " yrel-chrome-hidden" : ""}`}>
+        <header className={`topbar qorz-fixed-header${splashVisible || authOpen ? " qorz-chrome-hidden" : ""}`}>
           <button className="header-menu-button header-menu-left" onClick={() => { if (menuOpen) { setMenuOpen(false); setMenuSection("list"); } else { setBottomPanel(null); setMenuOpen(true); setMenuSection("list"); } }} aria-label="Toggle menu"><Menu size={23} /></button>
-          <div className="yrel-header-customer yrel-header-customer-clean">
-            <img className="yrel-header-app-icon" src="/qorz_main_logo.png" alt="QORZ Customer"/>
-            <div className="yrel-header-identity"><strong>{customer?.full_name || "Welcome to QORZ"}</strong><small>{customer?.customer_code || "Your ride, your fun"}</small></div>
+          <div className="qorz-header-customer qorz-header-customer-clean">
+            <img className="qorz-header-app-icon" src="/qorz_main_logo.png" alt="QORZ Customer"/>
+            <div className="qorz-header-identity"><strong>{customer?.full_name || "Welcome to QORZ"}</strong><small>{customer?.customer_code || "Your ride, your fun"}</small></div>
           </div>
-          <button className="yrel-header-notifications" type="button" aria-label="Open notifications" onClick={() => { setMenuOpen(false); markCurrentNotificationsAsRead(); setBottomPanel("notifications"); }}>
+          <button className="qorz-header-notifications" type="button" aria-label="Open notifications" onClick={() => { setMenuOpen(false); markCurrentNotificationsAsRead(); setBottomPanel("notifications"); }}>
             <Bell size={23} strokeWidth={2} aria-hidden="true" />
-            {unreadNotificationCount > 0 && <span className="yrel-notification-count">{Math.min(unreadNotificationCount,99)}</span>}
+            {unreadNotificationCount > 0 && <span className="qorz-notification-count">{Math.min(unreadNotificationCount,99)}</span>}
           </button>
         </header>
       )}
@@ -2738,7 +2738,7 @@ export default function Home() {
           <section className="pin-map-panel" onClick={(e) => e.stopPropagation()}>
             <div className="pin-map-heading"><strong>{pinMapTarget === "pickup" ? "Choose pickup location" : "Choose destination"}</strong><button type="button" onClick={() => { setPinMapTarget(null); setMapLocationQuery(""); }} aria-label="Close map"><X size={21}/></button></div>
             <p>Drag the pin on the map or tap your preferred location.</p>
-            <div id="yrel-pin-map" className="yrel-pin-map" />
+            <div id="qorz-pin-map" className="qorz-pin-map" />
             <div className="pin-map-actions">
               <button type="button" className="pin-map-confirm" onClick={() => saveSelectedMapPin(false)}>Select Location</button>
               <button type="button" className="pin-map-confirm" onClick={() => saveSelectedMapPin(true)}>Save Location</button>
@@ -2760,41 +2760,41 @@ export default function Home() {
             </div>
             {menuSection === "list" ? (
               <div className="app-menu-options">
-                <button onClick={() => { loadSavedLocations(session?.user?.id); setMenuSection("saved"); }}><span className="yrel-menu-icon" aria-hidden="true"><MapPin size={18} /></span><span>Saved Locations</span><ArrowRight size={17} /></button>
-                <button onClick={() => { if (!session) setAuthOpen(true); else { setMenuOpen(false); setBookingFilter("active"); setBottomPanel("bookings"); } }}><span className="yrel-menu-icon" aria-hidden="true"><ClipboardList size={18} /></span><span>My Bookings</span><ArrowRight size={17} /></button>
-                <button onClick={() => setMenuSection("services")}><span className="yrel-menu-icon" aria-hidden="true"><CarFront size={18} /></span><span>Services</span><ArrowRight size={17} /></button>
-                <button onClick={() => setMenuSection("how")}><span className="yrel-menu-icon" aria-hidden="true"><BookOpen size={18} /></span><span>How it works</span><ArrowRight size={17} /></button>
-                <button onClick={() => setMenuSection("privacy")}><span className="yrel-menu-icon" aria-hidden="true"><ShieldCheck size={18} /></span><span>Privacy Policy</span><ArrowRight size={17} /></button>
-                <button onClick={() => setMenuSection("terms")}><span className="yrel-menu-icon" aria-hidden="true"><FileText size={18} /></span><span>Terms & Conditions</span><ArrowRight size={17} /></button>
-                <button onClick={() => setMenuSection("cancellation")}><span className="yrel-menu-icon" aria-hidden="true"><Ban size={18} /></span><span>Cancellation Policy</span><ArrowRight size={17} /></button>
-                {session && <button className="menu-signout-button" onClick={signOut}><span className="yrel-menu-icon" aria-hidden="true"><LogOut size={18} /></span><span>Sign out</span><ArrowRight size={17} /></button>}
+                <button onClick={() => { loadSavedLocations(session?.user?.id); setMenuSection("saved"); }}><span className="qorz-menu-icon" aria-hidden="true"><MapPin size={18} /></span><span>Saved Locations</span><ArrowRight size={17} /></button>
+                <button onClick={() => { if (!session) setAuthOpen(true); else { setMenuOpen(false); setBookingFilter("active"); setBottomPanel("bookings"); } }}><span className="qorz-menu-icon" aria-hidden="true"><ClipboardList size={18} /></span><span>My Bookings</span><ArrowRight size={17} /></button>
+                <button onClick={() => setMenuSection("services")}><span className="qorz-menu-icon" aria-hidden="true"><CarFront size={18} /></span><span>Services</span><ArrowRight size={17} /></button>
+                <button onClick={() => setMenuSection("how")}><span className="qorz-menu-icon" aria-hidden="true"><BookOpen size={18} /></span><span>How it works</span><ArrowRight size={17} /></button>
+                <button onClick={() => setMenuSection("privacy")}><span className="qorz-menu-icon" aria-hidden="true"><ShieldCheck size={18} /></span><span>Privacy Policy</span><ArrowRight size={17} /></button>
+                <button onClick={() => setMenuSection("terms")}><span className="qorz-menu-icon" aria-hidden="true"><FileText size={18} /></span><span>Terms & Conditions</span><ArrowRight size={17} /></button>
+                <button onClick={() => setMenuSection("cancellation")}><span className="qorz-menu-icon" aria-hidden="true"><Ban size={18} /></span><span>Cancellation Policy</span><ArrowRight size={17} /></button>
+                {session && <button className="menu-signout-button" onClick={signOut}><span className="qorz-menu-icon" aria-hidden="true"><LogOut size={18} /></span><span>Sign out</span><ArrowRight size={17} /></button>}
                 {/* Language selector omitted by current product requirement. */}
               </div>
             ) : (
               <div className="app-menu-detail">
                 {menuSection === "how" && <>
                   <p>Four simple steps to get moving with QORZ.</p>
-                  <div className="yrel-info-card-grid">
-                    <article className="yrel-info-card"><span><CarFront size={21}/></span><div><b>1. Choose a service</b><small>Select Cab, Driver or Cab Rentals.</small></div></article>
-                    <article className="yrel-info-card"><span><MapPin size={21}/></span><div><b>2. Add your locations</b><small>Enter pickup and destination, then review the route.</small></div></article>
-                    <article className="yrel-info-card"><span><CalendarDays size={21}/></span><div><b>3. Choose your time</b><small>Book instantly or schedule your trip in advance.</small></div></article>
-                    <article className="yrel-info-card"><span><Check size={21}/></span><div><b>4. Confirm your booking</b><small>Confirm your request and follow updates in My Bookings.</small></div></article>
+                  <div className="qorz-info-card-grid">
+                    <article className="qorz-info-card"><span><CarFront size={21}/></span><div><b>1. Choose a service</b><small>Select Cab, Driver or Cab Rentals.</small></div></article>
+                    <article className="qorz-info-card"><span><MapPin size={21}/></span><div><b>2. Add your locations</b><small>Enter pickup and destination, then review the route.</small></div></article>
+                    <article className="qorz-info-card"><span><CalendarDays size={21}/></span><div><b>3. Choose your time</b><small>Book instantly or schedule your trip in advance.</small></div></article>
+                    <article className="qorz-info-card"><span><Check size={21}/></span><div><b>4. Confirm your booking</b><small>Confirm your request and follow updates in My Bookings.</small></div></article>
                   </div>
                 </>}
                 {menuSection === "services" && <>
                   <p>Choose the QORZ service that fits your journey.</p>
-                  <div className="yrel-info-card-grid">
-                    <article className="yrel-service-info-card"><span><CarFront size={22}/></span><div><b>Book a Cab</b><small>City and outstation rides with clear fare estimates.</small></div><button type="button" onClick={()=>{changeService("cab");setMenuOpen(false);setMenuSection("list");window.scrollTo({top:0,behavior:"smooth"});}}>Book Now <ArrowRight size={16}/></button></article>
-                    <article className="yrel-service-info-card"><span><UserRound size={22}/></span><div><b>Book a Driver</b><small>A professional driver for your own vehicle.</small></div><button type="button" onClick={()=>{changeService("driver");setMenuOpen(false);setMenuSection("list");window.scrollTo({top:0,behavior:"smooth"});}}>Book Now <ArrowRight size={16}/></button></article>
-                    <article className="yrel-service-info-card"><span><BusFront size={22}/></span><div><b>Cab Rentals</b><small>Flexible hourly and daily rental packages.</small></div><button type="button" onClick={()=>{changeService("rental");setMenuOpen(false);setMenuSection("list");window.scrollTo({top:0,behavior:"smooth"});}}>Book Now <ArrowRight size={16}/></button></article>
-                    <article className="yrel-info-card"><span><Users size={22}/></span><div><b>Seat Sharing</b><small>Reserve a seat on eligible outstation and airport routes.</small></div><ArrowRight size={17}/></article>
+                  <div className="qorz-info-card-grid">
+                    <article className="qorz-service-info-card"><span><CarFront size={22}/></span><div><b>Book a Cab</b><small>City and outstation rides with clear fare estimates.</small></div><button type="button" onClick={()=>{changeService("cab");setMenuOpen(false);setMenuSection("list");window.scrollTo({top:0,behavior:"smooth"});}}>Book Now <ArrowRight size={16}/></button></article>
+                    <article className="qorz-service-info-card"><span><UserRound size={22}/></span><div><b>Book a Driver</b><small>A professional driver for your own vehicle.</small></div><button type="button" onClick={()=>{changeService("driver");setMenuOpen(false);setMenuSection("list");window.scrollTo({top:0,behavior:"smooth"});}}>Book Now <ArrowRight size={16}/></button></article>
+                    <article className="qorz-service-info-card"><span><BusFront size={22}/></span><div><b>Cab Rentals</b><small>Flexible hourly and daily rental packages.</small></div><button type="button" onClick={()=>{changeService("rental");setMenuOpen(false);setMenuSection("list");window.scrollTo({top:0,behavior:"smooth"});}}>Book Now <ArrowRight size={16}/></button></article>
+                    <article className="qorz-info-card"><span><Users size={22}/></span><div><b>Seat Sharing</b><small>Reserve a seat on eligible outstation and airport routes.</small></div><ArrowRight size={17}/></article>
                   </div>
                 </>}
                 {menuSection === "privacy" && <>
                   <p>QORZ uses information needed to provide bookings and customer support.</p>
                   <h3>Information we use</h3><p>Your name, mobile number, account details, pickup and destination, and booking details.</p>
                   <h3>How we use information</h3><p>To manage bookings, contact drivers, provide customer support, maintain safety and improve our service.</p>
-                  <h3>Contact</h3><p>For privacy questions, contact yrelcabs@gmail.com.</p>
+                  <h3>Contact</h3><p>For privacy questions, contact qorzcabs@gmail.com.</p>
                 </>}
                 {menuSection === "terms" && <>
                   <p>The following basic terms apply when you make a booking using QORZ.</p>
@@ -2855,16 +2855,16 @@ export default function Home() {
           {pickupPoint && dropPoint && !editingLocations ? (
             <div className="selected-route-inline"><div className="selected-route-text"><span>{pickupPoint.label}</span><b>→</b><span>{dropPoint.label}</span></div><button type="button" onClick={() => { setEditingLocations(true); setActiveSearch("pickup"); }}>Edit</button><button type="button" onClick={() => { setPickup(drop); setDrop(pickup); setPickupPoint(dropPoint); setDropPoint(pickupPoint); setDistance(null); setEta(null); setRouteGeometry([]); setSeatTrips([]); setSelectedSeatTrip(null); setSeatSearchDone(false); setSeatShareMode(false); }}>Swap</button></div>
           ) : (
-          <div className="location-grid yrel-single-location-flow">
-            {pickupPoint && <div className="yrel-location-chip"><small>Pickup</small><strong>{pickupPoint.label}</strong><button type="button" onClick={()=>{setActiveSearch("pickup");setEditingLocations(true);}}>Edit</button></div>}
-            {dropPoint && <div className="yrel-location-chip"><small>Destination</small><strong>{dropPoint.label}</strong><button type="button" onClick={()=>{setActiveSearch("drop");setEditingLocations(true);}}>Edit</button></div>}
+          <div className="location-grid qorz-single-location-flow">
+            {pickupPoint && <div className="qorz-location-chip"><small>Pickup</small><strong>{pickupPoint.label}</strong><button type="button" onClick={()=>{setActiveSearch("pickup");setEditingLocations(true);}}>Edit</button></div>}
+            {dropPoint && <div className="qorz-location-chip"><small>Destination</small><strong>{dropPoint.label}</strong><button type="button" onClick={()=>{setActiveSearch("drop");setEditingLocations(true);}}>Edit</button></div>}
             {!(pickupPoint && dropPoint && !editingLocations) && (() => {
               const target: "pickup" | "drop" = activeSearch || (pickupPoint ? "drop" : "pickup");
               const value = target === "pickup" ? pickup : drop;
               const options = target === "pickup" ? pickupOptions : dropOptions;
               const setValue = target === "pickup" ? setPickup : setDrop;
               const savedOpen = savedLocationTarget === target;
-              return <div className="field-wrap yrel-single-location-field">
+              return <div className="field-wrap qorz-single-location-field">
                 <div className="location-input">
                   <MapPin size={22} aria-hidden="true" style={{color:target === "pickup" ? "#FF6B00" : "#D32F2F",flexShrink:0}}/>
                   <input value={value} onChange={e=>{setValue(e.target.value);if(target==="pickup")setPickupPoint(null);else setDropPoint(null);setSeatTrips([]);setSelectedSeatTrip(null);setSeatSearchDone(false);}} onFocus={()=>setActiveSearch(target)} placeholder={target==="pickup"?"Enter pickup area":"Enter destination"} />
@@ -2872,7 +2872,7 @@ export default function Home() {
                   <button type="button" className="gps-button" onClick={()=>{if(pickupPoint&&dropPoint){setPickup(drop);setDrop(pickup);setPickupPoint(dropPoint);setDropPoint(pickupPoint);setDistance(null);setEta(null);setRouteGeometry([]);}else if(target==="pickup"){void useCurrentLocation();}}} aria-label={pickupPoint&&dropPoint?"Swap pickup and destination":"Use current location"} title={pickupPoint&&dropPoint?"Swap pickup and destination":"Use current location"}><ArrowDownUp size={17}/></button>
                 </div>
                 <div className="location-shortcuts">
-                  <button type="button" className="pin-location-link" onClick={()=>{setPinMapCoords(target==="pickup"?(pickupPoint?[pickupPoint.lat,pickupPoint.lon]:[12.9716,77.5946]):(dropPoint?[dropPoint.lat,dropPoint.lon]:pickupPoint?[pickupPoint.lat,pickupPoint.lon]:[12.9716,77.5946]));setPinMapTarget(target);}}><img className="pin-location-gif" src="/yrel-assets/location_pin.gif" alt=""/> Pin location</button>
+                  <button type="button" className="pin-location-link" onClick={()=>{setPinMapCoords(target==="pickup"?(pickupPoint?[pickupPoint.lat,pickupPoint.lon]:[12.9716,77.5946]):(dropPoint?[dropPoint.lat,dropPoint.lon]:pickupPoint?[pickupPoint.lat,pickupPoint.lon]:[12.9716,77.5946]));setPinMapTarget(target);}}><img className="pin-location-gif" src="/qorz-assets/location_pin.gif" alt=""/> Pin location</button>
                   <button type="button" className="pin-location-link saved-location-link" onClick={()=>setSavedLocationTarget(savedOpen?null:target)}>Saved Locations</button>
                 </div>
                 {savedOpen && <div className="field-saved-locations">{savedLocations.length?savedLocations.map((place,index)=><button type="button" key={place.label+index} onClick={()=>{useSavedLocation(place,target);setSavedLocationTarget(null);}}><MapPin size={14}/>{place.label}</button>):<small>No saved locations yet.</small>}</div>}
@@ -2884,20 +2884,20 @@ export default function Home() {
           </div>
           )}
 
-        <div className="service-tabs yrel-service-tiles yrel-fixed-service-actions yrel-home-booking-options" aria-label="Choose a QORZ service">
-          <button type="button" className={`yrel-home-booking-option${selectedHomeService === "cab" ? " selected" : ""}`} onClick={() => { setSelectedHomeService("cab"); changeService("cab"); window.setTimeout(() => document.getElementById("yrel-next-booking-options")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }} aria-label="Book a Cab" aria-pressed={selectedHomeService === "cab"}>
-            <img className="yrel-home-booking-image" src="/bookacab_icon_new.png" alt="Book a Cab" />
+        <div className="service-tabs qorz-service-tiles qorz-fixed-service-actions qorz-home-booking-options" aria-label="Choose a QORZ service">
+          <button type="button" className={`qorz-home-booking-option${selectedHomeService === "cab" ? " selected" : ""}`} onClick={() => { setSelectedHomeService("cab"); changeService("cab"); window.setTimeout(() => document.getElementById("qorz-next-booking-options")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }} aria-label="Book a Cab" aria-pressed={selectedHomeService === "cab"}>
+            <img className="qorz-home-booking-image" src="/bookacab_icon_new.png" alt="Book a Cab" />
           </button>
-          <button type="button" className={`yrel-home-booking-option${selectedHomeService === "driver" ? " selected" : ""}`} onClick={() => { setSelectedHomeService("driver"); changeService("driver"); window.setTimeout(() => document.getElementById("yrel-next-booking-options")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }} aria-label="Book a Driver" aria-pressed={selectedHomeService === "driver"}>
-            <img className="yrel-home-booking-image" src="/bookadriver_icon_new.png" alt="Book a Driver" />
+          <button type="button" className={`qorz-home-booking-option${selectedHomeService === "driver" ? " selected" : ""}`} onClick={() => { setSelectedHomeService("driver"); changeService("driver"); window.setTimeout(() => document.getElementById("qorz-next-booking-options")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }} aria-label="Book a Driver" aria-pressed={selectedHomeService === "driver"}>
+            <img className="qorz-home-booking-image" src="/bookadriver_icon_new.png" alt="Book a Driver" />
           </button>
-          <button type="button" className={`yrel-home-booking-option${selectedHomeService === "rental" ? " selected" : ""}`} onClick={() => { setSelectedHomeService("rental"); changeService("rental"); window.setTimeout(() => document.getElementById("yrel-next-booking-options")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }} aria-label="Cab Rentals" aria-pressed={selectedHomeService === "rental"}>
-            <img className="yrel-home-booking-image" src="/cabrentals_new_icon.png" alt="Cab Rentals" />
+          <button type="button" className={`qorz-home-booking-option${selectedHomeService === "rental" ? " selected" : ""}`} onClick={() => { setSelectedHomeService("rental"); changeService("rental"); window.setTimeout(() => document.getElementById("qorz-next-booking-options")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }} aria-label="Cab Rentals" aria-pressed={selectedHomeService === "rental"}>
+            <img className="qorz-home-booking-image" src="/cabrentals_new_icon.png" alt="Cab Rentals" />
           </button>
         </div>
 
           {!seatShareMode && (
-            <div id="yrel-next-booking-options" className="booking-mode-block">
+            <div id="qorz-next-booking-options" className="booking-mode-block">
               <div className="booking-switch-row">
                 <div className="schedule-row">
                   <button type="button" className={schedule === "now" ? "pill active" : "pill"} aria-pressed={schedule === "now"} onClick={() => { setSchedule("now"); setDate(""); setTime(""); }}>Instant</button>
@@ -2922,7 +2922,7 @@ export default function Home() {
           {service === "cab" && pickupPoint && dropPoint && distance !== null && !routeLoading && (
             <>
 <section className="route-summary-card" aria-label="Selected journey route">
-                  <div className="yrel-map-wrap"><div id="yrel-route-map" className="yrel-real-map" role="img" aria-label="Real street map and route from pickup to destination" /><button type="button" className="yrel-map-recenter" onClick={recenterRouteMap} aria-label="Recenter map" title="Recenter to pickup and drop"><Navigation size={19} /></button></div>
+                  <div className="qorz-map-wrap"><div id="qorz-route-map" className="qorz-real-map" role="img" aria-label="Real street map and route from pickup to destination" /><button type="button" className="qorz-map-recenter" onClick={recenterRouteMap} aria-label="Recenter map" title="Recenter to pickup and drop"><Navigation size={19} /></button></div>
                   <div className="route-summary-details">
                     <div className="route-distance">{distance.toFixed(1)} km</div>
                     <div className="route-time">{eta ? eta + " min approx." : "Time estimate unavailable"}</div>
@@ -2946,7 +2946,7 @@ export default function Home() {
                     setNotice("");
                   }}
                 >
-                  <img src="/yrel-assets/seat_sharing_icon_cutout.png" alt="" />
+                  <img src="/qorz-assets/seat_sharing_icon_cutout.png" alt="" />
                   <span>Seat Sharing<small className="seat-share-start-price">{seatTrips.length && distance ? `Price starts at ${money(Math.min(...seatTrips.map((trip) => Number(trip.fare_per_seat))) / distance)} / km · Per Person` : "Per-km fare shown after trip search"}</small></span><ChevronRight className="vehicle-row-arrow" size={20} />
                 </button>
               )}
@@ -2966,7 +2966,7 @@ export default function Home() {
                         aria-pressed={ride === v}
                         aria-label={`Select ${vehicleName} for ${vehicleFare ? money(vehicleFare) : "fare unavailable"}`}
                       >
-                        <img className="vehicle-row-image" src={vehicleAsset[v]} alt={`${vehicleName} vehicle`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} />
+                        <img className="vehicle-row-image" src={vehicleAsset[v]} alt={`${vehicleName} vehicle`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/qorz-real-photos.webp"; }} />
                         <div className="vehicle-row-middle">
                           <strong>{vehicleName}</strong>
                           <small className="vehicle-row-meta">{String(v).trim().toLowerCase() === "auto" ? "3 Seats" : "4 Seats"} • {ac} • {distance !== null ? `${distance.toFixed(0)} km` : "Distance pending"}</small>
@@ -2981,8 +2981,8 @@ export default function Home() {
                       </div>
                     );
                   })}
-                  <div className="yrel-sticky-bookbar">
-                    <div className="yrel-sticky-fare"><small>Estimated fare</small><strong>{money(getVehicleFare(ride) || 0)}</strong></div>
+                  <div className="qorz-sticky-bookbar">
+                    <div className="qorz-sticky-fare"><small>Estimated fare</small><strong>{money(getVehicleFare(ride) || 0)}</strong></div>
                     <button type="button" className="book-button" disabled={busy || routeLoading || profileLoading} onClick={() => void book(ride)}>Book Now · {money(getVehicleFare(ride) || 0)} <ArrowRight size={17} /></button>
                   </div>
                 </div>
@@ -3223,7 +3223,7 @@ export default function Home() {
                       onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); void book(v as Ride); } }}
                       aria-label={`Book ${vehicleName} rental for ${vehicleFare ? money(vehicleFare) : "fare unavailable"}`}
                     >
-                      <img className="vehicle-row-image" src={vehicleAsset[v]} alt={`${vehicleName} vehicle`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/yrel-real-photos.webp"; }} />
+                      <img className="vehicle-row-image" src={vehicleAsset[v]} alt={`${vehicleName} vehicle`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/qorz-real-photos.webp"; }} />
                       <div className="vehicle-row-middle">
                         <strong>{vehicleName}</strong>
                         {String(v).trim().toLowerCase() !== "auto" && (
@@ -3239,8 +3239,8 @@ export default function Home() {
                 })}
               </div>
               {rentalBookingArea === "city" && <div className="rental-package-info"><div><strong>{RENTAL_CITY_PACKAGES[packageIndex].hours} Hrs</strong><small>Package</small></div><div><strong>{RENTAL_CITY_PACKAGES[packageIndex].km} KM</strong><small>Included</small></div><div><strong>{money(RENTAL_CITY[(ride === "Ertiga" ? "MPV" : ride === "Crysta" ? "SUV" : ride)]?.extraHour || 0)}/Hr</strong><small>Extra hour</small></div></div>}
-              <div className="yrel-sticky-bookbar yrel-sticky-rental">
-                <div className="yrel-sticky-fare"><small>Estimated fare</small><strong>{money(getVehicleFare(ride) || 0)}</strong></div>
+              <div className="qorz-sticky-bookbar qorz-sticky-rental">
+                <div className="qorz-sticky-fare"><small>Estimated fare</small><strong>{money(getVehicleFare(ride) || 0)}</strong></div>
                 <button type="button" className="book-button" disabled={busy || routeLoading || profileLoading} onClick={() => void book(ride)}>Book Now · {money(getVehicleFare(ride) || 0)} <ArrowRight size={17} /></button>
               </div>
             </div>
@@ -3411,10 +3411,10 @@ export default function Home() {
             )}
         </div>
 
-<section className="yrel-welcome-hero" aria-label="QORZ ride booking">
-          <div className="yrel-welcome-copy yrel-home-message">
-            <h1 className="yrel-home-message-heading"><span>YOUR CITY. YOUR FUN.</span><em>JUST QORZ IT.</em></h1>
-            <strong className="yrel-home-message-subtitle">We find the joy in your journey.</strong>
+<section className="qorz-welcome-hero" aria-label="QORZ ride booking">
+          <div className="qorz-welcome-copy qorz-home-message">
+            <h1 className="qorz-home-message-heading"><span>YOUR CITY. YOUR FUN.</span><em>JUST QORZ IT.</em></h1>
+            <strong className="qorz-home-message-subtitle">We find the joy in your journey.</strong>
             <p>On time. Trusted drivers. Honest fares. On every ride, no surge.</p>
           </div>
         </section>
@@ -3424,7 +3424,7 @@ export default function Home() {
         
       </section>
 
-      <PlatformInstallOptions className="yrel-home-install-options" />
+      <PlatformInstallOptions className="qorz-home-install-options" />
 
       <section className="trust-strip" id="how">
         <div><img src="/images/home/reliable-bookings.jpg" alt="Driver handing car keys to a happy customer beside a white cab" loading="lazy" /><span><b>Reliable bookings</b><small>Clear booking updates from QORZ</small></span></div>
@@ -3433,7 +3433,7 @@ export default function Home() {
       </section>
 
       <section className="dashboard-brand-banner dashboard-brand-banner-bottom" aria-label="QORZ tagline">
-        <h1 className="yrel-tagline-colors"><span>Your City,</span> <em>Your Fun,</em> <strong>Just QORZ it..!</strong></h1>
+        <h1 className="qorz-tagline-colors"><span>Your City,</span> <em>Your Fun,</em> <strong>Just QORZ it..!</strong></h1>
         <p><span className="banner-live-dot" /> Instant Booking <i>•</i> Pan India Service</p>
       </section>
 
@@ -3467,7 +3467,7 @@ export default function Home() {
         <section className="instant-search-screen" role="dialog" aria-live="polite" aria-label="Searching for an available QORZ partner">
           <div className="instant-search-radar" role="img" aria-label="Searching for nearby drivers">
             <span className="instant-search-radar-sweep" />
-            <img className="instant-search-radar-pin" src="/yrel-assets/location_pin.gif" alt="" />
+            <img className="instant-search-radar-pin" src="/qorz-assets/location_pin.gif" alt="" />
           </div>
           <h2 className="instant-search-title">Searching for drivers</h2>
           <small className="instant-search-elapsed">{String(Math.floor(instantSearchElapsed / 60)).padStart(2,"0")}:{String(instantSearchElapsed % 60).padStart(2,"0")}</small>
@@ -3484,12 +3484,12 @@ export default function Home() {
         </section>
       )}
 
-      {session && !splashVisible && !authOpen && <nav className={`yrel-bottom-nav yrel-bottom-nav-redesign${instantSearchBooking ? " search-mode" : ""}`} aria-label="Main navigation">
+      {session && !splashVisible && !authOpen && <nav className={`qorz-bottom-nav qorz-bottom-nav-redesign${instantSearchBooking ? " search-mode" : ""}`} aria-label="Main navigation">
         <button className={bottomPanel === null ? "active" : ""} aria-label="Home" title="Home" onClick={() => { setSearchScreenMinimized(Boolean(instantSearchBooking)); setBottomPanel(null); setMenuOpen(false); setMenuSection("list"); window.scrollTo({ top: 0, behavior: "smooth" }); }}><HomeIcon size={24} /><span>Home</span></button>
         <button className={bottomPanel === "bookings" ? "active" : ""} aria-label="Bookings" title="Bookings" onClick={() => { if (!session) setAuthOpen(true); else { setMenuOpen(false); setMenuSection("list"); setBookingFilter("active"); setBottomPanel(bottomPanel === "bookings" ? null : "bookings"); } }}><ClipboardList size={24} /><span>Bookings</span></button>
         <button className={bottomPanel === "support" ? "active" : ""} aria-label="Support" title="Support" onClick={() => { setMenuOpen(false); setMenuSection("list"); setBottomPanel(bottomPanel === "support" ? null : "support"); }}><Headphones size={24} /><span>Support</span></button>
         <button className={bottomPanel === "profile" ? "active" : ""} aria-label="Profile" title="Profile" onClick={() => { if (session && customer) { setProfileNameDraft(customer.full_name); setProfilePhoneDraft((customer.phone || "").replace(/^\\+91/, "")); setProfileEditMode(false); setNotice(""); setMenuOpen(false); setMenuSection("list"); setBottomPanel(bottomPanel === "profile" ? null : "profile"); } else { setNotice(""); setAuthOpen(true); } }}>
-          {defaultProfileIcon ? <img className="yrel-profile-default-icon" src={defaultProfileIcon} alt="" /> : <span className="yrel-profile-generic-icon"><UserRound size={23} strokeWidth={2.2} /></span>}<span>Profile</span>
+          {defaultProfileIcon ? <img className="qorz-profile-default-icon" src={defaultProfileIcon} alt="" /> : <span className="qorz-profile-generic-icon"><UserRound size={23} strokeWidth={2.2} /></span>}<span>Profile</span>
         </button>
       </nav>}
 
@@ -3497,7 +3497,7 @@ export default function Home() {
         <div className="app-panel-backdrop bottom-panel-backdrop" style={{position:"fixed",inset:0,zIndex:10000,background:"#fff",display:"block",padding:0}} onClick={() => setBottomPanel(null)}>
           <section className={`app-menu-panel bottom-info-panel bottom-info-panel-${bottomPanel}`} style={{position:"absolute",inset:0,width:"100%",height:"100%",maxHeight:"100%",maxWidth:"100%",borderRadius:0,margin:0,overflowY:"auto",paddingBottom:"calc(28px + env(safe-area-inset-bottom))",boxSizing:"border-box"}} onClick={(e) => e.stopPropagation()}>
             <div className="app-panel-heading">
-              <span className={`app-panel-mark${bottomPanel === "profile" ? " app-panel-profile-avatar" : ""}`}>{bottomPanel === "support" ? <Headphones size={19} /> : bottomPanel === "bookings" ? <ClipboardList size={19} /> : bottomPanel === "profile" ? (defaultProfileIcon ? <img src={defaultProfileIcon} alt="" /> : <span className="yrel-profile-generic-icon"><UserRound size={23} strokeWidth={2.2} /></span>) : <Bell size={19} />}</span>
+              <span className={`app-panel-mark${bottomPanel === "profile" ? " app-panel-profile-avatar" : ""}`}>{bottomPanel === "support" ? <Headphones size={19} /> : bottomPanel === "bookings" ? <ClipboardList size={19} /> : bottomPanel === "profile" ? (defaultProfileIcon ? <img src={defaultProfileIcon} alt="" /> : <span className="qorz-profile-generic-icon"><UserRound size={23} strokeWidth={2.2} /></span>) : <Bell size={19} />}</span>
               <h2>{bottomPanel === "support" ? "Support" : bottomPanel === "bookings" ? "My Bookings" : bottomPanel === "profile" ? "Customer Profile" : "Notifications"}</h2>
               <button className="app-panel-close" onClick={() => setBottomPanel(null)} aria-label="Close screen"><X size={20} /></button>
             </div>
@@ -3509,9 +3509,9 @@ export default function Home() {
                   <a className="support-call" href="tel:01169652687" aria-label="Call QORZ Support" title="Call"><Phone size={22} /></a>
                   <a className="support-whatsapp" href="https://wa.me/911169652687" target="_blank" rel="noreferrer" aria-label="WhatsApp Support" title="WhatsApp"><MessageCircle size={22} /></a>
                   <a className="support-chat" href="https://wa.me/911169652687?text=Hello%20QORZ%20Support" target="_blank" rel="noreferrer" aria-label="Chat with QORZ" title="Chat"><Headphones size={22} /></a>
-                  <a className="support-email" href="mailto:yrelcabs@gmail.com" aria-label="Email QORZ Support" title="Email"><Mail size={22} /></a>
+                  <a className="support-email" href="mailto:qorzcabs@gmail.com" aria-label="Email QORZ Support" title="Email"><Mail size={22} /></a>
                 </div>
-                <button type="button" className="yrel-emergency-sos" onClick={() => { if (window.confirm("Call India emergency services 112 now? Use this only for an immediate safety emergency.")) window.location.href = "tel:112"; }}><ShieldCheck size={17} /> Emergency SOS · Call 112</button>
+                <button type="button" className="qorz-emergency-sos" onClick={() => { if (window.confirm("Call India emergency services 112 now? Use this only for an immediate safety emergency.")) window.location.href = "tel:112"; }}><ShieldCheck size={17} /> Emergency SOS · Call 112</button>
               </div>
             ) : bottomPanel === "bookings" ? (
               <div className="app-menu-detail">
@@ -3520,7 +3520,7 @@ export default function Home() {
                     {(["active","completed","cancelled"] as const).map((filter) => <button key={filter} role="tab" aria-selected={bookingFilter===filter} className={bookingFilter===filter ? "active" : ""} onClick={() => setBookingFilter(filter)}>{filter === "active" ? "Upcoming" : filter === "completed" ? "Completed" : "Cancelled"}</button>)}
                   </div>
                   <div className="history-list">
-                    {bookings.filter((b) => { const s=b.status.toLowerCase(); return bookingFilter==="all" || (bookingFilter==="completed" && s==="completed") || (bookingFilter==="cancelled" && s==="cancelled") || (bookingFilter==="active" && !["completed","cancelled"].includes(s)); }).map((b) => <article className="history-item" key={b.id}><div className="history-icon"><CarFront size={18} /></div><div className="history-main"><b>{b.booking_code}</b><span>{b.service_type.replaceAll("_"," ")} · {displayVehicleName(b.vehicle_type) || "QORZ service"}</span><small>{b.pickup} → {b.dropoff || "—"}</small><small>{new Date(b.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</small><div className="history-actions">{b.status.toLowerCase() === "completed" && <button type="button" className="history-action-track" onClick={() => void downloadDriverReceipt(b)}><FileText size={15}/> Receipt</button>}{["requested","accepted","assigned","driver_assigned","driver_arrived"].includes(b.status.toLowerCase()) && <button type="button" className="history-action-cancel" disabled={cancellingBookingId===b.id} onClick={() => cancelCustomerBooking(b)}><Ban size={15}/>{cancellingBookingId===b.id ? "Cancelling…" : "Cancel Booking"}</button>}{["requested","accepted","assigned","driver_assigned","driver_arrived","ongoing","in_progress"].includes(b.status.toLowerCase()) && <button type="button" className="history-action-track history-action-live" onClick={() => { if (isAdvanceBooking(b)) { openAdvanceBookingConfirmation(b); } else if (b.status.toLowerCase() === "requested") { const elapsed=Math.floor((Date.now()-new Date(b.created_at).getTime())/1000); setInstantSearchSeconds(Math.max(1,60-elapsed)); setInstantSearchBooking(b); setSearchScreenMinimized(false); setBottomPanel(null); setMenuOpen(false); } else { setTrackingBookingId(trackingBookingId===b.id ? null : b.id); } }}><MapPin size={15}/>{isAdvanceBooking(b) ? "Live Track" : b.status.toLowerCase() === "requested" ? "Live Track" : trackingBookingId===b.id ? "Hide Tracking" : "Track Driver"}</button>}</div>{b.status.toLowerCase()==="completed"&&<div style={{display:"flex",gap:8,marginTop:8}}><button type="button" className="history-action-track" onClick={()=>void downloadCustomerTripBill(b,false)}><FileText size={15}/> Download Bill</button><button type="button" className="history-action-track" onClick={()=>void downloadCustomerTripBill(b,true)}><MessageCircle size={15}/> Share on WhatsApp</button></div>}{trackingBookingId===b.id && <div className="driver-tracking-panel"><span><b>Status:</b> {b.status.replaceAll("_"," ")}</span>{typeof b.booking_details?.driver_name === "string" && <span><b>Driver:</b> {b.booking_details.driver_name}</span>}{typeof b.booking_details?.driver_phone === "string" && <a href={"tel:"+b.booking_details.driver_phone}><b>Call:</b> {b.booking_details.driver_phone}</a>}{typeof b.booking_details?.vehicle_number === "string" && <span><b>Vehicle:</b> {b.booking_details.vehicle_number}</span>}{typeof b.booking_details?.driver_eta_minutes === "number" && <span><b>ETA:</b> {b.booking_details.driver_eta_minutes} min</span>}{typeof b.booking_details?.driver_distance_km === "number" && <span><b>Distance:</b> {b.booking_details.driver_distance_km.toFixed(1)} km</span>}<button type="button" className="yrel-emergency-sos" onClick={() => { if (window.confirm("Call India emergency services (112) now? Use this only for an immediate safety emergency.")) window.location.href = "tel:112"; }}><ShieldCheck size={17} /> Emergency SOS · Call 112</button></div>}</div><div className="history-right"><b>{money(Number(b.estimated_fare))}</b><span className={"status status-"+b.status.toLowerCase()}>{b.status.replaceAll("_"," ")}</span></div></article>)}
+                    {bookings.filter((b) => { const s=b.status.toLowerCase(); return bookingFilter==="all" || (bookingFilter==="completed" && s==="completed") || (bookingFilter==="cancelled" && s==="cancelled") || (bookingFilter==="active" && !["completed","cancelled"].includes(s)); }).map((b) => <article className="history-item" key={b.id}><div className="history-icon"><CarFront size={18} /></div><div className="history-main"><b>{b.booking_code}</b><span>{b.service_type.replaceAll("_"," ")} · {displayVehicleName(b.vehicle_type) || "QORZ service"}</span><small>{b.pickup} → {b.dropoff || "—"}</small><small>{new Date(b.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</small><div className="history-actions">{b.status.toLowerCase() === "completed" && <button type="button" className="history-action-track" onClick={() => void downloadDriverReceipt(b)}><FileText size={15}/> Receipt</button>}{["requested","accepted","assigned","driver_assigned","driver_arrived"].includes(b.status.toLowerCase()) && <button type="button" className="history-action-cancel" disabled={cancellingBookingId===b.id} onClick={() => cancelCustomerBooking(b)}><Ban size={15}/>{cancellingBookingId===b.id ? "Cancelling…" : "Cancel Booking"}</button>}{["requested","accepted","assigned","driver_assigned","driver_arrived","ongoing","in_progress"].includes(b.status.toLowerCase()) && <button type="button" className="history-action-track history-action-live" onClick={() => { if (isAdvanceBooking(b)) { openAdvanceBookingConfirmation(b); } else if (b.status.toLowerCase() === "requested") { const elapsed=Math.floor((Date.now()-new Date(b.created_at).getTime())/1000); setInstantSearchSeconds(Math.max(1,60-elapsed)); setInstantSearchBooking(b); setSearchScreenMinimized(false); setBottomPanel(null); setMenuOpen(false); } else { setTrackingBookingId(trackingBookingId===b.id ? null : b.id); } }}><MapPin size={15}/>{isAdvanceBooking(b) ? "Live Track" : b.status.toLowerCase() === "requested" ? "Live Track" : trackingBookingId===b.id ? "Hide Tracking" : "Track Driver"}</button>}</div>{b.status.toLowerCase()==="completed"&&<div style={{display:"flex",gap:8,marginTop:8}}><button type="button" className="history-action-track" onClick={()=>void downloadCustomerTripBill(b,false)}><FileText size={15}/> Download Bill</button><button type="button" className="history-action-track" onClick={()=>void downloadCustomerTripBill(b,true)}><MessageCircle size={15}/> Share on WhatsApp</button></div>}{trackingBookingId===b.id && <div className="driver-tracking-panel"><span><b>Status:</b> {b.status.replaceAll("_"," ")}</span>{typeof b.booking_details?.driver_name === "string" && <span><b>Driver:</b> {b.booking_details.driver_name}</span>}{typeof b.booking_details?.driver_phone === "string" && <a href={"tel:"+b.booking_details.driver_phone}><b>Call:</b> {b.booking_details.driver_phone}</a>}{typeof b.booking_details?.vehicle_number === "string" && <span><b>Vehicle:</b> {b.booking_details.vehicle_number}</span>}{typeof b.booking_details?.driver_eta_minutes === "number" && <span><b>ETA:</b> {b.booking_details.driver_eta_minutes} min</span>}{typeof b.booking_details?.driver_distance_km === "number" && <span><b>Distance:</b> {b.booking_details.driver_distance_km.toFixed(1)} km</span>}<button type="button" className="qorz-emergency-sos" onClick={() => { if (window.confirm("Call India emergency services (112) now? Use this only for an immediate safety emergency.")) window.location.href = "tel:112"; }}><ShieldCheck size={17} /> Emergency SOS · Call 112</button></div>}</div><div className="history-right"><b>{money(Number(b.estimated_fare))}</b><span className={"status status-"+b.status.toLowerCase()}>{b.status.replaceAll("_"," ")}</span></div></article>)}
                     {seatBookings.filter((b) => { const s=b.status.toLowerCase(); return bookingFilter==="all" || (bookingFilter==="completed" && s==="completed") || (bookingFilter==="cancelled" && s==="cancelled") || (bookingFilter==="active" && !["completed","cancelled"].includes(s)); }).map((b) => <article className="history-item" key={b.id}><div className="history-icon"><Users size={18} /></div><div className="history-main"><b>{b.booking_code}</b><span>Seat Sharing · {b.seats_booked} seat(s)</span><small>{b.seat_share_trips?.pickup || "Pickup"} → {b.seat_share_trips?.dropoff || "Destination"}</small><small>{new Date(b.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</small></div><div className="history-right"><b>{money(Number(b.total_fare))}</b><span className={"status status-"+b.status.toLowerCase()}>{b.status.replaceAll("_"," ")}</span></div></article>)}
                   </div>
                 </>}
@@ -3533,7 +3533,7 @@ export default function Home() {
                   <div className="compact-profile-row"><small><Phone size={15} /> Mobile number</small>{profileEditMode ? <div className="location-input profile-phone-input"><span>+91</span><input className="phone-number-input" type="tel" inputMode="numeric" maxLength={10} value={profilePhoneDraft} onChange={(e) => setProfilePhoneDraft(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="10-digit mobile number" /></div> : <b>{customer.phone ? ("+91 " + customer.phone.replace(/^\+?91/, "").replace(/(\d{5})(\d{5})$/, "$1 $2")) : "Not provided"} · {customer.phone_verified ? "Verified" : "Not verified"}</b>}</div>
                   <div className="compact-profile-row"><small><Mail size={15} /> Email ID</small>{session.user.email ? <b className="profile-email">{session.user.email}</b> : <button type="button" className="profile-add-email" onClick={() => setProfileEditMode(true)}>Add Email</button>}</div>
                   <p className="compact-profile-hint">We will send your bills to this email.</p>
-                  <PlatformInstallOptions className="yrel-profile-install-options" />
+                  <PlatformInstallOptions className="qorz-profile-install-options" />
                   {profileEditMode ? <button className="book-button full compact-profile-action" onClick={saveCustomerProfile} disabled={busy}>{busy && <Loader2 className="spin" />} Save changes <ArrowRight size={18} /></button> : <button className="book-button full compact-profile-action" onClick={() => { setProfileNameDraft(customer.full_name); setProfilePhoneDraft((customer.phone || "").replace(/^\+91/, "")); setProfileEditMode(true); setNotice(""); }}>Edit profile</button>}
                   <button className="profile-signout-button" onClick={signOut}><LogOut size={17} /> Sign out</button>
                   {notice && <div className="notice">{notice}</div>}
@@ -3552,18 +3552,18 @@ export default function Home() {
         const trip=bookings.find(item=>item.id===trackingBookingId); if(!trip) return null;
         const d=trip.booking_details||{}; const lat=Number(d.driver_latitude),lng=Number(d.driver_longitude);
         const pLat=Number(d.pickup_lat),pLng=Number(d.pickup_lng),dropLat=Number(d.drop_lat??d.dropoff_lat),dropLng=Number(d.drop_lng??d.dropoff_lng);
-        const sendMap=()=>document.getElementById("yrel-customer-live-map")?.querySelector("iframe")?.contentWindow?.postMessage({type:"QORZ_MAP_UPDATE",driver:Number.isFinite(lat)&&Number.isFinite(lng)?{lat,lng}:null,pickup:d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dropLat,lng:dropLng}:null,route:trackingRoute.map(p=>[p.lng,p.lat])},window.location.origin);
+        const sendMap=()=>document.getElementById("qorz-customer-live-map")?.querySelector("iframe")?.contentWindow?.postMessage({type:"QORZ_MAP_UPDATE",driver:Number.isFinite(lat)&&Number.isFinite(lng)?{lat,lng}:null,pickup:d.pickup_lat!=null?{lat:pLat,lng:pLng}:null,drop:(d.drop_lat!=null||d.dropoff_lat!=null)?{lat:dropLat,lng:dropLng}:null,route:trackingRoute.map(p=>[p.lng,p.lat])},window.location.origin);
         return <div role="dialog" aria-modal="true" aria-label="Live trip tracking" style={{position:"fixed",inset:0,zIndex:12000,background:"#fff",display:"flex",flexDirection:"column",overflowY:"auto"}}>
           <div style={{display:"flex",alignItems:"center",gap:12,padding:"14px 16px",borderBottom:"1px solid #eee"}}><button type="button" onClick={()=>{dismissedTrackingBookingIdRef.current=trip.id;setTrackingBookingId(null);}} aria-label="Back" style={{border:0,background:"transparent",fontSize:26}}>←</button><div><b>Live Trip Tracking</b><small style={{display:"block"}}>{trip.booking_code}</small></div></div>
           <div style={{padding:16}}>
-            <div id="yrel-customer-live-map" style={{height:300,borderRadius:18,overflow:"hidden",background:"#fff"}}><iframe title="QORZ customer live map" src="/partner-map.html" onLoad={sendMap} style={{width:"100%",height:"100%",border:0}}/></div>
+            <div id="qorz-customer-live-map" style={{height:300,borderRadius:18,overflow:"hidden",background:"#fff"}}><iframe title="QORZ customer live map" src="/partner-map.html" onLoad={sendMap} style={{width:"100%",height:"100%",border:0}}/></div>
             <div style={{padding:"14px 0",display:"flex",alignItems:"center",gap:12}}>{typeof d.driver_photo_url==="string"&&d.driver_photo_url.startsWith("http")&&<img src={d.driver_photo_url} alt="Driver" style={{width:54,height:54,borderRadius:"50%",objectFit:"cover"}}/>}<div><b>{String(d.driver_name||"QORZ Driver")}</b><span style={{display:"block"}}>{String(d.vehicle_number||trip.vehicle_type||"Vehicle details pending")}</span></div>{typeof d.driver_phone==="string"&&d.driver_phone.length>0&&<div style={{display:"flex",gap:10,marginTop:12}}><a className="book-button" href={"tel:"+String(d.driver_phone)}><Phone size={16}/> Call</a><a className="book-button" href={"https://wa.me/91"+String(d.driver_phone).replace(/\D/g,"")} target="_blank" rel="noreferrer"><MessageCircle size={16}/> Chat</a></div>}</div>
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}><div><small>ETA</small><b style={{display:"block"}}>{typeof d.driver_eta_minutes==="number"?d.driver_eta_minutes+" min":"Updating…"}</b></div><div><small>Distance</small><b style={{display:"block"}}>{typeof d.driver_distance_km==="number"?d.driver_distance_km.toFixed(1)+" km":"Updating…"}</b></div></div>
             <div style={{marginTop:14}}><small>Status</small><b style={{display:"block"}}>{trip.status.replaceAll("_"," ")}</b><small style={{display:"block",marginTop:8}}>Pickup: {trip.pickup}</small><small style={{display:"block"}}>Drop: {trip.dropoff||"—"}</small></div>
             {trip.status.toLowerCase()==="driver_arrived"&&customerTripOtp&&<div style={{marginTop:16,padding:16,borderRadius:16,background:"#fff2e8",border:"1px solid #f0d2bc",textAlign:"center"}}><small style={{display:"block",fontWeight:800,letterSpacing:1,color:"#a84d25"}}>YOUR TRIP START OTP</small><strong style={{display:"block",fontSize:32,letterSpacing:10,color:"#b92d3c",margin:"8px 0"}}>{customerTripOtp}</strong><span style={{fontSize:12,color:"#755548"}}>Show this OTP to your QORZ Partner driver to start the trip.</span></div>}
             {trip.status.toLowerCase()==="driver_arrived"&&Boolean(d.driver_arrived_at)&&(()=>{const elapsed=Math.max(0,Math.floor((customerWaitingClock-new Date(String(d.driver_arrived_at)).getTime())/1000));const extra=Math.max(0,Math.ceil((elapsed-300)/60));return <div style={{marginTop:12,padding:13,borderRadius:14,background:"#fffaf4",border:"1px solid #eadccd"}}><b>Driver waiting</b><strong style={{display:"block",fontSize:22,color:"#d95619"}}>{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,"0")}</strong><small>First 5 minutes free · Extra waiting charge ₹{(extra*1.5).toFixed(2)}</small></div>;})()}
             {["requested","accepted","assigned","driver_assigned","driver_arrived"].includes(trip.status.toLowerCase())&&<button type="button" className="history-action-cancel" style={{marginTop:18}} disabled={cancellingBookingId===trip.id} onClick={()=>void cancelCustomerBooking(trip)}>{cancellingBookingId===trip.id?"Cancelling…":"Cancel Booking"}</button>}
-            <button type="button" className="yrel-emergency-sos" style={{width:"100%",marginTop:12}} onClick={()=>{if(window.confirm("Call India emergency services 112 now?"))window.location.href="tel:112";}}><ShieldCheck size={17}/> Emergency SOS · Call 112</button>
+            <button type="button" className="qorz-emergency-sos" style={{width:"100%",marginTop:12}} onClick={()=>{if(window.confirm("Call India emergency services 112 now?"))window.location.href="tel:112";}}><ShieldCheck size={17}/> Emergency SOS · Call 112</button>
           </div>
         </div>;
       })()}
@@ -3574,23 +3574,23 @@ export default function Home() {
         </div>
       )}
 
-      <footer className={`footer ${authOpen ? "yrel-login-footer" : "yrel-app-footer"}`}>
+      <footer className={`footer ${authOpen ? "qorz-login-footer" : "qorz-app-footer"}`}>
         <span>© {new Date().getFullYear()} QORZ Technologies</span>
-        <span className="yrel-app-version">Version 1.0</span>
+        <span className="qorz-app-version">Version 1.0</span>
         <img
-          className="yrel-footer-logo"
+          className="qorz-footer-logo"
           src="/qorz_main_logo.png"
           alt="QORZ logo"
         />
       </footer>
 
       {authOpen && (
-        <div className="yrel-login-screen" role="dialog" aria-modal="true" aria-label="Customer account">
-          <div className="yrel-login-content">
-            <div className="yrel-login-brandline"><img className="yrel-login-logo" src="/qorz_portrait_logo.png" alt="QORZ" /><h1>Welcome to QORZ</h1><p>Login with your mobile number</p></div>
-            <div className="yrel-login-form">
+        <div className="qorz-login-screen" role="dialog" aria-modal="true" aria-label="Customer account">
+          <div className="qorz-login-content">
+            <div className="qorz-login-brandline"><img className="qorz-login-logo" src="/qorz_portrait_logo.png" alt="QORZ" /><h1>Welcome to QORZ</h1><p>Login with your mobile number</p></div>
+            <div className="qorz-login-form">
               <label className="wide-field" style={{ display: "block", width: "100%", marginBottom: 22 }}>
-                <span className="yrel-mobile-prompt">Mobile Number</span>
+                <span className="qorz-mobile-prompt">Mobile Number</span>
                 <div className="location-input" style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 62, boxSizing: "border-box", padding: "0 18px", border: "1px solid #dfc5b1", borderRadius: 18, background: "#fffdfb", boxShadow: "none", overflow: "hidden" }}>
                   <span style={{ flexShrink: 0, fontSize: 17, fontWeight: 700, color: "#697386" }}>+91</span>
                   <input className="phone-number-input" style={{ display: "block", flex: 1, width: "100%", minWidth: 0, minHeight: 60, boxSizing: "border-box", padding: "12px 0", border: 0, borderRadius: 0, outline: "none", boxShadow: "none", background: "transparent", fontSize: 18, lineHeight: 1.3 }} type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone} readOnly={customerOtpSent} onChange={e => { setPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setCustomerOtpSent(false); setCustomerOtpReqId(""); setCustomerOtp(""); }} placeholder="Enter mobile number" />
@@ -3606,12 +3606,12 @@ export default function Home() {
                   {busy ? "Sending OTP…" : "Send OTP"}
                 </button>
               ) : (
-                <div className="yrel-custom-otp" style={{ display: "grid", gap: 14, marginTop: 4 }}>
+                <div className="qorz-custom-otp" style={{ display: "grid", gap: 14, marginTop: 4 }}>
                   <div style={{ textAlign: "center", color: "#555", fontSize: 15 }}>
                     Enter the 6-digit OTP sent to <strong>+91 {phone}</strong>
                   </div>
-                  <div className="yrel-otp-boxes" role="group" aria-label="Enter 6-digit OTP" style={{display:"grid",gridTemplateColumns:"repeat(6,minmax(0,1fr))",gap:8}}>
-                    {Array.from({length:6},(_,index)=><input key={index} id={`yrel-otp-${index}`} aria-label={`OTP digit ${index+1}`} type="text" inputMode="numeric" autoComplete={index===0?"one-time-code":"off"} maxLength={1} value={customerOtp[index]||""} onChange={e=>{const digit=e.target.value.replace(/\D/g,"").slice(-1);const next=customerOtp.split("");next[index]=digit;setCustomerOtp(next.join(""));if(digit&&index<5)document.getElementById(`yrel-otp-${index+1}`)?.focus();}} onKeyDown={e=>{if(e.key==="Backspace"&&!customerOtp[index]&&index>0)document.getElementById(`yrel-otp-${index-1}`)?.focus();}} onPaste={e=>{if(index===0){const digits=e.clipboardData.getData("text").replace(/\D/g,"").slice(0,6);if(digits){e.preventDefault();setCustomerOtp(digits);document.getElementById(`yrel-otp-${Math.min(digits.length,5)}`)?.focus();}}}} style={{width:"100%",minWidth:0,height:56,minHeight:56,textAlign:"center",fontSize:22,fontWeight:800,border:"1px solid #E8D9CC",borderRadius:12,background:"#fff",color:"#111",boxSizing:"border-box"}} />)}
+                  <div className="qorz-otp-boxes" role="group" aria-label="Enter 6-digit OTP" style={{display:"grid",gridTemplateColumns:"repeat(6,minmax(0,1fr))",gap:8}}>
+                    {Array.from({length:6},(_,index)=><input key={index} id={`qorz-otp-${index}`} aria-label={`OTP digit ${index+1}`} type="text" inputMode="numeric" autoComplete={index===0?"one-time-code":"off"} maxLength={1} value={customerOtp[index]||""} onChange={e=>{const digit=e.target.value.replace(/\D/g,"").slice(-1);const next=customerOtp.split("");next[index]=digit;setCustomerOtp(next.join(""));if(digit&&index<5)document.getElementById(`qorz-otp-${index+1}`)?.focus();}} onKeyDown={e=>{if(e.key==="Backspace"&&!customerOtp[index]&&index>0)document.getElementById(`qorz-otp-${index-1}`)?.focus();}} onPaste={e=>{if(index===0){const digits=e.clipboardData.getData("text").replace(/\D/g,"").slice(0,6);if(digits){e.preventDefault();setCustomerOtp(digits);document.getElementById(`qorz-otp-${Math.min(digits.length,5)}`)?.focus();}}}} style={{width:"100%",minWidth:0,height:56,minHeight:56,textAlign:"center",fontSize:22,fontWeight:800,border:"1px solid #E8D9CC",borderRadius:12,background:"#fff",color:"#111",boxSizing:"border-box"}} />)}
                   </div>
                   <button type="button" className="book-button full" disabled={busy || customerOtp.length !== 6} onClick={() => void verifyCustomerOtp()}>
                     {busy ? <><Loader2 className="spin" size={17} /> Verifying...</> : "Verify OTP"}
@@ -3626,22 +3626,22 @@ export default function Home() {
                   </div>
                 </div>
               )}
-              {busy && <p className="yrel-mobile-prompt" style={{ marginTop: 10 }}>Please wait…</p>}
-              <p className="yrel-terms-note">By continuing you agree to <a href="#terms">Terms</a></p>
+              {busy && <p className="qorz-mobile-prompt" style={{ marginTop: 10 }}>Please wait…</p>}
+              <p className="qorz-terms-note">By continuing you agree to <a href="#terms">Terms</a></p>
               {notice && <div className="notice">{notice}</div>}
             </div>
-            <PlatformInstallOptions className="yrel-login-install-options" />
+            <PlatformInstallOptions className="qorz-login-install-options" />
           </div>
         </div>
       )}
 
       {profileSetupOpen && session && customer && (
-        <div className="modal-backdrop yrel-profile-backdrop" role="dialog" aria-modal="true" aria-labelledby="customer-profile-title">
-          <div className="auth-modal yrel-profile-modal" onClick={(e) => e.stopPropagation()}>
-            <button className="yrel-modal-close" type="button" aria-label="Skip profile setup" onClick={skipCustomerProfile}>×</button>
+        <div className="modal-backdrop qorz-profile-backdrop" role="dialog" aria-modal="true" aria-labelledby="customer-profile-title">
+          <div className="auth-modal qorz-profile-modal" onClick={(e) => e.stopPropagation()}>
+            <button className="qorz-modal-close" type="button" aria-label="Skip profile setup" onClick={skipCustomerProfile}>×</button>
             <div className="modal-symbol"><UserRound /></div><span className="eyebrow">WELCOME TO QORZ</span>
             <h2 id="customer-profile-title">Complete Your Profile</h2>
-            <div className="yrel-customer-id"><span>YOUR CUSTOMER ID</span><strong>{customer.customer_code || "Creating..."}</strong></div>
+            <div className="qorz-customer-id"><span>YOUR CUSTOMER ID</span><strong>{customer.customer_code || "Creating..."}</strong></div>
             <p>Your dashboard is ready. Add a few details to complete your profile.</p>
             <label className="wide-field">Name *
               <input className="email-input" type="text" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Enter your name" />
@@ -3657,26 +3657,26 @@ export default function Home() {
             <label className="wide-field">Email address (optional)
               <input className="email-input" type="email" autoComplete="email" value={profileEmail} onChange={(e) => setProfileEmail(e.target.value)} placeholder="Enter your email" />
             </label>
-            <button className="book-button full yrel-primary-action" onClick={createCustomerProfile} disabled={busy || profileLoading}>{busy && <Loader2 className="spin" />}<span>Save & Continue</span><ArrowRight size={18} /></button>
-            <button className="yrel-secondary-action" type="button" onClick={skipCustomerProfile} disabled={busy}>Skip for Now — I will do later</button>
+            <button className="book-button full qorz-primary-action" onClick={createCustomerProfile} disabled={busy || profileLoading}>{busy && <Loader2 className="spin" />}<span>Save & Continue</span><ArrowRight size={18} /></button>
+            <button className="qorz-secondary-action" type="button" onClick={skipCustomerProfile} disabled={busy}>Skip for Now — I will do later</button>
             {notice && <div className="notice">{notice}</div>}
             <p className="hint">You can update your profile anytime. Your Customer ID is already active.</p>
           </div>
         </div>
       )}
       {receiptData && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="yrel-receipt-title" onClick={() => setReceiptData(null)}>
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qorz-receipt-title" onClick={() => setReceiptData(null)}>
           <style>{`@media print {
             body * { visibility: hidden !important; }
-            .yrel-receipt-print, .yrel-receipt-print * { visibility: visible !important; }
-            .yrel-receipt-print { position: absolute !important; inset: 0 !important; width: 100% !important; max-width: none !important; max-height: none !important; overflow: visible !important; box-shadow: none !important; }
-            .yrel-receipt-print .yrel-modal-close, .yrel-receipt-print .yrel-receipt-actions { display: none !important; }
+            .qorz-receipt-print, .qorz-receipt-print * { visibility: visible !important; }
+            .qorz-receipt-print { position: absolute !important; inset: 0 !important; width: 100% !important; max-width: none !important; max-height: none !important; overflow: visible !important; box-shadow: none !important; }
+            .qorz-receipt-print .qorz-modal-close, .qorz-receipt-print .qorz-receipt-actions { display: none !important; }
 
           /* FINAL mobile overrides: these live in page.tsx after the legacy inline rules. */
           @media (max-width: 640px) {
             .site-shell { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important; }
             .trust-strip { margin-bottom: 4px !important; }
-            .footer.yrel-app-footer {
+            .footer.qorz-app-footer {
               position: relative !important; inset: auto !important; left: auto !important; right: auto !important; bottom: auto !important;
               z-index: auto !important; display: flex !important; width: 100% !important;
               min-height: 0 !important; height: auto !important; margin: 0 0 4px !important;
@@ -3684,19 +3684,19 @@ export default function Home() {
               gap: 4px 8px !important; line-height: 1.2 !important; white-space: normal !important;
               justify-content: center !important; align-items: center !important; flex-wrap: wrap !important;
             }
-            .yrel-home-booking-options {
+            .qorz-home-booking-options {
               display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
               align-items: stretch !important; gap: 8px !important; width: 100% !important;
               margin: 8px 0 14px !important;
             }
-            .yrel-home-booking-options .yrel-home-booking-option,
-            .yrel-home-booking-options .yrel-service-tile {
+            .qorz-home-booking-options .qorz-home-booking-option,
+            .qorz-home-booking-options .qorz-service-tile {
               display: flex !important; width: 100% !important; min-width: 0 !important;
               height: 116px !important; min-height: 116px !important; max-height: 116px !important;
               padding: 5px !important; margin: 0 !important; box-sizing: border-box !important;
               align-items: center !important; justify-content: center !important; overflow: hidden !important;
             }
-            .yrel-home-booking-options .yrel-home-booking-image {
+            .qorz-home-booking-options .qorz-home-booking-image {
               display: block !important; width: 100% !important; height: 100% !important;
               min-width: 0 !important; min-height: 0 !important; max-width: 100% !important;
               max-height: 100% !important; object-fit: contain !important; object-position: center !important;
@@ -3704,16 +3704,16 @@ export default function Home() {
             }
           }
           @media (max-width: 380px) {
-            .yrel-home-booking-options { gap: 5px !important; }
-            .yrel-home-booking-options .yrel-home-booking-option,
-            .yrel-home-booking-options .yrel-service-tile { height: 106px !important; min-height: 106px !important; max-height: 106px !important; }
+            .qorz-home-booking-options { gap: 5px !important; }
+            .qorz-home-booking-options .qorz-home-booking-option,
+            .qorz-home-booking-options .qorz-service-tile { height: 106px !important; min-height: 106px !important; max-height: 106px !important; }
           }
           }`}</style>
-          <section className="auth-modal yrel-receipt-print" style={{maxWidth:560,maxHeight:"88vh",overflowY:"auto"}} onClick={e=>e.stopPropagation()}>
-            <button type="button" className="yrel-modal-close" aria-label="Close receipt" onClick={()=>setReceiptData(null)}>×</button>
+          <section className="auth-modal qorz-receipt-print" style={{maxWidth:560,maxHeight:"88vh",overflowY:"auto"}} onClick={e=>e.stopPropagation()}>
+            <button type="button" className="qorz-modal-close" aria-label="Close receipt" onClick={()=>setReceiptData(null)}>×</button>
             <div style={{textAlign:"center",borderBottom:"2px solid #f47716",paddingBottom:16}}><h2 style={{color:"#ed6b0b",marginBottom:4}}>QORZ</h2><b>QORZ - Your Ride Your Fun</b><p style={{margin:"8px 0 0",color:"#777"}}>Booking facilitated by QORZ Platform</p></div>
-            <h3 id="yrel-receipt-title">Customer Trip Receipt</h3>
-            <div className="yrel-receipt-content">
+            <h3 id="qorz-receipt-title">Customer Trip Receipt</h3>
+            <div className="qorz-receipt-content">
               <p><b>Booking ID:</b> {receiptData.booking.booking_code}</p>
               <p><b>Service Provider:</b> {receiptData.driverName} - Independent Partner Driver</p>
               <p><b>Vehicle No:</b> {receiptData.vehicleNo}</p>
@@ -3722,8 +3722,8 @@ export default function Home() {
               <p><b>Payment:</b> Paid Directly to Driver - {receiptData.paymentMode}</p>
               <p style={{background:"#fff4ec",padding:14,borderRadius:12,lineHeight:1.5}}>Transport service provided by Independent Partner, not by QORZ. QORZ is only a technology platform.</p>
             </div>
-            <button type="button" className="book-button full yrel-primary-action yrel-receipt-actions" onClick={saveReceiptFile}><FileText size={18}/> Download Receipt</button><button type="button" className="yrel-secondary-action yrel-receipt-actions" onClick={()=>window.print()}>Print / Save as PDF</button>
-            <button type="button" className="yrel-secondary-action" onClick={()=>setReceiptData(null)}>Back to My Bookings</button>
+            <button type="button" className="book-button full qorz-primary-action qorz-receipt-actions" onClick={saveReceiptFile}><FileText size={18}/> Download Receipt</button><button type="button" className="qorz-secondary-action qorz-receipt-actions" onClick={()=>window.print()}>Print / Save as PDF</button>
+            <button type="button" className="qorz-secondary-action" onClick={()=>setReceiptData(null)}>Back to My Bookings</button>
           </section>
         </div>
       )}
