@@ -1,4 +1,4 @@
-package in.qorz.hero
+package `in`.qorz.hero
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
