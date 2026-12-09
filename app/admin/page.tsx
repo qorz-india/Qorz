@@ -75,14 +75,14 @@ export default function AdminPage() {
       if (!alive) return;
       const current = data.session?.user || null;
       setUser(current);
-      setIsAdmin(["admin","super_admin","support_admin"].includes(current?.app_metadata?.role));
+      setIsAdmin(current?.email?.toLowerCase() === "qorz.india@gmail.com" && ["admin", "super_admin", "support_admin"].includes(current?.app_metadata?.role));
       setAuthLoading(false);
     };
     void syncSession();
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       const current = session?.user || null;
       setUser(current);
-      setIsAdmin(["admin", "super_admin", "support_admin"].includes(current?.app_metadata?.role));
+      setIsAdmin(current?.email?.toLowerCase() === "qorz.india@gmail.com" && ["admin", "super_admin", "support_admin"].includes(current?.app_metadata?.role));
       setAuthLoading(false);
     });
 
