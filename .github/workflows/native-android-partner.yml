@@ -45,3 +45,5 @@ jobs:
           path: native-android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+# Re-run native Android debug APK build for the latest Partner app commit.
