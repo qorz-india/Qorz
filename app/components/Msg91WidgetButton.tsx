@@ -22,7 +22,7 @@ type Msg91Config = {
 declare global {
   interface Window {
     initSendOTP?: (configuration: Msg91Config) => void;
-    __yrelMsg91ScriptReady?: boolean;
+    __qorzMsg91ScriptReady?: boolean;
   }
 }
 
@@ -52,7 +52,7 @@ export default function Msg91WidgetButton({
     for (const src of PROVIDER_SCRIPTS) {
       try {
         await new Promise<void>((resolve, reject) => {
-          const existing = document.querySelector<HTMLScriptElement>(`script[data-yrel-msg91-src="${src}"]`);
+          const existing = document.querySelector<HTMLScriptElement>(`script[data-qorz-msg91-src="${src}"]`);
           if (existing?.dataset.loaded === "true" && window.initSendOTP) { resolve(); return; }
           const script = existing || document.createElement("script");
           const onLoad = () => {
