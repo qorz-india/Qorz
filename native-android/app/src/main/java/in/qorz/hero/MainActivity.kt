@@ -333,15 +333,21 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                                 ) { result ->
                                     isRegistered = result.optBoolean("registered", false)
                                     phoneChecked = true
-                                    error = when {
-                                        !registerMode && isRegistered == false ->
-                                            "This number is not registered. Tap Create Partner Account below to sign up."
-                                        registerMode && isRegistered == true ->
+                                    val canContinue = if (registerMode) isRegistered == false else isRegistered == true
+                                    if (!canContinue) {
+                                        error = if (registerMode)
                                             "This number is already registered. Please use Partner Login."
-                                        registerMode ->
-                                            "Create your QORZ Partner account with WhatsApp OTP."
-                                        else ->
-                                            "Welcome back. Verify your Partner login with WhatsApp OTP."
+                                        else
+                                            "This number is not registered. Tap Create Partner Account below to sign up."
+                                    } else {
+                                        request(
+                                            "/api/partner/whatsapp-otp/send",
+                                            JSONObject().put("phone", phone)
+                                        ) {
+                                            otpSent = true
+                                            otp = ""
+                                            error = "6-digit WhatsApp OTP sent. Enter it below."
+                                        }
                                     }
                                 }
                                 !otpSent -> {
@@ -387,7 +393,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp
                         ) else Text(
                             when {
-                                !phoneChecked -> if (registerMode) "CONTINUE TO SIGN UP" else "CONTINUE TO LOGIN"
+                                !phoneChecked -> if (registerMode) "SEND SIGN-UP OTP" else "SEND LOGIN OTP"
                                 !otpSent -> if (registerMode) "SEND SIGN-UP OTP" else "SEND LOGIN OTP"
                                 else -> "VERIFY & LOGIN"
                             },
