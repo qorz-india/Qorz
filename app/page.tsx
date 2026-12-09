@@ -2264,7 +2264,7 @@ export default function Home() {
 
     const details = {
       service,
-      area: bookingArea,
+      area: service === "driver" ? area : service === "rental" ? rentalBookingArea : bookingArea,
       booking_schedule: schedule,
       trip_type: service === "cab" ? "one-way" : tripType,
       ac_preference:
