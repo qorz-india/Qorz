@@ -1,0 +1,15 @@
+# QORZ Hero — Native Android
+
+This is a separate Kotlin + Jetpack Compose Android application. It does not replace or modify the Next.js Partner website.
+
+## Project
+- Application ID: `in.qorz.hero`
+- Source website: `app/partner/page.tsx` and `app/partner/partner.css`
+- Backend: existing QORZ Supabase project and existing Partner WhatsApp OTP endpoints.
+- Production web app remains on `main`; this project is developed on `native-android-partner`.
+
+## Build
+Open this folder in Android Studio (JDK 17, Android SDK 35), then sync Gradle and build the app.
+
+## Conversion status
+Initial native project scaffold and first Splash/Login Compose screens are in place. The Login button is intentionally not wired to authentication yet. The existing website uses `/api/auth/phone-lookup`, `/api/partner/whatsapp-otp/send`, and `/api/partner/whatsapp-otp/verify`; these must be integrated and tested before login is considered complete. The remaining Partner screens and native background/booking services are still to be ported.
