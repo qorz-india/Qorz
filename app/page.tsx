@@ -3512,7 +3512,7 @@ export default function Home() {
                   <a className="support-email" href="mailto:qorz.india@gmail.com" aria-label="Email QORZ Support" title="Email"><Mail size={22} /></a>
                 </div>
                 <div className="support-emergency-links" aria-label="Important emergency numbers">
-                  <a href="tel:100">Police <span>100</span></a>
+                  <a href="tel:112">Police Emergency <span>112</span></a>
                   <a href="tel:108">Medical Emergency <span>108</span></a>
                   <a href="tel:1930">Cyber Crime <span>1930</span></a>
                   <a href="tel:101">Fire &amp; Rescue <span>101</span></a>
