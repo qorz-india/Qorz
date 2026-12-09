@@ -34,7 +34,7 @@ img{max-width:100%}
 .qorz-header-identity{display:grid;gap:3px;min-width:0}
 .qorz-header-identity strong{font-size:15px;font-weight:800;letter-spacing:-.03em}
 .qorz-header-identity small{font-size:11px;color:var(--qorz-muted);font-weight:600}
-.qorz-welcome-hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.9fr);align-items:center;gap:12px;min-height:230px;margin:0 0 18px;padding:28px 30px;overflow:hidden;border:1px solid #F3E1D3;border-radius:28px;background:linear-gradient(90deg,rgba(255,249,242,.96) 0%,rgba(255,249,242,.84) 46%,rgba(255,249,242,.18) 100%),url('/images/public/qorz_hero_floting_bubble.png') center 68%/cover;box-shadow:var(--qorz-shadow-soft)}
+.qorz-welcome-hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.9fr);align-items:center;gap:12px;min-height:230px;margin:0 0 18px;padding:28px 30px;overflow:hidden;border:1px solid #F3E1D3;border-radius:28px;background:linear-gradient(90deg,rgba(255,249,242,.96) 0%,rgba(255,249,242,.84) 46%,rgba(255,249,242,.18) 100%),url('/qorz_hero_floting_bubble.png') center 68%/cover;box-shadow:var(--qorz-shadow-soft)}
 .qorz-welcome-copy{position:relative;z-index:2;max-width:440px}
 .qorz-welcome-copy .eyebrow{display:inline-block;margin-bottom:12px}
 .qorz-welcome-copy h1{margin:0;color:var(--qorz-ink);font-size:clamp(27px,4vw,43px);line-height:1.06;letter-spacing:-.065em;font-weight:800}
@@ -326,7 +326,7 @@ html,body,.site-shell{background:#F6F7F9;color:#0F1B2D}body{font-family:'Plus Ja
 
 /* QORZ customer login: exact supplied background image */
 .qorz-login-screen{
-  background-image:linear-gradient(rgba(255,250,244,.28),rgba(255,250,244,.28)),url('/qorz-assets/qorz-app-background.png')!important;
+  background-image:linear-gradient(rgba(255,250,244,.28),rgba(255,250,244,.28)),url('/qorz-assets/india_wide_locations_indian_street.jpg')!important;
   background-position:center center!important;
   background-size:cover!important;
   background-repeat:no-repeat!important;
@@ -370,13 +370,13 @@ body{padding:0;margin:0;}
 /* QORZ shared original background artwork — keep all existing cards and layout intact */
 .site-shell{
   background-color:#fffaf4;
-  background-image:linear-gradient(rgba(255,250,244,.42),rgba(255,250,244,.42)),url('/qorz-assets/qorz-app-background.png');
+  background-image:linear-gradient(rgba(255,250,244,.42),rgba(255,250,244,.42)),url('/qorz-assets/india_wide_locations_indian_street.jpg');
   background-position:center top;
   background-size:cover;
   background-attachment:fixed;
 }
 .qorz-login-screen,.qorz-splash-screen{
-  background-image:linear-gradient(rgba(255,250,244,.28),rgba(255,250,244,.28)),url('/qorz-assets/qorz-app-background.png');
+  background-image:linear-gradient(rgba(255,250,244,.28),rgba(255,250,244,.28)),url('/qorz-assets/india_wide_locations_indian_street.jpg');
   background-position:center;
   background-size:cover;
   background-attachment:fixed;
