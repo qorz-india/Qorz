@@ -114,7 +114,7 @@ private fun QorzHeroApp() {
     val activity = androidx.compose.ui.platform.LocalContext.current as MainActivity
     var showSplash by remember { mutableStateOf(true) }
     var showDashboard by remember { mutableStateOf(activity.partnerAccessToken().isNotBlank()) }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(1000); showSplash = false }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(1800); showSplash = false }
     MaterialTheme(colorScheme = lightColorScheme(
         primary = Orange, onPrimary = Color.White,
         background = CanvasCream, surface = CardWhite, onSurface = Ink
@@ -142,8 +142,50 @@ private fun BrandLogo(modifier: Modifier = Modifier) {
 
 @Composable
 private fun SplashScreen() {
-    Box(Modifier.fillMaxSize().background(CanvasCream), contentAlignment = Alignment.Center) {
-        BrandLogo()
+    Box(
+        modifier = Modifier.fillMaxSize().background(CanvasCream),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            BrandLogo(Modifier.width(142.dp).height(164.dp))
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = "QORZ TECHNOLOGIES",
+                color = Ink,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.2.sp
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                text = "HERO PARTNER",
+                color = Orange,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.4.sp
+            )
+        }
+        Column(
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 42.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(23.dp),
+                color = Orange,
+                strokeWidth = 2.2.dp
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "GETTING THINGS READY",
+                color = Muted,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.4.sp
+            )
+        }
     }
 }
 
