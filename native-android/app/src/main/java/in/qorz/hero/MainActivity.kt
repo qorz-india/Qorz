@@ -200,6 +200,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var partner by remember { mutableStateOf<JSONObject?>(null) }
     var selected by remember { mutableStateOf(PartnerTab.HOME) }
     var online by remember { mutableStateOf(false) }
+    var showNotifications by remember { mutableStateOf(false) }
     suspend fun refresh() {
         loading = true; message = ""
         try {
@@ -212,15 +213,56 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     LaunchedEffect(Unit) { refresh() }
     val p = partner
     Column(Modifier.fillMaxSize().background(Color(0xFFF5F6F8))) {
-        Row(Modifier.fillMaxWidth().background(Color(0xFFF36B21)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.qorz_main_logo), "QORZ", Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(5.dp))
-            Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Text("QORZ TECHNOLOGIES", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                Text("HERO PARTNER", color = Color.White.copy(alpha = .85f), fontSize = 9.sp, letterSpacing = 1.3.sp)
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFFF36B21)).padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painterResource(R.drawable.qorz_main_logo), "QORZ",
+                Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(5.dp)
+            )
+            Column(Modifier.padding(start = 8.dp)) {
+                Text("QORZ TECHNOLOGIES", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                Text("HERO PARTNER", color = Color.White.copy(alpha = .85f), fontSize = 8.sp, letterSpacing = 1.1.sp)
             }
-            Surface(shape = RoundedCornerShape(18.dp), color = if (online) Color(0xFF267A45) else Color(0xFFB83B35), onClick = { online = !online }) {
-                Text(if (online) "ONLINE" else "OFFLINE", Modifier.padding(horizontal = 12.dp, vertical = 9.dp), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = if (online) Color(0xFF267A45) else Color(0xFFB83B35),
+                onClick = { online = !online }
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(Color.White))
+                    Text(if (online) "ONLINE" else "OFFLINE", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
             }
+            Spacer(Modifier.width(9.dp))
+            Surface(
+                modifier = Modifier.size(40.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = Color.White.copy(alpha = .18f),
+                onClick = { showNotifications = true }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("♧", color = Color.White, fontSize = 22.sp)
+                    Text("•", Modifier.align(Alignment.TopEnd).padding(end = 7.dp, top = 1.dp), color = Color.White, fontSize = 14.sp)
+                }
+            }
+        }
+        if (showNotifications) {
+            AlertDialog(
+                onDismissRequest = { showNotifications = false },
+                title = { Text("Notifications", fontWeight = FontWeight.Bold) },
+                text = { Text("Booking and account notifications will appear here when notification services are connected.") },
+                confirmButton = {
+                    TextButton(onClick = { showNotifications = false }) { Text("CLOSE", color = Orange) }
+                },
+                containerColor = Color.White
+            )
         }
         when {
             loading -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Orange) }
