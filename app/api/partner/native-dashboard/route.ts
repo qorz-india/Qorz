@@ -4,6 +4,9 @@ import { createClient } from "@supabase/supabase-js";
 export const runtime = "nodejs";
 export const preferredRegion = "bom1";
 
+const dashboardFetch: typeof fetch = (input, init = {}) =>
+  fetch(input, { ...init, signal: AbortSignal.timeout(12000) });
+
 export async function GET(request: NextRequest) {
   try {
     const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
@@ -16,15 +19,15 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Partner service is not configured." }, { status: 503 });
     }
 
-    const auth = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const auth = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: dashboardFetch } });
     const { data: authData, error: authError } = await auth.auth.getUser(token);
-    const user = authData.user;
+    const user = authData?.user ?? null;
     if (authError || !user) return NextResponse.json({ error: "Session expired. Please log in again." }, { status: 401 });
     if (user.app_metadata?.account_type !== "partner" && user.user_metadata?.account_type !== "partner") {
       return NextResponse.json({ error: "This account is not a QORZ Partner account." }, { status: 403 });
     }
 
-    const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: dashboardFetch } });
     const [profileResult, applicationResult, walletResult] = await Promise.all([
       admin.from("driver_profiles")
         .select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active")
