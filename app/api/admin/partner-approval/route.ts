@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     const { data: authData, error: authError } = await auth.auth.getUser(token);
     const role = String(authData.user?.app_metadata?.role || "");
     if (authError || !authData.user || !["admin", "super_admin", "support_admin"].includes(role)) {
-      return NextResponse.json({ error: "Only an authorised YREL admin can approve partners." }, { status: 403 });
+      return NextResponse.json({ error: "Only an authorised QORZ admin can approve partners." }, { status: 403 });
     }
 
     const body = await request.json();
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
         : "Partner application rejected."
     });
   } catch (error) {
-    console.error("YREL partner approval failed", error instanceof Error ? error.message : "Unknown error");
+    console.error("QORZ partner approval failed", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Could not update partner approval. Please refresh and try again." }, { status: 500 });
   }
 }
