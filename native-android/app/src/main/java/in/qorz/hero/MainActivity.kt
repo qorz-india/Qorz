@@ -125,6 +125,7 @@ private fun PartnerLoginScreen() {
     var error by remember { mutableStateOf("") }
     var registerMode by remember { mutableStateOf(false) }
     var phoneChecked by remember { mutableStateOf(false) }
+    var isRegistered by remember { mutableStateOf<Boolean?>(null) }
 
     fun request(path: String, values: JSONObject, onSuccess: (JSONObject) -> Unit) {
         scope.launch {
@@ -189,7 +190,7 @@ private fun PartnerLoginScreen() {
                             value = phone,
                             onValueChange = {
                                 phone = it.filter(Char::isDigit).take(10)
-                                error = ""; phoneChecked = false; otpSent = false; otp = ""
+                                error = ""; phoneChecked = false; isRegistered = null; otpSent = false; otp = ""
                             },
                             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                             singleLine = true,
@@ -225,18 +226,32 @@ private fun PartnerLoginScreen() {
                                     "/api/auth/phone-lookup",
                                     JSONObject().put("phone", phone).put("accountType", "partner")
                                 ) { result ->
-                                    registerMode = !result.optBoolean("registered", false)
+                                    isRegistered = result.optBoolean("registered", false)
                                     phoneChecked = true
-                                    error = if (registerMode)
-                                        "This number is not registered. Create your QORZ Partner account."
-                                    else "Welcome back. Verify your Partner login with WhatsApp OTP."
+                                    error = when {
+                                        !registerMode && isRegistered == false ->
+                                            "This number is not registered. Tap Create Partner Account below to sign up."
+                                        registerMode && isRegistered == true ->
+                                            "This number is already registered. Please use Partner Login."
+                                        registerMode ->
+                                            "Create your QORZ Partner account with WhatsApp OTP."
+                                        else ->
+                                            "Welcome back. Verify your Partner login with WhatsApp OTP."
+                                    }
                                 }
-                                !otpSent -> request(
-                                    "/api/partner/whatsapp-otp/send",
-                                    JSONObject().put("phone", phone)
-                                ) {
-                                    otpSent = true; otp = ""
-                                    error = "6-digit WhatsApp OTP sent. Enter it below."
+                                !otpSent -> {
+                                    if ((!registerMode && isRegistered != true) || (registerMode && isRegistered == true)) {
+                                        error = if (registerMode)
+                                            "This number is already registered. Please use Partner Login."
+                                        else
+                                            "This number is not registered. Tap Create Partner Account below to sign up."
+                                    } else request(
+                                        "/api/partner/whatsapp-otp/send",
+                                        JSONObject().put("phone", phone)
+                                    ) {
+                                        otpSent = true; otp = ""
+                                        error = "6-digit WhatsApp OTP sent. Enter it below."
+                                    }
                                 }
                                 else -> request(
                                     "/api/partner/whatsapp-otp/verify",
@@ -267,7 +282,7 @@ private fun PartnerLoginScreen() {
                         ) else Text(
                             when {
                                 !phoneChecked -> if (registerMode) "CONTINUE TO SIGN UP" else "CONTINUE TO LOGIN"
-                                !otpSent -> "SEND WHATSAPP OTP"
+                                !otpSent -> if (registerMode) "SEND SIGN-UP OTP" else "SEND LOGIN OTP"
                                 else -> "VERIFY & LOGIN"
                             },
                             fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp
@@ -275,7 +290,7 @@ private fun PartnerLoginScreen() {
                     }
                     if (phoneChecked && !otpSent) {
                         TextButton(
-                            onClick = { phoneChecked = false; registerMode = false; error = "" },
+                            onClick = { phoneChecked = false; isRegistered = null; registerMode = false; error = "" },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Change mobile number", color = Orange, fontWeight = FontWeight.Bold) }
                     }
@@ -283,6 +298,7 @@ private fun PartnerLoginScreen() {
                         onClick = {
                             registerMode = !registerMode
                             phoneChecked = false
+                            isRegistered = null
                             otpSent = false
                             otp = ""
                             error = ""
