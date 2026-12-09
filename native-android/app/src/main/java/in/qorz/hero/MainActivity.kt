@@ -250,34 +250,104 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, onRefresh: () -> 
 
 @Composable
 private fun NativePartnerMap(modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current
-    var view by remember { mutableStateOf<org.maplibre.android.maps.MapView?>(null) }
+    val locationManager = remember { context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager }
+    var currentLocation by remember { mutableStateOf<android.location.Location?>(null) }
+    var permissionGranted by remember {
+        mutableStateOf(
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var mapView by remember { mutableStateOf<org.maplibre.android.maps.MapView?>(null) }
+    var mapReady by remember { mutableStateOf(false) }
+    var locationMarker by remember { mutableStateOf<org.maplibre.android.annotations.Marker?>(null) }
+    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        permissionGranted = result[android.Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            result[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true
+    }
+
+    LaunchedEffect(Unit) {
+        if (!permissionGranted) permissionLauncher.launch(arrayOf(
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION
+        ))
+    }
+
+    DisposableEffect(permissionGranted, locationManager) {
+        if (!permissionGranted) return@DisposableEffect onDispose { }
+        val listener = object : android.location.LocationListener {
+            override fun onLocationChanged(location: android.location.Location) { currentLocation = location }
+            @Deprecated("Deprecated in Java")
+            override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+            override fun onProviderEnabled(provider: String) {}
+            override fun onProviderDisabled(provider: String) {}
+        }
+        try {
+            val providers = locationManager.getProviders(true)
+            providers.forEach { provider ->
+                try {
+                    @Suppress("MissingPermission")
+                    locationManager.getLastKnownLocation(provider)?.let { last ->
+                        if (currentLocation == null || last.time > (currentLocation?.time ?: 0L)) currentLocation = last
+                    }
+                    @Suppress("MissingPermission")
+                    locationManager.requestLocationUpdates(provider, 3000L, 5f, listener, android.os.Looper.getMainLooper())
+                } catch (_: Exception) { }
+            }
+        } catch (_: SecurityException) { }
+        onDispose { try { locationManager.removeUpdates(listener) } catch (_: Exception) { } }
+    }
+
     androidx.compose.ui.viewinterop.AndroidView(modifier = modifier, factory = { ctx ->
-        org.maplibre.android.maps.MapView(ctx).also { mapView ->
-            view = mapView
-            mapView.onCreate(null)
-            mapView.getMapAsync { map ->
-                map.setStyle("https://demotiles.maplibre.org/style.json")
+        org.maplibre.android.maps.MapView(ctx).also { view ->
+            mapView = view
+            view.onCreate(null)
+            view.getMapAsync { map ->
+                map.setStyle("https://demotiles.maplibre.org/style.json") {
+                    mapReady = true
+                    currentLocation?.let { loc ->
+                        val point = org.maplibre.android.geometry.LatLng(loc.latitude, loc.longitude)
+                        locationMarker = map.addMarker(org.maplibre.android.annotations.MarkerOptions().position(point).title("Your current location"))
+                        map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(point, 15.0))
+                    }
+                }
                 map.uiSettings.isCompassEnabled = true
                 map.uiSettings.isZoomControlsEnabled = true
-                map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                    .target(org.maplibre.android.geometry.LatLng(12.9716, 77.5946)).zoom(11.5).build()
+            }
+        }
+    }, update = {
+        val loc = currentLocation
+        if (mapReady && loc != null) {
+            mapView?.getMapAsync { map ->
+                val point = org.maplibre.android.geometry.LatLng(loc.latitude, loc.longitude)
+                val marker = locationMarker
+                if (marker == null) {
+                    locationMarker = map.addMarker(org.maplibre.android.annotations.MarkerOptions().position(point).title("Your current location"))
+                    map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(point, 15.0))
+                } else {
+                    marker.position = point
+                }
             }
         }
     })
-    DisposableEffect(lifecycle, view) {
+
+    DisposableEffect(lifecycle, mapView) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {
-                androidx.lifecycle.Lifecycle.Event.ON_START -> view?.onStart()
-                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> view?.onResume()
-                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> view?.onPause()
-                androidx.lifecycle.Lifecycle.Event.ON_STOP -> view?.onStop()
-                androidx.lifecycle.Lifecycle.Event.ON_DESTROY -> view?.onDestroy()
+                androidx.lifecycle.Lifecycle.Event.ON_START -> mapView?.onStart()
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> mapView?.onResume()
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> mapView?.onPause()
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> mapView?.onStop()
+                androidx.lifecycle.Lifecycle.Event.ON_DESTROY -> mapView?.onDestroy()
                 else -> Unit
             }
         }
         lifecycle.lifecycle.addObserver(observer)
-        onDispose { lifecycle.lifecycle.removeObserver(observer); view?.onDestroy(); view = null }
+        onDispose { lifecycle.lifecycle.removeObserver(observer); mapView?.onDestroy(); mapView = null }
     }
 }
 
