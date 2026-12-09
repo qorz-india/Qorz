@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
     registered = registered || Boolean(pending?.length);
     return NextResponse.json({ registered });
   } catch (error) {
-    console.error("YREL phone lookup error", error instanceof Error ? error.message : "Unknown error");
+    console.error("QORZ phone lookup error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Could not check this number right now. Please try again." }, { status: 500 });
   }
 }
