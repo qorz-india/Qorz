@@ -1274,6 +1274,9 @@ export default function PartnerPage() {
           {incomingDetails.hours!=null&&<div><small>Driver hours</small><br/><b>{String(incomingDetails.hours)} hours</b></div>}
           {incomingDetails.days!=null&&<div><small>Duration</small><br/><b>{String(incomingDetails.days)} days</b></div>}
           {incomingDetails.rental_package&&<div style={{gridColumn:"1 / -1"}}><small>Rental package</small><br/><b>{String(incomingDetails.rental_package)}</b></div>}
+          {incomingDetails.rental_included_km!=null&&<div><small>Included distance</small><br/><b>{String(incomingDetails.rental_included_km)} km</b></div>}
+          {incomingDetails.rental_extra_km_charge!=null&&<div><small>Extra km charge</small><br/><b>₹{String(incomingDetails.rental_extra_km_charge)}/km</b></div>}
+          {incomingDetails.rental_extra_hour_charge!=null&&<div><small>Extra hour charge</small><br/><b>₹{String(incomingDetails.rental_extra_hour_charge)}/hr</b></div>}
         </div>
         {incomingDetails.note&&<small style={{display:"block",marginTop:8}}>{String(incomingDetails.note)}</small>}
         <div style={{display:"flex",justifyContent:"space-between",fontSize:18,margin:"18px 0"}}><b>₹{Number(incomingBooking.estimated_fare||0).toLocaleString("en-IN")}</b><b>{String(incomingDistance)} km trip</b></div>
