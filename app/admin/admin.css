@@ -14,7 +14,7 @@
 
 .admin-actions{display:flex;flex-wrap:wrap;gap:6px;min-width:220px}.admin-actions .admin-outline{font-size:10px;padding:7px 9px;white-space:nowrap}.admin-actions .admin-outline:disabled{opacity:.5}@media(max-width:720px){.admin-table-wrap table{min-width:760px}.admin-actions{min-width:210px}}
 
-/* YREL Admin — premium operations console redesign */
+/* QORZ Admin — premium operations console redesign */
 .admin-app{--ink:#252c36;--muted:#77818d;--line:#e9edf1;--orange:#f36b21;--red:#bd3d4c;min-height:100dvh;display:flex;background:#f3f5f8;color:var(--ink);font-family:'DM Sans',sans-serif}
 .admin-sidebar{width:258px;flex:0 0 258px;padding:24px 15px 18px;background:linear-gradient(180deg,#202b3a,#151e2b);border:0;color:#fff;box-shadow:8px 0 30px #1d29350c}
 .admin-brand{padding:4px 10px 25px;border-bottom:1px solid #ffffff18;gap:11px}.admin-brand-icon{width:43px;height:43px;border-radius:14px;background:linear-gradient(135deg,#ff963d,#e95517);box-shadow:0 5px 16px #f36b2140;font-size:24px}
@@ -70,7 +70,7 @@
 
 .admin-brand-heading{display:flex;align-items:center;gap:10px;min-width:0}.admin-header-app-icon{width:32px;height:32px;object-fit:contain;flex:0 0 32px;border-radius:9px}
 
-/* Unified YREL logo on Admin/Hero surfaces. */
+/* Unified QORZ logo on Admin/Hero surfaces. */
 .admin-mark,.admin-brand-icon{display:block;width:150px!important;height:100px!important;object-fit:contain!important;object-position:center!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;color:transparent!important;font-size:0!important}
 .admin-brand-icon{width:56px!important;height:48px!important;flex:0 0 56px!important}
 .admin-header-app-icon{width:48px!important;height:48px!important;flex:0 0 48px!important;object-fit:contain!important;background:transparent!important;border-radius:0!important}
