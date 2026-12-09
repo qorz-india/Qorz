@@ -92,7 +92,7 @@ Deno.serve(async (req) => {
     return json({ message: "Booking is not an immediate open request", sent: 0 });
   }
 
-  const { data: targets, error: targetsError } = await admin.rpc("yrel_partner_dispatch_targets", { p_booking_id: bookingId });
+  const { data: targets, error: targetsError } = await admin.rpc("qorz_partner_dispatch_targets", { p_booking_id: bookingId });
   if (targetsError) return json({ error: "Could not calculate eligible Partner targets: " + targetsError.message }, 500);
   const calculatedTargetIds = Array.from(new Set((targets || []).map((row: any) => row.user_id).filter(Boolean)));
   if (!calculatedTargetIds.length) return json({ message: "No eligible online Partner within 5 km; nearest matching Partner not available", sent: 0 });
@@ -131,7 +131,7 @@ Deno.serve(async (req) => {
       yrel_booking: "true",
       booking_id: booking.id,
       booking_code: booking.booking_code || "",
-      title: "New YREL Booking",
+      title: "New QORZ Booking",
       pickup: booking.pickup || "Pickup",
       drop: booking.dropoff || "Drop",
       fare: String(booking.estimated_fare || 0),
