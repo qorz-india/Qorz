@@ -54,7 +54,7 @@ create index if not exists bookings_user_created_idx on public.bookings(user_id,
 create index if not exists bookings_status_idx on public.bookings(status);
 
 
--- YREL Partner account activation controls (admin-managed).
+-- QORZ Partner account activation controls (admin-managed).
 alter table public.driver_profiles
   add column if not exists is_active boolean not null default true;
 alter table public.driver_profiles
@@ -69,7 +69,7 @@ begin
     new.is_online := false;
   end if;
   if new.is_online = true and new.is_active = false then
-    raise exception 'Your YREL partner account is inactive. Contact YREL support.';
+    raise exception 'Your QORZ partner account is inactive. Contact QORZ support.';
   end if;
   return new;
 end;
