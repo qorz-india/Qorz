@@ -74,3 +74,102 @@
 .admin-mark,.admin-brand-icon{display:block;width:150px!important;height:100px!important;object-fit:contain!important;object-position:center!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;color:transparent!important;font-size:0!important}
 .admin-brand-icon{width:56px!important;height:48px!important;flex:0 0 56px!important}
 .admin-header-app-icon{width:48px!important;height:48px!important;flex:0 0 48px!important;object-fit:contain!important;background:transparent!important;border-radius:0!important}
+
+
+/* Mobile viewport fit: keep the Admin app within the device width. */
+.admin-app{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  overflow-x:clip;
+}
+.admin-main{
+  width:0;
+  min-width:0;
+  max-width:none;
+  flex:1 1 0%;
+  overflow-x:clip;
+}
+.admin-topbar,
+.admin-brand-heading,
+.admin-top-actions,
+.admin-welcome,
+.admin-content-grid,
+.admin-panel{
+  min-width:0;
+  max-width:100%;
+}
+.admin-top-actions>*{min-width:0}
+.admin-export-date{min-width:0;max-width:100%}
+.admin-content-grid>*{min-width:0}
+.admin-table-wrap{max-width:100%;overscroll-behavior-x:contain}
+@media(max-width:720px){
+  .admin-main{padding:0 12px 18px}
+  .admin-topbar{
+    height:auto;
+    min-height:76px;
+    margin:0 -12px 18px;
+    padding:12px;
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:10px;
+  }
+  .admin-menu-toggle{flex:0 0 38px}
+  .admin-brand-heading{flex:1 1 0%;width:auto;min-width:0;gap:8px}
+  .admin-brand-heading>div{min-width:0}
+  .admin-brand-heading h1{
+    max-width:100%;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    font-size:17px;
+  }
+  .admin-header-app-icon{width:38px!important;height:38px!important;flex:0 0 38px!important}
+  .admin-top-actions{
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:7px;
+  }
+  .admin-top-actions .admin-export-date{
+    grid-column:span 2;
+    width:100%;
+    min-width:0;
+    height:38px;
+    padding:6px 7px;
+    font-size:11px;
+  }
+  .admin-top-actions>.admin-outline{
+    min-width:0;
+    min-height:38px;
+    padding:7px 5px;
+    gap:4px;
+    font-size:10px;
+    white-space:nowrap;
+  }
+  .admin-top-actions>.admin-icon-btn,
+  .admin-top-actions>.admin-avatar{
+    width:38px;
+    height:38px;
+    justify-self:center;
+  }
+  .admin-top-actions .admin-live{display:none}
+  .admin-welcome{flex-wrap:wrap}
+  .admin-welcome>div{min-width:0;flex:1 1 180px}
+  .admin-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .admin-content-grid{grid-template-columns:minmax(0,1fr)}
+  .admin-panel{width:100%;padding:13px}
+  .admin-panel-head{min-width:0;flex-wrap:wrap}
+  .admin-table-wrap{width:100%;max-width:100%;overflow-x:auto!important}
+  .admin-footer{max-width:100%;overflow-wrap:anywhere}
+}
+@media(max-width:380px){
+  .admin-main{padding-left:10px;padding-right:10px}
+  .admin-topbar{margin-left:-10px;margin-right:-10px;padding-left:10px;padding-right:10px}
+  .admin-top-actions{gap:5px}
+  .admin-top-actions>.admin-outline{font-size:9px;padding-left:3px;padding-right:3px}
+  .admin-stat{padding:11px}
+}
