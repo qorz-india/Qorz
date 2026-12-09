@@ -343,8 +343,7 @@ export default function AdminPage() {
         <span className="admin-kicker">QORZ CONTROL CENTRE</span>
         <h1>Admin sign in</h1>
         <p>Sign in using the authorised company Google account.</p>
-        <div className="admin-input" style={{ display: "flex", alignItems: "center", minHeight: 48, color: "#34251e", background: "#fff" }}>qorz.india@gmail.com</div>
-        <button className="admin-primary admin-login-btn" onClick={loginWithGoogle} disabled={loginBusy}>{loginBusy ? "Connecting to Google…" : "Continue with Google"}</button>
+        <button className="admin-primary admin-login-btn" onClick={loginWithGoogle} disabled={loginBusy}>{loginBusy ? "Connecting to Google…" : "Login with Google"}</button>
         {message && <p className="admin-error">{message}</p>}
         <a className="admin-back" href="/">← Back to QORZ Customer App</a>
       </div>
