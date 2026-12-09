@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ requestId: result.message || requestId, message: "SMS OTP sent." });
   } catch (error) {
-    console.error("YREL MSG91 SMS retry error", error instanceof Error ? error.message : "Unknown error");
+    console.error("QORZ MSG91 SMS retry error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Unable to send SMS OTP right now." }, { status: 500 });
   }
 }
