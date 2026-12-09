@@ -46,4 +46,4 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-# Re-run native Android debug APK build for the latest Partner app commit.
+# Re-run native Android debug APK build for the latest Hero app commit.
