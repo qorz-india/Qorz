@@ -316,7 +316,6 @@ private fun NativePartnerMap(modifier: Modifier = Modifier) {
                     }
                 }
                 map.uiSettings.isCompassEnabled = true
-                map.uiSettings.isZoomControlsEnabled = true
             }
         }
     }, update = {
