@@ -5,7 +5,7 @@ export function middleware(request: NextRequest) {
 
   // The Customer and Partner apps share this repository. On the Partner
   // production hostname, serve the Partner dashboard at the domain root.
-  if (host === "partner.aveeswa.in" || host.endsWith(".yrel-partner.vercel.app")) {
+  if (host === "partner.qorz.in") {
     const url = request.nextUrl.clone();
     url.pathname = "/partner";
     return NextResponse.rewrite(url);
