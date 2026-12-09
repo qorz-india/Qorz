@@ -162,7 +162,7 @@ private fun SplashScreen() {
             )
             Spacer(Modifier.height(5.dp))
             Text(
-                text = "HERO PARTNER",
+                text = "QORZ HERO",
                 color = Orange,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -224,7 +224,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             )
             Column(Modifier.padding(start = 8.dp)) {
                 Text("QORZ TECHNOLOGIES", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-                Text("HERO PARTNER", color = Color.White.copy(alpha = .85f), fontSize = 8.sp, letterSpacing = 1.1.sp)
+                Text("QORZ HERO", color = Color.White.copy(alpha = .85f), fontSize = 8.sp, letterSpacing = 1.1.sp)
             }
             Spacer(Modifier.weight(1f))
             Surface(
@@ -268,7 +268,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         when {
             loading -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Orange) }
             p == null -> Column(Modifier.weight(1f).fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(message.ifBlank { "Partner information could not be loaded." }, color = Color(0xFFB23A32), textAlign = TextAlign.Center)
+                Text(message.ifBlank { "Hero information could not be loaded." }, color = Color(0xFFB23A32), textAlign = TextAlign.Center)
                 Button(onClick = { scope.launch { refresh() } }, colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("RETRY") }
                 TextButton(onClick = onLogout) { Text("LOG OUT", color = Orange) }
             }
@@ -296,7 +296,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, onRefresh: () -> 
     androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 17.dp, bottom = 18.dp)) {
         item {
             Text("GOOD TO SEE YOU", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-            Text("Hello, " + p.optString("name", "Partner") + " 👋", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text("Hello, " + p.optString("name", "Hero") + " 👋", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Text(if (online) "You are online and ready for bookings" else "You are offline · Go online to receive bookings", color = Muted, fontSize = 12.sp)
         }
         item {
@@ -466,7 +466,7 @@ private fun PartnerAccountContent(p: JSONObject, onLogout: () -> Unit) {
         Text("Account", color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text(p.optString("name", "QORZ Partner"), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(p.optString("name", "QORZ Hero"), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text(p.optString("phone"), color = Muted, fontSize = 13.sp)
                 HorizontalDivider(color = Line)
                 Text("Vehicle: " + p.optString("vehicleType", "Not added"), color = Ink, fontSize = 14.sp)
@@ -518,7 +518,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
             val refresh = session?.optString("refresh_token").orEmpty()
             val userId = result.optString("userId")
             if (access.isBlank() || refresh.isBlank() || userId.isBlank()) {
-                error = "Verification succeeded but the Partner session was incomplete."
+                error = "Verification succeeded but the Hero session was incomplete."
             } else {
                 activity.savePartnerSession(access, refresh, userId)
                 otp = ""; otpSent = false
@@ -561,14 +561,14 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                         letterSpacing = 1.5.sp, color = Color(0xFFB65C39)
                     )
                     Text(
-                        if (registerMode) "Create Partner Account" else "Partner Login",
+                        if (registerMode) "Create Hero Account" else "Hero Login",
                         fontSize = 28.sp, lineHeight = 33.sp,
                         fontWeight = FontWeight.Bold, color = Ink
                     )
                     Text(
                         if (registerMode)
-                            "Create your QORZ Partner account with your WhatsApp number. Name, email, vehicle number, driving licence and documents can all be added later."
-                        else "Log in to your existing QORZ Partner account using your registered WhatsApp number.",
+                            "Create your QORZ Hero account with your WhatsApp number. Name, email, vehicle number, driving licence and documents can all be added later."
+                        else "Log in to your existing QORZ Hero account using your registered WhatsApp number.",
                         fontSize = 14.sp, lineHeight = 21.sp, color = Muted
                     )
                     Text("Mobile number", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
@@ -634,9 +634,9 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                                     val canContinue = if (registerMode) isRegistered == false else isRegistered == true
                                     if (!canContinue) {
                                         error = if (registerMode)
-                                            "This number is already registered. Please use Partner Login."
+                                            "This number is already registered. Please use Hero Login."
                                         else
-                                            "This number is not registered. Tap Create Partner Account below to sign up."
+                                            "This number is not registered. Tap Create Hero Account below to sign up."
                                     } else {
                                         request(
                                             "/api/partner/whatsapp-otp/send",
@@ -652,9 +652,9 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                                 !otpSent -> {
                                     if ((!registerMode && isRegistered != true) || (registerMode && isRegistered == true)) {
                                         error = if (registerMode)
-                                            "This number is already registered. Please use Partner Login."
+                                            "This number is already registered. Please use Hero Login."
                                         else
-                                            "This number is not registered. Tap Create Partner Account below to sign up."
+                                            "This number is not registered. Tap Create Hero Account below to sign up."
                                     } else request(
                                         "/api/partner/whatsapp-otp/send",
                                         JSONObject().put("phone", phone)
@@ -701,7 +701,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            if (registerMode) "Already have an account? Login" else "Create Partner Account",
+                            if (registerMode) "Already have an account? Login" else "Create Hero Account",
                             color = Orange,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
@@ -714,7 +714,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
             }
             Spacer(Modifier.height(14.dp))
             Text(
-                "QORZ Partner App",
+                "QORZ Hero App",
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
                 fontSize = 10.sp, color = Muted
