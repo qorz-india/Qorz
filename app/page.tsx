@@ -2395,15 +2395,15 @@ export default function Home() {
 
   const vehicleAsset: Record<string, string> = {
     Auto: "/qorz-assets/autorikshaw_right_side_cutout.png",
-    Hatchback: "/qorz-assets/hatchback_car_cutout.png",
-    Sedan: "/qorz-assets/sedan_car_cutout.png",
-    Ertiga: "/qorz-assets/ertiga_car_cutout.png",
-    Crysta: "/qorz-assets/crysta_car_cutout.png",
+    Hatchback: "/qorz-assets/hatchback_car_rightside_cutout.png",
+    Sedan: "/qorz-assets/sedan_car_rightside_cutout.png",
+    Ertiga: "/qorz-assets/ertiga_car_right_side_cutout.png",
+    Crysta: "/qorz-assets/crysta_car_rightside_cutout.png",
   };
   const defaultProfileIcon = customer?.gender === "male"
-    ? "/qorz-assets/man_rounded.png"
+    ? "/qorz-assets/man_profile_icon.png"
     : customer?.gender === "female"
-      ? "/qorz-assets/woman_rounded.png"
+      ? "/qorz-assets/woman_profile_icon.png"
       : null;
 
   const needsDate =
@@ -2455,7 +2455,7 @@ export default function Home() {
         .qorz-profile-generic-icon{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#fff1e7;color:#f36b0b;border:2px solid #f36b0b}
         .app-panel-profile-avatar{width:42px;height:42px;min-width:42px;border-radius:50%;overflow:hidden;background:#fff1e7;border:2px solid #f36b0b;display:grid;place-items:center}.app-panel-profile-avatar img{width:100%;height:100%;object-fit:cover}.app-panel-profile-avatar .qorz-profile-generic-icon{width:100%;height:100%;border:0}
         @media(max-width:420px){.qorz-service-tiles{gap:6px!important}.qorz-service-art{height:82px;font-size:58px}.qorz-service-tile>span:last-child{font-size:12px!important}}
-        .site-shell{background:linear-gradient(rgba(255,255,255,.65),rgba(255,255,255,.65)),url('/qorz-assets/qorz-background.jpg') center top/cover fixed no-repeat!important}
+        .site-shell{background:linear-gradient(rgba(255,255,255,.65),rgba(255,255,255,.65)),url('/qorz-assets/india_wide_locations_indian_street.jpg') center top/cover fixed no-repeat!important}
         .qorz-fixed-header{background:rgba(255,255,255,.5)!important;backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important}
         .qorz-bottom-nav-redesign{background:rgba(255,255,255,.5)!important;backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important}
         .qorz-service-art{width:90px!important;height:90px!important;flex:none;border-radius:50%;background:#FFE8D6!important;color:#FF6B00!important;display:flex;align-items:center;justify-content:center}
@@ -2872,7 +2872,7 @@ export default function Home() {
                   <button type="button" className="gps-button" onClick={()=>{if(pickupPoint&&dropPoint){setPickup(drop);setDrop(pickup);setPickupPoint(dropPoint);setDropPoint(pickupPoint);setDistance(null);setEta(null);setRouteGeometry([]);}else if(target==="pickup"){void useCurrentLocation();}}} aria-label={pickupPoint&&dropPoint?"Swap pickup and destination":"Use current location"} title={pickupPoint&&dropPoint?"Swap pickup and destination":"Use current location"}><ArrowDownUp size={17}/></button>
                 </div>
                 <div className="location-shortcuts">
-                  <button type="button" className="pin-location-link" onClick={()=>{setPinMapCoords(target==="pickup"?(pickupPoint?[pickupPoint.lat,pickupPoint.lon]:[12.9716,77.5946]):(dropPoint?[dropPoint.lat,dropPoint.lon]:pickupPoint?[pickupPoint.lat,pickupPoint.lon]:[12.9716,77.5946]));setPinMapTarget(target);}}><img className="pin-location-gif" src="/qorz-assets/location_pin.gif" alt=""/> Pin location</button>
+                  <button type="button" className="pin-location-link" onClick={()=>{setPinMapCoords(target==="pickup"?(pickupPoint?[pickupPoint.lat,pickupPoint.lon]:[12.9716,77.5946]):(dropPoint?[dropPoint.lat,dropPoint.lon]:pickupPoint?[pickupPoint.lat,pickupPoint.lon]:[12.9716,77.5946]));setPinMapTarget(target);}}><img className="pin-location-gif" src="/qorz-assets/pinlocation_icon.gif" alt=""/> Pin location</button>
                   <button type="button" className="pin-location-link saved-location-link" onClick={()=>setSavedLocationTarget(savedOpen?null:target)}>Saved Locations</button>
                 </div>
                 {savedOpen && <div className="field-saved-locations">{savedLocations.length?savedLocations.map((place,index)=><button type="button" key={place.label+index} onClick={()=>{useSavedLocation(place,target);setSavedLocationTarget(null);}}><MapPin size={14}/>{place.label}</button>):<small>No saved locations yet.</small>}</div>}
@@ -2966,7 +2966,7 @@ export default function Home() {
                         aria-pressed={ride === v}
                         aria-label={`Select ${vehicleName} for ${vehicleFare ? money(vehicleFare) : "fare unavailable"}`}
                       >
-                        <img className="vehicle-row-image" src={vehicleAsset[v]} alt={`${vehicleName} vehicle`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/qorz-real-photos.webp"; }} />
+                        <img className="vehicle-row-image" src={vehicleAsset[v]} alt={`${vehicleName} vehicle`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/qorz-assets/hatchback_car_rightside_cutout.png"; }} />
                         <div className="vehicle-row-middle">
                           <strong>{vehicleName}</strong>
                           <small className="vehicle-row-meta">{String(v).trim().toLowerCase() === "auto" ? "3 Seats" : "4 Seats"} • {ac} • {distance !== null ? `${distance.toFixed(0)} km` : "Distance pending"}</small>
@@ -3509,9 +3509,14 @@ export default function Home() {
                   <a className="support-call" href="tel:01169652687" aria-label="Call QORZ Support" title="Call"><Phone size={22} /></a>
                   <a className="support-whatsapp" href="https://wa.me/911169652687" target="_blank" rel="noreferrer" aria-label="WhatsApp Support" title="WhatsApp"><MessageCircle size={22} /></a>
                   <a className="support-chat" href="https://wa.me/911169652687?text=Hello%20QORZ%20Support" target="_blank" rel="noreferrer" aria-label="Chat with QORZ" title="Chat"><Headphones size={22} /></a>
-                  <a className="support-email" href="mailto:qorzcabs@gmail.com" aria-label="Email QORZ Support" title="Email"><Mail size={22} /></a>
+                  <a className="support-email" href="mailto:qorz.india@gmail.com" aria-label="Email QORZ Support" title="Email"><Mail size={22} /></a>
                 </div>
-                <button type="button" className="qorz-emergency-sos" onClick={() => { if (window.confirm("Call India emergency services 112 now? Use this only for an immediate safety emergency.")) window.location.href = "tel:112"; }}><ShieldCheck size={17} /> Emergency SOS · Call 112</button>
+                <div className="support-emergency-links" aria-label="Important emergency numbers">
+                  <a href="tel:112">Police <span>112</span></a>
+                  <a href="tel:108">Medical Emergency <span>108</span></a>
+                  <a href="tel:1930">Cyber Crime <span>1930</span></a>
+                  <a href="tel:101">Fire &amp; Rescue <span>101</span></a>
+                </div>
               </div>
             ) : bottomPanel === "bookings" ? (
               <div className="app-menu-detail">
