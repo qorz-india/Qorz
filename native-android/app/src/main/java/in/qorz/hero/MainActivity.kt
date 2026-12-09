@@ -21,8 +21,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
+private const val QORZ_API = "https://qorz.in"
 private val CanvasCream = Color(0xFFFFF8F1)
 private val CardWhite = Color(0xFFFFFDFA)
 private val Ink = Color(0xFF4B3028)
@@ -40,12 +48,46 @@ class MainActivity : ComponentActivity() {
             android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         setContent { QorzHeroApp() }
     }
+
+    fun savePartnerSession(accessToken: String, refreshToken: String, userId: String) {
+        val key = MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+        val prefs = EncryptedSharedPreferences.create(
+            this, "qorz_partner_secure_session", key,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+        prefs.edit().putString("access_token", accessToken)
+            .putString("refresh_token", refreshToken)
+            .putString("user_id", userId).apply()
+    }
+}
+
+private data class ApiResult(val ok: Boolean, val body: JSONObject, val message: String)
+
+private suspend fun postQorz(path: String, payload: JSONObject): ApiResult = withContext(Dispatchers.IO) {
+    val connection = (URL("$QORZ_API$path").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        connectTimeout = 15000
+        readTimeout = 20000
+        doOutput = true
+        setRequestProperty("Content-Type", "application/json")
+        setRequestProperty("Accept", "application/json")
+        setRequestProperty("Cache-Control", "no-store")
+    }
+    try {
+        connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        val json = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+        ApiResult(code in 200..299, json, json.optString("error").ifBlank { "Request failed ($code)." })
+    } finally { connection.disconnect() }
 }
 
 @Composable
 private fun QorzHeroApp() {
     var showSplash by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) { delay(1600); showSplash = false }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(1600); showSplash = false }
     MaterialTheme(colorScheme = lightColorScheme(
         primary = Orange, onPrimary = Color.White,
         background = CanvasCream, surface = CardWhite, onSurface = Ink
@@ -74,12 +116,28 @@ private fun SplashScreen() {
 
 @Composable
 private fun PartnerLoginScreen() {
+    val activity = androidx.compose.ui.platform.LocalContext.current as MainActivity
+    val scope = rememberCoroutineScope()
     var phone by remember { mutableStateOf("") }
     var otp by remember { mutableStateOf("") }
     var otpSent by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var registerMode by remember { mutableStateOf(false) }
+    var phoneChecked by remember { mutableStateOf(false) }
+
+    fun request(path: String, values: JSONObject, onSuccess: (JSONObject) -> Unit) {
+        scope.launch {
+            busy = true
+            error = ""
+            try {
+                val result = postQorz(path, values)
+                if (!result.ok) error = result.message else onSuccess(result.body)
+            } catch (e: Exception) {
+                error = e.message ?: "Network error. Please try again."
+            } finally { busy = false }
+        }
+    }
 
     Box(
         Modifier.fillMaxSize().background(CanvasCream).imePadding(),
@@ -125,10 +183,13 @@ private fun PartnerLoginScreen() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("+91", Modifier.padding(start = 14.dp, end = 10.dp), color = Ink, fontWeight = FontWeight.SemiBold)
-                        androidx.compose.foundation.layout.Box(Modifier.width(1.dp).height(24.dp).background(Line))
+                        Box(Modifier.width(1.dp).height(24.dp).background(Line))
                         androidx.compose.foundation.text.BasicTextField(
                             value = phone,
-                            onValueChange = { phone = it.filter(Char::isDigit).take(10); error = "" },
+                            onValueChange = {
+                                phone = it.filter(Char::isDigit).take(10)
+                                error = ""; phoneChecked = false; otpSent = false; otp = ""
+                            },
                             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -139,7 +200,6 @@ private fun PartnerLoginScreen() {
                             }
                         )
                     }
-                    androidx.compose.foundation.BorderStroke(1.dp, Line).let { }
                     AnimatedVisibility(otpSent) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("6-digit WhatsApp OTP", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
@@ -159,31 +219,67 @@ private fun PartnerLoginScreen() {
                     }
                     Button(
                         onClick = {
-                            error = "The WhatsApp OTP service connection is the next integration step."
+                            when {
+                                !phoneChecked -> request(
+                                    "/api/auth/phone-lookup",
+                                    JSONObject().put("phone", phone).put("accountType", "partner")
+                                ) { result ->
+                                    registerMode = !result.optBoolean("registered", false)
+                                    phoneChecked = true
+                                    error = if (registerMode)
+                                        "This number is not registered. Create your QORZ Partner account."
+                                    else "Welcome back. Verify your Partner login with WhatsApp OTP."
+                                }
+                                !otpSent -> request(
+                                    "/api/partner/whatsapp-otp/send",
+                                    JSONObject().put("phone", phone)
+                                ) {
+                                    otpSent = true; otp = ""
+                                    error = "6-digit WhatsApp OTP sent. Enter it below."
+                                }
+                                else -> request(
+                                    "/api/partner/whatsapp-otp/verify",
+                                    JSONObject().put("phone", phone).put("otp", otp)
+                                ) { result ->
+                                    val session = result.optJSONObject("session")
+                                    val access = session?.optString("access_token").orEmpty()
+                                    val refresh = session?.optString("refresh_token").orEmpty()
+                                    val userId = result.optString("userId")
+                                    if (access.isBlank() || refresh.isBlank() || userId.isBlank()) {
+                                        error = "Verification succeeded but the Partner session was incomplete."
+                                    } else {
+                                        activity.savePartnerSession(access, refresh, userId)
+                                        otp = ""; otpSent = false
+                                        error = "Phone verified. Partner session securely saved. Dashboard setup is next."
+                                    }
+                                }
+                            }
                         },
-                        enabled = !busy && phone.length == 10 && (!otpSent || otp.length == 6),
+                        enabled = !busy && phone.length == 10 &&
+                            if (!phoneChecked) true else if (!otpSent) true else otp.length == 6,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Orange)
                     ) {
-                        Text(
-                            if (otpSent) "VERIFY & LOGIN" else if (registerMode) "CREATE ACCOUNT WITH WHATSAPP OTP" else "SEND WHATSAPP OTP",
+                        if (busy) CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp
+                        ) else Text(
+                            when {
+                                !phoneChecked -> "CONTINUE"
+                                !otpSent -> "SEND WHATSAPP OTP"
+                                else -> "VERIFY & LOGIN"
+                            },
                             fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp
                         )
                     }
-                    if (!otpSent && !registerMode) {
+                    if (phoneChecked && !otpSent) {
                         TextButton(
-                            onClick = { registerMode = true; error = "" },
+                            onClick = { phoneChecked = false; registerMode = false; error = "" },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("New partner? Create an account", color = Orange, fontWeight = FontWeight.Bold) }
-                    } else if (registerMode) {
-                        TextButton(
-                            onClick = { registerMode = false; otpSent = false; otp = ""; error = "" },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Back to login", color = Orange, fontWeight = FontWeight.Bold) }
+                        ) { Text("Change mobile number", color = Orange, fontWeight = FontWeight.Bold) }
                     }
                     if (error.isNotBlank()) {
-                        Text(error, color = Color(0xFFB23A32), fontSize = 12.sp, lineHeight = 17.sp)
+                        Text(error, color = if (error.startsWith("Welcome") || error.startsWith("6-digit") || error.startsWith("Phone verified")) Color(0xFF287A43) else Color(0xFFB23A32), fontSize = 12.sp, lineHeight = 17.sp)
                     }
                 }
             }
