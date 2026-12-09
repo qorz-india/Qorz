@@ -170,7 +170,7 @@ export default function AdminPage() {
     }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: "https://aveeswa.in/admin" }
+      options: { redirectTo: "https://qorz.in/admin" }
     });
     if (error) { setMessage(error.message); setLoginBusy(false); }
   }
@@ -369,7 +369,7 @@ export default function AdminPage() {
     })];
     const csv = rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(",")).join(String.fromCharCode(10));
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a"); link.href = url; link.download = "yrel-bookings.csv"; link.click(); URL.revokeObjectURL(url);
+    const link = document.createElement("a"); link.href = url; link.download = "qorz-bookings.csv"; link.click(); URL.revokeObjectURL(url);
   }
 
   function exportCurrentData() {
@@ -383,7 +383,7 @@ export default function AdminPage() {
     else if(section==="wallet") rows=[["Last Updated","Driver ID","Balance","Online Blocked"],...wallets.filter(x=>within(x.updated_at)).map(x=>[x.updated_at,x.driver_user_id,Number(x.balance).toFixed(2),x.is_online_blocked?"Yes":"No"])];
     else rows=[["Metric","Value"],["Total bookings",stats.total],["Total customers",customers.length],["Total drivers",drivers.length],["Completed fare",stats.revenue.toFixed(2)]];
     const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join(String.fromCharCode(10));
-    const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="yrel-admin-"+section+"-"+new Date().toISOString().slice(0,10)+".csv";link.click();URL.revokeObjectURL(url);
+    const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="qorz-admin-"+section+"-"+new Date().toISOString().slice(0,10)+".csv";link.click();URL.revokeObjectURL(url);
   }
   function exportCurrentPdf(){window.print();}
 
