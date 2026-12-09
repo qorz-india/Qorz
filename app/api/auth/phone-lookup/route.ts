@@ -15,22 +15,32 @@ export async function POST(request: NextRequest) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !key) return NextResponse.json({ error: "Account service is not configured." }, { status: 500 });
+
     const admin = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
     const phone = "+91" + digits;
     let registered = false;
-    const perPage = 1000;
-    for (let page = 1; page <= 10; page++) {
-      const { data: users, error: usersError } = await admin.auth.admin.listUsers({ page, perPage });
-      if (usersError) throw usersError;
-      const match = users.users.find(user =>
-        user.phone === phone && user.user_metadata?.account_type === accountType
-      );
-      if (match) { registered = true; break; }
-      if (users.users.length < perPage) break;
+
+    if (accountType === "partner") {
+      // Check the real QORZ Partner records in Supabase for Partner login eligibility.
+      const [profile, application] = await Promise.all([
+        admin.from("driver_profiles").select("user_id").in("phone", [phone, digits]).limit(1).maybeSingle(),
+        admin.from("partner_applications").select("user_id").in("phone", [phone, digits]).limit(1).maybeSingle()
+      ]);
+      if (profile.error) throw profile.error;
+      if (application.error) throw application.error;
+      registered = Boolean(profile.data || application.data);
+    } else {
+      for (let page = 1; page <= 10; page++) {
+        const { data: users, error: usersError } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+        if (usersError) throw usersError;
+        const match = users.users.find(user =>
+          user.phone === phone && user.user_metadata?.account_type === accountType
+        );
+        if (match) { registered = true; break; }
+        if (users.users.length < 1000) break;
+      }
     }
-    const { data: pending, error: tokenError } = await admin.from("phone_verification_tokens").select("id").eq("phone", phone).eq("account_type", accountType).is("used_at", null).gt("expires_at", new Date().toISOString()).limit(1);
-    if (tokenError) throw tokenError;
-    registered = registered || Boolean(pending?.length);
+
     return NextResponse.json({ registered });
   } catch (error) {
     console.error("QORZ phone lookup error", error instanceof Error ? error.message : "Unknown error");
