@@ -17,7 +17,7 @@ import {
 
 
 const QORZ_OSM_ATTRIBUTION = "OpenStreetMap contributors";
-function ensureYrelShortbread(L: any, map: any) {
+function ensureQorzShortbread(L: any, map: any) {
   const layer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: QORZ_OSM_ATTRIBUTION,
     subdomains: ["a", "b", "c"],
@@ -1217,7 +1217,7 @@ export default function Home() {
         setNotice("Map could not load. Please check your internet connection and try again.");
         return;
       }
-      const tileLayer = ensureYrelShortbread(L, mapInstance);
+      const tileLayer = ensureQorzShortbread(L, mapInstance);
       tileLayer.on("tileerror", () => console.warn("QORZ pin map tile failed to load."));
       const pinColor = pinMapTarget === "pickup" ? "#16A34A" : "#D32F2F";
       const marker = L.marker(pinMapCoords, { draggable: true, icon: L.divIcon({className:"",html:'<span style="display:block;width:32px;height:32px;background:'+pinColor+';border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0004"></span>',iconSize:[38,38],iconAnchor:[19,36]}) }).addTo(mapInstance);
@@ -1589,7 +1589,7 @@ export default function Home() {
         const el = document.getElementById(id);
         if (!el) return;
         const map = L.map(el, { zoomControl: false, scrollWheelZoom: false, attributionControl: true, minZoom: 1 });
-        const tileLayer = ensureYrelShortbread(L, map);
+        const tileLayer = ensureQorzShortbread(L, map);
         tileLayer.on("tileerror", () => console.warn("QORZ route map tile failed to load."));
         const hasRoute = Boolean(pickupPoint && dropPoint);
         if (currentPosition) {
