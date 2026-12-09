@@ -10,10 +10,10 @@ const RESEND_COOLDOWN_SECONDS = 60;
 
 // === MATCHED EXACTLY TO MSG91 - yrel_otp_auth ===
 // Keep these values aligned with the approved Partner WhatsApp authentication template.
-const YREL_WHATSAPP_TEMPLATE = "yrel_otp_auth";
-const YREL_WHATSAPP_LANGUAGE = "en_US";
-const YREL_WHATSAPP_NUMBER = "918147004744";
-const YREL_WHATSAPP_NAMESPACE = "f898de91_17cd_423e_b0eb_f516cf30ac35";
+const QORZ_WHATSAPP_TEMPLATE = "yrel_otp_auth";
+const QORZ_WHATSAPP_LANGUAGE = "en_US";
+const QORZ_WHATSAPP_NUMBER = "918147004744";
+const QORZ_WHATSAPP_NAMESPACE = "f898de91_17cd_423e_b0eb_f516cf30ac35";
 
 export async function POST(request: NextRequest) {
   try {
@@ -32,10 +32,10 @@ export async function POST(request: NextRequest) {
     }
 
     const authKey = (process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY)?.trim();
-    const integratedNumber = YREL_WHATSAPP_NUMBER;
-    const templateName = YREL_WHATSAPP_TEMPLATE;
-    const languageCode = YREL_WHATSAPP_LANGUAGE;
-    const namespace = YREL_WHATSAPP_NAMESPACE;
+    const integratedNumber = QORZ_WHATSAPP_NUMBER;
+    const templateName = QORZ_WHATSAPP_TEMPLATE;
+    const languageCode = QORZ_WHATSAPP_LANGUAGE;
+    const namespace = QORZ_WHATSAPP_NAMESPACE;
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
