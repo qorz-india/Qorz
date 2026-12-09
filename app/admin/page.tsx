@@ -36,8 +36,6 @@ export default function AdminPage() {
   const [authLoading, setAuthLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loginBusy, setLoginBusy] = useState(false);
-  const [adminEmail, setAdminEmail] = useState("qorz.india@gmail.com");
-  const [adminPassword, setAdminPassword] = useState("");
   const [section, setSection] = useState<"overview" | "bookings" | "customers" | "drivers" | "wallet" | "analytics" | "settings" | "operations">("overview");
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -97,15 +95,20 @@ export default function AdminPage() {
 
   useEffect(() => { if (isAdmin) void loadData(); }, [isAdmin, loadData]);
 
-  async function login() {
+  async function loginWithGoogle() {
     setLoginBusy(true);
     setMessage("");
-    const { error } = await supabase.auth.signInWithPassword({
-      email: adminEmail.trim().toLowerCase(),
-      password: adminPassword
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${window.location.origin}/admin`,
+        queryParams: { prompt: "select_account" }
+      }
     });
-    if (error) setMessage(error.message);
-    setLoginBusy(false);
+    if (error) {
+      setMessage(error.message);
+      setLoginBusy(false);
+    }
   }
 
   async function updateBooking(id: string, patch: Partial<Booking>) {
@@ -339,10 +342,9 @@ export default function AdminPage() {
         <img className="admin-mark" src="/qorz_main_logo.png" alt="QORZ"/>
         <span className="admin-kicker">QORZ CONTROL CENTRE</span>
         <h1>Admin sign in</h1>
-        <p>Sign in with your authorised QORZ administrator email and password.</p>
-        <input className="admin-input" type="email" autoComplete="username" value={adminEmail} onChange={e=>setAdminEmail(e.target.value)} placeholder="Admin email" />
-        <input className="admin-input" type="password" autoComplete="current-password" value={adminPassword} onChange={e=>setAdminPassword(e.target.value)} placeholder="Password" />
-        <button className="admin-primary admin-login-btn" onClick={login} disabled={loginBusy || !adminEmail.trim() || !adminPassword}>{loginBusy ? "Signing in…" : "Sign in"}</button>
+        <p>Sign in using the authorised company Google account.</p>
+        <div className="admin-input" style={{ display: "flex", alignItems: "center", minHeight: 48, color: "#34251e", background: "#fff" }}>qorz.india@gmail.com</div>
+        <button className="admin-primary admin-login-btn" onClick={loginWithGoogle} disabled={loginBusy}>{loginBusy ? "Connecting to Google…" : "Continue with Google"}</button>
         {message && <p className="admin-error">{message}</p>}
         <a className="admin-back" href="/">← Back to QORZ Customer App</a>
       </div>
