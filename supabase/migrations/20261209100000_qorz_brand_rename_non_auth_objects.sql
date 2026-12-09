@@ -9,7 +9,7 @@ alter table public.yrel_sos_alerts rename to qorz_sos_alerts;
 do $$
 declare r record; new_name text; owner_name text; acl text;
 begin
-  for r in select schemaname,indexname from pg_indexes where schemaname='public' and indexname like 'yrel%'
+  for r in select schemaname,indexname from pg_indexes where schemaname='public' and indexname like 'yrel%' and tablename not in ('yrel_otp_challenges','yrel_partner_otp_challenges','yrel_whatsapp_verification_tokens')
   loop
     new_name:=replace(r.indexname,'yrel_','qorz_');
     execute format('alter index %I.%I rename to %I',r.schemaname,r.indexname,new_name);
