@@ -128,7 +128,7 @@ Deno.serve(async (req) => {
     const km = Number(booking.booking_details?.distance_km ?? booking.booking_details?.distance ?? 0);
     const data = {
       type: "new_booking",
-      yrel_booking: "true",
+      qorz_booking: "true",
       booking_id: booking.id,
       booking_code: booking.booking_code || "",
       title: "New QORZ Booking",
