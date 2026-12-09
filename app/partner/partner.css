@@ -30,7 +30,7 @@
 
 .partner-wallet-balance{padding:22px;border-radius:18px;background:linear-gradient(120deg,#fff0df,#fff8ef);border:1px solid #f0d8c4;display:flex;flex-direction:column;gap:7px;margin:18px 0}.partner-wallet-balance span{font-size:10px;letter-spacing:1.4px;font-weight:800;color:#a65b3b}.partner-wallet-balance strong{font:800 32px Manrope,'DM Sans',sans-serif;color:#472c22}.partner-wallet-balance small{font-size:12px;color:#806c60}.partner-wallet-note{padding:15px;border:1px solid var(--p-line);border-radius:14px;background:#fffaf5}.partner-wallet-note p{font-size:12px;color:var(--p-muted);line-height:1.5}.partner-wallet-note button{width:100%;min-height:44px;border:0;border-radius:12px;background:#d7c8bb;color:#6d5a4d;font-weight:800}.partner-wallet-note button:disabled{opacity:1}.partner-wallet-title{font-size:15px;margin:22px 0 8px}.partner-wallet-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-top:1px solid #f1e8e0}.partner-wallet-row>div{display:flex;flex-direction:column;gap:5px;min-width:0}.partner-wallet-row>div:last-child{text-align:right}.partner-wallet-row b{font-size:13px;text-transform:capitalize}.partner-wallet-row small{font-size:10px;color:var(--p-muted);line-height:1.4}.partner-wallet-row strong{font-size:14px}.partner-wallet-row .credit{color:#21834b}.partner-wallet-row .debit{color:#b53b35}.partner-tabs{overflow-x:auto}.partner-tabs button{white-space:nowrap;min-width:0}
 
-/* YREL Partner App — premium driver-first redesign */
+/* QORZ Partner App — premium driver-first redesign */
 .partner-app{--p-ink:#252b34;--p-muted:#77808b;--p-line:#ece7e1;--p-orange:#f36b21;--p-cream:#fff7ef;max-width:100%;min-height:100dvh;background:#f5f6f8;color:var(--p-ink);font-family:'DM Sans',sans-serif;padding-bottom:34px}
 .partner-header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:15px max(18px,calc((100vw - 1120px)/2));background:linear-gradient(115deg,#f87524,#e84d12);color:white;box-shadow:0 5px 18px #a93d191f}
 .partner-header .partner-logo{background:#fff;color:#ed641d;border-radius:13px;width:43px;height:43px;display:grid;place-items:center;font-size:25px;font-weight:900;box-shadow:0 3px 12px #7d2c1d33}
@@ -64,7 +64,7 @@
 
 .partner-presence{max-width:1120px;margin:0 auto 14px;padding:16px 18px;border-radius:17px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid #e9edf1;box-shadow:0 6px 20px #25313e08}.partner-presence>div{display:flex;align-items:center;gap:12px}.partner-presence b,.partner-presence small{display:block}.partner-presence b{font-size:12px;letter-spacing:.8px}.partner-presence small{font-size:10px;color:#87919b;margin-top:4px}.presence-pulse{width:12px;height:12px;border-radius:50%;background:#9ca3af;box-shadow:0 0 0 5px #9ca3af20}.is-online .presence-pulse{background:#16a35b;box-shadow:0 0 0 5px #16a35b20}.partner-presence button{display:flex;align-items:center;gap:7px;border:0;border-radius:11px;padding:11px 15px;font-size:11px;font-weight:800}.presence-on{background:#159b57;color:#fff}.presence-off{background:#fff0e9;color:#d34d32}.partner-map-panel{max-width:1120px;margin:0 auto 15px;padding:17px;background:#fff;border:1px solid #e9edf1;border-radius:18px;box-shadow:0 6px 20px #25313e08}.partner-map-panel iframe{width:100%;height:230px;border:0;border-radius:13px;background:#f2f4f6}.partner-map-panel>small{display:block;color:#8b949d;font-size:10px;margin-top:8px}.partner-nearby{margin:0 auto 16px}.partner-nearby .partner-trip{margin-top:12px}.partner-nearby .partner-actions button{width:100%}@media(max-width:650px){.partner-presence{padding:13px;align-items:flex-start}.partner-presence button{padding:10px;font-size:10px;white-space:nowrap}.partner-presence small{max-width:190px;line-height:1.4}.partner-map-panel{padding:13px}.partner-map-panel iframe{height:190px}}
 
-/* Complete YREL Partner screen suite */
+/* Complete QORZ Partner screen suite */
 .partner-app{background:#f4f5f7;color:#202833;padding:0 0 calc(92px + env(safe-area-inset-bottom));min-height:100dvh}
 .partner-header{height:66px;padding:0 18px;background:#fff;box-shadow:0 2px 12px #1b26300b;color:#202833;border-bottom:1px solid #edf0f2}
 .partner-header .partner-logo{background:linear-gradient(135deg,#ff8a32,#e94d17);color:#fff}
@@ -143,7 +143,7 @@
 }
 
 
-/* FINAL phone viewport lock — preserve existing YREL styling */
+/* FINAL phone viewport lock — preserve existing QORZ styling */
 html:has(.partner-app),body:has(.partner-app){
   width:100%;height:100%;min-height:0;margin:0;padding:0;position:fixed;inset:0;
   overflow:hidden;overscroll-behavior:none;touch-action:none;
@@ -210,7 +210,7 @@ html:has(.partner-app),body:has(.partner-app){
 .partner-setting-file input{display:block;width:100%;margin-top:8px}
 
 
-/* YREL Partner 2.0 — fixed header, fixed map stage, independently scrolling options */
+/* QORZ Partner 2.0 — fixed header, fixed map stage, independently scrolling options */
 .partner-app {
   padding: 0 !important;
   height: 100dvh !important;
@@ -367,7 +367,7 @@ html:has(.partner-app),body:has(.partner-app){
 .partner-active-route p small{display:block;margin-bottom:4px;font-size:9px!important;letter-spacing:1.2px;color:#929ba4;font-weight:800;}
 .partner-google-nav{grid-column:1/-1!important;width:100%!important;min-height:48px!important;display:flex!important;align-items:center;justify-content:center;gap:8px!important;background:#fff0e5!important;color:#c6531d!important;border:1px solid #f4d5bf!important;border-radius:12px!important;font-size:12px!important;font-weight:800!important;}
 
-/* Unified YREL brand logo: transparent image, preserve source proportions. */
+/* Unified QORZ brand logo: transparent image, preserve source proportions. */
 .partner-logo{display:block;width:150px;height:110px;object-fit:contain;object-position:center;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;margin:0 auto 12px!important;color:transparent!important;font-size:0!important}
 .partner-logo.small,.partner-header .partner-logo{width:54px!important;height:48px!important;object-fit:contain!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;margin:0!important}
 
@@ -454,7 +454,7 @@ html:has(.partner-app),body:has(.partner-app){
 .partner-header-v2 .partner-header-bell{justify-self:end!important;}
 
 
-/* YREL Partner header sizing: keep status-bar inset and content offsets in sync. */
+/* QORZ Partner header sizing: keep status-bar inset and content offsets in sync. */
 .partner-header-v2{
   height:60px!important;
   min-height:60px!important;
@@ -523,7 +523,7 @@ html:has(.partner-app),body:has(.partner-app){
 }
 
 
-/* Partner header duty switch + translucent YREL navigation surfaces */
+/* Partner header duty switch + translucent QORZ navigation surfaces */
 .partner-app > .partner-header.partner-header-v2{
   display:grid!important;
   grid-template-columns:44px minmax(0,1fr) 44px!important;
@@ -593,7 +593,7 @@ html:has(.partner-app),body:has(.partner-app){
 }
 
 
-/* Final header layout: YREL logo left, duty switch mathematically centered. */
+/* Final header layout: QORZ logo left, duty switch mathematically centered. */
 .partner-app > .partner-header.partner-header-v2{
   display:flex!important;
   justify-content:space-between!important;
@@ -660,7 +660,7 @@ html body .partner-app > header.partner-header.partner-header-v2{
   -webkit-backdrop-filter:blur(16px)!important;
   backdrop-filter:blur(16px)!important;
 }
-/* Larger YREL mark in a white circular outlined badge. */
+/* Larger QORZ mark in a white circular outlined badge. */
 html body .partner-app .partner-header-brand{
   width:54px!important;height:54px!important;flex:0 0 54px!important;
   border-radius:50%!important;
@@ -772,7 +772,7 @@ html body .partner-app:has(.partner-active-trip-lock) .partner-map-card iframe{
 }
 
 
-/* Compact first-run permission setup: retain existing YREL colours and hierarchy. */
+/* Compact first-run permission setup: retain existing QORZ colours and hierarchy. */
 .partner-permission-setup{
   min-height:100dvh!important;
   padding:10px 12px!important;
