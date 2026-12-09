@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ verified: true, accountType: record.account_type, redirectTo: record.account_type === "partner" ? "/partner?verified=1" : "/?verified=1" });
   } catch (error) {
-    console.error("YREL phone verification confirm error", error instanceof Error ? error.message : "Unknown error");
+    console.error("QORZ phone verification confirm error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Unable to verify this mobile number. Please request a new link." }, { status: 500 });
   }
 }
