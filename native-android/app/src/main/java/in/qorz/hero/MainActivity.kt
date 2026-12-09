@@ -158,6 +158,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             val result = getQorz("/api/partner/native-dashboard", activity.partnerAccessToken())
             if (result.ok) {
                 partner = result.body.optJSONObject("partner")
+                if (partner == null) message = "Dashboard data was empty. Please retry."
             } else {
                 message = result.message
                 if (result.message.contains("Session expired", ignoreCase = true) ||
