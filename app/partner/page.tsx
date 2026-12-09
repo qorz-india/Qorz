@@ -1208,6 +1208,18 @@ export default function PartnerPage() {
       <div className="partner-active-trip-lock" role="status">Other app options are available after this trip is completed.</div>
     </main>;
   }
+  const incomingDetails = incomingBooking?.booking_details || {};
+  const incomingServiceLabels: Record<string,string> = {
+    cab_city:"City Cab", cab_outstation:"Outstation Cab",
+    driver_city:"City Driver", driver_outstation:"Outstation Driver",
+    rental_city:"City Cab Rental", rental_outstation:"Outstation Cab Rental"
+  };
+  const incomingServiceLabel = incomingBooking ? (incomingServiceLabels[incomingBooking.service_type] || incomingBooking.service_type.replaceAll("_"," ")) : "";
+  const incomingTripType = String(incomingDetails.trip_type || "");
+  const incomingArea = String(incomingDetails.area || "");
+  const incomingAc = incomingDetails.ac_preference === true ? "AC" : incomingDetails.ac_preference === false ? "Non-AC" : "";
+  const incomingDistance = incomingDetails.distance_km ?? incomingDetails.distance ?? "—";
+  const incomingPickupDistance = incomingBooking?.distance_km;
   return <main className={"partner-app "+(tab==="home"?"partner-home-active":"partner-dashboard-screen")}>
     <header className="partner-header partner-header-v2">
       <div className="partner-header-brand" aria-label="QORZ Partner"><img src="/qorz_main_logo.png" alt="QORZ"/></div>
@@ -1250,8 +1262,21 @@ export default function PartnerPage() {
       <section style={{background:"#fff",borderRadius:24,padding:22,width:"100%",maxWidth:440,boxSizing:"border-box",boxShadow:"0 18px 60px rgba(0,0,0,.35)"}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><b style={{color:"#e85b16",letterSpacing:1}}>NEW BOOKING</b><strong style={{color:"#c62828"}}>WAITING</strong></div>
         <h2 style={{fontSize:25,margin:"12px 0"}}>{incomingBooking.booking_code}</h2>
-        <p><b>Matched partner type</b><br/>{profile?.driver_type==="spare_driver"?"Spare Driver":profile?.vehicle_type||"Registered vehicle"} · {Number((incomingBooking as any).distance_km||0).toFixed(1)} km from pickup<br/><small>Customer request: {incomingBooking.vehicle_type||incomingBooking.service_type}</small></p><p><b>Pickup</b><br/>{incomingBooking.pickup}</p><p><b>Drop</b><br/>{incomingBooking.dropoff||"—"}</p>
-        <div style={{display:"flex",justifyContent:"space-between",fontSize:18,margin:"18px 0"}}><b>₹{Number(incomingBooking.estimated_fare||0).toLocaleString("en-IN")}</b><b>{String(incomingBooking.booking_details?.distance_km||incomingBooking.booking_details?.distance||"—")} km</b></div>
+        <p><b>Service</b><br/>{incomingServiceLabel}</p>
+        <p><b>Matched partner</b><br/>{profile?.driver_type==="spare_driver"?"Spare Driver":profile?.vehicle_type||"Registered vehicle"}{incomingPickupDistance!=null?" · "+Number(incomingPickupDistance).toFixed(1)+" km from pickup":""}</p>
+        <p><b>Customer requested</b><br/>{incomingBooking.vehicle_type||incomingDetails.customer_vehicle_class||incomingServiceLabel}</p>
+        <p><b>Pickup</b><br/>{incomingBooking.pickup}</p><p><b>Drop</b><br/>{incomingBooking.dropoff||"—"}</p>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginTop:12,fontSize:14}}>
+          {incomingArea&&<div><small>Area</small><br/><b>{incomingArea==="city"?"City":"Outstation"}</b></div>}
+          {incomingTripType&&<div><small>Trip type</small><br/><b>{incomingTripType.replaceAll("_"," ")}</b></div>}
+          {incomingAc&&<div><small>AC preference</small><br/><b>{incomingAc}</b></div>}
+          {incomingDetails.gear&&<div><small>Transmission</small><br/><b>{String(incomingDetails.gear)}</b></div>}
+          {incomingDetails.hours!=null&&<div><small>Driver hours</small><br/><b>{String(incomingDetails.hours)} hours</b></div>}
+          {incomingDetails.days!=null&&<div><small>Duration</small><br/><b>{String(incomingDetails.days)} days</b></div>}
+          {incomingDetails.rental_package&&<div style={{gridColumn:"1 / -1"}}><small>Rental package</small><br/><b>{String(incomingDetails.rental_package)}</b></div>}
+        </div>
+        {incomingDetails.note&&<small style={{display:"block",marginTop:8}}>{String(incomingDetails.note)}</small>}
+        <div style={{display:"flex",justifyContent:"space-between",fontSize:18,margin:"18px 0"}}><b>₹{Number(incomingBooking.estimated_fare||0).toLocaleString("en-IN")}</b><b>{String(incomingDistance)} km trip</b></div>
         <div style={{display:"flex",gap:10}}><button className="partner-outline" style={{flex:1}} onClick={()=>void rejectIncomingBooking()}>Reject</button><button className="partner-primary" style={{flex:1}} onClick={()=>void acceptNearbyBooking(incomingBooking)} disabled={busy}>ACCEPT</button></div>
         <small style={{display:"block",marginTop:12,textAlign:"center"}}>Alert auto-stops after 30 seconds if no action is taken.</small>
       </section>
