@@ -21,6 +21,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.runtime.DisposableEffect
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import kotlinx.coroutines.Dispatchers
@@ -143,6 +147,8 @@ private fun SplashScreen() {
     }
 }
 
+private enum class PartnerTab(val label: String) { HOME("Home"), EARNINGS("Earnings"), REWARDS("Rewards"), TRIPS("My Trips"), ACCOUNT("Account") }
+
 @Composable
 private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     val activity = androidx.compose.ui.platform.LocalContext.current as MainActivity
@@ -150,73 +156,171 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf("") }
     var partner by remember { mutableStateOf<JSONObject?>(null) }
-
-    suspend fun loadDashboard() {
-        loading = true
-        message = ""
+    var selected by remember { mutableStateOf(PartnerTab.HOME) }
+    var online by remember { mutableStateOf(false) }
+    suspend fun refresh() {
+        loading = true; message = ""
         try {
             val result = getQorz("/api/partner/native-dashboard", activity.partnerAccessToken())
-            if (result.ok) {
-                partner = result.body.optJSONObject("partner")
-                if (partner == null) message = "Dashboard data was empty. Please retry."
-            } else {
-                message = result.message
-                if (result.message.contains("Session expired", ignoreCase = true) ||
-                    result.message.contains("sign-in required", ignoreCase = true)) onLogout()
-            }
-        } catch (e: Exception) {
-            message = e.message ?: "Could not load dashboard."
-        } finally { loading = false }
+            if (result.ok) { partner = result.body.optJSONObject("partner"); if (partner == null) message = "Dashboard data was empty." }
+            else { message = result.message; if (message.contains("Session expired", true) || message.contains("sign-in required", true)) onLogout() }
+        } catch (e: Exception) { message = e.message ?: "Could not load dashboard." }
+        finally { loading = false }
     }
-
-    LaunchedEffect(Unit) { loadDashboard() }
+    LaunchedEffect(Unit) { refresh() }
     val p = partner
-    Column(
-        Modifier.fillMaxSize().background(Color(0xFFF7F7F7)).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                Text("QORZ PARTNER", color = Orange, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                Text("Dashboard", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+    Column(Modifier.fillMaxSize().background(Color(0xFFF5F6F8))) {
+        Row(Modifier.fillMaxWidth().background(Color(0xFFF36B21)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(R.drawable.qorz_main_logo), "QORZ", Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(5.dp))
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text("QORZ TECHNOLOGIES", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                Text("HERO PARTNER", color = Color.White.copy(alpha = .85f), fontSize = 9.sp, letterSpacing = 1.3.sp)
             }
-            TextButton(onClick = onLogout) { Text("LOG OUT", color = Orange, fontWeight = FontWeight.Bold) }
+            Surface(shape = RoundedCornerShape(18.dp), color = if (online) Color(0xFF267A45) else Color(0xFFB83B35), onClick = { online = !online }) {
+                Text(if (online) "ONLINE" else "OFFLINE", Modifier.padding(horizontal = 12.dp, vertical = 9.dp), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
         }
-        if (loading) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Orange)
+        when {
+            loading -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Orange) }
+            p == null -> Column(Modifier.weight(1f).fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(message.ifBlank { "Partner information could not be loaded." }, color = Color(0xFFB23A32), textAlign = TextAlign.Center)
+                Button(onClick = { scope.launch { refresh() } }, colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("RETRY") }
+                TextButton(onClick = onLogout) { Text("LOG OUT", color = Orange) }
             }
-        } else if (p != null) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Welcome", color = Muted, fontSize = 13.sp)
-                Text(p.optString("name", "QORZ Partner"), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(p.optString("phone"), color = Muted, fontSize = 14.sp)
-                HorizontalDivider(color = Line)
-                Text("ACCOUNT STATUS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(p.optString("approvalStatus", "pending").replaceFirstChar { it.uppercase() }, color = if (p.optString("approvalStatus") == "approved") Color(0xFF287A43) else Orange, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Application: " + p.optString("applicationStatus", "pending").replace('_', ' '), color = Muted, fontSize = 13.sp)
-                if (p.optBoolean("isBlocked") || !p.optBoolean("isActive", true)) {
-                    Text("Your account is currently restricted. Please contact QORZ support.", color = Color(0xFFB23A32), fontSize = 13.sp)
+            else -> when (selected) {
+                PartnerTab.HOME -> PartnerHomeContent(p, online) { scope.launch { refresh() } }
+                PartnerTab.EARNINGS -> PartnerInfoContent("MONEY & PAYOUTS", "Earnings & Wallet", "₹" + String.format("%.2f", p.optDouble("walletBalance", 0.0)), "Available wallet balance. Recharge and transaction history.")
+                PartnerTab.REWARDS -> PartnerInfoContent("QORZ PARTNER CLUB", "Rewards & Progress", p.optInt("completedTrips", 0).toString() + " completed trips", "Milestones: 1 trip · 10 trips · 50 trips")
+                PartnerTab.TRIPS -> PartnerInfoContent("YOUR BOOKINGS", "My Trips", "Bookings will appear here", "Active, completed and cancelled trips.")
+                PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout)
+            }
+        }
+        NavigationBar(containerColor = Color(0xFF30343A)) {
+            PartnerTab.entries.forEach { tab ->
+                NavigationBarItem(selected = selected == tab, onClick = { selected = tab },
+                    icon = { Text(when(tab) { PartnerTab.HOME -> "⌂"; PartnerTab.EARNINGS -> "₹"; PartnerTab.REWARDS -> "★"; PartnerTab.TRIPS -> "▤"; PartnerTab.ACCOUNT -> "●" }, fontSize = 18.sp) },
+                    label = { Text(tab.label, fontSize = 9.sp, maxLines = 1) },
+                    colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFFFF8A32), selectedTextColor = Color(0xFFFF8A32), indicatorColor = Color(0xFF484D54), unselectedIconColor = Color.White, unselectedTextColor = Color.White))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PartnerHomeContent(p: JSONObject, online: Boolean, onRefresh: () -> Unit) {
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 17.dp, bottom = 18.dp)) {
+        item {
+            Text("GOOD TO SEE YOU", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+            Text("Hello, " + p.optString("name", "Partner") + " 👋", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text(if (online) "You are online and ready for bookings" else "You are offline · Go online to receive bookings", color = Muted, fontSize = 12.sp)
+        }
+        item {
+            Card(shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Box(Modifier.fillMaxWidth().height(245.dp)) {
+                    NativePartnerMap(Modifier.fillMaxSize())
+                    Surface(Modifier.align(Alignment.TopStart).padding(12.dp), shape = RoundedCornerShape(12.dp), color = Color.White) {
+                        Text("Live map · OpenStreetMap", Modifier.padding(10.dp), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Surface(Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = .96f)) {
+                        Text("Your location and nearby bookings", Modifier.padding(10.dp), color = Muted, fontSize = 11.sp)
+                    }
                 }
             }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("VEHICLE DETAILS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(p.optString("vehicleType").ifBlank { "Vehicle details pending" }, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text(p.optString("vehicleNumber").ifBlank { "Vehicle number not added" }, color = Muted, fontSize = 14.sp)
-                if (p.optString("gearType").isNotBlank()) Text("Transmission: " + p.optString("gearType"), color = Muted, fontSize = 13.sp)
-            }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("WALLET BALANCE", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text("₹" + String.format("%.2f", p.optDouble("walletBalance", 0.0)), color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Text(p.optString("walletCurrency", "INR"), color = Muted, fontSize = 12.sp)
-            }
-            Button(onClick = { scope.launch { loadDashboard() } }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
-                Text("REFRESH DETAILS", color = Color.White, fontWeight = FontWeight.Bold)
-            }
-        } else {
-            Text(message.ifBlank { "Partner dashboard could not be loaded." }, color = Color(0xFFB23A32), fontSize = 14.sp)
-            Button(onClick = { scope.launch { loadDashboard() } }, colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("TRY AGAIN") }
         }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PartnerStatCard("TODAY'S TRIPS", p.optInt("todayTrips", 0).toString(), Modifier.weight(1f))
+                PartnerStatCard("THIS MONTH", "₹" + String.format("%.0f", p.optDouble("monthEstimate", 0.0)), Modifier.weight(1f))
+                PartnerStatCard("ACTIVE TRIPS", p.optInt("activeTrips", 0).toString(), Modifier.weight(1f))
+            }
+        }
+        item {
+            Card(shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("ACCOUNT STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(p.optString("approvalStatus", "pending").replaceFirstChar { it.uppercase() }, color = if (p.optString("approvalStatus") == "approved") Color(0xFF287A43) else Orange, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Application: " + p.optString("applicationStatus", "pending").replace('_', ' '), color = Muted, fontSize = 12.sp)
+                    if (p.optBoolean("isBlocked") || !p.optBoolean("isActive", true)) Text("Your account is restricted. Contact QORZ support.", color = Color(0xFFB23A32), fontSize = 12.sp)
+                }
+            }
+        }
+        item { OutlinedButton(onClick = onRefresh, Modifier.fillMaxWidth()) { Text("REFRESH DETAILS", color = Orange) } }
+    }
+}
+
+@Composable
+private fun NativePartnerMap(modifier: Modifier = Modifier) {
+    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    var view by remember { mutableStateOf<org.maplibre.android.maps.MapView?>(null) }
+    androidx.compose.ui.viewinterop.AndroidView(modifier = modifier, factory = { ctx ->
+        org.maplibre.android.maps.MapView(ctx).also { mapView ->
+            view = mapView
+            mapView.onCreate(null)
+            mapView.getMapAsync { map ->
+                map.setStyle("https://demotiles.maplibre.org/style.json")
+                map.uiSettings.isCompassEnabled = true
+                map.uiSettings.isZoomControlsEnabled = true
+                map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+                    .target(org.maplibre.android.geometry.LatLng(12.9716, 77.5946)).zoom(11.5).build()
+            }
+        }
+    })
+    DisposableEffect(lifecycle, view) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> view?.onStart()
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> view?.onResume()
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> view?.onPause()
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> view?.onStop()
+                androidx.lifecycle.Lifecycle.Event.ON_DESTROY -> view?.onDestroy()
+                else -> Unit
+            }
+        }
+        lifecycle.lifecycle.addObserver(observer)
+        onDispose { lifecycle.lifecycle.removeObserver(observer); view?.onDestroy(); view = null }
+    }
+}
+
+@Composable
+private fun PartnerStatCard(title: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier, shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(value, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(title, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, lineHeight = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun PartnerInfoContent(eyebrow: String, title: String, value: String, detail: String) {
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        Text(eyebrow, color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+        Text(title, color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text(value, color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text(detail, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PartnerAccountContent(p: JSONObject, onLogout: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("YOUR PROFILE", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+        Text("Account", color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text(p.optString("name", "QORZ Partner"), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(p.optString("phone"), color = Muted, fontSize = 13.sp)
+                HorizontalDivider(color = Line)
+                Text("Vehicle: " + p.optString("vehicleType", "Not added"), color = Ink, fontSize = 14.sp)
+                Text("Number: " + p.optString("vehicleNumber", "Not added"), color = Muted, fontSize = 13.sp)
+                Text("Verification: " + p.optString("approvalStatus", "pending"), color = Muted, fontSize = 13.sp)
+            }
+        }
+        OutlinedButton(onClick = onLogout, Modifier.fillMaxWidth()) { Text("LOG OUT", color = Orange) }
     }
 }
 
