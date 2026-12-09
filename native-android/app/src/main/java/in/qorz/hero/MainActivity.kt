@@ -103,7 +103,7 @@ private fun BrandLogo(modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(R.drawable.qorz_main_logo),
         contentDescription = "QORZ",
-        modifier = modifier.width(150.dp).height(82.dp)
+        modifier = modifier.width(132.dp).height(160.dp)
     )
 }
 
