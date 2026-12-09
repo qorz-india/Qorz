@@ -14,8 +14,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid verification request." }, { status: 400 });
     }
 
-    const smsUrl = process.env.YREL_SMS_API_URL;
-    const smsKey = process.env.YREL_SMS_API_KEY;
+    const smsUrl = process.env.QORZ_SMS_API_URL;
+    const smsKey = process.env.QORZ_SMS_API_KEY;
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!supabaseUrl || !serviceKey) {
@@ -58,20 +58,20 @@ export async function POST(request: NextRequest) {
       headers: { "content-type": "application/json", authorization: `Bearer ${smsKey}` },
       body: JSON.stringify({
         to: phoneE164,
-        message: `Verify your YREL mobile number by opening this secure link: ${link} This link expires in 30 minutes.`
+        message: `Verify your QORZ mobile number by opening this secure link: ${link} This link expires in 30 minutes.`
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(12000)
     });
     if (!smsResponse.ok) {
       await admin.from("phone_verification_tokens").delete().eq("token_hash", tokenHash);
-      console.error("YREL SMS gateway rejected verification link", { status: smsResponse.status });
+      console.error("QORZ SMS gateway rejected verification link", { status: smsResponse.status });
       return NextResponse.json({ error: "The SMS provider could not send the verification link. Please try again later." }, { status: 502 });
     }
 
     return NextResponse.json({ sent: true, expiresInMinutes: 30 });
   } catch (error) {
-    console.error("YREL verification link send error", error instanceof Error ? error.message : "Unknown error");
+    console.error("QORZ verification link send error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Could not send the mobile verification link." }, { status: 500 });
   }
 }
