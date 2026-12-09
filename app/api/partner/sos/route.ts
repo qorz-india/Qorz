@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
       .in("status", ["accepted", "assigned", "in_progress"])
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
 
-    const { data: alert, error: insertError } = await db.from("yrel_sos_alerts").insert({
+    const { data: alert, error: insertError } = await db.from("qorz_sos_alerts").insert({
       booking_id: booking?.id || null,
       customer_user_id: booking?.user_id || null,
       driver_user_id: auth.user.id,
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
     }).select("id").single();
     if (insertError) throw insertError;
 
-    await db.from("yrel_notifications").insert({
+    await db.from("qorz_notifications").insert({
       recipient_group: "all",
       title: "QORZ Partner SOS alert",
       message: "An emergency SOS alert was raised by a QORZ Partner. Open Admin → SOS & Broadcast to review.",
