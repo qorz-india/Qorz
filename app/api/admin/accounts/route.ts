@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     const authClient = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: authData, error: authError } = await authClient.auth.getUser(token);
     if (authError || !authData.user || !["admin", "super_admin"].includes(authData.user.app_metadata?.role)) {
-      return NextResponse.json({ error: "Only an authorised YREL admin can delete accounts." }, { status: 403 });
+      return NextResponse.json({ error: "Only an authorised QORZ admin can delete accounts." }, { status: 403 });
     }
 
     const body = await request.json();
@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, message: accountType === "customer" ? "Customer account and profile records deleted." : "Partner login, application, driver profile and wallet records deleted." });
   } catch (error) {
-    console.error("YREL admin account deletion failed", error);
+    console.error("QORZ admin account deletion failed", error);
     return NextResponse.json({ error: error instanceof Error ? error.message : "Account deletion failed." }, { status: 500 });
   }
 }
