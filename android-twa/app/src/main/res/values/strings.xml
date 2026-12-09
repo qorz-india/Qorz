@@ -1,4 +1,0 @@
-<resources>
-    <string name="app_name">YREL</string>
-    <string name="asset_statements">[{\"include\":\"https://aveeswa.in/.well-known/assetlinks.json\"}]</string>
-</resources>
