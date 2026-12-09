@@ -1,43 +1,55 @@
-# QORZ — premium cab & driver booking website
+# QORZ Platform
 
-This project rebuilds the uploaded QORZ HTML experience as a Next.js application with Supabase authentication and a PostgreSQL database.
+QORZ is a ride and driver-services platform built with Next.js, React, Supabase and PostgreSQL.
 
-## Included
-- Premium responsive QORZ interface
-- Cab booking: Auto, Hatchback, Sedan and SUV
-- Driver booking request
-- Instant and scheduled booking requests
-- Indicative fare estimate
-- Phone OTP login using Supabase Auth
-- Persistent booking history scoped to the signed-in user
-- PostgreSQL schema and Row Level Security (RLS)
+## Applications
 
-## Important production boundary
-This is a full-stack application starter, not a deployed ride-hailing operation. It stores real booking requests in Supabase. It does **not** yet have a live driver network, GPS tracking, maps/routing, payment collection, SMS dispatch, or automated driver matching. The uploaded HTML's driver assignment was simulated; this version deliberately does not invent a real driver assignment. An operations/admin workflow and driver app must be connected before promising dispatch to customers.
+- **Customer** — booking requests, account and phone verification, booking history, live booking status and customer notifications.
+- **Partner** — driver/partner onboarding and KYC, availability, booking discovery, accept/decline, trip workflow, navigation/map view, earnings and booking alerts.
+- **Admin** — booking and account operations, partner approval, business settings, SOS review, notifications, wallet operations and audit records.
 
-## Setup
-1. Create a Supabase project.
-2. In Supabase → SQL Editor, run `supabase/schema.sql`.
-3. In Supabase → Authentication → Providers, enable **Phone** and configure an SMS provider. Test OTP delivery before launch.
-4. Copy `.env.example` to `.env.local` and add the Supabase Project URL and anon/publishable key. Never put a Supabase service-role key in browser code.
-5. Install Node.js 20+ then run:
-   ```bash
-   npm install
-   npm run dev
-   ```
-6. Open `http://localhost:3000`.
+The Partner app is the driver/service-partner application. Customer, Partner and Admin experiences are served by the Next.js application under `/`, `/partner` and `/admin`.
 
-## Deploy
-Push the project to a private Git repository, import it into Vercel, and add the two `NEXT_PUBLIC_SUPABASE_*` environment variables. Deploy only after testing phone OTP, RLS, and booking creation in a staging project.
+## Technology
 
-## Before public launch
-- Add verified business contact details, service area, fare rules, cancellation/refund terms and privacy policy.
-- Replace the distance input with a trusted routing/maps provider and server-calculated fare. Never trust a fare supplied by the browser for charging.
-- Add an authenticated operations dashboard / server-side admin role to confirm requests, assign vetted drivers and update statuses.
-- Add driver onboarding, driver identity checks, live availability and dispatch.
-- Add payment provider integration only after server-side order creation and webhook verification.
-- Configure rate limits, CAPTCHA/abuse protection, backups, monitoring and transactional notifications.
-- Review local transport, tax, privacy and consumer requirements before operating.
+- Next.js 15, React 19 and TypeScript
+- Supabase Auth, PostgreSQL, Row Level Security and server-side API routes
+- Supabase Edge Function `notify-partner-booking` for Partner booking push
+- Firebase Cloud Messaging for native Partner booking alerts
+- Capacitor packages are present in the web project; the standalone Kotlin/Jetpack native Android application is a separate deliverable and is not included in this repository tree.
 
-## Data security
-The supplied SQL enables RLS. Customers can only read their own bookings and create requests for their own user ID. Customers cannot directly update status or assign a driver. Keep privileged operations on a trusted server using a service-role secret stored only in server environment variables.
+## Local development
+
+Requirements: Node.js 20 or newer.
+
+1. Install dependencies with `npm install`.
+2. Configure the Supabase and service-provider environment variables used by the application in a local `.env.local` file.
+3. Run `npm run dev`.
+4. Open `http://localhost:3000`.
+
+Build verification: run `npm run build`. The build script runs `prebuild` first to generate the Partner booking alert audio asset.
+
+## Supabase and deployment notes
+
+- Database migrations are stored in `supabase/migrations/`; apply them in version order and check the remote migration history before applying any migration manually.
+- The current QORZ database migration renames non-auth business tables and adds QORZ-named RPCs. Legacy compatibility views/functions are retained during rollout to avoid breaking older clients.
+- WhatsApp/SMS OTP table names, RPC names, provider template identifiers and HMAC namespaces are integration identifiers. Do not rename them unless the authentication provider configuration and every caller are migrated together.
+- The Edge Function requires the Firebase service-account secret in Supabase. Keep private keys and service-role credentials out of Git and browser bundles.
+- The Firebase project/app identifiers in `firebase/google-services.json` refer to an existing Firebase registration. Replace them only after a matching QORZ Firebase app and configuration are provisioned.
+- Production deployment is a separate release step. Run the build and integration checks first; do not deploy as part of local verification.
+
+## Release checks
+
+Before a production release, verify:
+
+- Customer and Partner authentication, OTP delivery and callback/redirect flows.
+- Customer booking creation, cancellation and booking history.
+- Partner availability, matching, accept/decline, arrival OTP and trip completion.
+- Push delivery and full-screen Partner booking alert behavior in foreground and background.
+- Admin authorization and booking, partner, wallet, notification and SOS operations.
+- RLS policies, API authorization, environment secrets, privacy/terms content and payment gateway webhooks.
+- Android package IDs and Firebase registrations for the intended native APKs.
+
+## Branding
+
+Use **QORZ** for all customer-facing brand references. Preserve legacy authentication and external provider identifiers until their integrations are migrated safely.
