@@ -1,6 +1,6 @@
-# YREL Partner booking push
+# QORZ Partner booking push
 
-This function sends high-priority **data-only** FCM messages to the exact vehicle-matched Partner devices selected by `yrel_partner_dispatch_targets`. Data-only messages are required so the native Firebase messaging service can start the foreground booking alert while the Partner app is backgrounded or the screen is locked.
+This function sends high-priority **data-only** FCM messages to the exact vehicle-matched Partner devices selected by `qorz_partner_dispatch_targets`. Data-only messages are required so the native Firebase messaging service can start the foreground booking alert while the Partner app is backgrounded or the screen is locked.
 
 Before enabling live push, configure the Supabase Edge Function secret:
 
