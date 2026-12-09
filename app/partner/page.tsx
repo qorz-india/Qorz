@@ -141,7 +141,7 @@ export default function PartnerPage() {
   const [completedBill, setCompletedBill] = useState<{booking:Booking;details:Record<string,any>} | null>(null);
   const [tripOtpInput, setTripOtpInput] = useState("");
   const [waitingClock, setWaitingClock] = useState(Date.now());
-  const [ringtoneChoice, setRingtoneChoice] = useState<"yrel_default"|"phone_default"|"custom">("yrel_default");
+  const [ringtoneChoice, setRingtoneChoice] = useState<"qorz_default"|"phone_default"|"custom">("qorz_default");
   const [vibrationEnabled, setVibrationEnabled] = useState(true);
   const [toneVolume, setToneVolume] = useState(100);
   const [customToneUrl, setCustomToneUrl] = useState("");
@@ -159,7 +159,7 @@ export default function PartnerPage() {
 
 
   useEffect(() => {
-    try { const saved=JSON.parse(localStorage.getItem("yrel_partner_alert_settings")||"{}"); if(saved.ringtoneChoice==="custom") setRingtoneChoice("custom"); else setRingtoneChoice("yrel_default"); if(typeof saved.vibrationEnabled==="boolean") setVibrationEnabled(saved.vibrationEnabled); if(typeof saved.toneVolume==="number") setToneVolume(Math.max(0,Math.min(100,saved.toneVolume))); } catch {}
+    try { const saved=JSON.parse(localStorage.getItem("qorz_partner_alert_settings")||"{}"); if(saved.ringtoneChoice==="custom") setRingtoneChoice("custom"); else setRingtoneChoice("qorz_default"); if(typeof saved.vibrationEnabled==="boolean") setVibrationEnabled(saved.vibrationEnabled); if(typeof saved.toneVolume==="number") setToneVolume(Math.max(0,Math.min(100,saved.toneVolume))); } catch {}
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true); });
     const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
     return () => data.subscription.unsubscribe();
@@ -219,7 +219,7 @@ export default function PartnerPage() {
     setBookings((b || []) as Booking[]);
     const active = ((b || []) as Booking[]).find(row => ["accepted","driver_arrived","in_progress"].includes(row.status));
     setActiveTrip(active || null);
-    const { data: openJobs, error: openError } = await supabase.rpc("yrel_partner_open_bookings");
+    const { data: openJobs, error: openError } = await supabase.rpc("qorz_partner_open_bookings");
     if (openError) setError(openError.message);
     setNearbyBookings((openJobs || []) as Booking[]);
     const { data: w, error: we } = await supabase.from("driver_wallets").select("balance,is_online_blocked").eq("driver_user_id", session.user.id).maybeSingle();
@@ -232,7 +232,7 @@ export default function PartnerPage() {
   }, [session]);
 
   useEffect(() => { void loadPartner(); }, [loadPartner]);
-  useEffect(() => { try { localStorage.setItem("yrel_partner_alert_settings",JSON.stringify({ringtoneChoice,vibrationEnabled,toneVolume})); } catch {} if(Capacitor.isNativePlatform()) void PartnerBackground.setBookingAlertSettings({tone:ringtoneChoice,volume:toneVolume/100,vibration:vibrationEnabled}).catch(()=>{}); },[ringtoneChoice,vibrationEnabled,toneVolume]);
+  useEffect(() => { try { localStorage.setItem("qorz_partner_alert_settings",JSON.stringify({ringtoneChoice,vibrationEnabled,toneVolume})); } catch {} if(Capacitor.isNativePlatform()) void PartnerBackground.setBookingAlertSettings({tone:ringtoneChoice,volume:toneVolume/100,vibration:vibrationEnabled}).catch(()=>{}); },[ringtoneChoice,vibrationEnabled,toneVolume]);
   useEffect(() => {
     if (activeTrip?.status !== "driver_arrived") return;
     const timer=window.setInterval(()=>setWaitingClock(Date.now()),1000);
@@ -252,7 +252,7 @@ export default function PartnerPage() {
           if (active) setError("Allow Notifications to receive new booking alerts.");
           return;
         }
-        await PushNotifications.createChannel({ id: "yrel-bookings", name: "Booking Alerts", description: "New customer trip requests", importance: 5, visibility: 1, vibration: true });
+        await PushNotifications.createChannel({ id: "qorz-bookings", name: "Booking Alerts", description: "New customer trip requests", importance: 5, visibility: 1, vibration: true });
         registrationListener = await PushNotifications.addListener("registration", async token => {
           if (!active || !session?.user?.id) return;
           const { error: tokenError } = await supabase.from("partner_push_tokens").upsert({
@@ -325,7 +325,7 @@ export default function PartnerPage() {
     stopVibration();
     const audio = bookingAudioRef.current;
     if (!audio || Capacitor.isNativePlatform()) return;
-    audio.src = "/sounds/yrel_alert_echo.wav";
+    audio.src = "/sounds/qorz_alert_echo.wav";
     audio.currentTime = 0;
     audio.loop = true;
     audio.volume = toneVolume / 100;
@@ -353,7 +353,7 @@ export default function PartnerPage() {
         seenBookingAlerts.current.add(expiredBookingId);
         // Record a partner-only decline; the customer's booking remains open for other eligible Partners.
         const { data: declined, error: declineError } = await supabase.rpc(
-          "yrel_partner_decline_booking",
+          "qorz_partner_decline_booking",
           { p_booking_id: expiredBookingId }
         );
         setIncomingBooking(current => current?.id === expiredBookingId ? null : current);
@@ -375,7 +375,7 @@ export default function PartnerPage() {
 
   useEffect(() => {
     if (!incomingBooking?.id || !session?.user?.id) return;
-    const channel = supabase.channel("yrel-partner-alert-" + incomingBooking.id)
+    const channel = supabase.channel("qorz-partner-alert-" + incomingBooking.id)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "bookings", filter: "id=eq." + incomingBooking.id }, payload => {
         const row = payload.new as any;
         const assignedElsewhere = !!row.assigned_driver_id && row.assigned_driver_id !== session.user.id;
@@ -401,7 +401,7 @@ export default function PartnerPage() {
         if(readError||!data){setError(readError?.message||"This booking is no longer available.");return;}
         if(pending.action==="accept") await acceptNearbyBooking(data as Booking);
         else {
-          const {error:declineError}=await supabase.rpc("yrel_partner_decline_booking",{p_booking_id:pending.bookingId});
+          const {error:declineError}=await supabase.rpc("qorz_partner_decline_booking",{p_booking_id:pending.bookingId});
           if(declineError) setError(declineError.message);
           else {setIncomingBooking(null);setNearbyBookings(rows=>rows.filter(row=>row.id!==pending.bookingId));}
         }
@@ -624,14 +624,14 @@ export default function PartnerPage() {
     try {
       let updated: Booking | null = null;
       if (status === "driver_arrived") {
-        const {data,error:e}=await supabase.rpc("yrel_partner_mark_arrived",{p_booking_id:b.id});
+        const {data,error:e}=await supabase.rpc("qorz_partner_mark_arrived",{p_booking_id:b.id});
         if(e) throw e;
         updated=(Array.isArray(data)?data[0]:data) as Booking;
       } else if (status === "in_progress") {
         const entered=tripOtpInput;
         if (!entered) { setBusy(false); return; }
         if (!/^\d{6}$/.test(entered.trim())) throw new Error("Enter the customer 6-digit OTP.");
-        const {data,error:e}=await supabase.rpc("yrel_partner_start_trip",{p_booking_id:b.id,p_otp:entered.trim()});
+        const {data,error:e}=await supabase.rpc("qorz_partner_start_trip",{p_booking_id:b.id,p_otp:entered.trim()});
         if(e) throw e;
         updated=(Array.isArray(data)?data[0]:data) as Booking;
         setTripOtpInput("");
@@ -863,7 +863,7 @@ export default function PartnerPage() {
       window.removeEventListener("online", handleOnline);
     };
   }, [profile?.is_online, loadPartner]);
-  useEffect(()=>{if(!profile?.is_online)return;const channel=supabase.channel("yrel-driver-open-bookings").on("postgres_changes",{event:"*",schema:"public",table:"bookings"},()=>{void loadPartner();}).subscribe();return()=>{void supabase.removeChannel(channel);};},[profile?.is_online,loadPartner]);
+  useEffect(()=>{if(!profile?.is_online)return;const channel=supabase.channel("qorz-driver-open-bookings").on("postgres_changes",{event:"*",schema:"public",table:"bookings"},()=>{void loadPartner();}).subscribe();return()=>{void supabase.removeChannel(channel);};},[profile?.is_online,loadPartner]);
   useEffect(()=>{if(!profile?.is_online)return;const timer=window.setInterval(()=>void loadPartner(),10000);return()=>window.clearInterval(timer);},[profile?.is_online,loadPartner]);
   useEffect(() => {
     if (!profile?.is_online || !nearbyBookings.length) return;
@@ -897,7 +897,7 @@ export default function PartnerPage() {
     if (rejectedId) {
       seenBookingAlerts.current.add(rejectedId);
       try {
-        const { error: declineError } = await supabase.rpc("yrel_partner_decline_booking", { p_booking_id: rejectedId });
+        const { error: declineError } = await supabase.rpc("qorz_partner_decline_booking", { p_booking_id: rejectedId });
         if (declineError) throw declineError;
         setNearbyBookings(rows => rows.filter(row => row.id !== rejectedId));
       } catch (e) {
@@ -913,7 +913,7 @@ export default function PartnerPage() {
     setBusy(true);setError("");
     try {
       await stopBookingAlert();
-      const {data,error:e}=await supabase.rpc("yrel_partner_accept_booking",{p_booking_id:b.id});
+      const {data,error:e}=await supabase.rpc("qorz_partner_accept_booking",{p_booking_id:b.id});
       if(e) throw e;
       const accepted=(Array.isArray(data)?data[0]:data) as Booking | null;
       if(!accepted) throw new Error("This booking was just accepted by another partner.");
@@ -1016,7 +1016,7 @@ export default function PartnerPage() {
       doc.setFontSize(8);doc.setTextColor(130,130,130);doc.text("QORZ · Your city. Your ride. Your time.",16,285);
       const fileName="QORZ-Bill-"+b.booking_code+".pdf";const blob=doc.output("blob");doc.save(fileName);
       if(deviated){
-        const {error:alertError}=await supabase.rpc("yrel_report_route_deviation",{p_booking_id:b.id,p_actual_km:actualKm,p_estimated_km:estimatedKm});
+        const {error:alertError}=await supabase.rpc("qorz_report_route_deviation",{p_booking_id:b.id,p_actual_km:actualKm,p_estimated_km:estimatedKm});
         setError(alertError?"Route deviated. Bill saved; Admin alert could not be queued: "+alertError.message:"Route deviated by more than 20%. Bill generated and Admin alerted.");
       }
       setCompletedBill({booking:b,details:finalDetails});
@@ -1232,7 +1232,7 @@ export default function PartnerPage() {
       {tab==="account"&&<><section className="partner-account-head"><div className="partner-avatar large">{(profile.full_name||"Y").slice(0,1).toUpperCase()}</div><div><h1>{profile.full_name||"QORZ Partner"}</h1><p>{profile.driver_type==="cab_driver"?"Cab Driver":"Spare Driver"} · <span>Approved partner</span></p><small>{profile.phone||session.user.phone||"Mobile number"}</small></div></section>{accountPage==="menu"?<section className="partner-panel partner-account-menu">{[["profile","Personal profile","Name, mobile and licence details"],["vehicle","Vehicle & work details","Vehicle type, registration and gear"],["documents","Documents & verification","Licence and approval status"],["notifications","Notifications","Booking and account updates"],["help","Help & support","Get help with trips and payments"],["settings","Settings","App preferences and permissions"]].map(item=><button key={item[0]} onClick={()=>setAccountPage(item[0] as any)}><span><b>{item[1]}</b><small>{item[2]}</small></span><ChevronRight/></button>)}<button className="partner-logout" onClick={()=>void supabase.auth.signOut()}><span><b>Sign out</b><small>Securely log out of QORZ Partner</small></span><LogOut/></button></section>:<section className="partner-panel"><div className="partner-panel-head"><button className="partner-back" onClick={()=>setAccountPage("menu")}>← Back</button><span className="partner-kicker">ACCOUNT</span></div>{accountPage==="profile"&&<><h2>Personal profile</h2><div className="partner-detail-row"><small>Full name</small><b>{profile.full_name||"—"}</b></div><div className="partner-detail-row"><small>Mobile number</small><b>{profile.phone||session.user.phone||"—"}</b></div><div className="partner-detail-row"><small>Email</small><b>{session.user.email||"—"}</b></div></>}{accountPage==="vehicle"&&<><h2>Vehicle & work details</h2><div className="partner-detail-row"><small>Vehicle type</small><b>{profile.vehicle_type||"Not applicable"}</b></div><div className="partner-detail-row"><small>Registration</small><b>{profile.vehicle_number||"—"}</b></div><div className="partner-detail-row"><small>Transmission</small><b>{profile.gear_type||"—"}</b></div></>}{accountPage==="documents"&&<><h2>Documents & verification</h2><div className="partner-detail-row"><small>Driving licence</small><b>{profile.license_number||"—"}</b></div><div className="partner-detail-row"><small>Approval status</small><b>{profile.approval_status}</b></div></>}{accountPage==="notifications"&&<><h2>Notifications</h2><div className="partner-empty"><Bell/><b>You’re all caught up</b><span>New booking and account updates appear here.</span></div></>}{accountPage==="help"&&<><h2>Help & support</h2><a className="partner-help-link" href="mailto:support@aviswa.in">Email support</a><div className="partner-help-topic"><b>Can’t go online?</b><p>Enable GPS permission and ensure wallet balance is not below −₹200.</p></div><div className="partner-help-topic"><b>Booking not appearing?</b><p>Keep the app open, enable GPS and switch status to Online.</p></div></>}{accountPage==="settings"&&<><h2>Settings</h2>
           <label className="partner-setting-label">Ringtone</label>
           <select className="partner-setting-select" value={ringtoneChoice} onChange={e=>setRingtoneChoice(e.target.value as any)}>
-            <option value="yrel_default">QORZ Echo Alert Tone</option>
+            <option value="qorz_default">QORZ Echo Alert Tone</option>
             
             <option value="custom">Choose from Phone</option>
           </select>
@@ -1242,7 +1242,7 @@ export default function PartnerPage() {
           <input className="partner-setting-range" type="range" min="0" max="100" value={toneVolume} onChange={e=>setToneVolume(Number(e.target.value))}/>
           <button type="button" className="partner-outline" style={{width:"100%",marginTop:12}} onClick={()=>{if(Capacitor.isNativePlatform())void PartnerBackground.openDoNotDisturbSettings();else setError("Do Not Disturb access is available in Android app settings.");}}>Allow Booking Alerts During Do Not Disturb</button>
           <small style={{display:"block",marginTop:6,color:"#806c60"}}>Android may still silence alarms unless you grant this system access and allow alarms in Do Not Disturb settings.</small>
-          <button type="button" className="partner-primary" onClick={()=>{const audio=bookingAudioRef.current;if(audio){audio.src=customToneUrl||"/sounds/yrel_alert_echo.wav";audio.currentTime=0;audio.volume=toneVolume/100;void audio.play().catch(()=>setError("Tap again to allow audio playback."));if(vibrationEnabled&&typeof navigator.vibrate==="function")navigator.vibrate([0,400,200,400]);window.setTimeout(()=>{audio.pause();audio.currentTime=0;if(typeof navigator.vibrate==="function")navigator.vibrate(0);},5000);}if(Capacitor.isNativePlatform()){void showPartnerNativeBooking({id:"preview",booking_code:"PREVIEW",pickup:"QORZ Tone Preview",dropoff:"",estimated_fare:0,booking_details:{distance_km:"—"}} as unknown as Booking);window.setTimeout(()=>void stopBookingAlert(),5000);}}}>Play Tone Preview</button>
+          <button type="button" className="partner-primary" onClick={()=>{const audio=bookingAudioRef.current;if(audio){audio.src=customToneUrl||"/sounds/qorz_alert_echo.wav";audio.currentTime=0;audio.volume=toneVolume/100;void audio.play().catch(()=>setError("Tap again to allow audio playback."));if(vibrationEnabled&&typeof navigator.vibrate==="function")navigator.vibrate([0,400,200,400]);window.setTimeout(()=>{audio.pause();audio.currentTime=0;if(typeof navigator.vibrate==="function")navigator.vibrate(0);},5000);}if(Capacitor.isNativePlatform()){void showPartnerNativeBooking({id:"preview",booking_code:"PREVIEW",pickup:"QORZ Tone Preview",dropoff:"",estimated_fare:0,booking_details:{distance_km:"—"}} as unknown as Booking);window.setTimeout(()=>void stopBookingAlert(),5000);}}}>Play Tone Preview</button>
           <div className="partner-detail-row"><small>Location permission</small><b>Required while online</b></div><div className="partner-detail-row"><small>Map provider</small><b>OpenStreetMap</b></div><div className="partner-detail-row"><small>Language</small><b>English</b></div></>}</section>}</>}
     </div>
     <nav className="partner-bottom-nav"><button className={tab==="home"?"active":""} onClick={()=>setTab("home")}><House/><span>Home</span></button><button className={tab==="earnings"?"active":""} onClick={()=>setTab("earnings")}><Wallet/><span>Earnings</span></button><button className={tab==="rewards"?"active":""} onClick={()=>setTab("rewards")}><Trophy/><span>Rewards</span></button><button className={tab==="trips"?"active":""} onClick={()=>setTab("trips")}><ClipboardList/><span>My Trips</span></button><button className={tab==="account"?"active":""} onClick={()=>setTab("account")}><UserRound/><span>Account</span></button></nav>
@@ -1256,7 +1256,7 @@ export default function PartnerPage() {
         <small style={{display:"block",marginTop:12,textAlign:"center"}}>Alert auto-stops after 30 seconds if no action is taken.</small>
       </section>
     </div>}
-    <audio ref={bookingAudioRef} src="/sounds/yrel_alert_echo.wav" preload="auto" loop />
+    <audio ref={bookingAudioRef} src="/sounds/qorz_alert_echo.wav" preload="auto" loop />
     <footer className="partner-footer">QORZ Partner App · Safe rides. Better journeys.</footer>{error&&<div className="partner-toast">{error}<button onClick={()=>setError("")}>×</button></div>}
   </main>;
 }
