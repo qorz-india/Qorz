@@ -14,8 +14,8 @@
     <application
         android:allowBackup="false"
         android:label="QORZ Hero"
-        android:icon="@drawable/qorz_main_logo"
-        android:roundIcon="@drawable/qorz_main_logo"
+        android:icon="@mipmap/qorz_hero_app_icon"
+        android:roundIcon="@mipmap/qorz_hero_app_icon"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity
