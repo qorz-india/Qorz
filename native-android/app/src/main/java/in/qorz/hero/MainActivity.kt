@@ -30,7 +30,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val QORZ_API = "https://qorz.in"
+private const val QORZ_API = "https://hero.qorz.in"
 private val CanvasCream = Color(0xFFFFF8F1)
 private val CardWhite = Color(0xFFFFFDFA)
 private val Ink = Color(0xFF4B3028)
