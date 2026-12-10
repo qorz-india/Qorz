@@ -407,7 +407,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     Surface(onClick = { showNotifications = true }, shape = RoundedCornerShape(21.dp), color = Color.White, shadowElevation = 2.dp,
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE6E8EB)), modifier = Modifier.size(42.dp).physicalButtonFeedback()) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Notifications, "Notifications", tint = Color(0xFF30363D), modifier = Modifier.size(22.dp))
+                            Icon(Icons.Filled.Notifications, "Notifications", tint = Color.Black, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -426,7 +426,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                         p == null -> Column(Modifier.fillMaxSize().background(Color.White).padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(message.ifBlank { "Hero information could not be loaded." }, color = Color(0xFFB23A32), textAlign = TextAlign.Center)
                             Button(onClick = { scope.launch { refresh() } }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("RETRY") }
-                            TextButton(onClick = onLogout) { Text("LOG OUT", color = Orange) }
+                            Button(onClick = onLogout, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("LOG OUT", color = Color.White, fontWeight = FontWeight.ExtraBold) }
                         }
                         else -> when (animatedTab) {
                             PartnerTab.HOME -> PartnerHomeContent(p, online, activity, ::toggleOnline)
@@ -497,7 +497,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
     HorizontalDivider(color=Line)
     Text("RECHARGE AMOUNT",color=Muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-     listOf("100","200","300","500").forEach{v->Surface(onClick={amount=v},modifier=Modifier.weight(1f).height(32.dp).physicalButtonFeedback(),shape=RoundedCornerShape(10.dp),color=if(amount==v)Orange else Color.White,border=androidx.compose.foundation.BorderStroke(1.dp,if(amount==v)Orange else Line)){Box(contentAlignment=Alignment.Center){Text("₹$v",color=if(amount==v)Color.White else Ink,fontSize=12.sp,fontWeight=FontWeight.Bold)}}}
+     listOf("100","200","300","500").forEach{v->Surface(onClick={amount=v},modifier=Modifier.weight(1f).height(32.dp).physicalButtonFeedback(),shape=RoundedCornerShape(16.dp),color=if(amount==v)Orange else Color.White,border=androidx.compose.foundation.BorderStroke(1.dp,if(amount==v)Orange else Line)){Box(contentAlignment=Alignment.Center){Text("₹$v",Modifier.padding(horizontal=14.dp,vertical=8.dp),color=if(amount==v)Color.White else Ink,fontSize=12.sp,fontWeight=FontWeight.Bold)}}}
     }
     Button(onClick={Toast.makeText(context,"Payment coming soon",Toast.LENGTH_SHORT).show()},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp).height(44.dp).physicalButtonFeedback(),shape=RoundedCornerShape(22.dp),elevation=ButtonDefaults.buttonElevation(defaultElevation=2.dp,pressedElevation=1.dp),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("RECHARGE",color=Color.White,fontWeight=FontWeight.ExtraBold)}
     if(error.isNotBlank())Text(error,color=Color(0xFFB23A32),fontSize=11.sp)
@@ -825,13 +825,13 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             )
             Column(Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Surface(onClick = { refreshMap() }, shape = RoundedCornerShape(21.dp), color = Color.White, shadowElevation = 2.dp, modifier = Modifier.size(42.dp).physicalButtonFeedback()) {
-                    Box(contentAlignment = Alignment.Center) { Text("⟳", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+                    Box(contentAlignment = Alignment.Center) { Text("⟳", color = Color.Black, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                 }
                 Surface(onClick = { recenterMap() }, shape = RoundedCornerShape(21.dp), color = Color.White, shadowElevation = 2.dp, modifier = Modifier.size(42.dp).physicalButtonFeedback()) {
-                    Box(contentAlignment = Alignment.Center) { Text("◎", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+                    Box(contentAlignment = Alignment.Center) { Text("◎", color = Color.Black, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                 }
                 Surface(onClick = { resetNorth() }, shape = RoundedCornerShape(21.dp), color = Color.White, shadowElevation = 2.dp, modifier = Modifier.size(42.dp).physicalButtonFeedback()) {
-                    Box(contentAlignment = Alignment.Center) { Text("N", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold) }
+                    Box(contentAlignment = Alignment.Center) { Text("N", color = Color.Black, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                 }
             }
             if (!mapReady) {
@@ -915,7 +915,7 @@ private fun PartnerRewardsContent(completedTrips:Int,loading:Boolean,error:Strin
 private fun PartnerTripsContent(data:JSONObject?,loading:Boolean,error:String,onRefresh:()->Unit){
  val a=data?.optJSONArray("trips");val trips=(0 until (a?.length()?:0)).mapNotNull{a?.optJSONObject(it)};val fmt=DateTimeFormatter.ofPattern("dd MMM yyyy")
  Column(Modifier.fillMaxSize().background(Color(0xFFF7F8F9)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("My Trips",Modifier.weight(1f),color=Ink,fontSize=26.sp,fontWeight=FontWeight.Bold);TextButton(onClick=onRefresh,enabled=!loading){if(loading)CircularProgressIndicator(Modifier.size(16.dp),color=Orange,strokeWidth=2.dp) else Text("REFRESH",color=Orange,fontSize=10.sp)}}
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("My Trips",Modifier.weight(1f),color=Ink,fontSize=26.sp,fontWeight=FontWeight.Bold);TextButton(onClick=onRefresh,enabled=!loading,modifier=Modifier.height(44.dp).physicalButtonFeedback(),shape=RoundedCornerShape(22.dp)){if(loading)CircularProgressIndicator(Modifier.size(16.dp),color=Orange,strokeWidth=2.dp) else Text("REFRESH",color=Orange,fontSize=10.sp)}}
   if(loading&&data==null)Box(Modifier.fillMaxWidth().padding(36.dp),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Orange)}
   else if(trips.isEmpty())Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line)){Column(Modifier.fillMaxWidth().padding(26.dp),horizontalAlignment=Alignment.CenterHorizontally){Text("No completed trips yet",color=Ink,fontSize=16.sp,fontWeight=FontWeight.Bold);Text("Your trip history will appear here.",color=Muted,fontSize=12.sp);if(error.isNotBlank())Text(error,color=Color(0xFFB23A32),fontSize=11.sp)}}
   else trips.forEach{t->val raw=t.optString("completedAt");val date=try{Instant.parse(raw).atZone(ZoneId.systemDefault()).toLocalDate().format(fmt)}catch(_:Exception){try{java.time.OffsetDateTime.parse(raw).atZoneSameInstant(ZoneId.systemDefault()).toLocalDate().format(fmt)}catch(_:Exception){raw.take(10).ifBlank{"—"}}}
