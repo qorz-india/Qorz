@@ -4,11 +4,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val mapboxPublicToken = providers.gradleProperty("MAPBOX_ACCESS_TOKEN")
-    .orElse(providers.environmentVariable("MAPBOX_ACCESS_TOKEN"))
-    .orElse("")
-    .get()
-
 android {
     namespace = "in.qorz.hero"
     compileSdk = 35
@@ -19,7 +14,6 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
-        buildConfigField("String", "MAPBOX_ACCESS_TOKEN", "\"$mapboxPublicToken\"")
     }
 
     buildFeatures {
@@ -65,7 +59,7 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("com.mapbox.maps:android-ndk27:11.36.1")
-    implementation("com.mapbox.extension:maps-compose-ndk27:11.36.1")
+    // OpenGL ES renderer maximizes compatibility with older Android hardware.
+    implementation("org.maplibre.gl:android-sdk-opengl:13.6.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
