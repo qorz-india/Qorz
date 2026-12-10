@@ -12,6 +12,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.viewinterop.AndroidView
+import org.maplibre.android.maps.MapView
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -638,7 +639,6 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 androidx.lifecycle.Lifecycle.Event.ON_RESUME -> mapView?.onResume()
                 androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> mapView?.onPause()
                 androidx.lifecycle.Lifecycle.Event.ON_STOP -> mapView?.onStop()
-                androidx.lifecycle.Lifecycle.Event.ON_LOW_MEMORY -> mapView?.onLowMemory()
                 else -> Unit
             }
         }
