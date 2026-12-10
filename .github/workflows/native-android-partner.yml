@@ -47,4 +47,4 @@ jobs:
           retention-days: 14
 
 # Re-run native Android release APK build for the latest Hero app commit.
-# Triggered for MapLibre lifecycle synchronization fix.
+# Triggered for on-device MapLibre and OpenFreeMap diagnostics.
