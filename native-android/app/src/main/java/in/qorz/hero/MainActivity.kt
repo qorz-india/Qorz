@@ -204,16 +204,22 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var online by remember { mutableStateOf(false) }
     var showNotifications by remember { mutableStateOf(false) }
     BackHandler(enabled = selected != PartnerTab.HOME) { selected = PartnerTab.HOME }
-    suspend fun refresh() {
-        loading = true; message = ""
+    suspend fun refresh(showLoader: Boolean = true) {
+        if (showLoader) { loading = true; message = "" }
         try {
             val result = getQorz("/api/partner/native-dashboard", activity.partnerAccessToken())
             if (result.ok) { partner = result.body.optJSONObject("partner"); if (partner == null) message = "Dashboard data was empty." }
             else { message = result.message; if (message.contains("Session expired", true) || message.contains("sign-in required", true)) onLogout() }
         } catch (e: Exception) { message = e.message ?: "Could not load dashboard." }
-        finally { loading = false }
+        finally { if (showLoader) loading = false }
     }
-    LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(Unit) {
+        refresh()
+        while (true) {
+            kotlinx.coroutines.delay(60_000)
+            refresh(showLoader = false)
+        }
+    }
     val p = partner
     Column(Modifier.fillMaxSize().background(CanvasCream).statusBarsPadding()) {
         Row(
@@ -225,7 +231,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(5.dp)
             )
             Column(Modifier.padding(start = 8.dp)) {
-                Text("QORZ TECHNOLOGIES", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                Text("QORZ", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
                 Text("QORZ HERO", color = Color.White.copy(alpha = .85f), fontSize = 8.sp, letterSpacing = 1.1.sp)
             }
             Spacer(Modifier.weight(1f))
@@ -276,7 +282,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 TextButton(onClick = onLogout) { Text("LOG OUT", color = Orange) }
             }
             else -> when (selected) {
-                PartnerTab.HOME -> PartnerHomeContent(p, online) { scope.launch { refresh() } }
+                PartnerTab.HOME -> PartnerHomeContent(p, online)
                 PartnerTab.EARNINGS -> PartnerInfoContent("MONEY & PAYOUTS", "Earnings & Wallet", "₹" + String.format("%.2f", p.optDouble("walletBalance", 0.0)), "Available wallet balance. Recharge and transaction history.")
                 PartnerTab.REWARDS -> PartnerInfoContent("QORZ HERO CLUB", "Rewards & Progress", p.optInt("completedTrips", 0).toString() + " completed trips", "Milestones: 1 trip · 10 trips · 50 trips")
                 PartnerTab.TRIPS -> PartnerInfoContent("YOUR BOOKINGS", "My Trips", "Bookings will appear here", "Active, completed and cancelled trips.")
@@ -296,7 +302,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
 }
 
 @Composable
-private fun PartnerHomeContent(p: JSONObject, online: Boolean, onRefresh: () -> Unit) {
+private fun PartnerHomeContent(p: JSONObject, online: Boolean) {
     androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 17.dp, bottom = 18.dp)) {
         item {
             Text("GOOD TO SEE YOU", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
@@ -342,7 +348,6 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, onRefresh: () -> 
                 }
             }
         }
-        item { OutlinedButton(onClick = onRefresh, Modifier.fillMaxWidth()) { Text("REFRESH DETAILS", color = Orange) } }
     }
 }
 
