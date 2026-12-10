@@ -223,6 +223,9 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var walletData by remember { mutableStateOf<JSONObject?>(null) }
     var walletLoading by remember { mutableStateOf(false) }
     var walletError by remember { mutableStateOf("") }
+    var tripsData by remember { mutableStateOf<JSONObject?>(null) }
+    var tripsLoading by remember { mutableStateOf(false) }
+    var tripsError by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(PartnerTab.HOME) }
     var online by remember { mutableStateOf(activity.isPartnerOnline()) }
     val overlayPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -235,6 +238,19 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         try { val result = getQorz("/api/partner/native-wallet", activity.partnerAccessToken()); if (result.ok) { walletData = result.body; walletError = "" } else walletError = result.message }
         catch (e: Exception) { walletError = e.message ?: "Could not refresh wallet." }
         finally { walletLoading = false }
+    }
+    suspend fun refreshTrips() {
+        tripsLoading = true
+        tripsError = ""
+        try {
+            val result = getQorz("/api/partner/native-trips", activity.partnerAccessToken())
+            if (result.ok) tripsData = result.body
+            else tripsError = result.message
+        } catch (e: Exception) {
+            tripsError = e.message ?: "Could not load completed trips."
+        } finally {
+            tripsLoading = false
+        }
     }
     suspend fun refresh(showLoader: Boolean = true) {
         if (showLoader) { loading = true; message = "" }
@@ -253,6 +269,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         }
     }
     LaunchedEffect(selected) { if (selected == PartnerTab.EARNINGS) { refreshWallet(); while (true) { kotlinx.coroutines.delay(30_000); refreshWallet() } } }
+    LaunchedEffect(selected) { if (selected == PartnerTab.TRIPS || selected == PartnerTab.REWARDS) refreshTrips() }
     val p = partner
     Column(Modifier.fillMaxSize().background(CanvasCream).statusBarsPadding()) {
         Row(
@@ -299,8 +316,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 when (activeTab) {
                     PartnerTab.HOME -> PartnerHomeContent(p, online)
                     PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet() } })
-                    PartnerTab.REWARDS -> PartnerInfoContent("QORZ HERO CLUB", "Rewards & Progress", p.optInt("completedTrips", 0).toString() + " completed trips", "Milestones: 1 trip · 10 trips · 50 trips")
-                    PartnerTab.TRIPS -> PartnerInfoContent("YOUR BOOKINGS", "My Trips", "Bookings will appear here", "Active, completed and cancelled trips.")
+                    PartnerTab.REWARDS -> PartnerRewardsContent(tripsData?.optInt("completedTrips", 0) ?: 0, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
+                    PartnerTab.TRIPS -> PartnerTripsContent(tripsData, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
                     PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout)
                 }
             }
@@ -583,14 +600,172 @@ private fun PartnerStatCard(title: String, value: String, modifier: Modifier = M
 }
 
 @Composable
-private fun PartnerInfoContent(eyebrow: String, title: String, value: String, detail: String) {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        Text(eyebrow, color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-        Text(title, color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text(value, color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text(detail, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+private fun PartnerRewardsContent(completedTrips: Int, loading: Boolean, error: String, onRefresh: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFFF5F6F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("QORZ PARTNER CLUB", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
+            Text("Rewards & progress", color = Color(0xFF202833), fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text("Your driving milestones.", color = Color(0xFF858B92), fontSize = 14.sp)
+        }
+        Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF202A34))) {
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 28.dp, horizontal = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(Modifier.size(76.dp).clip(RoundedCornerShape(50)).background(Color(0xFFFFD27A)), contentAlignment = Alignment.Center) {
+                    Text("★", color = Color(0xFF8A4A08), fontSize = 43.sp, fontWeight = FontWeight.Bold)
+                }
+                Text("COMPLETED TRIPS", color = Color(0xFFFFD27A), fontSize = 11.sp, letterSpacing = 2.2.sp, fontWeight = FontWeight.Medium)
+                if (loading) CircularProgressIndicator(Modifier.size(28.dp), color = Color.White, strokeWidth = 2.dp)
+                else Text(completedTrips.toString(), color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Your partner journey", color = Color(0xFFCBD0D5), fontSize = 13.sp)
+            }
+        }
+        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE8EAED))) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("♢", color = Orange, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(10.dp))
+                    Text("Partner milestones", color = Color(0xFF202833), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onRefresh) { Text("↻", color = Orange, fontSize = 20.sp) }
+                }
+                listOf(1, 10, 50).forEachIndexed { index, target ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(listOf("🚗", "⭐", "🏆")[index], fontSize = 27.sp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("$target completed trips", color = Color(0xFF202833), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(if (completedTrips >= target) "Milestone achieved" else "${target - completedTrips} trips to go", color = Color(0xFF92979D), fontSize = 12.sp)
+                        }
+                        Text(if (completedTrips >= target) "UNLOCKED" else "IN PROGRESS", color = Color(0xFF25815B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (index < 2) HorizontalDivider(color = Color(0xFFE8EAED))
+                }
+                HorizontalDivider(color = Color(0xFFE8EAED))
+                Text("Rewards and incentive payouts will appear when enabled by QORZ Admin.", Modifier.padding(top = 16.dp, bottom = 4.dp), color = Color(0xFF343A40), fontSize = 13.sp, lineHeight = 19.sp)
+                if (error.isNotBlank()) Text(error, color = Color(0xFFB23A32), fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PartnerTripsContent(data: JSONObject?, loading: Boolean, error: String, onRefresh: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val today = LocalDate.now()
+    var period by remember { mutableStateOf("Today") }
+    var menuExpanded by remember { mutableStateOf(false) }
+    var customStart by remember { mutableStateOf<LocalDate?>(null) }
+    var customEnd by remember { mutableStateOf<LocalDate?>(null) }
+    val startDate = when (period) {
+        "Yesterday" -> today.minusDays(1)
+        "This Week" -> today.with(DayOfWeek.MONDAY)
+        "This Month" -> today.withDayOfMonth(1)
+        "Custom Date Range" -> customStart ?: today
+        else -> today
+    }
+    val endDate = when (period) {
+        "Yesterday" -> today.minusDays(1)
+        "This Week" -> today.with(DayOfWeek.MONDAY).plusDays(6)
+        "This Month" -> today.withDayOfMonth(today.lengthOfMonth())
+        "Custom Date Range" -> customEnd ?: customStart ?: today
+        else -> today
+    }
+    val trips = data?.optJSONArray("trips")
+    val visible = (0 until (trips?.length() ?: 0)).mapNotNull { trips?.optJSONObject(it) }.filter { trip ->
+        val completedAt = trip.optString("completedAt")
+        val date = try { Instant.parse(completedAt).atZone(ZoneId.systemDefault()).toLocalDate() } catch (_: Exception) {
+            try { java.time.OffsetDateTime.parse(completedAt).atZoneSameInstant(ZoneId.systemDefault()).toLocalDate() } catch (_: Exception) { null }
+        }
+        date != null && !date.isBefore(startDate) && !date.isAfter(endDate)
+    }
+    val formatter = DateTimeFormatter.ofPattern("dd MMM yyyy")
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFFF5F6F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("YOUR BOOKINGS", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
+            Text("My trips", color = Color(0xFF202833), fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text("Review your completed trips.", color = Color(0xFF858B92), fontSize = 14.sp)
+        }
+        Box {
+            Surface(
+                onClick = { menuExpanded = true },
+                shape = RoundedCornerShape(13.dp),
+                color = Color.White,
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE3E6E9))
+            ) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(period.uppercase(), color = Orange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(10.dp))
+                    Text("▾", color = Color(0xFF626970), fontSize = 13.sp)
+                }
+            }
+            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                listOf("Yesterday", "Today", "This Week", "This Month", "Custom Date Range").forEach { option ->
+                    DropdownMenuItem(text = { Text(option) }, onClick = {
+                        menuExpanded = false
+                        if (option == "Custom Date Range") {
+                            val cal = java.util.Calendar.getInstance()
+                            DatePickerDialog(context, { _, year, month, day ->
+                                customStart = LocalDate.of(year, month + 1, day)
+                                val endCal = java.util.Calendar.getInstance()
+                                DatePickerDialog(context, { _, ey, em, ed ->
+                                    customEnd = LocalDate.of(ey, em + 1, ed)
+                                    if (customEnd!!.isBefore(customStart)) {
+                                        val swap = customStart
+                                        customStart = customEnd
+                                        customEnd = swap
+                                    }
+                                    period = "Custom Date Range"
+                                }, endCal.get(java.util.Calendar.YEAR), endCal.get(java.util.Calendar.MONTH), endCal.get(java.util.Calendar.DAY_OF_MONTH)).show()
+                            }, cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH), cal.get(java.util.Calendar.DAY_OF_MONTH)).show()
+                        } else {
+                            period = option
+                        }
+                    })
+                }
+            }
+        }
+        if (period == "Custom Date Range" && customStart != null && customEnd != null) {
+            Text(customStart!!.format(formatter) + " – " + customEnd!!.format(formatter), color = Muted, fontSize = 12.sp)
+        }
+        if (loading && data == null) {
+            Box(Modifier.fillMaxWidth().padding(35.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Orange) }
+        } else if (visible.isEmpty()) {
+            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE8EAED))) {
+                Column(Modifier.fillMaxWidth().heightIn(min = 220.dp).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Text("🚕", color = Color(0xFFD6A77F), fontSize = 32.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Text("No trips found", color = Color(0xFF343A40), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("Your completed bookings appear here.", color = Color(0xFF92979D), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                    if (error.isNotBlank()) Text(error, color = Color(0xFFB23A32), fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
+                    TextButton(onClick = onRefresh) { Text("Refresh", color = Orange) }
+                }
+            }
+        } else {
+            visible.forEach { trip ->
+                Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE8EAED))) {
+                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(trip.optString("booking_code").ifBlank { "Completed trip" }, Modifier.weight(1f), color = Color(0xFF202833), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("COMPLETED", color = Color(0xFF25815B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text("Pickup  ·  " + trip.optString("pickup").ifBlank { "—" }, color = Color(0xFF59616A), fontSize = 12.sp)
+                        Text("Drop  ·  " + trip.optString("dropoff").ifBlank { "—" }, color = Color(0xFF59616A), fontSize = 12.sp)
+                        HorizontalDivider(color = Color(0xFFE8EAED))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(trip.optString("completedAt").take(10), Modifier.weight(1f), color = Color(0xFF92979D), fontSize = 11.sp)
+                            Text("₹" + String.format("%,.2f", trip.optDouble("payment_amount", trip.optDouble("estimated_fare", 0.0))), color = Color(0xFF202833), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
         }
     }
