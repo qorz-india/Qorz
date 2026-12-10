@@ -214,6 +214,41 @@ private fun SplashScreen() {
 private enum class PartnerTab(val label: String) { HOME("Home"), EARNINGS("Earnings"), REWARDS("Rewards"), TRIPS("My Trips"), ACCOUNT("Account") }
 
 @Composable
+private fun PartnerBellIcon() {
+    Canvas(Modifier.size(22.dp)) {
+        val bell = androidx.compose.ui.graphics.Path().apply {
+            moveTo(size.width * 0.20f, size.height * 0.70f)
+            lineTo(size.width * 0.28f, size.height * 0.59f)
+            lineTo(size.width * 0.28f, size.height * 0.40f)
+            quadraticTo(size.width * 0.28f, size.height * 0.17f, size.width * 0.50f, size.height * 0.15f)
+            quadraticTo(size.width * 0.72f, size.height * 0.17f, size.width * 0.72f, size.height * 0.40f)
+            lineTo(size.width * 0.72f, size.height * 0.59f)
+            lineTo(size.width * 0.80f, size.height * 0.70f)
+            close()
+        }
+        drawPath(bell, Color.White)
+        drawLine(Color.White, Offset(size.width * 0.20f, size.height * 0.73f), Offset(size.width * 0.80f, size.height * 0.73f), strokeWidth = 2.dp.toPx())
+        drawCircle(Color.White, radius = size.width * 0.07f, center = Offset(size.width * 0.50f, size.height * 0.84f))
+    }
+}
+
+@Composable
+private fun PartnerNotificationsContent(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Color(0xFFF4F5F7)).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Notifications", Modifier.weight(1f), color = Color(0xFF252B34), fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onBack) { Text("CLOSE", color = Orange, fontWeight = FontWeight.Bold) }
+        }
+        Spacer(Modifier.height(34.dp))
+        PartnerBellIcon()
+        Spacer(Modifier.height(12.dp))
+        Text("No notifications yet", color = Color(0xFF252B34), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text("New booking and account updates will appear here.", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
 private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     val activity = androidx.compose.ui.platform.LocalContext.current as MainActivity
     val scope = rememberCoroutineScope()
@@ -227,12 +262,15 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var tripsLoading by remember { mutableStateOf(false) }
     var tripsError by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(PartnerTab.HOME) }
+    var showNotifications by remember { mutableStateOf(false) }
     var online by remember { mutableStateOf(activity.isPartnerOnline()) }
     val overlayPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (Settings.canDrawOverlays(activity)) { online = true; activity.setPartnerOnline(true) }
         else Toast.makeText(activity, "Overlay permission is needed for the online booking reminder bubble.", Toast.LENGTH_LONG).show()
     }
-    BackHandler(enabled = selected != PartnerTab.HOME) { selected = PartnerTab.HOME }
+    BackHandler(enabled = showNotifications || selected != PartnerTab.HOME) {
+        if (showNotifications) showNotifications = false else selected = PartnerTab.HOME
+    }
     suspend fun refreshWallet() {
         walletLoading = true
         try { val result = getQorz("/api/partner/native-wallet", activity.partnerAccessToken()); if (result.ok) { walletData = result.body; walletError = "" } else walletError = result.message }
@@ -273,16 +311,17 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     val p = partner
     Column(Modifier.fillMaxSize().background(CanvasCream).statusBarsPadding()) {
         Row(
-            Modifier.fillMaxWidth().background(Color(0xFFF8F5EA).copy(alpha = 0.60f))
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().height(70.dp)
+                .background(Color.Black.copy(alpha = 0.50f))
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painterResource(R.drawable.qorz_main_logo_vertical_new), "QORZ",
-                Modifier.width(104.dp).height(58.dp)
-            )
-            Spacer(Modifier.weight(1f))
-            if (selected != PartnerTab.EARNINGS) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                Surface(onClick = { showNotifications = true }, shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.12f), modifier = Modifier.size(42.dp)) {
+                    Box(contentAlignment = Alignment.Center) { PartnerBellIcon() }
+                }
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = if (online) Color(0xFF267A45) else Color(0xFFB83B35),
@@ -293,19 +332,19 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     },
                     shadowElevation = 3.dp
                 ) {
-                    Row(
-                        Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(Color.White))
                         Text(if (online) "ONLINE" else "OFFLINE", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                Image(painterResource(R.drawable.qorz_main_logo_vertical_new), "QORZ", Modifier.width(104.dp).height(58.dp))
+            }
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
         when {
+            showNotifications -> PartnerNotificationsContent(onBack = { showNotifications = false })
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Orange) }
             p == null -> Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(message.ifBlank { "Hero information could not be loaded." }, color = Color(0xFFB23A32), textAlign = TextAlign.Center)
