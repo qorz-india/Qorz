@@ -62,12 +62,12 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import com.mapbox.common.MapboxOptions
 import com.mapbox.geojson.Point
-import com.mapbox.maps.Style
 import com.mapbox.maps.extension.compose.MapboxMap
 import com.mapbox.maps.extension.compose.MapEffect
 import com.mapbox.maps.extension.compose.animation.viewport.rememberMapViewportState
 import com.mapbox.maps.plugin.locationcomponent.location
-import com.mapbox.maps.plugin.locationcomponent.LocationPuck2D
+import com.mapbox.maps.plugin.LocationPuck2D
+import com.mapbox.maps.plugin.locationcomponent.createDefault2DPuck
 import com.mapbox.maps.plugin.scalebar.ScaleBar
 import com.mapbox.maps.plugin.logo.Logo
 import com.mapbox.maps.plugin.attribution.Attribution
@@ -661,12 +661,10 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     MapEffect(Unit) { mapView ->
                         mapView.location.updateSettings {
                             enabled = true
-                            locationPuck = LocationPuck2D()
+                            locationPuck = createDefault2DPuck(withBearing = true)
                             pulsingEnabled = true
                         }
-                        mapView.mapboxMap.loadStyle(Style.MAPBOX_STREETS) {
-                            mapReady = true
-                        }
+                        mapReady = true
                     }
                 }
             }
