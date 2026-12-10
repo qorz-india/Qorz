@@ -588,6 +588,8 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         )
     }
     var mapReady by remember { mutableStateOf(false) }
+    var mapError by remember { mutableStateOf("") }
+    var mapAttempt by remember { mutableIntStateOf(0) }
     val mapViewState = remember { mutableStateOf<MapView?>(null) }
     val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -616,6 +618,26 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             }
         }
         onDispose { listener?.let { locationManager.removeUpdates(it) } }
+    }
+
+    LaunchedEffect(mapAttempt, mapViewState.value) {
+        val mapView = mapViewState.value ?: return@LaunchedEffect
+        if (mapAttempt > 0) {
+            mapReady = false
+            mapError = ""
+            mapView.getMapAsync { map ->
+                map.setStyle(org.maplibre.android.maps.Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) {
+                    mapReady = true
+                    mapError = ""
+                }
+            }
+        }
+        if (!mapReady) {
+            kotlinx.coroutines.delay(20000)
+            if (!mapReady && mapError.isBlank()) {
+                mapError = "Map is taking too long. Check your internet and retry."
+            }
+        }
     }
 
     LaunchedEffect(currentLocation, mapReady) {
@@ -665,10 +687,15 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     org.maplibre.android.MapLibre.getInstance(ctx)
                     MapView(ctx).also { mapView ->
                         mapView.onCreate(null)
+                        mapView.addOnDidFailLoadingMapListener { error ->
+                            mapError = error.ifBlank { "Map could not load. Check your connection and retry." }
+                            mapReady = false
+                        }
                         mapViewState.value = mapView
                         mapView.getMapAsync { map ->
                             map.setStyle(org.maplibre.android.maps.Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) {
                                 mapReady = true
+                                mapError = ""
                                 val point = currentLocation
                                 if (point != null) {
                                     map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
@@ -712,7 +739,17 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             }
             if (!mapReady) {
                 Surface(Modifier.align(Alignment.TopStart).padding(12.dp), shape = RoundedCornerShape(12.dp), color = Color.White) {
-                    Text("Loading QORZ map…", Modifier.padding(horizontal = 12.dp, vertical = 10.dp), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                        Text(
+                            if (mapError.isBlank()) "Loading QORZ map…" else mapError,
+                            color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                        )
+                        if (mapError.isNotBlank()) {
+                            TextButton(onClick = { mapAttempt++ }) {
+                                Text("RETRY", color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -834,11 +871,7 @@ private fun PartnerTripsContent(data: JSONObject?, loading: Boolean, error: Stri
         Modifier.fillMaxSize().background(Color(0xFFF5F6F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("YOUR BOOKINGS", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
-            Text("My trips", color = Color(0xFF202833), fontSize = 27.sp, fontWeight = FontWeight.Bold)
-            Text("Review your completed trips.", color = Color(0xFF858B92), fontSize = 14.sp)
-        }
+        Text("My Bookings", color = Color(0xFF202833), fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Box {
             Surface(
                 onClick = { menuExpanded = true },
