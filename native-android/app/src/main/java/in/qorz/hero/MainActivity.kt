@@ -52,6 +52,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.composed
+import androidx.compose.ui.input.pointer.awaitEachGesture
+import androidx.compose.ui.input.pointer.awaitFirstDown
+import androidx.compose.ui.input.pointer.awaitPointerEvent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -198,6 +206,25 @@ private fun QorzHeroApp() {
     }
 }
 
+private fun Modifier.physicalButtonFeedback(): Modifier = composed {
+    val haptic = LocalHapticFeedback.current
+    var pressed by remember { mutableStateOf(false) }
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = tween(90),
+        label = "buttonPressScale"
+    )
+    pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            pressed = true
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            do { val event = awaitPointerEvent() } while (event.changes.any { it.pressed })
+            pressed = false
+        }
+    }.graphicsLayer { scaleX = scale; scaleY = scale }
+}
+
 @Composable
 private fun BrandLogo(modifier: Modifier = Modifier) {
     Image(
@@ -269,7 +296,7 @@ private fun PartnerNotificationsContent(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding().padding(horizontal = 22.dp)) {
         Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Notifications", Modifier.weight(1f), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            TextButton(onClick = onBack) { Text("CLOSE", color = Orange, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = onBack, modifier = Modifier.height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)) { Text("CLOSE", color = Orange, fontWeight = FontWeight.Bold) }
         }
         HorizontalDivider(color = Line)
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -378,8 +405,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 Row(Modifier.fillMaxWidth().height(64.dp).background(Color.White).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Image(painterResource(R.drawable.qorz_main_logo_vertical_new), "QORZ", Modifier.width(76.dp).height(54.dp))
                     Spacer(Modifier.weight(1f))
-                    Surface(onClick = { showNotifications = true }, shape = RoundedCornerShape(14.dp), color = Color.White,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE6E8EB)), modifier = Modifier.size(42.dp)) {
+                    Surface(onClick = { showNotifications = true }, shape = RoundedCornerShape(21.dp), color = Color.White, shadowElevation = 2.dp,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE6E8EB)), modifier = Modifier.size(42.dp).physicalButtonFeedback()) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(Icons.Filled.Notifications, "Notifications", tint = Color(0xFF30363D), modifier = Modifier.size(22.dp))
                         }
@@ -399,7 +426,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                         loading -> Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Orange) }
                         p == null -> Column(Modifier.fillMaxSize().background(Color.White).padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(message.ifBlank { "Hero information could not be loaded." }, color = Color(0xFFB23A32), textAlign = TextAlign.Center)
-                            Button(onClick = { scope.launch { refresh() } }, colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("RETRY") }
+                            Button(onClick = { scope.launch { refresh() } }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("RETRY") }
                             TextButton(onClick = onLogout) { Text("LOG OUT", color = Orange) }
                         }
                         else -> when (animatedTab) {
@@ -459,21 +486,21 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
   Text("PERIOD",color=Muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
    listOf("Today","Yesterday","This Week","This Month").forEach{p->
-    Surface(onClick={period=p},modifier=Modifier.weight(1f).height(40.dp),shape=RoundedCornerShape(10.dp),color=if(period==p)Orange else Color.White,border=androidx.compose.foundation.BorderStroke(1.dp,if(period==p)Orange else Line)){
+    Surface(onClick={period=p},modifier=Modifier.weight(1f).height(32.dp).physicalButtonFeedback(),shape=RoundedCornerShape(10.dp),color=if(period==p)Orange else Color.White,border=androidx.compose.foundation.BorderStroke(1.dp,if(period==p)Orange else Line)){
      Box(contentAlignment=Alignment.Center){Text(when(p){"This Week"->"WEEK";"This Month"->"MONTH";else->p.uppercase()},color=if(period==p)Color.White else Ink,fontSize=9.sp,fontWeight=FontWeight.Bold,maxLines=1)}
     }
    }
   }
   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){
    Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
-    Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("WALLET",color=Ink,fontSize=18.sp,fontWeight=FontWeight.ExtraBold);Text("Available balance",color=Muted,fontSize=11.sp)};TextButton(onClick=onRefresh,enabled=!loading){if(loading)CircularProgressIndicator(Modifier.size(16.dp),color=Orange,strokeWidth=2.dp) else Text("REFRESH",color=Orange,fontSize=10.sp)}}
+    Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("WALLET",color=Ink,fontSize=18.sp,fontWeight=FontWeight.ExtraBold);Text("Available balance",color=Muted,fontSize=11.sp)};TextButton(onClick=onRefresh,enabled=!loading,modifier=Modifier.height(44.dp).physicalButtonFeedback(),shape=RoundedCornerShape(22.dp)){if(loading)CircularProgressIndicator(Modifier.size(16.dp),color=Orange,strokeWidth=2.dp) else Text("REFRESH",color=Orange,fontSize=10.sp)}}
     Text("₹"+String.format("%,.2f",balance),color=Ink,fontSize=30.sp,fontWeight=FontWeight.ExtraBold)
     HorizontalDivider(color=Line)
     Text("RECHARGE AMOUNT",color=Muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-     listOf("100","200","300","500").forEach{v->Surface(onClick={amount=v},modifier=Modifier.weight(1f).height(42.dp),shape=RoundedCornerShape(10.dp),color=if(amount==v)Orange else Color.White,border=androidx.compose.foundation.BorderStroke(1.dp,if(amount==v)Orange else Line)){Box(contentAlignment=Alignment.Center){Text("₹$v",color=if(amount==v)Color.White else Ink,fontSize=12.sp,fontWeight=FontWeight.Bold)}}}
+     listOf("100","200","300","500").forEach{v->Surface(onClick={amount=v},modifier=Modifier.weight(1f).height(32.dp).physicalButtonFeedback(),shape=RoundedCornerShape(10.dp),color=if(amount==v)Orange else Color.White,border=androidx.compose.foundation.BorderStroke(1.dp,if(amount==v)Orange else Line)){Box(contentAlignment=Alignment.Center){Text("₹$v",color=if(amount==v)Color.White else Ink,fontSize=12.sp,fontWeight=FontWeight.Bold)}}}
     }
-    Button(onClick={Toast.makeText(context,"Payment coming soon",Toast.LENGTH_SHORT).show()},modifier=Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("RECHARGE",color=Color.White,fontWeight=FontWeight.ExtraBold)}
+    Button(onClick={Toast.makeText(context,"Payment coming soon",Toast.LENGTH_SHORT).show()},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp).height(44.dp).physicalButtonFeedback(),shape=RoundedCornerShape(22.dp),elevation=ButtonDefaults.buttonElevation(defaultElevation=2.dp,pressedElevation=1.dp),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("RECHARGE",color=Color.White,fontWeight=FontWeight.ExtraBold)}
     if(error.isNotBlank())Text(error,color=Color(0xFFB23A32),fontSize=11.sp)
    }
   }
@@ -798,13 +825,13 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 }
             )
             Column(Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Surface(onClick = { refreshMap() }, shape = RoundedCornerShape(50), color = Color.White, shadowElevation = 3.dp, modifier = Modifier.size(42.dp)) {
+                Surface(onClick = { refreshMap() }, shape = RoundedCornerShape(21.dp), color = Color.White, shadowElevation = 2.dp, modifier = Modifier.size(42.dp).physicalButtonFeedback()) {
                     Box(contentAlignment = Alignment.Center) { Text("⟳", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
                 }
-                Surface(onClick = { recenterMap() }, shape = RoundedCornerShape(50), color = Color.White, shadowElevation = 3.dp, modifier = Modifier.size(42.dp)) {
+                Surface(onClick = { recenterMap() }, shape = RoundedCornerShape(21.dp), color = Color.White, shadowElevation = 2.dp, modifier = Modifier.size(42.dp).physicalButtonFeedback()) {
                     Box(contentAlignment = Alignment.Center) { Text("◎", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold) }
                 }
-                Surface(onClick = { resetNorth() }, shape = RoundedCornerShape(50), color = Color.White, shadowElevation = 3.dp, modifier = Modifier.size(42.dp)) {
+                Surface(onClick = { resetNorth() }, shape = RoundedCornerShape(21.dp), color = Color.White, shadowElevation = 2.dp, modifier = Modifier.size(42.dp).physicalButtonFeedback()) {
                     Box(contentAlignment = Alignment.Center) { Text("N", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold) }
                 }
             }
@@ -812,16 +839,27 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 Surface(Modifier.align(Alignment.TopStart).padding(12.dp), shape = RoundedCornerShape(12.dp), color = Color.White) {
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
                         Text(if (mapError.isBlank()) "Loading map…" else mapError, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        if (mapError.isNotBlank()) TextButton(onClick = { loadMapStyle() }) { Text("RETRY", color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        if (mapError.isNotBlank()) TextButton(onClick = { loadMapStyle() }, modifier = Modifier.height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)) { Text("RETRY", color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                     }
+                }
+            }
+            Surface(onClick = onToggleOnline, shape = RoundedCornerShape(20.dp),
+                color = if (online) Color(0xFF168A50) else Color(0xFFD83B36),
+                shadowElevation = if (online) 4.dp else 2.dp,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).size(width = 140.dp, height = 40.dp).physicalButtonFeedback()) {
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(Color.White))
+                    Spacer(Modifier.width(7.dp))
+                    Text(if (online) "ONLINE" else "OFFLINE", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    if (poiLoading) { Spacer(Modifier.width(6.dp)); CircularProgressIndicator(Modifier.size(12.dp), color = Color.White, strokeWidth = 1.5.dp) }
                 }
             }
         }
 
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("Petrol", "Food", "Hospital", "ATM").forEach { category ->                val active = selectedPoi == category
-                Surface(onClick = { searchNearbyPoi(category) }, modifier = Modifier.weight(1f).height(36.dp),
-                    shape = RoundedCornerShape(20.dp), color = if (active) Color(0xFFFFEEEE) else Color.White,
+                Surface(onClick = { searchNearbyPoi(category) }, modifier = Modifier.weight(1f).height(32.dp).physicalButtonFeedback(),
+                    shape = RoundedCornerShape(16.dp), color = if (active) Color(0xFFFFEEEE) else Color.White,
                     border = androidx.compose.foundation.BorderStroke(1.dp, if (active) Color(0xFFE53935) else Line)) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(category, color = if (active) Color(0xFFE53935) else Ink, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -829,16 +867,6 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 }
             }
         }
-        Surface(onClick = onToggleOnline, shape = RoundedCornerShape(24.dp),
-            color = if (online) Color(0xFF168A50) else Color(0xFFD83B36), shadowElevation = 3.dp,
-            modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Row(Modifier.padding(horizontal = 25.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(Color.White))
-                Text(if (online) "ONLINE" else "OFFLINE", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                if (poiLoading) CircularProgressIndicator(Modifier.size(13.dp), color = Color.White, strokeWidth = 1.5.dp)
-            }
-        }
-
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             PartnerStatCard("TODAY'S TRIPS", p.optInt("todayTrips", 0).toString(), Modifier.weight(1f).height(76.dp))
             PartnerStatCard("TODAY'S EARNINGS", "₹" + String.format("%.0f", p.optDouble("todayEarnings", 0.0)), Modifier.weight(1f).height(76.dp))
@@ -867,7 +895,7 @@ private fun PartnerRewardsContent(completedTrips:Int,loading:Boolean,error:Strin
     Surface(Modifier.size(146.dp),shape=RoundedCornerShape(50),color=Color.White,border=androidx.compose.foundation.BorderStroke(9.dp,Orange)){Box(contentAlignment=Alignment.Center){if(loading)CircularProgressIndicator(color=Orange) else Text(completedTrips.toString(),color=Ink,fontSize=42.sp,fontWeight=FontWeight.ExtraBold)}}
     Text("COMPLETED TRIPS",color=Orange,fontSize=12.sp,fontWeight=FontWeight.ExtraBold)
     Text("Your QORZ milestones",color=Muted,fontSize=12.sp)
-    TextButton(onClick=onRefresh){Text("REFRESH",color=Orange)}
+    TextButton(onClick=onRefresh,modifier=Modifier.height(44.dp).physicalButtonFeedback(),shape=RoundedCornerShape(22.dp)){Text("REFRESH",color=Orange)}
     if(error.isNotBlank())Text(error,color=Color(0xFFB23A32),fontSize=11.sp)
    }
   }
@@ -935,7 +963,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit){
     option("Police Emergency","Emergency services · 112"){dial("112")}
    }
   }
-  Button(onClick=onLogout,modifier=Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("LOG OUT",color=Color.White,fontWeight=FontWeight.ExtraBold)}
+  Button(onClick=onLogout,modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp).height(44.dp).physicalButtonFeedback(),shape=RoundedCornerShape(22.dp),elevation=ButtonDefaults.buttonElevation(defaultElevation=2.dp,pressedElevation=1.dp),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("LOG OUT",color=Color.White,fontWeight=FontWeight.ExtraBold)}
  }
 }
 
@@ -1143,8 +1171,9 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                         },
                         enabled = !busy && phone.length == 10 &&
                             if (!phoneChecked) true else if (!otpSent) true else otp.length == 6,
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal=16.dp).height(44.dp).physicalButtonFeedback(),
+                        shape = RoundedCornerShape(22.dp),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Orange)
                     ) {
                         if (busy) CircularProgressIndicator(
