@@ -228,7 +228,11 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             Modifier.fillMaxWidth().background(Color(0xFFF36B21)).padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(Modifier.padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Image(
+                painterResource(R.drawable.qorz_main_logo), "QORZ",
+                Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(5.dp)
+            )
+            Column(Modifier.padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text("QORZ", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
                 Text("HERO", color = Color(0xFFFFE36A), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
             }
@@ -468,14 +472,17 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     }
 
     Box(
-        Modifier.fillMaxSize().background(CanvasCream).statusBarsPadding().imePadding(),
-        contentAlignment = Alignment.TopCenter
+        Modifier.fillMaxSize().background(CanvasCream).statusBarsPadding().imePadding().padding(horizontal = 22.dp),
+        contentAlignment = Alignment.Center
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState())
-                .padding(horizontal = 22.dp).padding(top = 20.dp, bottom = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
+            BrandLogo(Modifier.width(76.dp).height(92.dp))
+            Spacer(Modifier.height(12.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
@@ -484,27 +491,22 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                 elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
             ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 30.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    BrandLogo(Modifier.align(Alignment.CenterHorizontally).width(82.dp).height(100.dp))
-                    Text(
-                        "QORZ HERO APP",
-                        fontSize = 11.sp, fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.5.sp, color = Color(0xFFB65C39)
-                    )
                     Text(
                         if (registerMode) "Create Hero Account" else "Hero Login",
-                        fontSize = 28.sp, lineHeight = 33.sp,
+                        fontSize = 27.sp, lineHeight = 32.sp,
                         fontWeight = FontWeight.Bold, color = Ink
                     )
-                    Text(
-                        if (registerMode)
-                            "Create your QORZ Hero account with your WhatsApp number. Name, email, vehicle number, driving licence and documents can all be added later."
-                        else "Log in to your existing QORZ Hero account using your registered WhatsApp number.",
-                        fontSize = 14.sp, lineHeight = 21.sp, color = Muted
-                    )
+                    if (registerMode) {
+                        Text(
+                            "Create your QORZ Hero account. You can add your profile and vehicle details later.",
+                            fontSize = 13.sp, lineHeight = 18.sp, color = Muted,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                     Text("Mobile number", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                     Row(
                         Modifier.fillMaxWidth().height(52.dp)
@@ -646,13 +648,6 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            Text(
-                "QORZ Hero App",
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-                fontSize = 10.sp, color = Muted
-            )
         }
     }
 }
