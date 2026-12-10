@@ -60,6 +60,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import com.mapbox.common.MapboxOptions
+import com.mapbox.geojson.Point
+import com.mapbox.maps.Style
+import com.mapbox.maps.extension.compose.MapboxMap
+import com.mapbox.maps.extension.compose.MapEffect
+import com.mapbox.maps.extension.compose.animation.viewport.rememberMapViewportState
+import com.mapbox.maps.plugin.locationcomponent.location
+import com.mapbox.maps.plugin.locationcomponent.LocationPuck2D
+import com.mapbox.maps.plugin.scalebar.ScaleBar
+import com.mapbox.maps.plugin.logo.Logo
+import com.mapbox.maps.plugin.attribution.Attribution
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -74,6 +85,7 @@ private val Line = Color(0xFFEADCCD)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (BuildConfig.MAPBOX_ACCESS_TOKEN.isNotBlank()) MapboxOptions.accessToken = BuildConfig.MAPBOX_ACCESS_TOKEN
         window.statusBarColor = android.graphics.Color.rgb(255, 249, 221)
         window.navigationBarColor = android.graphics.Color.WHITE
         window.decorView.systemUiVisibility =
@@ -586,12 +598,17 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         )
     }
     var mapReady by remember { mutableStateOf(false) }
-    val mapView = remember { mutableStateOf<WebView?>(null) }
     val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
         hasLocationPermission = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+    }
+    val mapViewportState = rememberMapViewportState {
+        setCameraOptions {
+            center(Point.fromLngLat(77.5946, 12.9716))
+            zoom(12.5)
+        }
     }
     LaunchedEffect(Unit) {
         if (!hasLocationPermission) {
@@ -613,10 +630,12 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         }
         onDispose { listener?.let { locationManager.removeUpdates(it) } }
     }
-    LaunchedEffect(currentLocation, mapReady) {
-        val point = currentLocation
-        if (mapReady && point != null) {
-            mapView.value?.evaluateJavascript("window.QORZNativeMapUpdate && window.QORZNativeMapUpdate({driver:{lat:\${point.latitude},lng:\${point.longitude}}});", null)
+    LaunchedEffect(currentLocation) {
+        currentLocation?.let { point ->
+            mapViewportState.setCameraOptions {
+                center(Point.fromLngLat(point.longitude, point.latitude))
+                zoom(15.5)
+            }
         }
     }
     Column(Modifier.fillMaxSize().padding(top = 82.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -626,36 +645,40 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             Text(if (online) "You are online, searching for new bookings." else "You are offline · Go online to receive bookings", color = Muted, fontSize = 12.sp)
         }
         Box(Modifier.fillMaxWidth().weight(1f).heightIn(min = 230.dp).background(Color(0xFFE9EDF1))) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { ctx ->
-                    WebView(ctx).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.loadsImagesAutomatically = true
-                        settings.useWideViewPort = true
-                        settings.loadWithOverviewMode = true
-                        overScrollMode = android.view.View.OVER_SCROLL_NEVER
-                        webViewClient = object : WebViewClient() {
-                            override fun onPageFinished(view: WebView, url: String) {
-                                mapReady = true
-                                currentLocation?.let { point ->
-                                    view.evaluateJavascript("window.QORZNativeMapUpdate && window.QORZNativeMapUpdate({driver:{lat:\${point.latitude},lng:\${point.longitude}}});", null)
-                                }
-                            }
+            if (BuildConfig.MAPBOX_ACCESS_TOKEN.isBlank()) {
+                Column(Modifier.align(Alignment.Center).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Mapbox setup required", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("Mapbox credentials will be enabled in the build configuration.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
+                }
+            } else {
+                MapboxMap(
+                    modifier = Modifier.fillMaxSize(),
+                    mapViewportState = mapViewportState,
+                    scaleBar = { ScaleBar(Modifier.padding(top = 12.dp)) },
+                    logo = { Logo(Modifier.padding(bottom = 8.dp)) },
+                    attribution = { Attribution(Modifier.padding(bottom = 8.dp)) }
+                ) {
+                    MapEffect(Unit) { mapView ->
+                        mapView.location.updateSettings {
+                            enabled = true
+                            locationPuck = LocationPuck2D()
+                            pulsingEnabled = true
                         }
-                        mapView.value = this
-                        loadUrl("file:///android_asset/partner-map.html")
+                        mapView.mapboxMap.loadStyle(Style.MAPBOX_STREETS) {
+                            mapReady = true
+                        }
                     }
-                },
-                update = { mapView.value = it }
-            )
+                }
+            }
             Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
                     onClick = {
                         val point = currentLocation
                         if (point != null) {
-                            mapView.value?.evaluateJavascript("window.QORZNativeMapUpdate && window.QORZNativeMapUpdate({type:\"QORZ_MAP_RECENTER\",location:{lat:\${point.latitude},lng:\${point.longitude}}});", null)
+                            mapViewportState.setCameraOptions {
+                                center(Point.fromLngLat(point.longitude, point.latitude))
+                                zoom(16.0)
+                            }
                         } else if (!hasLocationPermission) {
                             locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                         }
@@ -667,7 +690,15 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     }
                 }
                 Surface(
-                    onClick = { mapReady = false; mapView.value?.reload() },
+                    onClick = {
+                        mapReady = false
+                        currentLocation?.let { point ->
+                            mapViewportState.setCameraOptions {
+                                center(Point.fromLngLat(point.longitude, point.latitude))
+                                zoom(15.5)
+                            }
+                        }
+                    },
                     shape = RoundedCornerShape(11.dp), color = Color.White, shadowElevation = 3.dp
                 ) {
                     Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
@@ -675,9 +706,9 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     }
                 }
             }
-            if (!mapReady) {
+            if (!mapReady && BuildConfig.MAPBOX_ACCESS_TOKEN.isNotBlank()) {
                 Surface(Modifier.align(Alignment.TopStart).padding(12.dp), shape = RoundedCornerShape(12.dp), color = Color.White) {
-                    Text("Loading live map…", Modifier.padding(horizontal = 12.dp, vertical = 10.dp), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Loading native Mapbox…", Modifier.padding(horizontal = 12.dp, vertical = 10.dp), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
