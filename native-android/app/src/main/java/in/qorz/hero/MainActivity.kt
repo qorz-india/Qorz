@@ -30,7 +30,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
@@ -55,6 +54,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.runtime.DisposableEffect
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -66,17 +72,17 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private const val QORZ_API = "https://hero.qorz.in"
-private val CanvasCream = Color(0xFFFFF9DD)
+private val CanvasCream = Color.White
 private val CardWhite = Color.White
-private val Ink = Color(0xFF4B3028)
-private val Muted = Color(0xFF8A7469)
+private val Ink = Color(0xFF24282D)
+private val Muted = Color(0xFF747B83)
 private val Orange = Color(0xFFE76523)
-private val Line = Color(0xFFEADCCD)
+private val Line = Color(0xFFE3E6E9)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(255, 249, 221)
+        window.statusBarColor = android.graphics.Color.WHITE
         window.navigationBarColor = android.graphics.Color.WHITE
         window.decorView.systemUiVisibility =
             android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
@@ -167,9 +173,9 @@ private fun QorzHeroApp() {
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(2400); showSplash = false }
     MaterialTheme(colorScheme = lightColorScheme(
         primary = Orange, onPrimary = Color.White,
-        background = CanvasCream, surface = CardWhite, onSurface = Ink
+        background = Color.White, surface = CardWhite, onSurface = Ink
     )) {
-        Surface(Modifier.fillMaxSize(), color = CanvasCream) {
+        Surface(Modifier.fillMaxSize(), color = Color.White) {
             when {
                 showSplash -> SplashScreen()
                 showDashboard -> PartnerDashboardScreen(
@@ -247,17 +253,19 @@ private fun PartnerBellIcon() {
 
 @Composable
 private fun PartnerNotificationsContent(onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Color(0xFFF4F5F7)).padding(start = 22.dp, end = 22.dp, top = 88.dp, bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Notifications", Modifier.weight(1f), color = Color(0xFF252B34), fontSize = 25.sp, fontWeight = FontWeight.Bold)
+    Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding().padding(horizontal = 22.dp)) {
+        Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Notifications", Modifier.weight(1f), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             TextButton(onClick = onBack) { Text("CLOSE", color = Orange, fontWeight = FontWeight.Bold) }
         }
-        Spacer(Modifier.height(34.dp))
-        PartnerBellIcon()
-        Spacer(Modifier.height(12.dp))
-        Text("No notifications yet", color = Color(0xFF252B34), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Text("New booking and account updates will appear here.", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+        HorizontalDivider(color = Line)
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Icon(Icons.Filled.Notifications, contentDescription = null, tint = Muted, modifier = Modifier.size(34.dp))
+            Spacer(Modifier.height(14.dp))
+            Text("No notifications yet", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text("New booking and account updates will appear here.", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+        }
     }
 }
 
@@ -331,86 +339,62 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     LaunchedEffect(selected) { if (selected == PartnerTab.EARNINGS) { refreshWallet(); while (true) { kotlinx.coroutines.delay(30_000); refreshWallet() } } }
     LaunchedEffect(selected) { if (selected == PartnerTab.TRIPS || selected == PartnerTab.REWARDS) refreshTrips() }
     val p = partner
-    Box(Modifier.fillMaxSize().background(CanvasCream).statusBarsPadding()) {
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-        when {
-            showNotifications -> PartnerNotificationsContent(onBack = { showNotifications = false })
-            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Orange) }
-            p == null -> Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(message.ifBlank { "Hero information could not be loaded." }, color = Color(0xFFB23A32), textAlign = TextAlign.Center)
-                Button(onClick = { scope.launch { refresh() } }, colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("RETRY") }
-                TextButton(onClick = onLogout) { Text("LOG OUT", color = Orange) }
-            }
-            else -> Crossfade(targetState = selected, label = "partner-tab-transition") { activeTab ->
-                when (activeTab) {
-                    PartnerTab.HOME -> PartnerHomeContent(p, online, activity)
-                    PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet() } })
-                    PartnerTab.REWARDS -> PartnerRewardsContent(tripsData?.optInt("completedTrips", 0) ?: 0, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
-                    PartnerTab.TRIPS -> PartnerTripsContent(tripsData, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
-                    PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout)
-                }
-            }
-        }
-            }
-        NavigationBar(containerColor = Color(0xFF30343A)) {
-            PartnerTab.entries.forEach { tab ->
-                NavigationBarItem(selected = selected == tab, onClick = { selected = tab },
-                    icon = {
-                        if (tab == PartnerTab.ACCOUNT) {
-                            Canvas(Modifier.size(20.dp)) {
-                                drawCircle(Color.White, radius = size.minDimension * 0.18f, center = Offset(size.width / 2f, size.height * 0.30f))
-                                drawArc(
-                                    color = Color.White,
-                                    startAngle = 180f,
-                                    sweepAngle = 180f,
-                                    useCenter = true,
-                                    topLeft = Offset(size.width * 0.12f, size.height * 0.42f),
-                                    size = Size(size.width * 0.76f, size.height * 0.58f)
-                                )
-                            }
-                        } else {
-                            Text(when(tab) { PartnerTab.HOME -> "⌂"; PartnerTab.EARNINGS -> "₹"; PartnerTab.REWARDS -> "★"; PartnerTab.TRIPS -> "▤"; PartnerTab.ACCOUNT -> "" }, fontSize = 18.sp)
+    fun toggleOnline() {
+        if (online) { online = false; activity.setPartnerOnline(false) }
+        else if (Settings.canDrawOverlays(activity)) { online = true; activity.setPartnerOnline(true) }
+        else overlayPermissionLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
+    }
+    Box(Modifier.fillMaxSize().background(Color.White).statusBarsPadding()) {
+        if (showNotifications) {
+            PartnerNotificationsContent(onBack = { showNotifications = false })
+        } else {
+            Column(Modifier.fillMaxSize().background(Color.White)) {
+                Row(Modifier.fillMaxWidth().height(64.dp).background(Color.White).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Image(painterResource(R.drawable.qorz_main_logo_vertical_new), "QORZ", Modifier.width(76.dp).height(54.dp))
+                    Spacer(Modifier.weight(1f))
+                    Surface(onClick = { showNotifications = true }, shape = RoundedCornerShape(14.dp), color = Color.White,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE6E8EB)), modifier = Modifier.size(42.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Notifications, "Notifications", tint = Color(0xFF30363D), modifier = Modifier.size(22.dp))
                         }
-                    },
-                    label = { Text(tab.label, fontSize = 9.sp, maxLines = 1) },
-                    colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFFFF8A32), selectedTextColor = Color(0xFFFF8A32), indicatorColor = Color(0xFF484D54), unselectedIconColor = Color.White, unselectedTextColor = Color.White))
-            }
-        }
-        }
-        Row(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(70.dp)
-                .background(Color.Black.copy(alpha = 0.50f))
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                Image(painterResource(R.drawable.qorz_main_logo_vertical_new), "QORZ", Modifier.width(104.dp).height(58.dp))
-            }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = if (online) Color(0xFF267A45) else Color(0xFFB83B35),
-                    onClick = {
-                        if (online) { online = false; activity.setPartnerOnline(false) }
-                        else if (Settings.canDrawOverlays(activity)) { online = true; activity.setPartnerOnline(true) }
-                        else overlayPermissionLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
-                    },
-                    shadowElevation = 3.dp
-                ) {
-                    Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(Color.White))
-                        Text(if (online) "ONLINE" else "OFFLINE", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                HorizontalDivider(color = Color(0xFFF0F1F2))
+                Box(Modifier.weight(1f).fillMaxWidth().background(Color.White)) {
+                    when {
+                        loading -> Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Orange) }
+                        p == null -> Column(Modifier.fillMaxSize().background(Color.White).padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(message.ifBlank { "Hero information could not be loaded." }, color = Color(0xFFB23A32), textAlign = TextAlign.Center)
+                            Button(onClick = { scope.launch { refresh() } }, colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("RETRY") }
+                            TextButton(onClick = onLogout) { Text("LOG OUT", color = Orange) }
+                        }
+                        else -> when (selected) {
+                            PartnerTab.HOME -> PartnerHomeContent(p, online, activity, ::toggleOnline)
+                            PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet() } })
+                            PartnerTab.REWARDS -> PartnerRewardsContent(tripsData?.optInt("completedTrips", 0) ?: 0, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
+                            PartnerTab.TRIPS -> PartnerTripsContent(tripsData, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
+                            PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout)
+                        }
+                    }
+                }
+                NavigationBar(containerColor = Color.White, contentColor = Color(0xFF747B83), tonalElevation = 0.dp) {
+                    PartnerTab.entries.forEach { tab ->
+                        val icon = when (tab) {
+                            PartnerTab.HOME -> Icons.Filled.Home
+                            PartnerTab.EARNINGS -> Icons.Filled.AccountBalanceWallet
+                            PartnerTab.REWARDS -> Icons.Filled.Star
+                            PartnerTab.TRIPS -> Icons.Filled.History
+                            PartnerTab.ACCOUNT -> Icons.Filled.Person
+                        }
+                        NavigationBarItem(selected = selected == tab, onClick = { selected = tab },
+                            icon = { Icon(icon, contentDescription = tab.label) },
+                            label = { Text(tab.label, fontSize = 10.sp, maxLines = 1) },
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Orange, selectedTextColor = Orange,
+                                indicatorColor = Color(0xFFFFF1E8), unselectedIconColor = Color(0xFF858B92), unselectedTextColor = Color(0xFF858B92)))
                     }
                 }
             }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                Surface(onClick = { showNotifications = true }, shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.12f), modifier = Modifier.size(42.dp)) {
-                    Box(contentAlignment = Alignment.Center) { PartnerBellIcon() }
-                }
-            }
         }
-        
     }
 }
 
@@ -486,8 +470,8 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                     },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(13.dp),
-                    color = if (period == "Custom Date Range") Color(0xFF5A2CA0) else Color.White,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (period == "Custom Date Range") Color(0xFF5A2CA0) else Line),
+                    color = if (period == "Custom Date Range") Orange else Color.White,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (period == "Custom Date Range") Orange else Line),
                     shadowElevation = 3.dp
                 ) {
                     Text("CUSTOM RANGE", Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 13.dp), color = if (period == "Custom Date Range") Color.White else Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -498,10 +482,10 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
         Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("DRIVER WALLET", Modifier.weight(1f), color = Color(0xFF6D35A8), fontSize = 19.sp, fontWeight = FontWeight.Black)
+                    Text("DRIVER WALLET", Modifier.weight(1f), color = Orange, fontSize = 19.sp, fontWeight = FontWeight.Black)
                     TextButton(onClick = onRefresh, enabled = !loading) { if (loading) CircularProgressIndicator(Modifier.size(16.dp), color = Orange, strokeWidth = 2.dp) else Text("⟳", color = Orange, fontSize = 22.sp) }
                 }
-                Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFFFFF5E9), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+                Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFFF8F9FA), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text("AVAILABLE BALANCE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Text("₹" + String.format("%,.2f", balance), color = Ink, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
@@ -531,10 +515,10 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                                 onClick = { rechargeAmount = amount },
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(11.dp),
-                                color = if (rechargeAmount == amount) Color(0xFF6D35A8) else Color(0xFFF7F1FC),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDCCBEF))
+                                color = if (rechargeAmount == amount) Orange else Color(0xFFF7F8F9),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE3E6E9))
                             ) {
-                                Text("₹$amount", Modifier.padding(vertical = 10.dp), color = if (rechargeAmount == amount) Color.White else Color(0xFF6D35A8), fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                                Text("₹$amount", Modifier.padding(vertical = 10.dp), color = if (rechargeAmount == amount) Color.White else Orange, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                             }
                         }
                     }
@@ -577,7 +561,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
 }
 
 @Composable
-private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainActivity) {
+private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainActivity, onToggleOnline: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     val locationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
@@ -679,13 +663,13 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(top = 82.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().background(Color.White).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text("GOOD TO SEE YOU", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
             Text("Hello, " + p.optString("name", "Hero") + " 👋", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Text(if (online) "You are online, searching for new bookings." else "You are offline · Go online to receive bookings", color = Muted, fontSize = 12.sp)
         }
-        Box(Modifier.fillMaxWidth().weight(1f).heightIn(min = 230.dp).background(Color(0xFFE9EDF1))) {
+        Box(Modifier.fillMaxWidth().weight(0.65f).heightIn(min = 230.dp).background(Color(0xFFF5F6F7))) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = {
@@ -750,6 +734,14 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 }
             }
         }
+        Surface(onClick = onToggleOnline, shape = RoundedCornerShape(24.dp),
+            color = if (online) Color(0xFF168A50) else Color(0xFFD83B36), shadowElevation = 5.dp,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)) {
+            Row(Modifier.padding(horizontal = 24.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(Color.White))
+                Text(if (online) "ONLINE" else "OFFLINE", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("ACCOUNT STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Text(
@@ -761,7 +753,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 Text("Restricted", color = Color(0xFFB23A32), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PartnerStatCard("TODAY'S TRIPS", p.optInt("todayTrips", 0).toString(), Modifier.weight(1f).height(88.dp))
             PartnerStatCard("TODAY'S EARNINGS", "₹" + String.format("%.0f", p.optDouble("todayEarnings", 0.0)), Modifier.weight(1f).height(88.dp))
             PartnerStatCard("WALLET BALANCE", "₹" + String.format("%.0f", p.optDouble("walletBalance", 0.0)), Modifier.weight(1f).height(88.dp))
@@ -771,7 +763,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
 
 @Composable
 private fun PartnerStatCard(title: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier, shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(modifier, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E7EA)), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(value, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(title, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, lineHeight = 11.sp)
@@ -782,7 +774,7 @@ private fun PartnerStatCard(title: String, value: String, modifier: Modifier = M
 @Composable
 private fun PartnerRewardsContent(completedTrips: Int, loading: Boolean, error: String, onRefresh: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().background(Color(0xFFF5F6F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 88.dp, bottom = 18.dp),
+        Modifier.fillMaxSize().background(Color.White).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 88.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -866,7 +858,7 @@ private fun PartnerTripsContent(data: JSONObject?, loading: Boolean, error: Stri
     }
     val formatter = DateTimeFormatter.ofPattern("dd MMM yyyy")
     Column(
-        Modifier.fillMaxSize().background(Color(0xFFF5F6F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 88.dp, bottom = 18.dp),
+        Modifier.fillMaxSize().background(Color.White).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 88.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("My Bookings", color = Color(0xFF202833), fontSize = 27.sp, fontWeight = FontWeight.Bold)
