@@ -46,4 +46,5 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-# Re-run native Android debug APK build for the latest Hero app commit.
+# Re-run native Android release APK build for the latest Hero app commit.
+# Triggered for the My Bookings header and MapLibre diagnostics update.
