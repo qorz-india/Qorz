@@ -47,4 +47,4 @@ jobs:
           retention-days: 14
 
 # Re-run native Android release APK build for the latest Hero app commit.
-# Triggered for the My Bookings header spacing and shorter MapLibre timeout update.
+# Triggered for MapLibre lifecycle synchronization fix.
