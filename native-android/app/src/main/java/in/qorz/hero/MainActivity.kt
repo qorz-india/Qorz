@@ -572,62 +572,113 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
 }
 
 @Composable
-private fun PartnerHomeContent(p: JSONObject, online: Boolean) {
-    Column(
-        Modifier.fillMaxSize().padding(top = 12.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainActivity) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val locationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
+    var currentLocation by remember { mutableStateOf<Location?>(null) }
+    var hasLocationPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var mapReady by remember { mutableStateOf(false) }
+    val mapView = remember { mutableStateOf<WebView?>(null) }
+    val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        hasLocationPermission = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+    }
+    LaunchedEffect(Unit) {
+        if (!hasLocationPermission) {
+            locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+    }
+    DisposableEffect(hasLocationPermission) {
+        var listener: LocationListener? = null
+        if (hasLocationPermission) {
+            try {
+                currentLocation = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                    ?: locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                listener = LocationListener { currentLocation = it }
+                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 5000L, 5f, listener!!, Looper.getMainLooper())
+                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 10000L, 10f, listener!!, Looper.getMainLooper())
+            } catch (_: SecurityException) {
+                hasLocationPermission = false
+            }
+        }
+        onDispose { listener?.let { locationManager.removeUpdates(it) } }
+    }
+    LaunchedEffect(currentLocation, mapReady) {
+        val point = currentLocation
+        if (mapReady && point != null) {
+            mapView.value?.evaluateJavascript("window.QORZNativeMapUpdate && window.QORZNativeMapUpdate({driver:{lat:\${point.latitude},lng:\${point.longitude}}});", null)
+        }
+    }
+    Column(Modifier.fillMaxSize().padding(top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text("GOOD TO SEE YOU", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
             Text("Hello, " + p.optString("name", "Hero") + " 👋", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-            Text(
-                if (online) "You are online, searching for new bookings."
-                else "You are offline · Go online to receive bookings",
-                color = Muted, fontSize = 12.sp
-            )
+            Text(if (online) "You are online, searching for new bookings." else "You are offline · Go online to receive bookings", color = Muted, fontSize = 12.sp)
         }
-        Box(
-            Modifier.fillMaxWidth().weight(1f).heightIn(min = 170.dp)
-                .background(Color(0xFFE9EDF1))
-        ) {
-            Text(
-                "Live map · OpenStreetMap",
-                Modifier.align(Alignment.TopStart).padding(12.dp)
-                    .clip(RoundedCornerShape(12.dp)).background(Color.White).padding(horizontal = 12.dp, vertical = 10.dp),
-                color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+        Box(Modifier.fillMaxWidth().weight(1f).heightIn(min = 230.dp).background(Color(0xFFE9EDF1))) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.loadsImagesAutomatically = true
+                        settings.useWideViewPort = true
+                        settings.loadWithOverviewMode = true
+                        overScrollMode = android.view.View.OVER_SCROLL_NEVER
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView, url: String) {
+                                mapReady = true
+                                currentLocation?.let { point ->
+                                    view.evaluateJavascript("window.QORZNativeMapUpdate && window.QORZNativeMapUpdate({driver:{lat:\${point.latitude},lng:\${point.longitude}}});", null)
+                                }
+                            }
+                        }
+                        mapView.value = this
+                        loadUrl("file:///android_asset/partner-map.html")
+                    }
+                },
+                update = { mapView.value = it }
             )
-            Row(
-                Modifier.align(Alignment.TopEnd).padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(shape = RoundedCornerShape(11.dp), color = Color.White, shadowElevation = 2.dp) {
-                    Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+            Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    onClick = {
+                        val point = currentLocation
+                        if (point != null) {
+                            mapView.value?.evaluateJavascript("window.QORZNativeMapUpdate && window.QORZNativeMapUpdate({type:\"QORZ_MAP_RECENTER\",location:{lat:\${point.latitude},lng:\${point.longitude}}});", null)
+                        } else if (!hasLocationPermission) {
+                            locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                        }
+                    },
+                    shape = RoundedCornerShape(11.dp), color = Color.White, shadowElevation = 3.dp
+                ) {
+                    Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
                         Text("◎", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                Surface(shape = RoundedCornerShape(11.dp), color = Color.White, shadowElevation = 2.dp) {
-                    Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                Surface(
+                    onClick = { mapReady = false; mapView.value?.reload() },
+                    shape = RoundedCornerShape(11.dp), color = Color.White, shadowElevation = 3.dp
+                ) {
+                    Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
                         Text("⟳", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
-            Text(
-                "Map integration will be enabled in the final stage",
-                Modifier.align(Alignment.Center).padding(horizontal = 18.dp),
-                color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center
-            )
-            Surface(
-                Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = .96f)
-            ) {
-                Text("Your location and nearby bookings", Modifier.padding(10.dp), color = Muted, fontSize = 11.sp)
+            if (!mapReady) {
+                Surface(Modifier.align(Alignment.TopStart).padding(12.dp), shape = RoundedCornerShape(12.dp), color = Color.White) {
+                    Text("Loading live map…", Modifier.padding(horizontal = 12.dp, vertical = 10.dp), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("ACCOUNT STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Text(
                 p.optString("approvalStatus", "pending").replaceFirstChar { it.uppercase() },
@@ -638,10 +689,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean) {
                 Text("Restricted", color = Color(0xFFB23A32), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PartnerStatCard("TODAY'S TRIPS", p.optInt("todayTrips", 0).toString(), Modifier.weight(1f).height(88.dp))
             PartnerStatCard("TODAY'S EARNINGS", "₹" + String.format("%.0f", p.optDouble("todayEarnings", 0.0)), Modifier.weight(1f).height(88.dp))
             PartnerStatCard("WALLET BALANCE", "₹" + String.format("%.0f", p.optDouble("walletBalance", 0.0)), Modifier.weight(1f).height(88.dp))
