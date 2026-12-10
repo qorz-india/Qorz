@@ -36,6 +36,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
@@ -207,7 +208,10 @@ private fun BrandLogo(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SplashScreen() {    Box(
+private fun SplashScreen() {
+    val logoScale = remember { androidx.compose.animation.core.Animatable(0.72f) }
+    LaunchedEffect(Unit) { logoScale.animateTo(1f, animationSpec = tween(560)) }
+    Box(
         modifier = Modifier.fillMaxSize().background(CanvasCream).statusBarsPadding(),
         contentAlignment = Alignment.Center
     ) {
@@ -215,8 +219,7 @@ private fun SplashScreen() {    Box(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            val splashScale = androidx.compose.animation.core.animateFloatAsState(1f, animationSpec = tween(520), label = "splashLogoScale")
-            BrandLogo(Modifier.width(190.dp).height(150.dp).scale(splashScale.value))
+            BrandLogo(Modifier.width(190.dp).height(150.dp).scale(logoScale.value))
 
         }
         Column(
@@ -247,8 +250,7 @@ private fun PartnerBellIcon() {
     Canvas(Modifier.size(22.dp)) {
         val bell = androidx.compose.ui.graphics.Path().apply {
             moveTo(size.width * 0.20f, size.height * 0.70f)
-            lineTo(size.width * 0.28f, size.height * 0.59f)
-            lineTo(size.width * 0.28f, size.height * 0.40f)
+            lineTo(size.width * 0.28f, size.height * 0.59f)            lineTo(size.width * 0.28f, size.height * 0.40f)
             quadraticTo(size.width * 0.28f, size.height * 0.17f, size.width * 0.50f, size.height * 0.15f)
             quadraticTo(size.width * 0.72f, size.height * 0.17f, size.width * 0.72f, size.height * 0.40f)
             lineTo(size.width * 0.72f, size.height * 0.59f)
@@ -497,8 +499,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
     var hasLocationPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        )
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED        )
     }
     var mapReady by remember { mutableStateOf(false) }
     var mapError by remember { mutableStateOf("") }
@@ -747,8 +748,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
 
     fun loadMapStyle() {
         mapReady = false
-        mapError = ""
-        mapView.getMapAsync { map ->
+        mapError = ""        mapView.getMapAsync { map ->
             map.setStyle(
                 org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json")
             ) { style ->
@@ -997,8 +997,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
             } else {
                 activity.savePartnerSession(access, refresh, userId)
                 otp = ""; otpSent = false
-                error = ""
-                onLoginSuccess()
+                error = ""                onLoginSuccess()
             }
         }
     }
