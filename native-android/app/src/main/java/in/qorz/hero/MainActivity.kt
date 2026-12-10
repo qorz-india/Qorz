@@ -62,14 +62,11 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import com.mapbox.common.MapboxOptions
 import com.mapbox.geojson.Point
-import com.mapbox.maps.extension.compose.MapboxMap
-import com.mapbox.maps.extension.compose.MapEffect
-import com.mapbox.maps.extension.compose.animation.viewport.rememberMapViewportState
+import com.mapbox.maps.CameraOptions
+import com.mapbox.maps.MapView
+import com.mapbox.maps.Style
 import com.mapbox.maps.plugin.locationcomponent.location
-import com.mapbox.maps.plugin.LocationPuck2D
 import com.mapbox.maps.plugin.locationcomponent.createDefault2DPuck
-import com.mapbox.maps.plugin.scalebar.ScaleBar
-import com.mapbox.maps.plugin.attribution.Attribution
 import java.net.HttpURLConnection
 import java.net.URL
 
