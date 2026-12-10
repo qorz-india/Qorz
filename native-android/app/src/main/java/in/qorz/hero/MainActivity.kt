@@ -569,6 +569,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         org.maplibre.android.MapLibre.getInstance(context)
         MapView(context)
     }
+    val scope = rememberCoroutineScope()
     var currentLocation by remember { mutableStateOf<Location?>(null) }
     var hasLocationPermission by remember {
         mutableStateOf(
@@ -578,6 +579,10 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
     }
     var mapReady by remember { mutableStateOf(false) }
     var mapError by remember { mutableStateOf("") }
+    var selectedPoi by remember { mutableStateOf<String?>(null) }
+    var poiLoading by remember { mutableStateOf(false) }
+    var mapStyle by remember { mutableStateOf<org.maplibre.android.maps.Style?>(null) }
+
     val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
@@ -598,8 +603,8 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 currentLocation = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
                     ?: locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
                 listener = LocationListener { currentLocation = it }
-                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 5000L, 5f, listener!!, Looper.getMainLooper())
-                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 10000L, 10f, listener!!, Looper.getMainLooper())
+                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2500L, 2f, listener!!, Looper.getMainLooper())
+                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 5f, listener!!, Looper.getMainLooper())
             } catch (_: SecurityException) {
                 hasLocationPermission = false
             }
@@ -617,14 +622,10 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 else -> Unit
             }
         }
-        // Lifecycle.addObserver synchronizes the observer to the current lifecycle state.
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // This effect is disposed only when the Home screen leaves composition permanently.
     DisposableEffect(Unit) {
         onDispose {
             mapView.onPause()
@@ -633,14 +634,192 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         }
     }
 
+    fun enableDriverCompass(style: org.maplibre.android.maps.Style) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
+        try {
+            val options = org.maplibre.android.location.LocationComponentOptions.builder(context)
+                .accuracyColor(android.graphics.Color.rgb(66, 165, 245))
+                .accuracyAlpha(0.18f)
+                .elevation(4f)
+                .build()
+            mapView.getMapAsync { map ->
+                try {
+                    map.locationComponent.activateLocationComponent(
+                        org.maplibre.android.location.LocationComponentActivationOptions.builder(context, style)
+                            .locationComponentOptions(options)
+                            .build()
+                    )
+                    map.locationComponent.isLocationComponentEnabled = true
+                    map.locationComponent.renderMode = org.maplibre.android.location.modes.RenderMode.COMPASS
+                    map.locationComponent.cameraMode = org.maplibre.android.location.modes.CameraMode.TRACKING_COMPASS
+                } catch (e: Exception) {
+                    Log.w("QORZ_MAP", "Could not enable compass location component", e)
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("QORZ_MAP", "Location component activation failed", e)
+        }
+    }
+
+    fun installPoiLayer(style: org.maplibre.android.maps.Style) {
+        try {
+            if (style.getSource("qorz-poi-source") == null) {
+                style.addSource(org.maplibre.android.style.sources.GeoJsonSource(
+                    "qorz-poi-source",
+                    org.maplibre.geojson.FeatureCollection.fromFeatures(emptyArray())
+                ))
+            }
+            if (style.getLayer("qorz-poi-layer") == null) {
+                style.addLayer(
+                    org.maplibre.android.style.layers.CircleLayer("qorz-poi-layer", "qorz-poi-source")
+                        .withProperties(
+                            org.maplibre.android.style.layers.PropertyFactory.circleColor("#E53935"),
+                            org.maplibre.android.style.layers.PropertyFactory.circleRadius(8f),
+                            org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor("#FFFFFF"),
+                            org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth(2.5f)
+                        )
+                )
+            }
+        } catch (e: Exception) {
+            Log.e("QORZ_MAP", "Could not install POI marker layer", e)
+        }
+    }
+
+    fun clearPoiPins() {
+        selectedPoi = null
+        mapStyle?.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>("qorz-poi-source")
+            ?.setGeoJson(org.maplibre.geojson.FeatureCollection.fromFeatures(emptyArray()))
+    }
+
+    fun searchNearbyPoi(category: String) {
+        if (selectedPoi == category) {
+            clearPoiPins()
+            return
+        }
+        val center = currentLocation
+        if (center == null) {
+            Toast.makeText(context, "Waiting for your current location.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        selectedPoi = category
+        poiLoading = true
+        scope.launch {
+            try {
+                val radius = if (category == "Hospital" || category == "Petrol") 6000 else 4000
+                val filter = when (category) {
+                    "Petrol" -> "node[\"amenity\"=\"fuel\"];way[\"amenity\"=\"fuel\"];"
+                    "Food" -> "node[\"amenity\"~\"restaurant|cafe|fast_food|food_court\"];way[\"amenity\"~\"restaurant|cafe|fast_food|food_court\"];"
+                    "Hospital" -> "node[\"amenity\"~\"hospital|clinic|doctors\"];way[\"amenity\"~\"hospital|clinic|doctors\"];"
+                    else -> "node[\"amenity\"=\"atm\"];way[\"amenity\"=\"atm\"];"
+                }
+                val query = "[out:json][timeout:12];(" + filter.replace(";", "(around:" + radius + "," +
+                    String.format(java.util.Locale.US, "%.6f,%.6f", center.latitude, center.longitude) + ");") + ");out center;"
+                val features = withContext(Dispatchers.IO) {
+                    val connection = (URL("https://overpass-api.de/api/interpreter").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        connectTimeout = 10000
+                        readTimeout = 16000
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+                    }
+                    try {
+                        connection.outputStream.use {
+                            it.write(("data=" + URLEncoder.encode(query, "UTF-8")).toByteArray(Charsets.UTF_8))
+                        }
+                        val raw = connection.inputStream.bufferedReader().use { it.readText() }
+                        val elements = JSONObject(raw).optJSONArray("elements") ?: org.json.JSONArray()
+                        val result = ArrayList<org.maplibre.geojson.Feature>()
+                        for (i in 0 until elements.length()) {
+                            val item = elements.optJSONObject(i) ?: continue
+                            val centerObj = item.optJSONObject("center")
+                            val lat = if (item.has("lat")) item.optDouble("lat", Double.NaN) else centerObj?.optDouble("lat", Double.NaN) ?: Double.NaN
+                            val lon = if (item.has("lon")) item.optDouble("lon", Double.NaN) else centerObj?.optDouble("lon", Double.NaN) ?: Double.NaN
+                            if (!lat.isFinite() || !lon.isFinite()) continue
+                            val feature = org.maplibre.geojson.Feature.fromGeometry(org.maplibre.geojson.Point.fromLngLat(lon, lat))
+                            val name = item.optJSONObject("tags")?.optString("name").orEmpty()
+                            if (name.isNotBlank()) feature.addStringProperty("name", name)
+                            result.add(feature)
+                        }
+                        result
+                    } finally {
+                        connection.disconnect()
+                    }
+                }
+                mapView.getMapAsync { map ->
+                    map.style?.let { style ->
+                        installPoiLayer(style)
+                        style.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>("qorz-poi-source")
+                            ?.setGeoJson(org.maplibre.geojson.FeatureCollection.fromFeatures(features))
+                    }
+                }
+                if (features.isEmpty()) Toast.makeText(context, "No nearby $category locations found.", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                selectedPoi = null
+                Toast.makeText(context, "Could not load nearby places. Try again.", Toast.LENGTH_SHORT).show()
+                Log.w("QORZ_MAP", "Nearby POI lookup failed", e)
+            } finally {
+                poiLoading = false
+            }
+        }
+    }
+
+    fun refreshMap() {
+        mapView.getMapAsync { map ->
+            mapView.invalidate()
+            currentLocation?.let { point ->
+                map.animateCamera(
+                    org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
+                        org.maplibre.android.geometry.LatLng(point.latitude, point.longitude), 16.0
+                    ), 450
+                )
+            }
+        }
+    }
+
+    fun recenterMap() {
+        mapView.getMapAsync { map ->
+            currentLocation?.let { point ->
+                map.animateCamera(
+                    org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
+                        org.maplibre.android.geometry.LatLng(point.latitude, point.longitude), 16.0
+                    ), 400
+                )
+            } ?: Toast.makeText(context, "Waiting for your location.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun resetNorth() {
+        mapView.getMapAsync { map ->
+            val target = map.cameraPosition.target ?: currentLocation?.let {
+                org.maplibre.android.geometry.LatLng(it.latitude, it.longitude)
+            }
+            if (target != null) {
+                map.animateCamera(
+                    org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(
+                        org.maplibre.android.camera.CameraPosition.Builder()
+                            .target(target).zoom(map.cameraPosition.zoom).tilt(0.0).bearing(0.0).build()
+                    ), 400
+                )
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                    map.locationComponent.cameraMode = org.maplibre.android.location.modes.CameraMode.TRACKING_COMPASS
+                }
+            }
+        }
+    }
+
     LaunchedEffect(currentLocation, mapReady) {
         val point = currentLocation ?: return@LaunchedEffect
         if (mapReady) {
             mapView.getMapAsync { map ->
-                map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                    .target(org.maplibre.android.geometry.LatLng(point.latitude, point.longitude))
-                    .zoom(15.5)
-                    .build()
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                    try { map.locationComponent.cameraMode = org.maplibre.android.location.modes.CameraMode.TRACKING_COMPASS } catch (_: Exception) { }
+                } else {
+                    map.animateCamera(
+                        org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
+                            org.maplibre.android.geometry.LatLng(point.latitude, point.longitude), 15.5
+                        ), 350
+                    )
+                }
             }
         }
     }
@@ -650,26 +829,23 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         mapError = ""
         mapView.getMapAsync { map ->
             map.setStyle(
-                org.maplibre.android.maps.Style.Builder()
-                    .fromUri("https://basemaps.cartocdn.com/gl/positron-gl-style/style.json")
-            ) {
+                org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json")
+            ) { style ->
+                mapStyle = style
+                installPoiLayer(style)
                 map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                    .target(org.maplibre.android.geometry.LatLng(12.9716, 77.5946))
-                    .zoom(13.0)
-                    .build()
+                    .target(currentLocation?.let { org.maplibre.android.geometry.LatLng(it.latitude, it.longitude) }
+                        ?: org.maplibre.android.geometry.LatLng(12.9716, 77.5946))
+                    .zoom(15.0).build()
+                enableDriverCompass(style)
                 mapReady = true
                 mapError = ""
             }
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color.White).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Text("GOOD TO SEE YOU", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-            Text("Hello, " + p.optString("name", "Hero") + " 👋", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-            Text(if (online) "You are online, searching for new bookings." else "You are offline · Go online to receive bookings", color = Muted, fontSize = 12.sp)
-        }
-        Box(Modifier.fillMaxWidth().weight(0.65f).heightIn(min = 230.dp).background(Color(0xFFF5F6F7))) {
+    Column(Modifier.fillMaxSize().background(Color.White), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Box(Modifier.fillMaxWidth().weight(0.60f).heightIn(min = 190.dp).background(Color(0xFFF5F6F7))) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = {
@@ -682,13 +858,15 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                         }
                         getMapAsync { map ->
                             map.setStyle(
-                                org.maplibre.android.maps.Style.Builder()
-                                    .fromUri("https://basemaps.cartocdn.com/gl/positron-gl-style/style.json")
-                            ) {
+                                org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json")
+                            ) { style ->
+                                mapStyle = style
+                                installPoiLayer(style)
                                 map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                                    .target(org.maplibre.android.geometry.LatLng(12.9716, 77.5946))
-                                    .zoom(13.0)
-                                    .build()
+                                    .target(currentLocation?.let { org.maplibre.android.geometry.LatLng(it.latitude, it.longitude) }
+                                        ?: org.maplibre.android.geometry.LatLng(12.9716, 77.5946))
+                                    .zoom(15.0).build()
+                                enableDriverCompass(style)
                                 mapReady = true
                                 mapError = ""
                             }
@@ -696,67 +874,54 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     }
                 }
             )
-            Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(
-                    onClick = {
-                        val point = currentLocation
-                        if (point != null && mapReady) {
-                            mapView.getMapAsync { map ->
-                                map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                                    .target(org.maplibre.android.geometry.LatLng(point.latitude, point.longitude))
-                                    .zoom(16.0)
-                                    .build()
-                            }
-                        } else if (!hasLocationPermission) {
-                            locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                        }
-                    },
-                    shape = RoundedCornerShape(11.dp), color = Color.White, shadowElevation = 3.dp
-                ) {
-                    Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-                        Text("◎", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    }
+            Column(Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Surface(onClick = { refreshMap() }, shape = RoundedCornerShape(50), color = Color.White, shadowElevation = 3.dp, modifier = Modifier.size(42.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Text("⟳", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+                }
+                Surface(onClick = { recenterMap() }, shape = RoundedCornerShape(50), color = Color.White, shadowElevation = 3.dp, modifier = Modifier.size(42.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Text("◎", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+                }
+                Surface(onClick = { resetNorth() }, shape = RoundedCornerShape(50), color = Color.White, shadowElevation = 3.dp, modifier = Modifier.size(42.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Text("N", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold) }
                 }
             }
             if (!mapReady) {
                 Surface(Modifier.align(Alignment.TopStart).padding(12.dp), shape = RoundedCornerShape(12.dp), color = Color.White) {
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
-                        Text(
-                            if (mapError.isBlank()) "Loading map…" else mapError,
-                            color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
-                        )
-                        if (mapError.isNotBlank()) {
-                            TextButton(onClick = { loadMapStyle() }) {
-                                Text("RETRY", color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
+                        Text(if (mapError.isBlank()) "Loading map…" else mapError, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        if (mapError.isNotBlank()) TextButton(onClick = { loadMapStyle() }) { Text("RETRY", color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                     }
                 }
             }
+        }
+
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf("Petrol", "Food", "Hospital", "ATM").forEach { category ->
+                val active = selectedPoi == category
+                Surface(onClick = { searchNearbyPoi(category) }, modifier = Modifier.weight(1f).height(36.dp),
+                    shape = RoundedCornerShape(20.dp), color = if (active) Color(0xFFFFEEEE) else Color.White,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (active) Color(0xFFE53935) else Line)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(category, color = if (active) Color(0xFFE53935) else Ink, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                }
+            }
+        }
+
         Surface(onClick = onToggleOnline, shape = RoundedCornerShape(24.dp),
-            color = if (online) Color(0xFF168A50) else Color(0xFFD83B36), shadowElevation = 5.dp,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)) {
-            Row(Modifier.padding(horizontal = 24.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            color = if (online) Color(0xFF168A50) else Color(0xFFD83B36), shadowElevation = 3.dp,
+            modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Row(Modifier.padding(horizontal = 25.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(Color.White))
-                Text(if (online) "ONLINE" else "OFFLINE", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(if (online) "ONLINE" else "OFFLINE", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                if (poiLoading) CircularProgressIndicator(Modifier.size(13.dp), color = Color.White, strokeWidth = 1.5.dp)
             }
         }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text("ACCOUNT STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text(
-                p.optString("approvalStatus", "pending").replaceFirstChar { it.uppercase() },
-                color = if (p.optString("approvalStatus").equals("approved", true)) Color(0xFF287A43) else Orange,
-                fontSize = 12.sp, fontWeight = FontWeight.Bold
-            )
-            if (p.optBoolean("isBlocked") || !p.optBoolean("isActive", true)) {
-                Text("Restricted", color = Color(0xFFB23A32), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PartnerStatCard("TODAY'S TRIPS", p.optInt("todayTrips", 0).toString(), Modifier.weight(1f).height(88.dp))
-            PartnerStatCard("TODAY'S EARNINGS", "₹" + String.format("%.0f", p.optDouble("todayEarnings", 0.0)), Modifier.weight(1f).height(88.dp))
-            PartnerStatCard("WALLET BALANCE", "₹" + String.format("%.0f", p.optDouble("walletBalance", 0.0)), Modifier.weight(1f).height(88.dp))
+
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            PartnerStatCard("TODAY'S TRIPS", p.optInt("todayTrips", 0).toString(), Modifier.weight(1f).height(76.dp))
+            PartnerStatCard("TODAY'S EARNINGS", "₹" + String.format("%.0f", p.optDouble("todayEarnings", 0.0)), Modifier.weight(1f).height(76.dp))
+            PartnerStatCard("WALLET", "₹" + String.format("%.0f", p.optDouble("walletBalance", 0.0)), Modifier.weight(1f).height(76.dp))
         }
     }
 }
