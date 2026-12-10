@@ -60,13 +60,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import com.mapbox.common.MapboxOptions
-import com.mapbox.geojson.Point
-import com.mapbox.maps.CameraOptions
-import com.mapbox.maps.MapView
-import com.mapbox.maps.Style
-import com.mapbox.maps.plugin.locationcomponent.location
-import com.mapbox.maps.plugin.locationcomponent.createDefault2DPuck
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -81,7 +74,6 @@ private val Line = Color(0xFFEADCCD)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (BuildConfig.MAPBOX_ACCESS_TOKEN.isNotBlank()) MapboxOptions.accessToken = BuildConfig.MAPBOX_ACCESS_TOKEN
         window.statusBarColor = android.graphics.Color.rgb(255, 249, 221)
         window.navigationBarColor = android.graphics.Color.WHITE
         window.decorView.systemUiVisibility =
@@ -585,6 +577,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
 @Composable
 private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainActivity) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     val locationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
     var currentLocation by remember { mutableStateOf<Location?>(null) }
     var hasLocationPermission by remember {
@@ -601,11 +594,13 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         hasLocationPermission = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
     }
+
     LaunchedEffect(Unit) {
         if (!hasLocationPermission) {
             locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
     }
+
     DisposableEffect(hasLocationPermission) {
         var listener: LocationListener? = null
         if (hasLocationPermission) {
@@ -621,27 +616,42 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         }
         onDispose { listener?.let { locationManager.removeUpdates(it) } }
     }
+
     LaunchedEffect(currentLocation, mapReady) {
-        val point = currentLocation
-        val mapView = mapViewState.value
-        if (mapReady && point != null && mapView != null) {
-            mapView.mapboxMap.setCamera(
-                CameraOptions.Builder()
-                    .center(Point.fromLngLat(point.longitude, point.latitude))
+        val point = currentLocation ?: return@LaunchedEffect
+        val mapView = mapViewState.value ?: return@LaunchedEffect
+        if (mapReady) {
+            mapView.getMapAsync { map ->
+                map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+                    .target(org.maplibre.android.geometry.LatLng(point.latitude, point.longitude))
                     .zoom(15.5)
                     .build()
-            )
+            }
         }
     }
-    DisposableEffect(mapViewState.value) {
+
+    DisposableEffect(mapViewState.value, lifecycleOwner) {
         val mapView = mapViewState.value
-        mapView?.onStart()
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> mapView?.onStart()
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> mapView?.onResume()
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> mapView?.onPause()
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> mapView?.onStop()
+                androidx.lifecycle.Lifecycle.Event.ON_LOW_MEMORY -> mapView?.onLowMemory()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            mapView?.onPause()
             mapView?.onStop()
             mapView?.onDestroy()
             mapViewState.value = null
         }
     }
+
     Column(Modifier.fillMaxSize().padding(top = 82.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text("GOOD TO SEE YOU", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
@@ -649,50 +659,46 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             Text(if (online) "You are online, searching for new bookings." else "You are offline · Go online to receive bookings", color = Muted, fontSize = 12.sp)
         }
         Box(Modifier.fillMaxWidth().weight(1f).heightIn(min = 230.dp).background(Color(0xFFE9EDF1))) {
-            if (BuildConfig.MAPBOX_ACCESS_TOKEN.isBlank()) {
-                Column(Modifier.align(Alignment.Center).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Mapbox setup required", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text("Add MAPBOX_ACCESS_TOKEN to the build secrets to load the native map.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
-                }
-            } else {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { ctx ->
-                        MapView(ctx).also { mapView ->
-                            mapViewState.value = mapView
-                            mapView.mapboxMap.loadStyle(Style.MAPBOX_STREETS) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    org.maplibre.android.MapLibre.getInstance(ctx)
+                    MapView(ctx).also { mapView ->
+                        mapView.onCreate(null)
+                        mapViewState.value = mapView
+                        mapView.getMapAsync { map ->
+                            map.setStyle(org.maplibre.android.maps.Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) {
                                 mapReady = true
-                                mapView.location.updateSettings {
-                                    enabled = hasLocationPermission
-                                    locationPuck = createDefault2DPuck(withBearing = true)
-                                    pulsingEnabled = true
-                                }
-                                currentLocation?.let { point ->
-                                    mapView.mapboxMap.setCamera(
-                                        CameraOptions.Builder()
-                                            .center(Point.fromLngLat(point.longitude, point.latitude))
-                                            .zoom(15.5)
-                                            .build()
-                                    )
+                                val point = currentLocation
+                                if (point != null) {
+                                    map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+                                        .target(org.maplibre.android.geometry.LatLng(point.latitude, point.longitude))
+                                        .zoom(15.5)
+                                        .build()
+                                } else {
+                                    map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+                                        .target(org.maplibre.android.geometry.LatLng(12.9716, 77.5946))
+                                        .zoom(11.5)
+                                        .build()
                                 }
                             }
                         }
-                    },
-                    update = { mapViewState.value = it }
-                )
-            }
+                    }
+                },
+                update = { mapViewState.value = it }
+            )
             Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
                     onClick = {
                         val point = currentLocation
                         val mapView = mapViewState.value
                         if (point != null && mapView != null) {
-                            mapView.mapboxMap.setCamera(
-                                CameraOptions.Builder()
-                                    .center(Point.fromLngLat(point.longitude, point.latitude))
+                            mapView.getMapAsync { map ->
+                                map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+                                    .target(org.maplibre.android.geometry.LatLng(point.latitude, point.longitude))
                                     .zoom(16.0)
                                     .build()
-                            )
+                            }
                         } else if (!hasLocationPermission) {
                             locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                         }
@@ -704,9 +710,9 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     }
                 }
             }
-            if (!mapReady && BuildConfig.MAPBOX_ACCESS_TOKEN.isNotBlank()) {
+            if (!mapReady) {
                 Surface(Modifier.align(Alignment.TopStart).padding(12.dp), shape = RoundedCornerShape(12.dp), color = Color.White) {
-                    Text("Loading native Mapbox…", Modifier.padding(horizontal = 12.dp, vertical = 10.dp), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Loading QORZ map…", Modifier.padding(horizontal = 12.dp, vertical = 10.dp), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
