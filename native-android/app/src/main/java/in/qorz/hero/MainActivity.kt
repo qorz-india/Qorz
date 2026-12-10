@@ -1,6 +1,7 @@
 package `in`.qorz.hero
 
 import android.os.Bundle
+import android.util.Log
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -579,6 +580,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
 private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainActivity) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    val savedStateRegistry = androidx.compose.ui.platform.LocalSavedStateRegistryOwner.current.savedStateRegistry
     val locationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
     var currentLocation by remember { mutableStateOf<Location?>(null) }
     var hasLocationPermission by remember {
@@ -590,8 +592,8 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
     var mapReady by remember { mutableStateOf(false) }
     var mapError by remember { mutableStateOf("") }
     var mapAttempt by remember { mutableIntStateOf(0) }
-    var styleProbeStatus by remember { mutableStateOf("Not checked") }
     val mapViewState = remember { mutableStateOf<MapView?>(null) }
+    val restoredMapState = remember { savedStateRegistry.consumeRestoredStateForKey("qorz_partner_map_view") }
     val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
@@ -621,44 +623,6 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         onDispose { listener?.let { locationManager.removeUpdates(it) } }
     }
 
-    LaunchedEffect(mapAttempt, mapViewState.value) {
-        val mapView = mapViewState.value ?: return@LaunchedEffect
-        styleProbeStatus = "Checking OpenFreeMap style…"
-        val probe = withContext(Dispatchers.IO) {
-            runCatching {
-                val connection = (URL("https://tiles.openfreemap.org/styles/liberty").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 8000
-                    readTimeout = 8000
-                    setRequestProperty("User-Agent", "QORZ-Hero-Android")
-                }
-                try {
-                    val code = connection.responseCode
-                    val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
-                        ?.bufferedReader()?.use { it.readText().take(100) }.orEmpty()
-                    "HTTP $code $body"
-                } finally { connection.disconnect() }
-            }.getOrElse { "NETWORK ERROR: " + it.javaClass.simpleName + ": " + (it.message ?: "unknown") }
-        }
-        styleProbeStatus = probe
-        if (mapAttempt > 0) {
-            mapReady = false
-            mapError = ""
-            mapView.getMapAsync { map ->
-                map.setStyle(org.maplibre.android.maps.Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) {
-                    mapReady = true
-                    mapError = ""
-                }
-            }
-        }
-        if (!mapReady) {
-            kotlinx.coroutines.delay(12000)
-            if (!mapReady && mapError.isBlank()) {
-                mapError = "MapLibre style did not finish. " + styleProbeStatus
-            }
-        }
-    }
-
     LaunchedEffect(currentLocation, mapReady) {
         val point = currentLocation ?: return@LaunchedEffect
         val mapView = mapViewState.value ?: return@LaunchedEffect
@@ -672,24 +636,69 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         }
     }
 
-    DisposableEffect(mapViewState.value, lifecycleOwner) {
+    DisposableEffect(mapViewState.value, lifecycleOwner, savedStateRegistry) {
         val mapView = mapViewState.value
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            when (event) {
-                androidx.lifecycle.Lifecycle.Event.ON_START -> mapView?.onStart()
-                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> mapView?.onResume()
-                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> mapView?.onPause()
-                androidx.lifecycle.Lifecycle.Event.ON_STOP -> mapView?.onStop()
-                else -> Unit
+        if (mapView == null) {
+            onDispose { }
+        } else {
+            val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                when (event) {
+                    androidx.lifecycle.Lifecycle.Event.ON_START -> mapView.onStart()
+                    androidx.lifecycle.Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                    androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                    androidx.lifecycle.Lifecycle.Event.ON_STOP -> mapView.onStop()
+                    androidx.lifecycle.Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
+                    else -> Unit
+                }
+            }
+            val callbacks = object : android.content.ComponentCallbacks2 {
+                override fun onConfigurationChanged(newConfig: android.content.res.Configuration) = Unit
+                override fun onLowMemory() { mapView.onLowMemory() }
+                override fun onTrimMemory(level: Int) {
+                    if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) mapView.onLowMemory()
+                }
+            }
+            savedStateRegistry.registerSavedStateProvider("qorz_partner_map_view") {
+                Bundle().also { state -> mapView.onSaveInstanceState(state) }
+            }
+            context.registerComponentCallbacks(callbacks)
+            lifecycleOwner.lifecycle.addObserver(observer)
+
+            // Synchronize the MapView with lifecycle events that occurred before AndroidView was created.
+            val currentState = lifecycleOwner.lifecycle.currentState
+            if (currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) mapView.onStart()
+            if (currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) mapView.onResume()
+
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+                context.unregisterComponentCallbacks(callbacks)
+                savedStateRegistry.unregisterSavedStateProvider("qorz_partner_map_view")
+                mapView.onPause()
+                mapView.onStop()
+                mapView.onDestroy()
+                mapViewState.value = null
             }
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView?.onPause()
-            mapView?.onStop()
-            mapView?.onDestroy()
-            mapViewState.value = null
+    }
+
+    LaunchedEffect(mapAttempt, mapViewState.value) {
+        val mapView = mapViewState.value ?: return@LaunchedEffect
+        if (mapAttempt > 0) {
+            mapReady = false
+            mapError = ""
+            mapView.getMapAsync { map ->
+                map.setStyle(
+                    org.maplibre.android.maps.Style.Builder()
+                        .fromUri("https://basemaps.cartocdn.com/gl/positron-gl-style/style.json")
+                ) {
+                    map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+                        .target(org.maplibre.android.geometry.LatLng(12.9716, 77.5946))
+                        .zoom(13.0)
+                        .build()
+                    mapReady = true
+                    mapError = ""
+                }
+            }
         }
     }
 
@@ -705,32 +714,26 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 factory = { ctx ->
                     org.maplibre.android.MapLibre.getInstance(ctx)
                     MapView(ctx).also { mapView ->
-                        mapView.onCreate(null)
-                        // Initialize native lifecycle before requesting the map; AndroidView can be created after Activity resume.
-                        val state = lifecycleOwner.lifecycle.currentState
-                        if (state.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) mapView.onStart()
-                        if (state.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) mapView.onResume()
+                        mapView.onCreate(restoredMapState)
                         mapView.addOnDidFailLoadingMapListener { error ->
-                            mapError = "MapLibre load failure: " + error.ifBlank { "unknown native map error" }
+                            Log.e("MAP", "style failed", RuntimeException(error.ifBlank { "MapLibre map/style load failed" }))
                             mapReady = false
+                            mapError = "Map failed to load. Check your internet connection and retry."
                         }
                         mapViewState.value = mapView
                         mapView.getMapAsync { map ->
-                            map.setStyle(org.maplibre.android.maps.Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) {
+                            // Set the requested default camera as soon as MapLibre provides the map.
+                            map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+                                .target(org.maplibre.android.geometry.LatLng(12.9716, 77.5946))
+                                .zoom(13.0)
+                                .build()
+                            // Apply the no-key CARTO style immediately; dismiss the loading overlay only after it loads.
+                            map.setStyle(
+                                org.maplibre.android.maps.Style.Builder()
+                                    .fromUri("https://basemaps.cartocdn.com/gl/positron-gl-style/style.json")
+                            ) {
                                 mapReady = true
                                 mapError = ""
-                                val point = currentLocation
-                                if (point != null) {
-                                    map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                                        .target(org.maplibre.android.geometry.LatLng(point.latitude, point.longitude))
-                                        .zoom(15.5)
-                                        .build()
-                                } else {
-                                    map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                                        .target(org.maplibre.android.geometry.LatLng(12.9716, 77.5946))
-                                        .zoom(11.5)
-                                        .build()
-                                }
                             }
                         }
                     }
@@ -764,7 +767,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 Surface(Modifier.align(Alignment.TopStart).padding(12.dp), shape = RoundedCornerShape(12.dp), color = Color.White) {
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
                         Text(
-                            if (mapError.isBlank()) "Loading QORZ map…" else mapError,
+                            if (mapError.isBlank()) "Loading map…" else mapError,
                             color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
                         )
                         if (mapError.isNotBlank()) {
@@ -778,22 +781,11 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("ACCOUNT STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text(
-                p.optString("approvalStatus", "pending").replaceFirstChar { it.uppercase() },
-                color = if (p.optString("approvalStatus").equals("approved", true)) Color(0xFF287A43) else Orange,
-                fontSize = 12.sp, fontWeight = FontWeight.Bold
-            )
-            if (p.optBoolean("isBlocked") || !p.optBoolean("isActive", true)) {
-                Text("Restricted", color = Color(0xFFB23A32), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PartnerStatCard("TODAY'S TRIPS", p.optInt("todayTrips", 0).toString(), Modifier.weight(1f).height(88.dp))
-            PartnerStatCard("TODAY'S EARNINGS", "₹" + String.format("%.0f", p.optDouble("todayEarnings", 0.0)), Modifier.weight(1f).height(88.dp))
-            PartnerStatCard("WALLET BALANCE", "₹" + String.format("%.0f", p.optDouble("walletBalance", 0.0)), Modifier.weight(1f).height(88.dp))
+            Text(if (online) "ONLINE" else "OFFLINE", color = if (online) Color(0xFF27834A) else Color(0xFFB23A32), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
+
 @Composable
 private fun PartnerStatCard(title: String, value: String, modifier: Modifier = Modifier) {
     Card(modifier, shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
