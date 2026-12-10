@@ -665,6 +665,16 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
+        // Compose can create the MapView after the Activity is already RESUMED.
+        // Lifecycle observers do not replay past ON_START/ON_RESUME events, so
+        // synchronize the native MapView with the current lifecycle immediately.
+        val currentState = lifecycleOwner.lifecycle.currentState
+        if (currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+            mapView?.onStart()
+        }
+        if (currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+            mapView?.onResume()
+        }
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             mapView?.onPause()
