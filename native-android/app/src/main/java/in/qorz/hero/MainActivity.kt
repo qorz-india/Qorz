@@ -30,6 +30,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
@@ -44,6 +50,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -197,8 +207,7 @@ private fun BrandLogo(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SplashScreen() {
-    Box(
+private fun SplashScreen() {    Box(
         modifier = Modifier.fillMaxSize().background(CanvasCream).statusBarsPadding(),
         contentAlignment = Alignment.Center
     ) {
@@ -206,7 +215,8 @@ private fun SplashScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            BrandLogo(Modifier.width(190.dp).height(150.dp))
+            val splashScale = androidx.compose.animation.core.animateFloatAsState(1f, animationSpec = tween(520), label = "splashLogoScale")
+            BrandLogo(Modifier.width(190.dp).height(150.dp).scale(splashScale.value))
 
         }
         Column(
@@ -284,14 +294,27 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var tripsError by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(PartnerTab.HOME) }
     var showNotifications by remember { mutableStateOf(false) }
+    var showExitDialog by remember { mutableStateOf(false) }
     var online by remember { mutableStateOf(activity.isPartnerOnline()) }
     val overlayPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (Settings.canDrawOverlays(activity)) { online = true; activity.setPartnerOnline(true) }
         else Toast.makeText(activity, "Overlay permission is needed for the online booking reminder bubble.", Toast.LENGTH_LONG).show()
     }
-    BackHandler(enabled = showNotifications || selected != PartnerTab.HOME) {
-        if (showNotifications) showNotifications = false else selected = PartnerTab.HOME
+    BackHandler(enabled = true) {
+        when {
+            showNotifications -> showNotifications = false
+            selected != PartnerTab.HOME -> selected = PartnerTab.HOME
+            else -> showExitDialog = true
+        }
     }
+    if (showExitDialog) AlertDialog(
+        onDismissRequest = { showExitDialog = false },
+        title = { Text("Exit QORZ Hero?") },
+        text = { Text("Do you want to close QORZ Hero?") },
+        confirmButton = { TextButton(onClick = { showExitDialog = false; activity.finish() }) { Text("EXIT", color = Orange) } },
+        dismissButton = { TextButton(onClick = { showExitDialog = false }) { Text("CANCEL", color = Ink) } },
+        containerColor = Color.White
+    )
     suspend fun refreshWallet() {
         walletLoading = true
         try {
@@ -361,6 +384,14 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 }
                 HorizontalDivider(color = Color(0xFFF0F1F2))
                 Box(Modifier.weight(1f).fillMaxWidth().background(Color.White)) {
+                    AnimatedContent(
+                        targetState = selected,
+                        transitionSpec = {
+                            (slideInHorizontally(animationSpec = tween(200)) { it / 8 } + fadeIn(tween(200))) togetherWith
+                                (slideOutHorizontally(animationSpec = tween(200)) { -it / 8 } + fadeOut(tween(200)))
+                        },
+                        label = "partnerTabSlide"
+                    ) { animatedTab ->
                     when {
                         loading -> Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Orange) }
                         p == null -> Column(Modifier.fillMaxSize().background(Color.White).padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -368,13 +399,14 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                             Button(onClick = { scope.launch { refresh() } }, colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("RETRY") }
                             TextButton(onClick = onLogout) { Text("LOG OUT", color = Orange) }
                         }
-                        else -> when (selected) {
+                        else -> when (animatedTab) {
                             PartnerTab.HOME -> PartnerHomeContent(p, online, activity, ::toggleOnline)
                             PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet() } })
                             PartnerTab.REWARDS -> PartnerRewardsContent(tripsData?.optInt("completedTrips", 0) ?: 0, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
                             PartnerTab.TRIPS -> PartnerTripsContent(tripsData, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
                             PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout)
                         }
+                    }
                     }
                 }
                 NavigationBar(containerColor = Color.White, contentColor = Color(0xFF747B83), tonalElevation = 0.dp) {
@@ -397,7 +429,6 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         }
     }
 }
-
 
 @Composable
 private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, error: String, onRefresh: () -> Unit) {
@@ -597,8 +628,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         scope.launch {
             try {
                 val radius = if (category == "Hospital" || category == "Petrol") 6000 else 4000
-                val filter = when (category) {
-                    "Petrol" -> "node[\"amenity\"=\"fuel\"];way[\"amenity\"=\"fuel\"];"
+                val filter = when (category) {                    "Petrol" -> "node[\"amenity\"=\"fuel\"];way[\"amenity\"=\"fuel\"];"
                     "Food" -> "node[\"amenity\"~\"restaurant|cafe|fast_food|food_court\"];way[\"amenity\"~\"restaurant|cafe|fast_food|food_court\"];"
                     "Hospital" -> "node[\"amenity\"~\"hospital|clinic|doctors\"];way[\"amenity\"~\"hospital|clinic|doctors\"];"
                     else -> "node[\"amenity\"=\"atm\"];way[\"amenity\"=\"atm\"];"
@@ -797,7 +827,6 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 }
             }
         }
-
         Surface(onClick = onToggleOnline, shape = RoundedCornerShape(24.dp),
             color = if (online) Color(0xFF168A50) else Color(0xFFD83B36), shadowElevation = 3.dp,
             modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -922,6 +951,22 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     var isRegistered by remember { mutableStateOf<Boolean?>(null) }
 
     var autoVerifyAttempted by remember { mutableStateOf(false) }
+    val otpFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    BackHandler(enabled = otpSent) {
+        otpSent = false
+        otp = ""
+        autoVerifyAttempted = false
+        error = ""
+        keyboardController?.hide()
+    }
+    LaunchedEffect(otpSent) {
+        if (otpSent) {
+            kotlinx.coroutines.delay(180)
+            otpFocusRequester.requestFocus()
+            keyboardController?.show()
+        }
+    }
 
     fun request(path: String, values: JSONObject, onSuccess: (JSONObject) -> Unit) {
         scope.launch {
@@ -997,8 +1042,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             fontSize = 13.sp, lineHeight = 18.sp, color = Muted,
                             textAlign = TextAlign.Center
                         )
-                    }
-                    Text("Mobile number", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
+                    }                    Text("Mobile number", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                     Row(
                         Modifier.fillMaxWidth().height(52.dp)
                             .clip(RoundedCornerShape(14.dp))
@@ -1032,7 +1076,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                                     otp = it.filter(Char::isDigit).take(6)
                                     if (it.filter(Char::isDigit).length < 6) autoVerifyAttempted = false
                                 },
-                                modifier = Modifier.fillMaxWidth().height(66.dp),
+                                modifier = Modifier.fillMaxWidth().height(66.dp).focusRequester(otpFocusRequester),
                                 singleLine = true,
                                 placeholder = { Text("•  •  •  •  •  •", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1142,4 +1186,3 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
         }
     }
 }
-
