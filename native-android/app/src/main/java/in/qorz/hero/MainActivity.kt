@@ -633,9 +633,9 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             }
         }
         if (!mapReady) {
-            kotlinx.coroutines.delay(20000)
+            kotlinx.coroutines.delay(10000)
             if (!mapReady && mapError.isBlank()) {
-                mapError = "Map is taking too long. Check your internet and retry."
+                mapError = "Map is not responding. Check internet connection and tap RETRY."
             }
         }
     }
@@ -868,7 +868,7 @@ private fun PartnerTripsContent(data: JSONObject?, loading: Boolean, error: Stri
     }
     val formatter = DateTimeFormatter.ofPattern("dd MMM yyyy")
     Column(
-        Modifier.fillMaxSize().background(Color(0xFFF5F6F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp),
+        Modifier.fillMaxSize().background(Color(0xFFF5F6F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 88.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("My Bookings", color = Color(0xFF202833), fontSize = 27.sp, fontWeight = FontWeight.Bold)
