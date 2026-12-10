@@ -13,3 +13,9 @@ Open this folder in Android Studio (JDK 17, Android SDK 35), then sync Gradle an
 
 ## Conversion status
 Initial native project scaffold and first Splash/Login Compose screens are in place. The Login button is intentionally not wired to authentication yet. The existing website uses `/api/auth/phone-lookup`, `/api/partner/whatsapp-otp/send`, and `/api/partner/whatsapp-otp/verify`; these must be integrated and tested before login is considered complete. The remaining Partner screens and native background/booking services are still to be ported.
+
+
+## Home map and launcher icon
+- The native Partner Home packages the existing QORZ Leaflet/OpenStreetMap live map, uses device location while the Home screen is visible, and provides recenter and refresh controls.
+- The launcher uses the QORZ transparent Hero icon through an Android adaptive-icon resource for modern Android launchers.
+- Wallet payment gateway integration remains a separate next phase after map verification.
