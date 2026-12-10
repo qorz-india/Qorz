@@ -633,10 +633,8 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 else -> Unit
             }
         }
+        // Lifecycle.addObserver synchronizes the observer to the current lifecycle state.
         lifecycleOwner.lifecycle.addObserver(observer)
-        val state = lifecycleOwner.lifecycle.currentState
-        if (state.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) mapView.onStart()
-        if (state.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) mapView.onResume()
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
