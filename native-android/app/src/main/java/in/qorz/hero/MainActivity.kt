@@ -15,6 +15,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
@@ -273,12 +274,14 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 Button(onClick = { scope.launch { refresh() } }, colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("RETRY") }
                 TextButton(onClick = onLogout) { Text("LOG OUT", color = Orange) }
             }
-            else -> when (selected) {
-                PartnerTab.HOME -> PartnerHomeContent(p, online)
-                PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet() } })
-                PartnerTab.REWARDS -> PartnerInfoContent("QORZ HERO CLUB", "Rewards & Progress", p.optInt("completedTrips", 0).toString() + " completed trips", "Milestones: 1 trip · 10 trips · 50 trips")
-                PartnerTab.TRIPS -> PartnerInfoContent("YOUR BOOKINGS", "My Trips", "Bookings will appear here", "Active, completed and cancelled trips.")
-                PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout)
+            else -> Crossfade(targetState = selected, label = "partner-tab-transition") { activeTab ->
+                when (activeTab) {
+                    PartnerTab.HOME -> PartnerHomeContent(p, online)
+                    PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet() } })
+                    PartnerTab.REWARDS -> PartnerInfoContent("QORZ HERO CLUB", "Rewards & Progress", p.optInt("completedTrips", 0).toString() + " completed trips", "Milestones: 1 trip · 10 trips · 50 trips")
+                    PartnerTab.TRIPS -> PartnerInfoContent("YOUR BOOKINGS", "My Trips", "Bookings will appear here", "Active, completed and cancelled trips.")
+                    PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout)
+                }
             }
         }
         }
