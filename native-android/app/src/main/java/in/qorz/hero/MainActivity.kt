@@ -296,7 +296,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         walletLoading = true
         try {
             val result = getQorz("/api/partner/native-wallet", activity.partnerAccessToken())
-            if (result.ok) { walletData = result.body; walletError = "" }            else {
+            if (result.ok) { walletData = result.body; walletError = "" }
+            else {
                 walletError = result.message
                 if (result.message.contains("Session expired", true) || result.message.contains("sign-in required", true)) { walletError = ""; onLogout() }
             }
@@ -1141,3 +1142,4 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
         }
     }
 }
+
