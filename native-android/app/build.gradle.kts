@@ -20,6 +20,8 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         buildConfigField("String", "MAPBOX_ACCESS_TOKEN", "\"$mapboxPublicToken\"")
+        // Ship only Android phone ABIs; omit emulator/x86 native Mapbox binaries.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     buildFeatures {
