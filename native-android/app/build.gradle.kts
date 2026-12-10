@@ -44,5 +44,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.mapbox.maps:android-ndk27:11.36.1")
+    implementation("com.mapbox.extension:maps-compose-ndk27:11.36.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
