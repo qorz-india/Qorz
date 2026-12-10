@@ -357,6 +357,8 @@ export default function Home() {
   const [ac, setAc] = useState<"AC" | "Non-AC">("Non-AC");
   const [editingLocations, setEditingLocations] = useState(false);
   const routeMapRef = useRef<any>(null);
+  const placeSearchRequestRef = useRef({ pickup: 0, drop: 0 });
+  const placeSearchAbortRef = useRef<{ pickup: AbortController | null; drop: AbortController | null }>({ pickup: null, drop: null });
 
   const [pickup, setPickup] = useState("");
   const [drop, setDrop] = useState("");
@@ -1386,53 +1388,44 @@ export default function Home() {
     };
   }, [activeSearch]);
 
-  async function searchPlaces(
-    value: string,
-    kind: "pickup" | "drop"
-  ) {
-    if (value.trim().length < 3) {
+  async function searchPlaces(value: string, kind: "pickup" | "drop") {
+    const query = value.trim();
+    const requestId = ++placeSearchRequestRef.current[kind];
+    placeSearchAbortRef.current[kind]?.abort();
+    placeSearchAbortRef.current[kind] = null;
+
+    if (query.length < 2) {
       if (kind === "pickup") setPickupOptions([]);
       else setDropOptions([]);
       return;
     }
+
+    const controller = new AbortController();
+    placeSearchAbortRef.current[kind] = controller;
     try {
-      const near = searchCenter
-        ? `&lat=${searchCenter.lat}&lon=${searchCenter.lon}`
-        : "";
-
-      const url =
-        `https://photon.komoot.io/api/?q=${encodeURIComponent(value)}&limit=8&lang=en${near}`;
-
-      const res = await fetch(url);
+      const near = searchCenter ? `&lat=${searchCenter.lat}&lon=${searchCenter.lon}` : "";
+      const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=8&lang=en${near}`;
+      const timeout = window.setTimeout(() => controller.abort(), 6500);
+      let res: Response;
+      try {
+        res = await fetch(url, { signal: controller.signal, headers: { Accept: "application/json" } });
+      } finally {
+        window.clearTimeout(timeout);
+      }
+      if (!res.ok) throw new Error(`Place search failed (${res.status})`);
       const json = await res.json();
+      if (controller.signal.aborted || requestId !== placeSearchRequestRef.current[kind]) return;
 
       const options: Place[] = (json.features || [])
         .map((f: any) => {
           const p = f.properties || {};
-                    // Use actual settlement fields only. District/county can cover
-          // multiple towns and must not be mistaken for a city.
-          const city =
-            p.city ||
-            p.town ||
-            p.village ||
-            p.municipality ||
-            p.locality ||
-            "";
+          const city = p.city || p.town || p.village || p.municipality || p.locality || "";
           const state = p.state || "";
-          const name =
-            p.name || p.street || p.postcode || city || "Location";
-
+          const name = p.name || p.street || p.postcode || city || "Location";
           return {
-            name,
-            city,
-            state,
-            country: p.country,
-            label: [name, city, state]
-              .filter(Boolean)
-              .filter((v, i, a) => a.indexOf(v) === i)
-              .join(", "),
-            lat: f.geometry.coordinates[1],
-            lon: f.geometry.coordinates[0],
+            name, city, state, country: p.country,
+            label: [name, city, state].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", "),
+            lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0],
           };
         })
         .filter((p: Place) => isIndia(p.lat, p.lon))
@@ -1441,21 +1434,21 @@ export default function Home() {
       const origin = currentPosition || searchCenter;
       if (kind === "pickup" && origin) {
         const distanceKm = (place: Place) => {
-          const rad = (value: number) => value * Math.PI / 180;
-          const dLat = rad(place.lat - origin.lat);
-          const dLon = rad(place.lon - origin.lon);
+          const rad = (n: number) => n * Math.PI / 180;
+          const dLat = rad(place.lat - origin.lat), dLon = rad(place.lon - origin.lon);
           const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(origin.lat)) * Math.cos(rad(place.lat)) * Math.sin(dLon / 2) ** 2;
           return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         };
         options.sort((a, b) => distanceKm(a) - distanceKm(b));
       }
-
+      if (requestId !== placeSearchRequestRef.current[kind]) return;
       if (kind === "pickup") setPickupOptions(options);
       else setDropOptions(options);
-    } catch {
-      setNotice(
-        "Location search is temporarily unavailable. Please try again."
-      );
+    } catch (error) {
+      if ((error as Error)?.name === "AbortError" || requestId !== placeSearchRequestRef.current[kind]) return;
+      if (kind === "pickup") setPickupOptions([]);
+      else setDropOptions([]);
+      setNotice("Location search is temporarily unavailable. Please try again.");
     }
   }
 
@@ -1464,7 +1457,7 @@ export default function Home() {
       if (activeSearch === "pickup") {
         void searchPlaces(pickup, "pickup");
       }
-    }, 350);
+    }, 220);
 
     return () => clearTimeout(t);
   }, [pickup, activeSearch, searchCenter]);
@@ -1481,6 +1474,7 @@ export default function Home() {
 
   async function useCurrentLocation() {
     setLocating(true);
+    setNotice("");
     try {
       let lat: number;
       let lon: number;
@@ -1493,33 +1487,52 @@ export default function Home() {
           setNotice("Location permission is required. Allow QORZ location access in Android Settings.");
           return;
         }
-        const position = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 20000 });
+        const position = await Geolocation.getCurrentPosition({
+          enableHighAccuracy: false, timeout: 10000, maximumAge: 30000
+        });
         lat = position.coords.latitude;
         lon = position.coords.longitude;
       } else {
         if (!navigator.geolocation) { setNotice("GPS is not supported on this device."); return; }
         const position = await new Promise<GeolocationPosition>((resolve, reject) =>
-          navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 20000 })
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: false, timeout: 10000, maximumAge: 30000
+          })
         );
         lat = position.coords.latitude;
         lon = position.coords.longitude;
       }
       if (!isIndia(lat, lon)) { setNotice("QORZ currently supports locations within India only."); return; }
+
       setSearchCenter({ lat, lon });
       setCurrentPosition({ lat, lon });
       setLocationPermissionDenied(false);
+      const fallback: Place = { name: "Current location", label: "Current location", lat, lon };
+      setPickup("Current location");
+      setPickupPoint(fallback);
+      setPickupOptions([]);
+      setActiveSearch(null);
+      setEditingLocations(false);
+      setLocating(false);
+
+      // Reverse geocoding is best-effort; the GPS pickup is already usable.
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 4000);
       try {
-        const res = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=en`);
+        const res = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=en`, { signal: controller.signal });
+        if (!res.ok) return;
         const json = await res.json();
         const p = json.features?.[0]?.properties || {};
-        const name = p.name || p.street || "Current location";
-        const city = p.city || p.town || p.village || p.municipality || p.locality || p.district || p.county || "";
+        const name = p.name || p.street || p.suburb || "Current location";
+        const city = p.city || p.town || p.village || p.municipality || p.locality || p.district || "";
         const state = p.state || "";
-        const place: Place = { name, city, state, lat, lon, label: [name, city, state].filter(Boolean).join(", ") };
-        setPickup(place.label); setPickupPoint(place); setActiveSearch(null);
+        const place: Place = { name, city, state, lat, lon, label: [name, city, state].filter(Boolean).join(", ") || "Current location" };
+        setPickup(place.label);
+        setPickupPoint(place);
       } catch {
-        setPickup("Current location");
-        setPickupPoint({ name: "Current location", label: "Current location", lat, lon });
+        // Keep the valid coordinate-based Current location selection.
+      } finally {
+        window.clearTimeout(timeout);
       }
     } catch (error: any) {
       console.error("QORZ location error:", error);
@@ -2867,7 +2880,7 @@ export default function Home() {
               return <div className="field-wrap qorz-single-location-field">
                 <div className="location-input">
                   <MapPin size={22} aria-hidden="true" style={{color:target === "pickup" ? "#FF6B00" : "#D32F2F",flexShrink:0}}/>
-                  <input value={value} onChange={e=>{setValue(e.target.value);if(target==="pickup")setPickupPoint(null);else setDropPoint(null);setSeatTrips([]);setSelectedSeatTrip(null);setSeatSearchDone(false);}} onFocus={()=>setActiveSearch(target)} placeholder={target==="pickup"?"Enter pickup area":"Enter destination"} />
+                  <input value={value} onChange={e=>{const next=e.target.value;setValue(next);setActiveSearch(target);if(target==="pickup"){setPickupPoint(null);setPickupOptions([]);}else{setDropPoint(null);setDropOptions([]);}setSeatTrips([]);setSelectedSeatTrip(null);setSeatSearchDone(false);}} onFocus={()=>setActiveSearch(target)} placeholder={target==="pickup"?"Enter pickup area":"Enter destination"} />
                   <button type="button" className="gps-button" disabled={locating && target === "pickup"} onClick={()=>{if(target==="pickup"){void useCurrentLocation();}else{setPinMapCoords(dropPoint?[dropPoint.lat,dropPoint.lon]:pickupPoint?[pickupPoint.lat,pickupPoint.lon]:[12.9716,77.5946]);setPinMapTarget("drop");}}} aria-label={target==="pickup"?"Use current location":"Pin destination location"} title={target==="pickup"?"Use current location":"Pin destination location"}>{locating && target==="pickup" ? <Loader2 size={17} className="spin"/> : <MapPin size={17}/>}</button>
                   <button type="button" className="gps-button" onClick={()=>{if(pickupPoint&&dropPoint){setPickup(drop);setDrop(pickup);setPickupPoint(dropPoint);setDropPoint(pickupPoint);setDistance(null);setEta(null);setRouteGeometry([]);}else if(target==="pickup"){void useCurrentLocation();}}} aria-label={pickupPoint&&dropPoint?"Swap pickup and destination":"Use current location"} title={pickupPoint&&dropPoint?"Swap pickup and destination":"Use current location"}><ArrowDownUp size={17}/></button>
                 </div>
