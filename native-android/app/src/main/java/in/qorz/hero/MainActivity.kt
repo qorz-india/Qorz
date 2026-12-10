@@ -4,6 +4,8 @@ import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import android.provider.Settings
+import androidx.activity.result.contract.ActivityResultContracts
 import android.app.DatePickerDialog
 import java.net.URLEncoder
 import java.time.Instant
@@ -67,6 +69,25 @@ class MainActivity : ComponentActivity() {
             android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
             android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         setContent { QorzHeroApp() }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (isPartnerOnline()) startService(Intent(this, FloatingBubbleService::class.java).setAction(FloatingBubbleService.ACTION_APP_FOREGROUND))
+    }
+
+    override fun onStop() {
+        if (isPartnerOnline()) startService(Intent(this, FloatingBubbleService::class.java).setAction(FloatingBubbleService.ACTION_APP_BACKGROUND))
+        super.onStop()
+    }
+
+    fun isPartnerOnline(): Boolean = getSharedPreferences("qorz_partner_state", MODE_PRIVATE).getBoolean("partner_online", false)
+
+    fun setPartnerOnline(online: Boolean) {
+        getSharedPreferences("qorz_partner_state", MODE_PRIVATE).edit().putBoolean("partner_online", online).apply()
+        val intent = Intent(this, FloatingBubbleService::class.java)
+        if (online) { intent.action = FloatingBubbleService.ACTION_ENABLE; startForegroundService(intent) }
+        else { intent.action = FloatingBubbleService.ACTION_STOP; startService(intent) }
     }
 
     private fun securePrefs() = EncryptedSharedPreferences.create(
@@ -150,7 +171,7 @@ private fun QorzHeroApp() {
 @Composable
 private fun BrandLogo(modifier: Modifier = Modifier) {
     Image(
-        painter = painterResource(R.drawable.qorz_logo_vertical_new),
+        painter = painterResource(R.drawable.qorz_main_logo_vertical_new),
         contentDescription = "QORZ",
         modifier = modifier.width(116.dp).height(92.dp)
     )
@@ -203,7 +224,11 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var walletLoading by remember { mutableStateOf(false) }
     var walletError by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(PartnerTab.HOME) }
-    var online by remember { mutableStateOf(false) }
+    var online by remember { mutableStateOf(activity.isPartnerOnline()) }
+    val overlayPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (Settings.canDrawOverlays(activity)) { online = true; activity.setPartnerOnline(true) }
+        else Toast.makeText(activity, "Overlay permission is needed for the online booking reminder bubble.", Toast.LENGTH_LONG).show()
+    }
     BackHandler(enabled = selected != PartnerTab.HOME) { selected = PartnerTab.HOME }
     suspend fun refreshWallet() {
         walletLoading = true
@@ -236,7 +261,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Image(
-                painterResource(R.drawable.qorz_logo_vertical_new), "QORZ",
+                painterResource(R.drawable.qorz_main_logo_vertical_new), "QORZ",
                 Modifier.width(104.dp).height(58.dp)
             )
             Spacer(Modifier.weight(1f))
@@ -244,7 +269,11 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = if (online) Color(0xFF267A45) else Color(0xFFB83B35),
-                    onClick = { online = !online },
+                    onClick = {
+                        if (online) { online = false; activity.setPartnerOnline(false) }
+                        else if (Settings.canDrawOverlays(activity)) { online = true; activity.setPartnerOnline(true) }
+                        else overlayPermissionLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
+                    },
                     shadowElevation = 3.dp
                 ) {
                     Row(
@@ -257,14 +286,6 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     }
                 }
             }
-            Text(
-                "HERO",
-                Modifier.padding(start = 14.dp),
-                color = Color(0xFF171717),
-                fontSize = 21.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 1.5.sp
-            )
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
         when {
