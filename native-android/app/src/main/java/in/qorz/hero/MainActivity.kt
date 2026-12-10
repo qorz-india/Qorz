@@ -369,7 +369,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     row.forEach { item ->
                         val chosen = period == item
-                        Surface(Modifier.weight(1f), shape = RoundedCornerShape(12.dp), color = if (chosen) Orange else Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, if (chosen) Orange else Line), onClick = {
+                        Surface(onClick = {
                             period = item
                             if (item == "Custom Date Range") {
                                 val cal = java.util.Calendar.getInstance()
@@ -382,7 +382,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                                     }, endCal.get(java.util.Calendar.YEAR), endCal.get(java.util.Calendar.MONTH), endCal.get(java.util.Calendar.DAY_OF_MONTH)).show()
                                 }, cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH), cal.get(java.util.Calendar.DAY_OF_MONTH)).show()
                             }
-                        }) {
+                        }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), color = if (chosen) Orange else Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, if (chosen) Orange else Line)) {
                             Text(item, Modifier.padding(horizontal = 6.dp, vertical = 10.dp), color = if (chosen) Color.White else Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                         }
                     }
