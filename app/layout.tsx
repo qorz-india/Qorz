@@ -4,7 +4,7 @@ import "./global.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://qorz.in"),
   title: {
-    default: "QORZ Customer — Your City. Your Ride. Your Time.",
+    default: "QORZ Customer — Your City. Your Fun. Just Qorz it.",
     template: "%s | QORZ Customer"
   },
   description: "Book city rides, outstation journeys, professional drivers and cab rentals with QORZ.",
