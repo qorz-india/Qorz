@@ -961,37 +961,99 @@ private fun PartnerTripsContent(data:JSONObject?,loading:Boolean,error:String,on
 
 @Composable
 private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit){
- val context=androidx.compose.ui.platform.LocalContext.current;val name=p.optString("name").ifBlank{"QORZ Hero"};val status=p.optString("approvalStatus","pending");val approved=status.equals("approved",true)||status.equals("verified",true)
+ val context=androidx.compose.ui.platform.LocalContext.current
+ val prefs=context.getSharedPreferences("qorz_partner_preferences",Context.MODE_PRIVATE)
+ val name=p.optString("name").ifBlank{"QORZ Hero"}
+ val status=p.optString("approvalStatus","pending")
+ val approved=status.equals("approved",true)||status.equals("verified",true)
+ val languages=listOf("English","ಕನ್ನಡ","हिन्दी","தமிழ்","తెలుగు")
+ var language by remember { mutableStateOf(prefs.getString("language","English") ?: "English") }
+ var page by remember { mutableStateOf("home") }
  val initials=name.trim().split(Regex("\\s+")).filter{it.isNotBlank()}.take(2).joinToString(""){it.take(1).uppercase()}.ifBlank{"Q"}
  fun dial(n:String){try{context.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:$n")))}catch(_:Exception){Toast.makeText(context,"Unable to open phone app.",Toast.LENGTH_SHORT).show()}}
- @Composable fun option(title:String,detail:String="",action:()->Unit){Surface(onClick=action,modifier=Modifier.fillMaxWidth(),color=Color.White){Row(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(title,color=Ink,fontSize=13.sp,fontWeight=FontWeight.SemiBold);if(detail.isNotBlank())Text(detail,color=Muted,fontSize=10.sp)};Text("›",color=Orange,fontSize=22.sp)}};HorizontalDivider(color=Line)}
+ @Composable fun header(title:String){Row(Modifier.fillMaxWidth().height(54.dp),verticalAlignment=Alignment.CenterVertically){Text("‹",Modifier.padding(end=14.dp).clickable{page="home"},color=Orange,fontSize=30.sp);Text(title,color=Ink,fontSize=21.sp,fontWeight=FontWeight.Bold)}}
+ @Composable fun detail(label:String,value:String){Column(Modifier.fillMaxWidth().padding(vertical=10.dp)){Text(label.uppercase(),color=Muted,fontSize=9.sp,fontWeight=FontWeight.Bold,letterSpacing=.6.sp);Spacer(Modifier.height(4.dp));Text(value.ifBlank{"Not provided"},color=Ink,fontSize=14.sp,fontWeight=FontWeight.Medium)};HorizontalDivider(color=Line)}
+ @Composable fun option(title:String,detail:String="",action:()->Unit,enabled:Boolean=true){Surface(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth(),color=Color.White){Row(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(title,color=if(enabled)Ink else Muted,fontSize=13.sp,fontWeight=FontWeight.SemiBold);if(detail.isNotBlank())Text(detail,color=Muted,fontSize=10.sp)};Text(if(enabled)"›" else "PENDING",color=if(enabled)Orange else Muted,fontSize=if(enabled)22.sp else 9.sp,fontWeight=FontWeight.Bold)}};HorizontalDivider(color=Line)}
+ @Composable fun card(content:@Composable ColumnScope.()->Unit){Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=12.dp),content=content)}}
  Column(Modifier.fillMaxSize().background(Color(0xFFF6F7F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-  Text("Account",color=Ink,fontSize=26.sp,fontWeight=FontWeight.Bold)
-  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(19.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){
-   Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-    Surface(Modifier.size(66.dp),shape=RoundedCornerShape(50),color=Color.White,border=androidx.compose.foundation.BorderStroke(4.dp,Orange)){Box(contentAlignment=Alignment.Center){Text(initials,color=Orange,fontSize=22.sp,fontWeight=FontWeight.ExtraBold)}}
-    Spacer(Modifier.width(13.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(name,color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold);Text(p.optString("phone"),color=Muted,fontSize=12.sp);Surface(shape=RoundedCornerShape(7.dp),color=if(approved)Color(0xFFE7F5EC) else Color(0xFFF0F1F2)){Text(if(approved)"APPROVED" else status.uppercase(),Modifier.padding(horizontal=9.dp,vertical=5.dp),color=if(approved)Color(0xFF25815B) else Muted,fontSize=9.sp,fontWeight=FontWeight.ExtraBold)}}
+  when(page){
+   "profile"->{
+    header("Profile Details")
+    card {
+     Row(verticalAlignment=Alignment.CenterVertically){Surface(Modifier.size(58.dp),shape=RoundedCornerShape(50),color=Color.White,border=androidx.compose.foundation.BorderStroke(3.dp,Orange)){Box(contentAlignment=Alignment.Center){Text(initials,color=Orange,fontSize=20.sp,fontWeight=FontWeight.ExtraBold)}};Spacer(Modifier.width(12.dp));Column{Text(name,color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold);Text(if(approved)"Verified Partner" else "Verification: "+status.uppercase(),color=Muted,fontSize=11.sp)}}
+     Spacer(Modifier.height(12.dp));detail("Full name",name);detail("Mobile number","+91 "+p.optString("phone"));detail("Email address",p.optString("email"));detail("Partner type",p.optString("partnerType"));detail("Account status",status.uppercase())
+    }
+    Text("Profile information is currently read-only. Editing and saving will be enabled after the secure profile-update API is connected.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
+   }
+   "documents"->{
+    header("My Documents")
+    Text("IDENTITY DOCUMENTS",color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
+    card {
+     detail("Aadhaar Card","Upload status · Not uploaded")
+     detail("PAN Card","Upload status · Not uploaded")
+     detail("Driving Licence",if(p.optString("licenseNumber").isNotBlank())"Licence number · "+p.optString("licenseNumber")+" · Document upload pending" else "Upload status · Not uploaded")
+    }
+    Text("Document upload and verification need a secure QORZ storage/API connection. No document is uploaded or stored by this screen yet.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
+   }
+   "vehicle"->{
+    header("Vehicle Details")
+    card {
+     detail("Vehicle type",p.optString("vehicleType"))
+     detail("Registration number",p.optString("vehicleNumber"))
+     detail("Gear type",p.optString("gearType"))
+     detail("Driving Licence number",p.optString("licenseNumber"))
+    }
+    Text("VEHICLE DOCUMENTS",color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
+    card {
+     detail("Registration Certificate (RC)","Upload status · Not uploaded")
+     detail("Vehicle Insurance","Upload status · Not uploaded")
+     detail("Fitness Certificate (FC)","Upload status · Not uploaded")
+     detail("Road Tax","Upload status · Not uploaded")
+     detail("Permit","Upload status · Not uploaded")
+    }
+    Text("Vehicle document upload, expiry reminders and verification require the secure document service. These are not marked as completed.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
+   }
+   "language"->{
+    header("Language")
+    Text("Choose your preferred language",color=Muted,fontSize=12.sp)
+    card {
+     languages.forEach { item ->
+      Row(Modifier.fillMaxWidth().clickable{language=item;prefs.edit().putString("language",item).apply()}.padding(vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
+       Text(item,Modifier.weight(1f),color=Ink,fontSize=15.sp,fontWeight=if(language==item)FontWeight.Bold else FontWeight.Medium)
+       if(language==item)Text("✓",color=Orange,fontSize=19.sp,fontWeight=FontWeight.Bold)
+      }
+      if(item!=languages.last())HorizontalDivider(color=Line)
+     }
+    }
+    Text("Your language choice is saved on this device. Full translation of every app screen is a separate localization task.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
+   }
+   else->{
+    Text("Account",color=Ink,fontSize=26.sp,fontWeight=FontWeight.Bold)
+    Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(19.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){
+     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
+      Surface(Modifier.size(66.dp),shape=RoundedCornerShape(50),color=Color.White,border=androidx.compose.foundation.BorderStroke(4.dp,Orange)){Box(contentAlignment=Alignment.Center){Text(initials,color=Orange,fontSize=22.sp,fontWeight=FontWeight.ExtraBold)}}
+      Spacer(Modifier.width(13.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(name,color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold);Text(p.optString("phone"),color=Muted,fontSize=12.sp);Surface(shape=RoundedCornerShape(7.dp),color=if(approved)Color(0xFFE7F5EC) else Color(0xFFF0F1F2)){Text(if(approved)"APPROVED" else status.uppercase(),Modifier.padding(horizontal=9.dp,vertical=5.dp),color=if(approved)Color(0xFF25815B) else Muted,fontSize=9.sp,fontWeight=FontWeight.ExtraBold)}}
+     }
+    }
+    card {
+     Text("ACCOUNT DETAILS",color=Muted,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
+     option("Profile Details","Name, mobile number, email and account status",{page="profile"})
+     option("My Documents","Aadhaar · PAN · Driving Licence",{page="documents"})
+     option("Vehicle Details","RC · Insurance · FC · Road Tax · Permit",{page="vehicle"})
+     option("Language",language,{page="language"})
+     option("Share & Rate Us","Coming later",{ },false)
+    }
+    card {
+     Text("HELP & SUPPORT",color=Muted,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
+     option("Medical Emergency","Ambulance · 108",{dial("108")})
+     option("Police Emergency","Emergency services · 112",{dial("112")})
+    }
+    Button(onClick=onLogout,modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp).height(44.dp).physicalButtonFeedback(),shape=RoundedCornerShape(22.dp),elevation=ButtonDefaults.buttonElevation(defaultElevation=2.dp,pressedElevation=1.dp),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("LOG OUT",color=Color.White,fontWeight=FontWeight.ExtraBold)}
    }
   }
-  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(19.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){Text("VEHICLE DETAILS",color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold);Text(p.optString("vehicleType").ifBlank{"Vehicle not added"},color=Ink,fontSize=16.sp,fontWeight=FontWeight.Bold);Text(p.optString("vehicleNumber").ifBlank{"Registration number not added"},color=Muted,fontSize=12.sp)}}
-  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(19.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){
-   Column(Modifier.fillMaxWidth()){Text("ACCOUNT OPTIONS",Modifier.padding(start=15.dp,top=15.dp,bottom=5.dp),color=Muted,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
-    option("My Documents"){Toast.makeText(context,"Documents section coming soon.",Toast.LENGTH_SHORT).show()}
-    option("Vehicle Details"){Toast.makeText(context,"Vehicle details section coming soon.",Toast.LENGTH_SHORT).show()}
-    option("Language","English"){Toast.makeText(context,"English is selected.",Toast.LENGTH_SHORT).show()}
-    option("Share"){val send=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,"Join me on QORZ.")};context.startActivity(Intent.createChooser(send,"Share QORZ"))}
-    option("Rate Us"){try{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("market://details?id="+context.packageName)))}catch(_:Exception){Toast.makeText(context,"App rating is not available yet.",Toast.LENGTH_SHORT).show()}}
-   }
-  }
-  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(19.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){
-   Column(Modifier.fillMaxWidth()){Text("HELP & SUPPORT",Modifier.padding(start=15.dp,top=15.dp,bottom=5.dp),color=Muted,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
-    option("Medical Emergency","Ambulance · 108"){dial("108")}
-    option("Police Emergency","Emergency services · 112"){dial("112")}
-   }
-  }
-  Button(onClick=onLogout,modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp).height(44.dp).physicalButtonFeedback(),shape=RoundedCornerShape(22.dp),elevation=ButtonDefaults.buttonElevation(defaultElevation=2.dp,pressedElevation=1.dp),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("LOG OUT",color=Color.White,fontWeight=FontWeight.ExtraBold)}
  }
 }
+
 
 @Composable
 private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
@@ -1198,50 +1260,3 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                         enabled = !busy && phone.length == 10 &&
                             if (!phoneChecked) true else if (!otpSent) true else otp.length == 6,
                         modifier = Modifier.fillMaxWidth().padding(horizontal=16.dp).height(44.dp).physicalButtonFeedback(),
-                        shape = RoundedCornerShape(22.dp),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Orange)
-                    ) {
-                        if (busy) CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp
-                        ) else Text(
-                            when {
-                                !phoneChecked -> if (registerMode) "CREATE ACCOUNT" else "LOGIN"
-                                !otpSent -> if (registerMode) "SEND SIGN-UP OTP" else "SEND LOGIN OTP"
-                                else -> "VERIFY & LOGIN"
-                            },
-                            fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp
-                        )
-                    }
-                    if (phoneChecked && !otpSent) {
-                        TextButton(
-                            onClick = { phoneChecked = false; isRegistered = null; registerMode = false; error = "" },
-                            modifier = Modifier.fillMaxWidth().height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)
-                        ) { Text("Change mobile number", color = Orange, fontWeight = FontWeight.Bold) }
-                    }
-                    TextButton(
-                        onClick = {
-                            registerMode = !registerMode
-                            phoneChecked = false
-                            isRegistered = null
-                            otpSent = false
-                            otp = ""
-                            error = ""
-                        },
-                        modifier = Modifier.fillMaxWidth().height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)
-                    ) {
-                        Text(
-                            if (registerMode) "Already have an account? Login" else "Create Hero Account",
-                            color = Orange,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                    }
-                    if (error.isNotBlank()) {
-                        Text(error, color = if (error.startsWith("Welcome") || error.startsWith("6-digit") || error.startsWith("Phone verified")) Color(0xFF287A43) else Color(0xFFB23A32), fontSize = 12.sp, lineHeight = 17.sp)
-                    }
-                }
-            }
-        }
-    }
-}
