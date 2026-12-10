@@ -69,7 +69,6 @@ import com.mapbox.maps.plugin.locationcomponent.location
 import com.mapbox.maps.plugin.LocationPuck2D
 import com.mapbox.maps.plugin.locationcomponent.createDefault2DPuck
 import com.mapbox.maps.plugin.scalebar.ScaleBar
-import com.mapbox.maps.plugin.logo.Logo
 import com.mapbox.maps.plugin.attribution.Attribution
 import java.net.HttpURLConnection
 import java.net.URL
@@ -655,7 +654,6 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     modifier = Modifier.fillMaxSize(),
                     mapViewportState = mapViewportState,
                     scaleBar = { ScaleBar(Modifier.padding(top = 12.dp)) },
-                    logo = { Logo(Modifier.padding(bottom = 8.dp)) },
                     attribution = { Attribution(Modifier.padding(bottom = 8.dp)) }
                 ) {
                     MapEffect(Unit) { mapView ->
