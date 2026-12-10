@@ -733,7 +733,6 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     }
                 }
             }
-        }
         Surface(onClick = onToggleOnline, shape = RoundedCornerShape(24.dp),
             color = if (online) Color(0xFF168A50) else Color(0xFFD83B36), shadowElevation = 5.dp,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)) {
@@ -741,6 +740,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(Color.White))
                 Text(if (online) "ONLINE" else "OFFLINE", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
+        }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("ACCOUNT STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
