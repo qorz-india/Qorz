@@ -20,11 +20,17 @@ export async function GET(request: NextRequest) {
     const { data: authData, error: authError } = await auth.auth.getUser(token);
     const user = authData.user;
     if (authError || !user) return NextResponse.json({ error: "Session expired. Please log in again." }, { status: 401 });
-    if (user.app_metadata?.account_type !== "partner") {
+    const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const [profile, application] = await Promise.all([
+      admin.from("driver_profiles").select("user_id").eq("user_id", user.id).maybeSingle(),
+      admin.from("partner_applications").select("user_id").eq("user_id", user.id).maybeSingle()
+    ]);
+    if (profile.error) throw profile.error;
+    if (application.error) throw application.error;
+    if (!profile.data && !application.data) {
       return NextResponse.json({ error: "This account is not a QORZ Partner account." }, { status: 403 });
     }
 
-    const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data, error } = await admin.from("bookings")
       .select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,payment_amount,status,created_at,booking_details")
       .eq("assigned_driver_id", user.id)
