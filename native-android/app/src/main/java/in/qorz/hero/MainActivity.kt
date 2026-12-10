@@ -257,19 +257,30 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 Text("HERO", color = Color(0xFFFFE36A), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
             }
             Spacer(Modifier.weight(1f))
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = if (online) Color(0xFF267A45) else Color(0xFFB83B35),
-                onClick = { online = !online }
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+            if (selected != PartnerTab.EARNINGS) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (online) Color(0xFF267A45) else Color(0xFFB83B35),
+                    onClick = { online = !online }
                 ) {
-                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(Color.White))
-                    Text(if (online) "ONLINE" else "OFFLINE", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(
+                        Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(Color.White))
+                        Text(if (online) "ONLINE" else "OFFLINE", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
+            }
+            Canvas(Modifier.padding(start = 12.dp).size(24.dp)) {
+                val w = size.width
+                val h = size.height
+                drawArc(Color.White, 200f, 140f, false, Offset(w * .18f, h * .16f), Size(w * .64f, h * .64f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                drawLine(Color.White, Offset(w * .18f, h * .53f), Offset(w * .82f, h * .53f), strokeWidth = 2.dp.toPx())
+                drawLine(Color.White, Offset(w * .18f, h * .53f), Offset(w * .28f, h * .72f), strokeWidth = 2.dp.toPx())
+                drawLine(Color.White, Offset(w * .82f, h * .53f), Offset(w * .72f, h * .72f), strokeWidth = 2.dp.toPx())
+                drawCircle(Color.White, radius = 1.8.dp.toPx(), center = Offset(w * .5f, h * .84f))
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
