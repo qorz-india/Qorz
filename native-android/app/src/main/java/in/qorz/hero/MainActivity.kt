@@ -765,23 +765,12 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         }
     }
 
-    fun resetNorth() {
-        mapView.getMapAsync { map ->
-            val target = map.cameraPosition.target ?: currentLocation?.let {
-                org.maplibre.android.geometry.LatLng(it.latitude, it.longitude)
-            }
-            if (target != null) {
-                map.animateCamera(
-                    org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(
-                        org.maplibre.android.camera.CameraPosition.Builder()
-                            .target(target).zoom(map.cameraPosition.zoom).tilt(0.0).bearing(0.0).build()
-                    ), 400
-                )
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                    map.locationComponent.cameraMode = org.maplibre.android.location.modes.CameraMode.TRACKING_COMPASS
-                }
-            }
-        }
+    fun configureMapCompass(map: org.maplibre.android.maps.MapLibreMap) {
+        val density = context.resources.displayMetrics.density
+        map.uiSettings.setCompassEnabled(true)
+        map.uiSettings.setCompassGravity(android.view.Gravity.TOP or android.view.Gravity.RIGHT)
+        // Place MapLibre's native compass below the two app controls (Refresh and Recenter).
+        map.uiSettings.setCompassMargins(0, (112 * density).toInt(), (12 * density).toInt(), 0)
     }
 
     LaunchedEffect(currentLocation, mapReady) {
@@ -810,6 +799,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             ) { style ->
                 mapStyle = style
                 installPoiLayer(style)
+                configureMapCompass(map)
                 map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
                     .target(currentLocation?.let { org.maplibre.android.geometry.LatLng(it.latitude, it.longitude) }
                         ?: org.maplibre.android.geometry.LatLng(12.9716, 77.5946))
@@ -839,6 +829,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                             ) { style ->
                                 mapStyle = style
                                 installPoiLayer(style)
+                                configureMapCompass(map)
                                 map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
                                     .target(currentLocation?.let { org.maplibre.android.geometry.LatLng(it.latitude, it.longitude) }
                                         ?: org.maplibre.android.geometry.LatLng(12.9716, 77.5946))
@@ -857,9 +848,6 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 }
                 Surface(onClick = { recenterMap() }, shape = RoundedCornerShape(21.dp), color = Color.White, shadowElevation = 2.dp, modifier = Modifier.size(42.dp).physicalButtonFeedback()) {
                     Box(contentAlignment = Alignment.Center) { Text("◎", color = Color.Black, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
-                }
-                Surface(onClick = { resetNorth() }, shape = RoundedCornerShape(21.dp), color = Color.White, shadowElevation = 2.dp, modifier = Modifier.size(42.dp).physicalButtonFeedback()) {
-                    Box(contentAlignment = Alignment.Center) { Text("N", color = Color.Black, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                 }
             }
             if (!mapReady) {
