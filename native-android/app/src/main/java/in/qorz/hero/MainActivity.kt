@@ -597,17 +597,12 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         )
     }
     var mapReady by remember { mutableStateOf(false) }
+    val mapViewState = remember { mutableStateOf<MapView?>(null) }
     val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
         hasLocationPermission = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-    }
-    val mapViewportState = rememberMapViewportState {
-        setCameraOptions {
-            center(Point.fromLngLat(77.5946, 12.9716))
-            zoom(12.5)
-        }
     }
     LaunchedEffect(Unit) {
         if (!hasLocationPermission) {
@@ -629,12 +624,25 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         }
         onDispose { listener?.let { locationManager.removeUpdates(it) } }
     }
-    LaunchedEffect(currentLocation) {
-        currentLocation?.let { point ->
-            mapViewportState.setCameraOptions {
-                center(Point.fromLngLat(point.longitude, point.latitude))
-                zoom(15.5)
-            }
+    LaunchedEffect(currentLocation, mapReady) {
+        val point = currentLocation
+        val mapView = mapViewState.value
+        if (mapReady && point != null && mapView != null) {
+            mapView.mapboxMap.setCamera(
+                CameraOptions.Builder()
+                    .center(Point.fromLngLat(point.longitude, point.latitude))
+                    .zoom(15.5)
+                    .build()
+            )
+        }
+    }
+    DisposableEffect(mapViewState.value) {
+        val mapView = mapViewState.value
+        mapView?.onStart()
+        onDispose {
+            mapView?.onStop()
+            mapView?.onDestroy()
+            mapViewState.value = null
         }
     }
     Column(Modifier.fillMaxSize().padding(top = 82.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -647,34 +655,47 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             if (BuildConfig.MAPBOX_ACCESS_TOKEN.isBlank()) {
                 Column(Modifier.align(Alignment.Center).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Mapbox setup required", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text("Mapbox credentials will be enabled in the build configuration.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
+                    Text("Add MAPBOX_ACCESS_TOKEN to the build secrets to load the native map.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
                 }
             } else {
-                MapboxMap(
+                AndroidView(
                     modifier = Modifier.fillMaxSize(),
-                    mapViewportState = mapViewportState,
-                    scaleBar = { ScaleBar(Modifier.padding(top = 12.dp)) },
-                    attribution = { Attribution(Modifier.padding(bottom = 8.dp)) }
-                ) {
-                    MapEffect(Unit) { mapView ->
-                        mapView.location.updateSettings {
-                            enabled = true
-                            locationPuck = createDefault2DPuck(withBearing = true)
-                            pulsingEnabled = true
+                    factory = { ctx ->
+                        MapView(ctx).also { mapView ->
+                            mapViewState.value = mapView
+                            mapView.mapboxMap.loadStyle(Style.MAPBOX_STREETS) {
+                                mapReady = true
+                                mapView.location.updateSettings {
+                                    enabled = hasLocationPermission
+                                    locationPuck = createDefault2DPuck(withBearing = true)
+                                    pulsingEnabled = true
+                                }
+                                currentLocation?.let { point ->
+                                    mapView.mapboxMap.setCamera(
+                                        CameraOptions.Builder()
+                                            .center(Point.fromLngLat(point.longitude, point.latitude))
+                                            .zoom(15.5)
+                                            .build()
+                                    )
+                                }
+                            }
                         }
-                        mapReady = true
-                    }
-                }
+                    },
+                    update = { mapViewState.value = it }
+                )
             }
             Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
                     onClick = {
                         val point = currentLocation
-                        if (point != null) {
-                            mapViewportState.setCameraOptions {
-                                center(Point.fromLngLat(point.longitude, point.latitude))
-                                zoom(16.0)
-                            }
+                        val mapView = mapViewState.value
+                        if (point != null && mapView != null) {
+                            mapView.mapboxMap.setCamera(
+                                CameraOptions.Builder()
+                                    .center(Point.fromLngLat(point.longitude, point.latitude))
+                                    .zoom(16.0)
+                                    .build()
+                            )
                         } else if (!hasLocationPermission) {
                             locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                         }
@@ -683,22 +704,6 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 ) {
                     Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
                         Text("◎", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                Surface(
-                    onClick = {
-                        mapReady = false
-                        currentLocation?.let { point ->
-                            mapViewportState.setCameraOptions {
-                                center(Point.fromLngLat(point.longitude, point.latitude))
-                                zoom(15.5)
-                            }
-                        }
-                    },
-                    shape = RoundedCornerShape(11.dp), color = Color.White, shadowElevation = 3.dp
-                ) {
-                    Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-                        Text("⟳", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
