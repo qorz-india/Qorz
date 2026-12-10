@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.ImageView
 import androidx.core.app.NotificationCompat
@@ -73,24 +74,67 @@ class FloatingBubbleService : Service() {
 
     private fun showBubble() {
         if (bubbleView != null || !Settings.canDrawOverlays(this)) return
-        val image = ImageView(this).apply {
-            setImageResource(R.drawable.qorz_hero_floating_bubble)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "Open QORZ Hero booking reminder"
-            setOnClickListener {
-                removeBubble()
-                val open = Intent(this@FloatingBubbleService, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP }
-                startActivity(open)
-            }
-        }
         val size = (64 * resources.displayMetrics.density).toInt()
+        val prefs = getSharedPreferences("qorz_bubble_position", MODE_PRIVATE)
+        val metrics = resources.displayMetrics
+        val maxX = (metrics.widthPixels - size).coerceAtLeast(0)
+        val maxY = (metrics.heightPixels - size).coerceAtLeast(0)
         val params = WindowManager.LayoutParams(size, size,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT).apply {
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            x = (8 * resources.displayMetrics.density).toInt()
-            y = 0
+            gravity = Gravity.TOP or Gravity.START
+            x = prefs.getInt("x", maxX - (8 * metrics.density).toInt()).coerceIn(0, maxX)
+            y = prefs.getInt("y", (metrics.heightPixels - size) / 2).coerceIn(0, maxY)
+        }
+        val image = ImageView(this).apply {
+            setImageResource(R.drawable.qorz_hero_floating_bubble)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Drag to move QORZ Hero reminder. Tap to open the app."
+        }
+        var downRawX = 0f
+        var downRawY = 0f
+        var startX = 0
+        var startY = 0
+        var moved = false
+        val touchSlop = (8 * metrics.density).toInt()
+        image.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    startX = params.x
+                    startY = params.y
+                    moved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (event.rawX - downRawX).toInt()
+                    val dy = (event.rawY - downRawY).toInt()
+                    if (kotlin.math.abs(dx) > touchSlop || kotlin.math.abs(dy) > touchSlop) moved = true
+                    if (moved) {
+                        params.x = (startX + dx).coerceIn(0, maxX)
+                        params.y = (startY + dy).coerceIn(0, maxY)
+                        try { windowManager?.updateViewLayout(view, params) } catch (_: Exception) { }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (moved) {
+                        prefs.edit().putInt("x", params.x).putInt("y", params.y).apply()
+                    } else {
+                        removeBubble()
+                        val open = Intent(this@FloatingBubbleService, MainActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        }
+                        startActivity(open)
+                    }
+                    view.performClick()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> true
+                else -> false
+            }
         }
         try { windowManager?.addView(image, params); bubbleView = image } catch (_: Exception) { bubbleView = null }
     }
