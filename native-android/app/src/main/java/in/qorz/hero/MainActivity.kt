@@ -340,8 +340,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         onDismissRequest = { showExitDialog = false },
         title = { Text("Exit QORZ Hero?") },
         text = { Text("Do you want to close QORZ Hero?") },
-        confirmButton = { TextButton(onClick = { showExitDialog = false; activity.finish() }) { Text("EXIT", color = Orange) } },
-        dismissButton = { TextButton(onClick = { showExitDialog = false }) { Text("CANCEL", color = Ink) } },
+        confirmButton = { TextButton(onClick = { showExitDialog = false; activity.finish() }, modifier = Modifier.height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)) { Text("EXIT", color = Orange) } },
+        dismissButton = { TextButton(onClick = { showExitDialog = false }, modifier = Modifier.height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)) { Text("CANCEL", color = Ink) } },
         containerColor = Color.White
     )
     suspend fun refreshWallet() {
@@ -426,7 +426,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                         p == null -> Column(Modifier.fillMaxSize().background(Color.White).padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(message.ifBlank { "Hero information could not be loaded." }, color = Color(0xFFB23A32), textAlign = TextAlign.Center)
                             Button(onClick = { scope.launch { refresh() } }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("RETRY") }
-                            Button(onClick = onLogout, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("LOG OUT", color = Color.White, fontWeight = FontWeight.ExtraBold) }
+                            TextButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)) { Text("LOG OUT", color = Orange, fontWeight = FontWeight.Bold) }
                         }
                         else -> when (animatedTab) {
                             PartnerTab.HOME -> PartnerHomeContent(p, online, activity, ::toggleOnline)
@@ -1189,7 +1189,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     if (phoneChecked && !otpSent) {
                         TextButton(
                             onClick = { phoneChecked = false; isRegistered = null; registerMode = false; error = "" },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)
                         ) { Text("Change mobile number", color = Orange, fontWeight = FontWeight.Bold) }
                     }
                     TextButton(
@@ -1201,7 +1201,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             otp = ""
                             error = ""
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)
                     ) {
                         Text(
                             if (registerMode) "Already have an account? Login" else "Create Hero Account",
