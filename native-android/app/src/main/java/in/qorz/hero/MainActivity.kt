@@ -580,8 +580,11 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
 private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainActivity) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
-    val savedStateRegistry = androidx.compose.ui.platform.LocalSavedStateRegistryOwner.current.savedStateRegistry
     val locationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
+    val mapView = remember {
+        org.maplibre.android.MapLibre.getInstance(context)
+        MapView(context)
+    }
     var currentLocation by remember { mutableStateOf<Location?>(null) }
     var hasLocationPermission by remember {
         mutableStateOf(
@@ -591,9 +594,6 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
     }
     var mapReady by remember { mutableStateOf(false) }
     var mapError by remember { mutableStateOf("") }
-    var mapAttempt by remember { mutableIntStateOf(0) }
-    val mapViewState = remember { mutableStateOf<MapView?>(null) }
-    val restoredMapState = remember { savedStateRegistry.consumeRestoredStateForKey("qorz_partner_map_view") }
     val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
@@ -623,9 +623,36 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         onDispose { listener?.let { locationManager.removeUpdates(it) } }
     }
 
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> mapView.onStart()
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> mapView.onStop()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        val state = lifecycleOwner.lifecycle.currentState
+        if (state.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) mapView.onStart()
+        if (state.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) mapView.onResume()
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    // This effect is disposed only when the Home screen leaves composition permanently.
+    DisposableEffect(Unit) {
+        onDispose {
+            mapView.onPause()
+            mapView.onStop()
+            mapView.onDestroy()
+        }
+    }
+
     LaunchedEffect(currentLocation, mapReady) {
         val point = currentLocation ?: return@LaunchedEffect
-        val mapView = mapViewState.value ?: return@LaunchedEffect
         if (mapReady) {
             mapView.getMapAsync { map ->
                 map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
@@ -636,67 +663,20 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         }
     }
 
-    DisposableEffect(mapViewState.value, lifecycleOwner, savedStateRegistry) {
-        val mapView = mapViewState.value
-        if (mapView == null) {
-            onDispose { }
-        } else {
-            val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-                when (event) {
-                    androidx.lifecycle.Lifecycle.Event.ON_START -> mapView.onStart()
-                    androidx.lifecycle.Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                    androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                    androidx.lifecycle.Lifecycle.Event.ON_STOP -> mapView.onStop()
-                    else -> Unit
-                }
-            }
-            val callbacks = object : android.content.ComponentCallbacks2 {
-                override fun onConfigurationChanged(newConfig: android.content.res.Configuration) = Unit
-                override fun onLowMemory() { mapView.onLowMemory() }
-                override fun onTrimMemory(level: Int) {
-                    if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) mapView.onLowMemory()
-                }
-            }
-            savedStateRegistry.registerSavedStateProvider("qorz_partner_map_view") {
-                Bundle().also { state -> mapView.onSaveInstanceState(state) }
-            }
-            context.registerComponentCallbacks(callbacks)
-            lifecycleOwner.lifecycle.addObserver(observer)
-
-            // Synchronize the MapView with lifecycle events that occurred before AndroidView was created.
-            val currentState = lifecycleOwner.lifecycle.currentState
-            if (currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) mapView.onStart()
-            if (currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) mapView.onResume()
-
-            onDispose {
-                lifecycleOwner.lifecycle.removeObserver(observer)
-                context.unregisterComponentCallbacks(callbacks)
-                savedStateRegistry.unregisterSavedStateProvider("qorz_partner_map_view")
-                mapView.onPause()
-                mapView.onStop()
-                mapView.onDestroy()
-                mapViewState.value = null
-            }
-        }
-    }
-
-    LaunchedEffect(mapAttempt, mapViewState.value) {
-        val mapView = mapViewState.value ?: return@LaunchedEffect
-        if (mapAttempt > 0) {
-            mapReady = false
-            mapError = ""
-            mapView.getMapAsync { map ->
-                map.setStyle(
-                    org.maplibre.android.maps.Style.Builder()
-                        .fromUri("https://basemaps.cartocdn.com/gl/positron-gl-style/style.json")
-                ) {
-                    map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                        .target(org.maplibre.android.geometry.LatLng(12.9716, 77.5946))
-                        .zoom(13.0)
-                        .build()
-                    mapReady = true
-                    mapError = ""
-                }
+    fun loadMapStyle() {
+        mapReady = false
+        mapError = ""
+        mapView.getMapAsync { map ->
+            map.setStyle(
+                org.maplibre.android.maps.Style.Builder()
+                    .fromUri("https://basemaps.cartocdn.com/gl/positron-gl-style/style.json")
+            ) {
+                map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+                    .target(org.maplibre.android.geometry.LatLng(12.9716, 77.5946))
+                    .zoom(13.0)
+                    .build()
+                mapReady = true
+                mapError = ""
             }
         }
     }
@@ -710,41 +690,35 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         Box(Modifier.fillMaxWidth().weight(1f).heightIn(min = 230.dp).background(Color(0xFFE9EDF1))) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
-                factory = { ctx ->
-                    org.maplibre.android.MapLibre.getInstance(ctx)
-                    MapView(ctx).also { mapView ->
-                        mapView.onCreate(restoredMapState)
-                        mapView.addOnDidFailLoadingMapListener { error ->
+                factory = {
+                    mapView.apply {
+                        onCreate(null)
+                        addOnDidFailLoadingMapListener { error ->
                             Log.e("MAP", "style failed", RuntimeException(error.ifBlank { "MapLibre map/style load failed" }))
                             mapReady = false
                             mapError = "Map failed to load. Check your internet connection and retry."
                         }
-                        mapViewState.value = mapView
-                        mapView.getMapAsync { map ->
-                            // Set the requested default camera as soon as MapLibre provides the map.
-                            map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                                .target(org.maplibre.android.geometry.LatLng(12.9716, 77.5946))
-                                .zoom(13.0)
-                                .build()
-                            // Apply the no-key CARTO style immediately; dismiss the loading overlay only after it loads.
+                        getMapAsync { map ->
                             map.setStyle(
                                 org.maplibre.android.maps.Style.Builder()
                                     .fromUri("https://basemaps.cartocdn.com/gl/positron-gl-style/style.json")
                             ) {
+                                map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+                                    .target(org.maplibre.android.geometry.LatLng(12.9716, 77.5946))
+                                    .zoom(13.0)
+                                    .build()
                                 mapReady = true
                                 mapError = ""
                             }
                         }
                     }
-                },
-                update = { mapViewState.value = it }
+                }
             )
             Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
                     onClick = {
                         val point = currentLocation
-                        val mapView = mapViewState.value
-                        if (point != null && mapView != null) {
+                        if (point != null && mapReady) {
                             mapView.getMapAsync { map ->
                                 map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
                                     .target(org.maplibre.android.geometry.LatLng(point.latitude, point.longitude))
@@ -770,7 +744,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                             color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
                         )
                         if (mapError.isNotBlank()) {
-                            TextButton(onClick = { mapAttempt++ }) {
+                            TextButton(onClick = { loadMapStyle() }) {
                                 Text("RETRY", color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
