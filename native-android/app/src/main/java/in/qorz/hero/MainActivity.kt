@@ -1,6 +1,16 @@
 package `in`.qorz.hero
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import android.app.DatePickerDialog
+import java.net.URLEncoder
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.DayOfWeek
+import java.time.format.DateTimeFormatter
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -203,9 +213,18 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf("") }
     var partner by remember { mutableStateOf<JSONObject?>(null) }
+    var walletData by remember { mutableStateOf<JSONObject?>(null) }
+    var walletLoading by remember { mutableStateOf(false) }
+    var walletError by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(PartnerTab.HOME) }
     var online by remember { mutableStateOf(false) }
     BackHandler(enabled = selected != PartnerTab.HOME) { selected = PartnerTab.HOME }
+    suspend fun refreshWallet() {
+        walletLoading = true
+        try { val result = getQorz("/api/partner/native-wallet", activity.partnerAccessToken()); if (result.ok) { walletData = result.body; walletError = "" } else walletError = result.message }
+        catch (e: Exception) { walletError = e.message ?: "Could not refresh wallet." }
+        finally { walletLoading = false }
+    }
     suspend fun refresh(showLoader: Boolean = true) {
         if (showLoader) { loading = true; message = "" }
         try {
@@ -222,6 +241,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             refresh(showLoader = false)
         }
     }
+    LaunchedEffect(selected) { if (selected == PartnerTab.EARNINGS) { refreshWallet(); while (true) { kotlinx.coroutines.delay(30_000); refreshWallet() } } }
     val p = partner
     Column(Modifier.fillMaxSize().background(CanvasCream).statusBarsPadding()) {
         Row(
@@ -262,7 +282,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             }
             else -> when (selected) {
                 PartnerTab.HOME -> PartnerHomeContent(p, online)
-                PartnerTab.EARNINGS -> PartnerInfoContent("MONEY & PAYOUTS", "Earnings & Wallet", "₹" + String.format("%.2f", p.optDouble("walletBalance", 0.0)), "Available wallet balance. Recharge and transaction history.")
+                PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet() } })
                 PartnerTab.REWARDS -> PartnerInfoContent("QORZ HERO CLUB", "Rewards & Progress", p.optInt("completedTrips", 0).toString() + " completed trips", "Milestones: 1 trip · 10 trips · 50 trips")
                 PartnerTab.TRIPS -> PartnerInfoContent("YOUR BOOKINGS", "My Trips", "Bookings will appear here", "Active, completed and cancelled trips.")
                 PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout)
@@ -293,6 +313,156 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFFFF8A32), selectedTextColor = Color(0xFFFF8A32), indicatorColor = Color(0xFF484D54), unselectedIconColor = Color.White, unselectedTextColor = Color.White))
             }
         }
+    }
+}
+
+
+@Composable
+private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, error: String, onRefresh: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var period by remember { mutableStateOf("Today") }
+    var customStart by remember { mutableStateOf<LocalDate?>(null) }
+    var customEnd by remember { mutableStateOf<LocalDate?>(null) }
+    val today = LocalDate.now()
+    val startDate = when (period) { "Yesterday" -> today.minusDays(1); "This Week" -> today.with(DayOfWeek.MONDAY); "This Month" -> today.withDayOfMonth(1); "Custom Date Range" -> customStart ?: today; else -> today }
+    val endDate = when (period) { "Yesterday" -> today.minusDays(1); "Custom Date Range" -> customEnd ?: customStart ?: today; else -> today }
+    val completed = data?.optJSONArray("completedBookings")
+    val allTrips = (0 until (completed?.length() ?: 0)).mapNotNull { completed?.optJSONObject(it) }
+    val selectedTrips = allTrips.filter { item ->
+        val date = try { Instant.parse(item.optString("completedAt")).atZone(ZoneId.systemDefault()).toLocalDate() } catch (_: Exception) { today }
+        !date.isBefore(startDate) && !date.isAfter(endDate)
+    }
+    val total = selectedTrips.sumOf { it.optDouble("totalFare", 0.0) }
+    val wallet = data?.optJSONObject("wallet")
+    val balance = wallet?.optDouble("balance", 0.0) ?: 0.0
+    val blocked = wallet?.optBoolean("isOnlineBlocked", false) == true || balance < -200.0
+    val transactions = data?.optJSONArray("transactions")
+    val fmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
+    Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("MONEY & PAYOUTS", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+            Text("Earnings & Wallet", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text("Track trip earnings and wallet activity.", color = Muted, fontSize = 13.sp)
+        }
+        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Orange)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("COMPLETED TRIP EARNINGS", color = Color.White.copy(alpha = .85f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text("₹" + String.format("%,.2f", total), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                HorizontalDivider(color = Color.White.copy(alpha = .35f))
+                Text(startDate.format(fmt) + " – " + endDate.format(fmt) + " · " + selectedTrips.size + " completed trips", color = Color.White, fontSize = 11.sp)
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("EARNINGS PERIOD", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            listOf("Yesterday", "Today", "This Week", "This Month", "Custom Date Range").chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    row.forEach { item ->
+                        val chosen = period == item
+                        Surface(Modifier.weight(1f), shape = RoundedCornerShape(12.dp), color = if (chosen) Orange else Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, if (chosen) Orange else Line), onClick = {
+                            period = item
+                            if (item == "Custom Date Range") {
+                                val cal = java.util.Calendar.getInstance()
+                                DatePickerDialog(context, { _, y, m, d ->
+                                    customStart = LocalDate.of(y, m + 1, d)
+                                    val endCal = java.util.Calendar.getInstance()
+                                    DatePickerDialog(context, { _, ey, em, ed ->
+                                        customEnd = LocalDate.of(ey, em + 1, ed)
+                                        if (customEnd!!.isBefore(customStart)) { val tmp = customStart; customStart = customEnd; customEnd = tmp }
+                                    }, endCal.get(java.util.Calendar.YEAR), endCal.get(java.util.Calendar.MONTH), endCal.get(java.util.Calendar.DAY_OF_MONTH)).show()
+                                }, cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH), cal.get(java.util.Calendar.DAY_OF_MONTH)).show()
+                            }
+                        }) {
+                            Text(item, Modifier.padding(horizontal = 6.dp, vertical = 10.dp), color = if (chosen) Color.White else Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            if (period == "Custom Date Range" && customStart != null && customEnd != null) Text(customStart!!.format(fmt) + " – " + customEnd!!.format(fmt), color = Muted, fontSize = 11.sp)
+        }
+        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("▣", color = Orange, fontSize = 22.sp)
+                    Text("DRIVER WALLET", Modifier.weight(1f).padding(start = 9.dp), color = Ink, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                    TextButton(onClick = onRefresh, enabled = !loading) { if (loading) CircularProgressIndicator(Modifier.size(16.dp), color = Orange, strokeWidth = 2.dp) else Text("⟳", color = Orange, fontSize = 22.sp) }
+                }
+                Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFFFFF5E9), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("AVAILABLE BALANCE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("₹" + String.format("%,.2f", balance), color = Ink, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(if (blocked) Color(0xFFB83B35) else Color(0xFF27834A)))
+                            Text(if (blocked) "Booking access blocked · Recharge required" else "Wallet active", color = if (blocked) Color(0xFFB83B35) else Color(0xFF27834A), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Wallet recharge", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    val required = if (blocked && balance < 0) kotlin.math.abs(balance) else 100.0
+                    Text(if (blocked) "Full outstanding balance recharge required: ₹" + String.format("%.2f", required) else "Minimum recharge ₹100", color = Muted, fontSize = 12.sp)
+                    OutlinedButton(onClick = { Toast.makeText(context, "Payment gateway will be enabled in the final payment stage.", Toast.LENGTH_LONG).show() }, enabled = false, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (blocked) "PAY FULL OUTSTANDING · ₹" + String.format("%.2f", required) else "RECHARGE WALLET · MIN ₹100")
+                    }
+                }
+                Text(if (blocked) "Your wallet balance is below −₹200. New booking access is paused. Complete the required recharge to restore online booking access. Any ongoing trip can be completed." else "Negative balance is allowed up to −₹200. Below −₹200, new booking access is paused. A successful recharge restores access automatically.", color = if (blocked) Color(0xFFB23A32) else Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+        }
+        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Wallet history & deductions", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                if ((transactions?.length() ?: 0) == 0) {
+                    Text("No wallet activity yet", color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text("Recharges and commission deductions appear here.", color = Muted, fontSize = 12.sp)
+                } else {
+                    (0 until minOf(transactions!!.length(), 100)).forEach { index ->
+                        val item = transactions.optJSONObject(index) ?: JSONObject()
+                        val type = item.optString("transaction_type").replace("_", " ").replaceFirstChar { it.uppercase() }
+                        val credit = item.optString("transaction_type") == "recharge" || item.optString("transaction_type") == "refund"
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(type, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(item.optString("description").ifBlank { "Wallet transaction" }, color = Muted, fontSize = 10.sp)
+                                Text(item.optString("created_at").take(10), color = Muted, fontSize = 9.sp)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text((if (credit) "+" else "−") + "₹" + String.format("%.2f", item.optDouble("amount", 0.0)), color = if (credit) Color(0xFF27834A) else Color(0xFFB23A32), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Balance ₹" + String.format("%.2f", item.optDouble("balance_after", 0.0)), color = Muted, fontSize = 9.sp)
+                            }
+                        }
+                        if (index < transactions.length() - 1) HorizontalDivider(color = Line)
+                    }
+                }
+            }
+        }
+        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Customer Invoices", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                if (allTrips.isEmpty()) Text("Completed trip invoices will appear here.", color = Muted, fontSize = 12.sp)
+                else allTrips.forEach { invoice ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(invoice.optString("bookingCode"), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(invoice.optString("customerName") + " · ₹" + String.format("%.2f", invoice.optDouble("totalFare", 0.0)), color = Muted, fontSize = 10.sp)
+                        }
+                        TextButton(onClick = {
+                            val phone = invoice.optString("customerPhone").filter { it.isDigit() }
+                            if (phone.isBlank()) Toast.makeText(context, "Customer WhatsApp number is not available.", Toast.LENGTH_LONG).show()
+                            else {
+                                val message = "QORZ Customer Trip Invoice\nBooking: " + invoice.optString("bookingCode") + "\nCustomer: " + invoice.optString("customerName") + "\nPickup: " + invoice.optString("pickup") + "\nDrop: " + invoice.optString("dropoff") + "\nCompleted: " + invoice.optString("completedAt") + "\nTotal Fare: ₹" + String.format("%.2f", invoice.optDouble("totalFare", 0.0)) + "\nPayment: " + invoice.optString("paymentMethod")
+                                val encoded = URLEncoder.encode(message, "UTF-8")
+                                try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + phone + "?text=" + encoded))) }
+                                catch (_: Exception) { Toast.makeText(context, "WhatsApp could not be opened.", Toast.LENGTH_LONG).show() }
+                            }
+                        }) { Text("WhatsApp", color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    }
+                    HorizontalDivider(color = Line)
+                }
+            }
+        }
+        if (error.isNotBlank()) Text(error, color = Color(0xFFB23A32), fontSize = 11.sp)
+        if (data == null && !loading) Text("Wallet details are unavailable. Use refresh to try again.", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(8.dp))
     }
 }
 
