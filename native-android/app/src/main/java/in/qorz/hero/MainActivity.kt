@@ -42,6 +42,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1041,7 +1042,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit){
      option("My Documents","Aadhaar · PAN · Driving Licence",{page="documents"})
      option("Vehicle Details","RC · Insurance · FC · Road Tax · Permit",{page="vehicle"})
      option("Language",language,{page="language"})
-     option("Share & Rate Us","Coming later",{ },false)
+     option("Share & Rate Us","Coming later",{},false)
     }
     card {
      Text("HELP & SUPPORT",color=Muted,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
@@ -1260,3 +1261,50 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                         enabled = !busy && phone.length == 10 &&
                             if (!phoneChecked) true else if (!otpSent) true else otp.length == 6,
                         modifier = Modifier.fillMaxWidth().padding(horizontal=16.dp).height(44.dp).physicalButtonFeedback(),
+                        shape = RoundedCornerShape(22.dp),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Orange)
+                    ) {
+                        if (busy) CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp
+                        ) else Text(
+                            when {
+                                !phoneChecked -> if (registerMode) "CREATE ACCOUNT" else "LOGIN"
+                                !otpSent -> if (registerMode) "SEND SIGN-UP OTP" else "SEND LOGIN OTP"
+                                else -> "VERIFY & LOGIN"
+                            },
+                            fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp
+                        )
+                    }
+                    if (phoneChecked && !otpSent) {
+                        TextButton(
+                            onClick = { phoneChecked = false; isRegistered = null; registerMode = false; error = "" },
+                            modifier = Modifier.fillMaxWidth().height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)
+                        ) { Text("Change mobile number", color = Orange, fontWeight = FontWeight.Bold) }
+                    }
+                    TextButton(
+                        onClick = {
+                            registerMode = !registerMode
+                            phoneChecked = false
+                            isRegistered = null
+                            otpSent = false
+                            otp = ""
+                            error = ""
+                        },
+                        modifier = Modifier.fillMaxWidth().height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)
+                    ) {
+                        Text(
+                            if (registerMode) "Already have an account? Login" else "Create Hero Account",
+                            color = Orange,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
+                    if (error.isNotBlank()) {
+                        Text(error, color = if (error.startsWith("Welcome") || error.startsWith("6-digit") || error.startsWith("Phone verified")) Color(0xFF287A43) else Color(0xFFB23A32), fontSize = 12.sp, lineHeight = 17.sp)
+                    }
+                }
+            }
+        }
+    }
+}
