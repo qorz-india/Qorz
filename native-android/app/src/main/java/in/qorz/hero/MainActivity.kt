@@ -6,6 +6,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -225,12 +228,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             Modifier.fillMaxWidth().background(Color(0xFFF36B21)).padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painterResource(R.drawable.qorz_main_logo), "QORZ",
-                Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(5.dp)
-            )
-            Column(Modifier.padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("QORZ", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+            Column(Modifier.padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text("QORZ", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
                 Text("HERO", color = Color(0xFFFFE36A), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
             }
             Spacer(Modifier.weight(1f))
@@ -269,7 +268,23 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         NavigationBar(containerColor = Color(0xFF30343A)) {
             PartnerTab.entries.forEach { tab ->
                 NavigationBarItem(selected = selected == tab, onClick = { selected = tab },
-                    icon = { Text(when(tab) { PartnerTab.HOME -> "⌂"; PartnerTab.EARNINGS -> "₹"; PartnerTab.REWARDS -> "★"; PartnerTab.TRIPS -> "▤"; PartnerTab.ACCOUNT -> "●" }, fontSize = 18.sp) },
+                    icon = {
+                        if (tab == PartnerTab.ACCOUNT) {
+                            Canvas(Modifier.size(20.dp)) {
+                                drawCircle(Color.White, radius = size.minDimension * 0.18f, center = Offset(size.width / 2f, size.height * 0.30f))
+                                drawArc(
+                                    color = Color.White,
+                                    startAngle = 180f,
+                                    sweepAngle = 180f,
+                                    useCenter = true,
+                                    topLeft = Offset(size.width * 0.12f, size.height * 0.42f),
+                                    size = Size(size.width * 0.76f, size.height * 0.58f)
+                                )
+                            }
+                        } else {
+                            Text(when(tab) { PartnerTab.HOME -> "⌂"; PartnerTab.EARNINGS -> "₹"; PartnerTab.REWARDS -> "★"; PartnerTab.TRIPS -> "▤"; PartnerTab.ACCOUNT -> "" }, fontSize = 18.sp)
+                        }
+                    },
                     label = { Text(tab.label, fontSize = 9.sp, maxLines = 1) },
                     colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFFFF8A32), selectedTextColor = Color(0xFFFF8A32), indicatorColor = Color(0xFF484D54), unselectedIconColor = Color.White, unselectedTextColor = Color.White))
             }
@@ -279,88 +294,81 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
 
 @Composable
 private fun PartnerHomeContent(p: JSONObject, online: Boolean) {
-    androidx.compose.foundation.lazy.LazyColumn(
-        Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(top = 17.dp, bottom = 18.dp)
+    Column(
+        Modifier.fillMaxSize().padding(top = 12.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        item {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                Text("GOOD TO SEE YOU", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-                Text("Hello, " + p.optString("name", "Hero") + " 👋", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    if (online) "You are online, searching for new bookings."
-                    else "You are offline · Go online to receive bookings",
-                    color = Muted, fontSize = 12.sp
-                )
-            }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Text("GOOD TO SEE YOU", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+            Text("Hello, " + p.optString("name", "Hero") + " 👋", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text(
+                if (online) "You are online, searching for new bookings."
+                else "You are offline · Go online to receive bookings",
+                color = Muted, fontSize = 12.sp
+            )
         }
-        item {
-            Box(Modifier.fillMaxWidth().height(245.dp).background(Color(0xFFE9EDF1))) {
-                Text(
-                    "Live map · OpenStreetMap",
-                    Modifier.align(Alignment.TopStart).padding(12.dp)
-                        .clip(RoundedCornerShape(12.dp)).background(Color.White).padding(horizontal = 12.dp, vertical = 10.dp),
-                    color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
-                )
-                Row(
-                    Modifier.align(Alignment.TopEnd).padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(shape = RoundedCornerShape(11.dp), color = Color.White, shadowElevation = 2.dp) {
-                        Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
-                            Text("◎", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Surface(shape = RoundedCornerShape(11.dp), color = Color.White, shadowElevation = 2.dp) {
-                        Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
-                            Text("⟳", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-                Text(
-                    "Map integration will be enabled in the final stage",
-                    Modifier.align(Alignment.Center).padding(horizontal = 18.dp),
-                    color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center
-                )
-                Surface(
-                    Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = .96f)
-                ) {
-                    Text("Your location and nearby bookings", Modifier.padding(10.dp), color = Muted, fontSize = 11.sp)
-                }
-            }
-        }
-        item {
+        Box(
+            Modifier.fillMaxWidth().weight(1f).heightIn(min = 170.dp)
+                .background(Color(0xFFE9EDF1))
+        ) {
+            Text(
+                "Live map · OpenStreetMap",
+                Modifier.align(Alignment.TopStart).padding(12.dp)
+                    .clip(RoundedCornerShape(12.dp)).background(Color.White).padding(horizontal = 12.dp, vertical = 10.dp),
+                color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+            )
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Text("ACCOUNT STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    p.optString("approvalStatus", "pending").replaceFirstChar { it.uppercase() },
-                    color = if (p.optString("approvalStatus").equals("approved", true)) Color(0xFF287A43) else Orange,
-                    fontSize = 12.sp, fontWeight = FontWeight.Bold
-                )
-                if (p.optBoolean("isBlocked") || !p.optBoolean("isActive", true)) {
-                    Text("Restricted", color = Color(0xFFB23A32), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                Modifier.align(Alignment.TopEnd).padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                PartnerStatCard("TODAY'S TRIPS", p.optInt("todayTrips", 0).toString(), Modifier.weight(1f))
-                PartnerStatCard("TODAY'S EARNINGS", "₹" + String.format("%.0f", p.optDouble("todayEarnings", 0.0)), Modifier.weight(1f))
-                PartnerStatCard("WALLET BALANCE", "₹" + String.format("%.0f", p.optDouble("walletBalance", 0.0)), Modifier.weight(1f))
+                Surface(shape = RoundedCornerShape(11.dp), color = Color.White, shadowElevation = 2.dp) {
+                    Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                        Text("◎", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Surface(shape = RoundedCornerShape(11.dp), color = Color.White, shadowElevation = 2.dp) {
+                    Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                        Text("⟳", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
+            Text(
+                "Map integration will be enabled in the final stage",
+                Modifier.align(Alignment.Center).padding(horizontal = 18.dp),
+                color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center
+            )
+            Surface(
+                Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = .96f)
+            ) {
+                Text("Your location and nearby bookings", Modifier.padding(10.dp), color = Muted, fontSize = 11.sp)
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text("ACCOUNT STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(
+                p.optString("approvalStatus", "pending").replaceFirstChar { it.uppercase() },
+                color = if (p.optString("approvalStatus").equals("approved", true)) Color(0xFF287A43) else Orange,
+                fontSize = 12.sp, fontWeight = FontWeight.Bold
+            )
+            if (p.optBoolean("isBlocked") || !p.optBoolean("isActive", true)) {
+                Text("Restricted", color = Color(0xFFB23A32), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            PartnerStatCard("TODAY'S TRIPS", p.optInt("todayTrips", 0).toString(), Modifier.weight(1f).height(88.dp))
+            PartnerStatCard("TODAY'S EARNINGS", "₹" + String.format("%.0f", p.optDouble("todayEarnings", 0.0)), Modifier.weight(1f).height(88.dp))
+            PartnerStatCard("WALLET BALANCE", "₹" + String.format("%.0f", p.optDouble("walletBalance", 0.0)), Modifier.weight(1f).height(88.dp))
         }
     }
 }
-
 @Composable
 private fun PartnerStatCard(title: String, value: String, modifier: Modifier = Modifier) {
     Card(modifier, shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
