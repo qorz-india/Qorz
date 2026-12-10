@@ -323,7 +323,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
     var customEnd by remember { mutableStateOf<LocalDate?>(null) }
     val today = LocalDate.now()
     val startDate = when (period) { "Yesterday" -> today.minusDays(1); "This Week" -> today.with(DayOfWeek.MONDAY); "This Month" -> today.withDayOfMonth(1); "Custom Date Range" -> customStart ?: today; else -> today }
-    val endDate = when (period) { "Yesterday" -> today.minusDays(1); "Custom Date Range" -> customEnd ?: customStart ?: today; else -> today }
+    val endDate = when (period) { "Yesterday" -> today.minusDays(1); "This Week" -> today.with(DayOfWeek.SATURDAY); "This Month" -> today.withDayOfMonth(today.lengthOfMonth()); "Custom Date Range" -> customEnd ?: customStart ?: today; else -> today }
     val completed = data?.optJSONArray("completedBookings")
     val allTrips = (0 until (completed?.length() ?: 0)).mapNotNull { completed?.optJSONObject(it) }
     val selectedTrips = allTrips.filter { item ->
