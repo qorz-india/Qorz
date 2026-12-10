@@ -21,15 +21,7 @@ android {
         buildConfig = true
     }
 
-    // Produce device-specific APKs instead of bundling both ARM ABIs together.
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("arm64-v8a", "armeabi-v7a")
-            isUniversalApk = true
-        }
-    }
+    // Build one universal APK for simple installation and testing on supported Android devices.
 
     buildTypes {
         getByName("release") {
