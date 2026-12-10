@@ -590,6 +590,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
     var mapReady by remember { mutableStateOf(false) }
     var mapError by remember { mutableStateOf("") }
     var mapAttempt by remember { mutableIntStateOf(0) }
+    var styleProbeStatus by remember { mutableStateOf("Not checked") }
     val mapViewState = remember { mutableStateOf<MapView?>(null) }
     val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -622,6 +623,24 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
 
     LaunchedEffect(mapAttempt, mapViewState.value) {
         val mapView = mapViewState.value ?: return@LaunchedEffect
+        styleProbeStatus = "Checking OpenFreeMap style…"
+        val probe = withContext(Dispatchers.IO) {
+            runCatching {
+                val connection = (URL("https://tiles.openfreemap.org/styles/liberty").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    setRequestProperty("User-Agent", "QORZ-Hero-Android")
+                }
+                try {
+                    val code = connection.responseCode
+                    val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                        ?.bufferedReader()?.use { it.readText().take(100) }.orEmpty()
+                    "HTTP $code $body"
+                } finally { connection.disconnect() }
+            }.getOrElse { "NETWORK ERROR: " + it.javaClass.simpleName + ": " + (it.message ?: "unknown") }
+        }
+        styleProbeStatus = probe
         if (mapAttempt > 0) {
             mapReady = false
             mapError = ""
@@ -633,9 +652,9 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             }
         }
         if (!mapReady) {
-            kotlinx.coroutines.delay(10000)
+            kotlinx.coroutines.delay(12000)
             if (!mapReady && mapError.isBlank()) {
-                mapError = "Map is not responding. Check internet connection and tap RETRY."
+                mapError = "MapLibre style did not finish. " + styleProbeStatus
             }
         }
     }
@@ -665,16 +684,6 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        // Compose can create the MapView after the Activity is already RESUMED.
-        // Lifecycle observers do not replay past ON_START/ON_RESUME events, so
-        // synchronize the native MapView with the current lifecycle immediately.
-        val currentState = lifecycleOwner.lifecycle.currentState
-        if (currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
-            mapView?.onStart()
-        }
-        if (currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
-            mapView?.onResume()
-        }
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             mapView?.onPause()
@@ -697,8 +706,12 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     org.maplibre.android.MapLibre.getInstance(ctx)
                     MapView(ctx).also { mapView ->
                         mapView.onCreate(null)
+                        // Initialize native lifecycle before requesting the map; AndroidView can be created after Activity resume.
+                        val state = lifecycleOwner.lifecycle.currentState
+                        if (state.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) mapView.onStart()
+                        if (state.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) mapView.onResume()
                         mapView.addOnDidFailLoadingMapListener { error ->
-                            mapError = error.ifBlank { "Map could not load. Check your connection and retry." }
+                            mapError = "MapLibre load failure: " + error.ifBlank { "unknown native map error" }
                             mapReady = false
                         }
                         mapViewState.value = mapView
