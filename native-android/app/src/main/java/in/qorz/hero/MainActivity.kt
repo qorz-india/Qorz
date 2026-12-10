@@ -647,7 +647,6 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     androidx.lifecycle.Lifecycle.Event.ON_RESUME -> mapView.onResume()
                     androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> mapView.onPause()
                     androidx.lifecycle.Lifecycle.Event.ON_STOP -> mapView.onStop()
-                    androidx.lifecycle.Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
                     else -> Unit
                 }
             }
@@ -781,7 +780,19 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("ACCOUNT STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text(if (online) "ONLINE" else "OFFLINE", color = if (online) Color(0xFF27834A) else Color(0xFFB23A32), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+            Text(
+                p.optString("approvalStatus", "pending").replaceFirstChar { it.uppercase() },
+                color = if (p.optString("approvalStatus").equals("approved", true)) Color(0xFF287A43) else Orange,
+                fontSize = 12.sp, fontWeight = FontWeight.Bold
+            )
+            if (p.optBoolean("isBlocked") || !p.optBoolean("isActive", true)) {
+                Text("Restricted", color = Color(0xFFB23A32), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PartnerStatCard("TODAY'S TRIPS", p.optInt("todayTrips", 0).toString(), Modifier.weight(1f).height(88.dp))
+            PartnerStatCard("TODAY'S EARNINGS", "₹" + String.format("%.0f", p.optDouble("todayEarnings", 0.0)), Modifier.weight(1f).height(88.dp))
+            PartnerStatCard("WALLET BALANCE", "₹" + String.format("%.0f", p.optDouble("walletBalance", 0.0)), Modifier.weight(1f).height(88.dp))
         }
     }
 }
