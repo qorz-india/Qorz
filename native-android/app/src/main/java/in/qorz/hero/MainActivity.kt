@@ -1,6 +1,17 @@
 package `in`.qorz.hero
 
 import android.os.Bundle
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Looper
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.viewinterop.AndroidView
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -273,8 +284,14 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     }
     suspend fun refreshWallet() {
         walletLoading = true
-        try { val result = getQorz("/api/partner/native-wallet", activity.partnerAccessToken()); if (result.ok) { walletData = result.body; walletError = "" } else walletError = result.message }
-        catch (e: Exception) { walletError = e.message ?: "Could not refresh wallet." }
+        try {
+            val result = getQorz("/api/partner/native-wallet", activity.partnerAccessToken())
+            if (result.ok) { walletData = result.body; walletError = "" }
+            else {
+                walletError = result.message
+                if (result.message.contains("Session expired", true) || result.message.contains("sign-in required", true)) { walletError = ""; onLogout() }
+            }
+        } catch (e: Exception) { walletError = e.message ?: "Could not refresh wallet." }
         finally { walletLoading = false }
     }
     suspend fun refreshTrips() {
@@ -283,7 +300,10 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         try {
             val result = getQorz("/api/partner/native-trips", activity.partnerAccessToken())
             if (result.ok) tripsData = result.body
-            else tripsError = result.message
+            else {
+                tripsError = result.message
+                if (result.message.contains("Session expired", true) || result.message.contains("sign-in required", true)) { tripsError = ""; onLogout() }
+            }
         } catch (e: Exception) {
             tripsError = e.message ?: "Could not load completed trips."
         } finally {
@@ -317,9 +337,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                Surface(onClick = { showNotifications = true }, shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.12f), modifier = Modifier.size(42.dp)) {
-                    Box(contentAlignment = Alignment.Center) { PartnerBellIcon() }
-                }
+                Image(painterResource(R.drawable.qorz_main_logo_vertical_new), "QORZ", Modifier.width(104.dp).height(58.dp))
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Surface(
@@ -339,7 +357,9 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 }
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                Image(painterResource(R.drawable.qorz_main_logo_vertical_new), "QORZ", Modifier.width(104.dp).height(58.dp))
+                Surface(onClick = { showNotifications = true }, shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.12f), modifier = Modifier.size(42.dp)) {
+                    Box(contentAlignment = Alignment.Center) { PartnerBellIcon() }
+                }
             }
         }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -353,7 +373,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             }
             else -> Crossfade(targetState = selected, label = "partner-tab-transition") { activeTab ->
                 when (activeTab) {
-                    PartnerTab.HOME -> PartnerHomeContent(p, online)
+                    PartnerTab.HOME -> PartnerHomeContent(p, online, activity)
                     PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet() } })
                     PartnerTab.REWARDS -> PartnerRewardsContent(tripsData?.optInt("completedTrips", 0) ?: 0, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
                     PartnerTab.TRIPS -> PartnerTripsContent(tripsData, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
