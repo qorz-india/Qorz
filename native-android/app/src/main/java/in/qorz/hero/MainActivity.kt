@@ -250,7 +250,8 @@ private fun PartnerBellIcon() {
     Canvas(Modifier.size(22.dp)) {
         val bell = androidx.compose.ui.graphics.Path().apply {
             moveTo(size.width * 0.20f, size.height * 0.70f)
-            lineTo(size.width * 0.28f, size.height * 0.59f)            lineTo(size.width * 0.28f, size.height * 0.40f)
+            lineTo(size.width * 0.28f, size.height * 0.59f)
+            lineTo(size.width * 0.28f, size.height * 0.40f)
             quadraticTo(size.width * 0.28f, size.height * 0.17f, size.width * 0.50f, size.height * 0.15f)
             quadraticTo(size.width * 0.72f, size.height * 0.17f, size.width * 0.72f, size.height * 0.40f)
             lineTo(size.width * 0.72f, size.height * 0.59f)
@@ -748,7 +749,8 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
 
     fun loadMapStyle() {
         mapReady = false
-        mapError = ""        mapView.getMapAsync { map ->
+        mapError = ""
+        mapView.getMapAsync { map ->
             map.setStyle(
                 org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json")
             ) { style ->
@@ -997,7 +999,8 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
             } else {
                 activity.savePartnerSession(access, refresh, userId)
                 otp = ""; otpSent = false
-                error = ""                onLoginSuccess()
+                error = ""
+                onLoginSuccess()
             }
         }
     }
@@ -1025,7 +1028,8 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                 colors = CardDefaults.cardColors(containerColor = CardWhite),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF0DFD1)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
-            ) {                Column(
+            ) {
+                Column(
                     Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(11.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -1041,7 +1045,8 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             fontSize = 13.sp, lineHeight = 18.sp, color = Muted,
                             textAlign = TextAlign.Center
                         )
-                    }                    Text("Mobile number", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
+                    }
+                    Text("Mobile number", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                     Row(
                         Modifier.fillMaxWidth().height(52.dp)
                             .clip(RoundedCornerShape(14.dp))
