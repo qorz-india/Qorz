@@ -202,7 +202,6 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var partner by remember { mutableStateOf<JSONObject?>(null) }
     var selected by remember { mutableStateOf(PartnerTab.HOME) }
     var online by remember { mutableStateOf(false) }
-    var showNotifications by remember { mutableStateOf(false) }
     BackHandler(enabled = selected != PartnerTab.HOME) { selected = PartnerTab.HOME }
     suspend fun refresh(showLoader: Boolean = true) {
         if (showLoader) { loading = true; message = "" }
@@ -230,9 +229,9 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 painterResource(R.drawable.qorz_main_logo), "QORZ",
                 Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(5.dp)
             )
-            Column(Modifier.padding(start = 8.dp)) {
+            Column(Modifier.padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text("QORZ", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
-                Text("QORZ HERO", color = Color.White.copy(alpha = .85f), fontSize = 8.sp, letterSpacing = 1.1.sp)
+                Text("HERO", color = Color(0xFFFFE36A), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
             }
             Spacer(Modifier.weight(1f))
             Surface(
@@ -241,37 +240,14 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 onClick = { online = !online }
             ) {
                 Row(
-                    Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                    Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(Color.White))
                     Text(if (online) "ONLINE" else "OFFLINE", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Spacer(Modifier.width(9.dp))
-            Surface(
-                modifier = Modifier.size(40.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = Color.White.copy(alpha = .18f),
-                onClick = { showNotifications = true }
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("♧", color = Color.White, fontSize = 22.sp)
-                    Text("•", Modifier.align(Alignment.TopEnd).padding(end = 7.dp, top = 1.dp), color = Color.White, fontSize = 14.sp)
-                }
-            }
-        }
-        if (showNotifications) {
-            AlertDialog(
-                onDismissRequest = { showNotifications = false },
-                title = { Text("Notifications", fontWeight = FontWeight.Bold) },
-                text = { Text("Booking and account notifications will appear here when notification services are connected.") },
-                confirmButton = {
-                    TextButton(onClick = { showNotifications = false }) { Text("CLOSE", color = Orange) }
-                },
-                containerColor = Color.White
-            )
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
         when {
@@ -303,49 +279,83 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
 
 @Composable
 private fun PartnerHomeContent(p: JSONObject, online: Boolean) {
-    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 17.dp, bottom = 18.dp)) {
+    androidx.compose.foundation.lazy.LazyColumn(
+        Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(top = 17.dp, bottom = 18.dp)
+    ) {
         item {
-            Text("GOOD TO SEE YOU", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-            Text("Hello, " + p.optString("name", "Hero") + " 👋", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-            Text(if (online) "You are online and ready for bookings" else "You are offline · Go online to receive bookings", color = Muted, fontSize = 12.sp)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Text("GOOD TO SEE YOU", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                Text("Hello, " + p.optString("name", "Hero") + " 👋", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (online) "You are online, searching for new bookings."
+                    else "You are offline · Go online to receive bookings",
+                    color = Muted, fontSize = 12.sp
+                )
+            }
         }
         item {
-            Card(shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Box(Modifier.fillMaxWidth().height(245.dp)) {
-                    Box(
-                        Modifier.fillMaxSize().background(Color(0xFFE9EDF1)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "Map temporarily paused for crash testing",
-                            color = Muted,
-                            fontSize = 12.sp
-                        )
+            Box(Modifier.fillMaxWidth().height(245.dp).background(Color(0xFFE9EDF1))) {
+                Text(
+                    "Live map · OpenStreetMap",
+                    Modifier.align(Alignment.TopStart).padding(12.dp)
+                        .clip(RoundedCornerShape(12.dp)).background(Color.White).padding(horizontal = 12.dp, vertical = 10.dp),
+                    color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                )
+                Row(
+                    Modifier.align(Alignment.TopEnd).padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(shape = RoundedCornerShape(11.dp), color = Color.White, shadowElevation = 2.dp) {
+                        Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                            Text("◎", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
-                    Surface(Modifier.align(Alignment.TopStart).padding(12.dp), shape = RoundedCornerShape(12.dp), color = Color.White) {
-                        Text("Live map · OpenStreetMap", Modifier.padding(10.dp), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Surface(shape = RoundedCornerShape(11.dp), color = Color.White, shadowElevation = 2.dp) {
+                        Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                            Text("⟳", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
-                    Surface(Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = .96f)) {
-                        Text("Your location and nearby bookings", Modifier.padding(10.dp), color = Muted, fontSize = 11.sp)
-                    }
+                }
+                Text(
+                    "Map integration will be enabled in the final stage",
+                    Modifier.align(Alignment.Center).padding(horizontal = 18.dp),
+                    color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center
+                )
+                Surface(
+                    Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = .96f)
+                ) {
+                    Text("Your location and nearby bookings", Modifier.padding(10.dp), color = Muted, fontSize = 11.sp)
                 }
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text("ACCOUNT STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    p.optString("approvalStatus", "pending").replaceFirstChar { it.uppercase() },
+                    color = if (p.optString("approvalStatus").equals("approved", true)) Color(0xFF287A43) else Orange,
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold
+                )
+                if (p.optBoolean("isBlocked") || !p.optBoolean("isActive", true)) {
+                    Text("Restricted", color = Color(0xFFB23A32), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 PartnerStatCard("TODAY'S TRIPS", p.optInt("todayTrips", 0).toString(), Modifier.weight(1f))
-                PartnerStatCard("THIS MONTH", "₹" + String.format("%.0f", p.optDouble("monthEstimate", 0.0)), Modifier.weight(1f))
-                PartnerStatCard("ACTIVE TRIPS", p.optInt("activeTrips", 0).toString(), Modifier.weight(1f))
-            }
-        }
-        item {
-            Card(shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("ACCOUNT STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text(p.optString("approvalStatus", "pending").replaceFirstChar { it.uppercase() }, color = if (p.optString("approvalStatus") == "approved") Color(0xFF287A43) else Orange, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Application: " + p.optString("applicationStatus", "pending").replace('_', ' '), color = Muted, fontSize = 12.sp)
-                    if (p.optBoolean("isBlocked") || !p.optBoolean("isActive", true)) Text("Your account is restricted. Contact QORZ support.", color = Color(0xFFB23A32), fontSize = 12.sp)
-                }
+                PartnerStatCard("TODAY'S EARNINGS", "₹" + String.format("%.0f", p.optDouble("todayEarnings", 0.0)), Modifier.weight(1f))
+                PartnerStatCard("WALLET BALANCE", "₹" + String.format("%.0f", p.optDouble("walletBalance", 0.0)), Modifier.weight(1f))
             }
         }
     }
