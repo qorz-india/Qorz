@@ -16,7 +16,9 @@ android {
         versionName = "1.0.0"
     }
 
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
+    val mapboxPublicToken = providers.gradleProperty("MAPBOX_ACCESS_TOKEN").orElse(providers.environmentVariable("MAPBOX_ACCESS_TOKEN")).orElse("").get()
+    defaultConfig { buildConfigField("String", "MAPBOX_ACCESS_TOKEN", "\\\"$mapboxPublicToken\\\"") }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -34,5 +36,6 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.mapbox.maps:android-ndk27:11.36.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
