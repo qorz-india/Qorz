@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>QORZ Live Map</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+html,body,#map{width:100%;height:100%;margin:0;background:#f1f2f3}
+body{font-family:Arial,sans-serif;overflow:hidden}
+#map{position:absolute;inset:0}
+#map-status{position:absolute;z-index:1000;left:50%;top:12px;transform:translateX(-50%);padding:7px 12px;border-radius:18px;background:#fff;color:#665b52;font-size:12px;box-shadow:0 2px 8px #0002;white-space:nowrap}
+#map-status.hidden{display:none}
+.leaflet-container{background:#f1f2f3;font:12px Arial,sans-serif}
+.qorz-driver{width:38px;height:38px;border:3px solid #fff;border-radius:50%;background:#ff6b00;box-shadow:0 2px 12px #0005;display:grid;place-items:center;color:#fff;font-size:20px}
+.qorz-pin{width:22px;height:22px;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0005}
+.qorz-pickup{background:#e53935}.qorz-drop{background:#2e9d57}
+.leaflet-control-attribution{font-size:9px!important}#nav-hud{position:absolute;z-index:1000;left:10px;right:10px;bottom:12px;display:flex;align-items:center;gap:12px;padding:10px 13px;border-radius:15px;background:#fff;color:#49372d;box-shadow:0 3px 14px #0003;font-size:13px}#nav-hud span:last-child{display:flex;flex-direction:column;gap:3px;min-width:0}#nav-hud small{font-size:11px;color:#806c60}#nav-compass{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border-radius:50%;background:#fff0e5;color:#e85d00;font-size:26px;font-weight:900;transform-origin:center}
+</style>
+</head>
+<body>
+<div id="map" aria-label="QORZ live trip map"></div>
+<div id="map-status">Loading map…</div><div id="nav-hud"><span id="nav-compass">↑</span><span><b id="nav-instruction">Route guidance ready</b><small id="nav-distance">Follow the orange route</small></span></div>
+<script>
+(function(){
+ const status=document.getElementById("map-status");
+ let started=false;
+ function startMap(){
+  if(started||!window.L)return; started=true;
+  const map=L.map("map",{zoomControl:true,scrollWheelZoom:true,maxZoom:19,preferCanvas:true,fadeAnimation:false,zoomAnimation:false}).setView([12.9716,77.5946],14);
+  let tileLayer=null,usingFallback=false,tileErrors=0,firstTile=false;
+  const osm=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+   attribution:"© OpenStreetMap contributors",subdomains:["a","b","c"],maxZoom:19,crossOrigin:true,
+   updateWhenIdle:true,updateWhenZooming:false,keepBuffer:1
+  });
+  const fallback=L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{
+   attribution:"© OpenStreetMap contributors © CARTO",subdomains:["a","b","c","d"],maxZoom:20,crossOrigin:true,
+   updateWhenIdle:true,updateWhenZooming:false,keepBuffer:1
+  });
+  function showFallback(){
+   if(usingFallback)return;usingFallback=true;
+   if(tileLayer)map.removeLayer(tileLayer);
+   tileLayer=fallback.addTo(map);
+   status.textContent="Loading map…";
+  }
+  tileLayer=osm.addTo(map);
+  osm.on("tileload",()=>{firstTile=true;status.classList.add("hidden");});
+  osm.on("tileerror",()=>{tileErrors++;if(tileErrors>=3)showFallback();});
+  fallback.on("tileload",()=>{status.classList.add("hidden");});
+  fallback.on("tileerror",()=>{if(!firstTile)status.textContent="Map connection is slow. Retrying…";});
+  let driver=null,pickup=null,drop=null,route=null,navigationRoute=null,hasCentered=false,lastDriver=null,lastRouteKey="",routeController=null,routeSteps=[];
+  const driverIcon=L.divIcon({className:"",html:'<div class="qorz-driver">🚕</div>',iconSize:[44,44],iconAnchor:[22,22]});
+  const pickupIcon=L.divIcon({className:"",html:'<div class="qorz-pin qorz-pickup"></div>',iconSize:[28,28],iconAnchor:[14,22]});
+  const dropIcon=L.divIcon({className:"",html:'<div class="qorz-pin qorz-drop"></div>',iconSize:[28,28],iconAnchor:[14,22]});
+  function setMarker(current,point,icon){if(!point)return current?(map.removeLayer(current),null):null;if(current){current.setLatLng([point.lat,point.lng]);return current;}return L.marker([point.lat,point.lng],{icon}).addTo(map);}
+  function update(data){
+   const valid=p=>p&&Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng))&&Math.abs(Number(p.lat))<=90&&Math.abs(Number(p.lng))<=180;
+   const d=valid(data&&data.driver)?{lat:Number(data.driver.lat),lng:Number(data.driver.lng)}:null;
+   const p=valid(data&&data.pickup)?{lat:Number(data.pickup.lat),lng:Number(data.pickup.lng)}:null;
+   const q=valid(data&&data.drop)?{lat:Number(data.drop.lat),lng:Number(data.drop.lng)}:null;
+   driver=setMarker(driver,d,driverIcon);pickup=setMarker(pickup,p,pickupIcon);drop=setMarker(drop,q,dropIcon);
+   const points=Array.isArray(data&&data.route)?data.route.map(x=>Array.isArray(x)&&x.length>=2?[Number(x[1]),Number(x[0])]:null).filter(x=>x&&Number.isFinite(x[0])&&Number.isFinite(x[1])):[];
+   if(points.length>1){if(route)route.setLatLngs(points);else route=L.polyline(points,{color:"#f47716",weight:6,opacity:.98,lineCap:"round",lineJoin:"round"}).addTo(map);}
+   const navStart=d||p;
+   const navEnd=valid(data&&data.navigationTarget)?{lat:Number(data.navigationTarget.lat),lng:Number(data.navigationTarget.lng)}:q;
+   if(navStart&&navEnd){
+    const key=[navStart.lat.toFixed(5),navStart.lng.toFixed(5),navEnd.lat.toFixed(5),navEnd.lng.toFixed(5)].join(",");
+    if(key!==lastRouteKey){
+     lastRouteKey=key;if(routeController)routeController.abort();routeController=new AbortController();
+     fetch("https://router.project-osrm.org/route/v1/driving/"+navStart.lng+","+navStart.lat+";"+navEnd.lng+","+navEnd.lat+"?overview=full&geometries=geojson&steps=true",{signal:routeController.signal})
+      .then(r=>{if(!r.ok)throw new Error("Route unavailable");return r.json();}).then(j=>{const r=j.routes&&j.routes[0];if(!r)return;const line=r.geometry.coordinates.map(x=>[x[1],x[0]]);routeSteps=(r.legs||[]).flatMap(leg=>leg.steps||[]);if(navigationRoute)navigationRoute.setLatLngs(line);else navigationRoute=L.polyline(line,{color:"#ff6b00",weight:4,opacity:.75,dashArray:"8 8",lineCap:"round",lineJoin:"round"}).addTo(map);parent.postMessage({type:"QORZ_ROUTE_METRICS",distanceKm:r.distance/1000,etaMinutes:Math.ceil(r.duration/60)},location.origin);})
+      .catch(e=>{if(e.name!=="AbortError")lastRouteKey="";});
+    }
+   }
+   if(d){const moved=!lastDriver||Math.abs(lastDriver.lat-d.lat)+Math.abs(lastDriver.lng-d.lng)>0.00001;if(lastDriver&&moved){const rad=n=>n*Math.PI/180,y=Math.sin(rad(d.lng-lastDriver.lng))*Math.cos(rad(d.lat)),x=Math.cos(rad(lastDriver.lat))*Math.sin(rad(d.lat))-Math.sin(rad(lastDriver.lat))*Math.cos(rad(d.lat))*Math.cos(rad(d.lng-lastDriver.lng)),bearing=(Math.atan2(y,x)*180/Math.PI+360)%360;document.getElementById("nav-compass").style.transform="rotate("+bearing+"deg)";}if(moved&&hasCentered)map.panTo([d.lat,d.lng],{animate:false});lastDriver=d;updateGuidance(d);}
+   if(!hasCentered){const bounds=[];if(d)bounds.push([d.lat,d.lng]);if(p)bounds.push([p.lat,p.lng]);if(q)bounds.push([q.lat,q.lng]);if(points.length)bounds.push(...points);if(bounds.length>1)map.fitBounds(bounds,{padding:[28,28],maxZoom:17});else if(bounds.length)map.setView(bounds[0],16);hasCentered=true;}
+  }
+  function updateGuidance(point){const title=document.getElementById("nav-instruction"),sub=document.getElementById("nav-distance");if(!title||!sub)return;if(!routeSteps.length){title.textContent="Follow the orange route";sub.textContent="Turn guidance loading";return;}let best=null,bestMeters=Infinity;for(const step of routeSteps){const loc=step.maneuver&&step.maneuver.location;if(!loc)continue;const dx=(loc[0]-point.lng)*111320*Math.cos(point.lat*Math.PI/180),dy=(loc[1]-point.lat)*111320,meters=Math.hypot(dx,dy);if(meters<bestMeters&&meters>12){best=step;bestMeters=meters;}}if(!best){title.textContent="Continue on route";sub.textContent="Keep following the orange route";return;}const m=best.maneuver||{},name=(m.type||"continue")+(m.modifier?" "+m.modifier.replaceAll("_"," "):"");title.textContent=name.charAt(0).toUpperCase()+name.slice(1);sub.textContent=bestMeters>1000?(bestMeters/1000).toFixed(1)+" km ahead":"In "+Math.round(bestMeters)+" m";}
+  window.addEventListener("message",event=>{if(event.origin!==location.origin||!event.data)return;if(event.data.type==="QORZ_MAP_UPDATE")update(event.data);if(event.data.type==="QORZ_MAP_RECENTER"){const p=event.data.location||event.data.driver;if(p&&Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng))){update({driver:p});map.setView([Number(p.lat),Number(p.lng)],17,{animate:false});hasCentered=true;}}});
+  window.QORZNativeMapUpdate=function(data){if(data&&data.type==="QORZ_MAP_RECENTER"){const p=data.location||data.driver;if(p&&Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng))){update({driver:p});map.setView([Number(p.lat),Number(p.lng)],17,{animate:false});hasCentered=true;}}else if(data){update(data);}};
+  update({driver:{lat:12.9716,lng:77.5946}});
+  window.addEventListener("resize",()=>map.invalidateSize({pan:false}));
+  requestAnimationFrame(()=>map.invalidateSize({pan:false}));
+  setTimeout(()=>map.invalidateSize({pan:false}),300);
+ }
+ function loadScript(url,onError){
+  const script=document.createElement("script");script.src=url;script.async=true;
+  script.onload=()=>{if(window.L)startMap();else onError();};
+  script.onerror=onError;document.head.appendChild(script);
+ }
+ loadScript("https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js",()=>loadScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",()=>{status.textContent="Map library unavailable. Check internet connection."; }));
+ setTimeout(()=>{if(!started)status.textContent="Connecting to map…";},2500);
+})();
+</script>
+</body>
+</html>
