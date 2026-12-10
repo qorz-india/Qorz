@@ -485,8 +485,8 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
   Text("PERIOD",color=Muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
    listOf("Today","Yesterday","This Week","This Month").forEach{p->
-    Surface(onClick={period=p},modifier=Modifier.weight(1f).height(32.dp).physicalButtonFeedback(),shape=RoundedCornerShape(10.dp),color=if(period==p)Orange else Color.White,border=androidx.compose.foundation.BorderStroke(1.dp,if(period==p)Orange else Line)){
-     Box(contentAlignment=Alignment.Center){Text(when(p){"This Week"->"WEEK";"This Month"->"MONTH";else->p.uppercase()},color=if(period==p)Color.White else Ink,fontSize=9.sp,fontWeight=FontWeight.Bold,maxLines=1)}
+    Surface(onClick={period=p},modifier=Modifier.weight(1f).height(32.dp).physicalButtonFeedback(),shape=RoundedCornerShape(16.dp),color=if(period==p)Orange else Color.White,border=androidx.compose.foundation.BorderStroke(1.dp,if(period==p)Orange else Line)){
+     Box(contentAlignment=Alignment.Center){Text(when(p){"This Week"->"WEEK";"This Month"->"MONTH";else->p.uppercase()},Modifier.padding(horizontal=14.dp,vertical=8.dp),color=if(period==p)Color.White else Ink,fontSize=9.sp,fontWeight=FontWeight.Bold,maxLines=1)}
     }
    }
   }
@@ -858,10 +858,10 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("Petrol", "Food", "Hospital", "ATM").forEach { category ->                val active = selectedPoi == category
                 Surface(onClick = { searchNearbyPoi(category) }, modifier = Modifier.weight(1f).height(32.dp).physicalButtonFeedback(),
-                    shape = RoundedCornerShape(16.dp), color = if (active) Color(0xFFFFEEEE) else Color.White,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (active) Color(0xFFE53935) else Line)) {
+                    shape = RoundedCornerShape(16.dp), color = if (active) Orange else Color.White,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (active) Orange else Line)) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(category, color = if (active) Color(0xFFE53935) else Ink, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(category, Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = if (active) Color.White else Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             }
