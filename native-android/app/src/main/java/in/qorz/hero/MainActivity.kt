@@ -2,6 +2,7 @@ package `in`.qorz.hero
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
@@ -36,7 +37,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private const val QORZ_API = "https://hero.qorz.in"
-private val CanvasCream = Color.White
+private val CanvasCream = Color(0xFFFFF9DD)
 private val CardWhite = Color.White
 private val Ink = Color(0xFF4B3028)
 private val Muted = Color(0xFF8A7469)
@@ -46,7 +47,7 @@ private val Line = Color(0xFFEADCCD)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.WHITE
+        window.statusBarColor = android.graphics.Color.rgb(255, 249, 221)
         window.navigationBarColor = android.graphics.Color.WHITE
         window.decorView.systemUiVisibility =
             android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
@@ -144,14 +145,14 @@ private fun BrandLogo(modifier: Modifier = Modifier) {
 @Composable
 private fun SplashScreen() {
     Box(
-        modifier = Modifier.fillMaxSize().background(CanvasCream),
+        modifier = Modifier.fillMaxSize().background(CanvasCream).statusBarsPadding(),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            BrandLogo(Modifier.width(142.dp).height(164.dp))
+            BrandLogo(Modifier.width(116.dp).height(134.dp))
             Spacer(Modifier.height(18.dp))
             Text(
                 text = "QORZ TECHNOLOGIES",
@@ -202,6 +203,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var selected by remember { mutableStateOf(PartnerTab.HOME) }
     var online by remember { mutableStateOf(false) }
     var showNotifications by remember { mutableStateOf(false) }
+    BackHandler(enabled = selected != PartnerTab.HOME) { selected = PartnerTab.HOME }
     suspend fun refresh() {
         loading = true; message = ""
         try {
@@ -213,7 +215,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     }
     LaunchedEffect(Unit) { refresh() }
     val p = partner
-    Column(Modifier.fillMaxSize().background(Color(0xFFF5F6F8))) {
+    Column(Modifier.fillMaxSize().background(CanvasCream).statusBarsPadding()) {
         Row(
             Modifier.fillMaxWidth().background(Color(0xFFF36B21)).padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -265,8 +267,9 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 containerColor = Color.White
             )
         }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
         when {
-            loading -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Orange) }
+            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Orange) }
             p == null -> Column(Modifier.weight(1f).fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(message.ifBlank { "Hero information could not be loaded." }, color = Color(0xFFB23A32), textAlign = TextAlign.Center)
                 Button(onClick = { scope.launch { refresh() } }, colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("RETRY") }
@@ -275,10 +278,11 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             else -> when (selected) {
                 PartnerTab.HOME -> PartnerHomeContent(p, online) { scope.launch { refresh() } }
                 PartnerTab.EARNINGS -> PartnerInfoContent("MONEY & PAYOUTS", "Earnings & Wallet", "₹" + String.format("%.2f", p.optDouble("walletBalance", 0.0)), "Available wallet balance. Recharge and transaction history.")
-                PartnerTab.REWARDS -> PartnerInfoContent("QORZ PARTNER CLUB", "Rewards & Progress", p.optInt("completedTrips", 0).toString() + " completed trips", "Milestones: 1 trip · 10 trips · 50 trips")
+                PartnerTab.REWARDS -> PartnerInfoContent("QORZ HERO CLUB", "Rewards & Progress", p.optInt("completedTrips", 0).toString() + " completed trips", "Milestones: 1 trip · 10 trips · 50 trips")
                 PartnerTab.TRIPS -> PartnerInfoContent("YOUR BOOKINGS", "My Trips", "Bookings will appear here", "Active, completed and cancelled trips.")
                 PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout)
             }
+        }
         }
         NavigationBar(containerColor = Color(0xFF30343A)) {
             PartnerTab.entries.forEach { tab ->
@@ -543,7 +547,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     }
 
     Box(
-        Modifier.fillMaxSize().background(CanvasCream).imePadding(),
+        Modifier.fillMaxSize().background(CanvasCream).statusBarsPadding().imePadding(),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
@@ -563,9 +567,9 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    BrandLogo(Modifier.align(Alignment.CenterHorizontally))
+                    BrandLogo(Modifier.align(Alignment.CenterHorizontally).width(82.dp).height(100.dp))
                     Text(
-                        "QORZ DRIVER & PARTNER APP",
+                        "QORZ HERO APP",
                         fontSize = 11.sp, fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.5.sp, color = Color(0xFFB65C39)
                     )
