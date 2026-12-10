@@ -4,6 +4,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val mapboxPublicToken = providers.gradleProperty("MAPBOX_ACCESS_TOKEN")
+    .orElse(providers.environmentVariable("MAPBOX_ACCESS_TOKEN"))
+    .orElse("")
+    .get()
+
 android {
     namespace = "in.qorz.hero"
     compileSdk = 35
@@ -14,11 +19,13 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+        buildConfigField("String", "MAPBOX_ACCESS_TOKEN", "\"$mapboxPublicToken\"")
     }
 
-    buildFeatures { compose = true; buildConfig = true }
-    val mapboxPublicToken = providers.gradleProperty("MAPBOX_ACCESS_TOKEN").orElse(providers.environmentVariable("MAPBOX_ACCESS_TOKEN")).orElse("").get()
-    defaultConfig { buildConfigField("String", "MAPBOX_ACCESS_TOKEN", "\\\"$mapboxPublicToken\\\"") }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
