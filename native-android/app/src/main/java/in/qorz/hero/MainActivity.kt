@@ -245,7 +245,7 @@ private fun PartnerBellIcon() {
 
 @Composable
 private fun PartnerNotificationsContent(onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Color(0xFFF4F5F7)).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().background(Color(0xFFF4F5F7)).padding(start = 22.dp, end = 22.dp, top = 88.dp, bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Notifications", Modifier.weight(1f), color = Color(0xFF252B34), fontSize = 25.sp, fontWeight = FontWeight.Bold)
             TextButton(onClick = onBack) { Text("CLOSE", color = Orange, fontWeight = FontWeight.Bold) }
@@ -329,9 +329,55 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     LaunchedEffect(selected) { if (selected == PartnerTab.EARNINGS) { refreshWallet(); while (true) { kotlinx.coroutines.delay(30_000); refreshWallet() } } }
     LaunchedEffect(selected) { if (selected == PartnerTab.TRIPS || selected == PartnerTab.REWARDS) refreshTrips() }
     val p = partner
-    Column(Modifier.fillMaxSize().background(CanvasCream).statusBarsPadding()) {
+    Box(Modifier.fillMaxSize().background(CanvasCream).statusBarsPadding()) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+        when {
+            showNotifications -> PartnerNotificationsContent(onBack = { showNotifications = false })
+            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Orange) }
+            p == null -> Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(message.ifBlank { "Hero information could not be loaded." }, color = Color(0xFFB23A32), textAlign = TextAlign.Center)
+                Button(onClick = { scope.launch { refresh() } }, colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("RETRY") }
+                TextButton(onClick = onLogout) { Text("LOG OUT", color = Orange) }
+            }
+            else -> Crossfade(targetState = selected, label = "partner-tab-transition") { activeTab ->
+                when (activeTab) {
+                    PartnerTab.HOME -> PartnerHomeContent(p, online, activity)
+                    PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet() } })
+                    PartnerTab.REWARDS -> PartnerRewardsContent(tripsData?.optInt("completedTrips", 0) ?: 0, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
+                    PartnerTab.TRIPS -> PartnerTripsContent(tripsData, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
+                    PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout)
+                }
+            }
+        }
+            }
+        NavigationBar(containerColor = Color(0xFF30343A)) {
+            PartnerTab.entries.forEach { tab ->
+                NavigationBarItem(selected = selected == tab, onClick = { selected = tab },
+                    icon = {
+                        if (tab == PartnerTab.ACCOUNT) {
+                            Canvas(Modifier.size(20.dp)) {
+                                drawCircle(Color.White, radius = size.minDimension * 0.18f, center = Offset(size.width / 2f, size.height * 0.30f))
+                                drawArc(
+                                    color = Color.White,
+                                    startAngle = 180f,
+                                    sweepAngle = 180f,
+                                    useCenter = true,
+                                    topLeft = Offset(size.width * 0.12f, size.height * 0.42f),
+                                    size = Size(size.width * 0.76f, size.height * 0.58f)
+                                )
+                            }
+                        } else {
+                            Text(when(tab) { PartnerTab.HOME -> "⌂"; PartnerTab.EARNINGS -> "₹"; PartnerTab.REWARDS -> "★"; PartnerTab.TRIPS -> "▤"; PartnerTab.ACCOUNT -> "" }, fontSize = 18.sp)
+                        }
+                    },
+                    label = { Text(tab.label, fontSize = 9.sp, maxLines = 1) },
+                    colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFFFF8A32), selectedTextColor = Color(0xFFFF8A32), indicatorColor = Color(0xFF484D54), unselectedIconColor = Color.White, unselectedTextColor = Color.White))
+            }
+        }
+        }
         Row(
-            Modifier.fillMaxWidth().height(70.dp)
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(70.dp)
                 .background(Color.Black.copy(alpha = 0.50f))
                 .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -362,51 +408,9 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 }
             }
         }
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-        when {
-            showNotifications -> PartnerNotificationsContent(onBack = { showNotifications = false })
-            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Orange) }
-            p == null -> Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(message.ifBlank { "Hero information could not be loaded." }, color = Color(0xFFB23A32), textAlign = TextAlign.Center)
-                Button(onClick = { scope.launch { refresh() } }, colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("RETRY") }
-                TextButton(onClick = onLogout) { Text("LOG OUT", color = Orange) }
-            }
-            else -> Crossfade(targetState = selected, label = "partner-tab-transition") { activeTab ->
-                when (activeTab) {
-                    PartnerTab.HOME -> PartnerHomeContent(p, online, activity)
-                    PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet() } })
-                    PartnerTab.REWARDS -> PartnerRewardsContent(tripsData?.optInt("completedTrips", 0) ?: 0, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
-                    PartnerTab.TRIPS -> PartnerTripsContent(tripsData, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
-                    PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout)
-                }
-            }
-        }
-        }
-        NavigationBar(containerColor = Color(0xFF30343A)) {
-            PartnerTab.entries.forEach { tab ->
-                NavigationBarItem(selected = selected == tab, onClick = { selected = tab },
-                    icon = {
-                        if (tab == PartnerTab.ACCOUNT) {
-                            Canvas(Modifier.size(20.dp)) {
-                                drawCircle(Color.White, radius = size.minDimension * 0.18f, center = Offset(size.width / 2f, size.height * 0.30f))
-                                drawArc(
-                                    color = Color.White,
-                                    startAngle = 180f,
-                                    sweepAngle = 180f,
-                                    useCenter = true,
-                                    topLeft = Offset(size.width * 0.12f, size.height * 0.42f),
-                                    size = Size(size.width * 0.76f, size.height * 0.58f)
-                                )
-                            }
-                        } else {
-                            Text(when(tab) { PartnerTab.HOME -> "⌂"; PartnerTab.EARNINGS -> "₹"; PartnerTab.REWARDS -> "★"; PartnerTab.TRIPS -> "▤"; PartnerTab.ACCOUNT -> "" }, fontSize = 18.sp)
-                        }
-                    },
-                    label = { Text(tab.label, fontSize = 9.sp, maxLines = 1) },
-                    colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFFFF8A32), selectedTextColor = Color(0xFFFF8A32), indicatorColor = Color(0xFF484D54), unselectedIconColor = Color.White, unselectedTextColor = Color.White))
-            }
-        }
+        
     }
+}
 }
 
 
@@ -433,7 +437,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
     val blocked = wallet?.optBoolean("isOnlineBlocked", false) == true || balance < -500.0
     val transactions = data?.optJSONArray("transactions")
     val fmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
-    Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 88.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Earnings & Wallet", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Text("Track trip earnings and wallet activity.", color = Muted, fontSize = 13.sp)
@@ -616,7 +620,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             mapView.value?.evaluateJavascript("window.QORZNativeMapUpdate && window.QORZNativeMapUpdate({driver:{lat:\${point.latitude},lng:\${point.longitude}}});", null)
         }
     }
-    Column(Modifier.fillMaxSize().padding(top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(top = 82.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text("GOOD TO SEE YOU", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
             Text("Hello, " + p.optString("name", "Hero") + " 👋", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
@@ -709,7 +713,7 @@ private fun PartnerStatCard(title: String, value: String, modifier: Modifier = M
 @Composable
 private fun PartnerRewardsContent(completedTrips: Int, loading: Boolean, error: String, onRefresh: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().background(Color(0xFFF5F6F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp),
+        Modifier.fillMaxSize().background(Color(0xFFF5F6F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 88.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -880,7 +884,7 @@ private fun PartnerTripsContent(data: JSONObject?, loading: Boolean, error: Stri
 
 @Composable
 private fun PartnerAccountContent(p: JSONObject, onLogout: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 88.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("YOUR PROFILE", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
         Text("Account", color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
