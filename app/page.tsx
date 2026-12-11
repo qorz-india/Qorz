@@ -807,6 +807,35 @@ export default function Home() {
     }
   }
 
+  async function dispatchBookingRealtime(bookingId: string) {
+    const accessToken = session?.access_token;
+    if (!accessToken) {
+      setNotice("Please sign in again before starting a booking search.");
+      return;
+    }
+    try {
+      const response = await fetch("https://hero.qorz.in/ws/dispatch", {
+        method: "POST",
+        headers: {
+          "Authorization": "Bearer " + accessToken,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ booking_id: bookingId }),
+        cache: "no-store",
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        console.error("QORZ BOOKING: realtime dispatch failed", response.status, result);
+        setNotice(result?.error || "Booking is saved, but the live Hero connection could not be reached.");
+        return;
+      }
+      console.info("QORZ BOOKING: realtime dispatch queued", result);
+    } catch (error) {
+      console.error("QORZ BOOKING: realtime dispatch network error", error);
+      setNotice("Booking is saved, but the live Hero connection could not be reached. Please try again.");
+    }
+  }
+
   async function retryCustomerSearch(booking: Booking) {
     if (!session?.user?.id || cancellingBookingId) return;
     setCancellingBookingId(booking.id);
@@ -820,15 +849,7 @@ export default function Home() {
     setSearchScreenMinimized(false);
     setInstantSearchElapsed(0);
     setNotice("");
-    void supabase.functions.invoke("notify-partner-booking", { body: { booking_id: booking.id } }).then(({data:pushData,error:pushError}) => {
-      if (pushError) {
-        console.warn("QORZ Hero retry dispatch:", pushError.message);
-        setNotice("Search restarted, but the Hero alert could not be sent. Please retry again.");
-      } else if (pushData && Number(pushData.sent ?? 0) === 0) {
-        console.info("QORZ Hero retry dispatch returned no delivered push:", pushData);
-        setNotice("Search restarted, but no eligible Hero received the alert yet.");
-      }
-    });
+    void dispatchBookingRealtime(booking.id);
   }
 
   async function cancelSearchAndGoHome(booking: Booking) {
@@ -1165,34 +1186,6 @@ export default function Home() {
     const timer = window.setInterval(updateElapsed, 1000);
     return () => window.clearInterval(timer);
   }, [instantSearchBooking?.id, instantSearchBooking?.booking_details?.search_started_at, instantSearchBooking?.created_at]);
-
-  // Re-dispatch during the active 60-second search window. A Hero may come online
-  // moments after the customer starts searching; one initial push is not sufficient.
-  useEffect(() => {
-    if (!instantSearchBooking?.id || !session?.user?.id) return;
-    const stored = instantSearchBooking.booking_details?.search_started_at;
-    const startValue = typeof stored === "string" || typeof stored === "number"
-      ? stored
-      : instantSearchBooking.created_at;
-    const parsedStart = new Date(startValue).getTime();
-    const startedAtMs = Number.isFinite(parsedStart) ? parsedStart : Date.now();
-    const timer = window.setInterval(() => {
-      if (Date.now() - startedAtMs >= 58000) {
-        window.clearInterval(timer);
-        return;
-      }
-      void supabase.functions.invoke("notify-partner-booking", {
-        body: { booking_id: instantSearchBooking.id }
-      }).then(({ data: pushData, error: pushError }) => {
-        if (pushError) {
-          console.warn("QORZ Hero retry dispatch:", pushError.message);
-          return;
-        }
-        console.info("QORZ Hero booking dispatch retry:", pushData);
-      });
-    }, 5000);
-    return () => window.clearInterval(timer);
-  }, [instantSearchBooking?.id, instantSearchBooking?.booking_details?.search_started_at, instantSearchBooking?.created_at, session?.user?.id]);
 
   useEffect(() => {
     if (!instantSearchBooking?.id) return;
@@ -2388,17 +2381,7 @@ export default function Home() {
     }
 
     if (schedule === "now") {
-      void supabase.functions.invoke("notify-partner-booking", { body: { booking_id: (data as Booking).id } }).then(({data:pushData,error:pushError}) => {
-        if (pushError) {
-          console.warn("QORZ Hero push dispatch:", pushError.message);
-          setNotice("Your booking is saved, but the Hero alert could not be sent. Please retry the search.");
-          return;
-        }
-        if (pushData && Number(pushData.sent ?? 0) === 0) {
-          console.info("QORZ Hero dispatch returned no delivered push:", pushData);
-          setNotice("Your booking is saved, but no eligible Hero received the alert yet. Please retry the search.");
-        }
-      });
+      void dispatchBookingRealtime((data as Booking).id);
       const startedAt = new Date().toISOString();
       const searchingBooking = { ...(data as Booking), booking_details: { ...((data as Booking).booking_details || {}), search_started_at: startedAt } };
       try { localStorage.setItem("qorz_search_started_" + searchingBooking.id, startedAt); } catch {}
