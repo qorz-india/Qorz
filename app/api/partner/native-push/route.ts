@@ -39,6 +39,36 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, registered: true });
     }
 
+    if (action === "presence") {
+      const online = body.online === true;
+      const update: Record<string, unknown> = { is_online: online, last_seen_at: new Date().toISOString() };
+      if (online) {
+        const lat = Number(body.latitude);
+        const lng = Number(body.longitude);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+          return NextResponse.json({ error: "A valid live GPS location is required before going online." }, { status: 400 });
+        }
+        const { data: profile, error: profileError } = await admin.from("driver_profiles")
+          .select("user_id,is_active,is_blocked").eq("user_id", user.id).maybeSingle();
+        if (profileError) throw profileError;
+        if (!profile) return NextResponse.json({ error: "Complete your Hero profile before going online." }, { status: 403 });
+        if (profile.is_active === false || profile.is_blocked === true) return NextResponse.json({ error: "Your QORZ Hero account is not eligible to go online." }, { status: 403 });
+        const { data: wallet, error: walletError } = await admin.from("driver_wallets")
+          .select("balance,is_online_blocked").eq("driver_user_id", user.id).maybeSingle();
+        if (walletError) throw walletError;
+        if (wallet?.is_online_blocked === true || Number(wallet?.balance ?? 0) < -200) {
+          return NextResponse.json({ error: "Wallet limit reached. Recharge before going online." }, { status: 403 });
+        }
+        const now = new Date().toISOString();
+        update.current_lat = lat;
+        update.current_lng = lng;
+        update.location_updated_at = now;
+      }
+      const { error: presenceError } = await admin.from("driver_profiles").update(update).eq("user_id", user.id);
+      if (presenceError) throw presenceError;
+      return NextResponse.json({ ok: true, is_online: online });
+    }
+
     if (action === "accept" || action === "reject") {
       const bookingId = String(body.booking_id || "").trim();
       if (!bookingId) return NextResponse.json({ error: "booking_id is required." }, { status: 400 });
