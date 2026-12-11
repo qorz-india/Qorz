@@ -92,6 +92,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -105,6 +106,10 @@ private val Muted = Color(0xFF747B83)
 private val Orange = Color(0xFFE76523)
 private val Line = Color(0xFFE3E6E9)
 
+object QorzBookingEvents {
+    val current = MutableStateFlow<JSONObject?>(null)
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -113,8 +118,19 @@ class MainActivity : ComponentActivity() {
         window.decorView.systemUiVisibility =
             android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
             android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        intent.getStringExtra("qorz_booking_payload")?.let { raw ->
+            try { QorzBookingEvents.current.value = JSONObject(raw) } catch (_: Exception) { }
+        }
         setContent { QorzHeroApp() }
         registerNativePushToken()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra("qorz_booking_payload")?.let { raw ->
+            try { QorzBookingEvents.current.value = JSONObject(raw) } catch (_: Exception) { }
+        }
     }
 
     override fun onStart() {
@@ -416,6 +432,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var showNotifications by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
     var online by remember { mutableStateOf(activity.isPartnerOnline()) }
+    val liveBooking by QorzBookingEvents.current.collectAsState()
     suspend fun activateNativePresence() {
         val location = activity.lastKnownLocationForPresence()
         if (location == null) {
@@ -506,23 +523,61 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         } else overlayPermissionLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
     }
 
-    LaunchedEffect(online) {
-        if (online) {
-            while (true) {
-                kotlinx.coroutines.delay(5000)
-                val location = activity.lastKnownLocationForPresence()
-                if (location != null) {
-                    val result = activity.syncPartnerPresence(true, location.latitude, location.longitude)
-                    if (!result.ok) {
-                        online = false
-                        activity.setPartnerOnline(false)
-                        Toast.makeText(activity, result.message, Toast.LENGTH_LONG).show()
-                        break
-                    }
+    if (liveBooking != null) {
+        val booking = liveBooking!!
+        val bookingId = booking.optString("booking_id")
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(Modifier.fillMaxSize(), color = Color(0xFFFFFAF3)) {
+                Column(
+                    Modifier.fillMaxSize().padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("NEW BOOKING", color = Orange, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                    Spacer(Modifier.height(18.dp))
+                    Text(booking.optString("customer_name", "QORZ Customer"), color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(20.dp))
+                    Text("PICKUP", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(booking.optString("pickup", "—"), color = Ink, fontSize = 17.sp, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(14.dp))
+                    Text("DROP", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(booking.optString("drop", "—"), color = Ink, fontSize = 17.sp, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(18.dp))
+                    Text("₹" + booking.optString("fare", "—"), color = Orange, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(booking.optString("distance", "—") + " km trip · " + booking.optString("pickup_distance_km", "—") + " km away", color = Muted, fontSize = 13.sp)
+                    Spacer(Modifier.height(34.dp))
+                    Button(
+                        onClick = {
+                            activity.sendBroadcast(Intent(activity, BookingActionReceiver::class.java).apply {
+                                action = BookingActionReceiver.ACTION_ACCEPT
+                                putExtra("booking_id", bookingId)
+                            })
+                            QorzBookingEvents.current.value = null
+                        },
+                        modifier = Modifier.fillMaxWidth().height(58.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF148A55)),
+                        shape = RoundedCornerShape(18.dp)
+                    ) { Text("ACCEPT BOOKING", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp) }
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = {
+                            activity.sendBroadcast(Intent(activity, BookingActionReceiver::class.java).apply {
+                                action = BookingActionReceiver.ACTION_REJECT
+                                putExtra("booking_id", bookingId)
+                            })
+                            QorzBookingEvents.current.value = null
+                        },
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(18.dp)
+                    ) { Text("REJECT", color = Color(0xFFC43B32), fontWeight = FontWeight.Bold, fontSize = 16.sp) }
                 }
             }
         }
     }
+
     Box(Modifier.fillMaxSize().background(Color(0xFFF6F7F8)).statusBarsPadding()) {
         if (showNotifications) {
             PartnerNotificationsContent(onBack = { showNotifications = false })
