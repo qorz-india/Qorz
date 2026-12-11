@@ -1160,6 +1160,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     }
                 }
             }
+            if (activeBooking == null) {
             Surface(onClick = onToggleOnline, shape = RoundedCornerShape(20.dp),
                 color = if (online) Color(0xFF168A50) else Color(0xFFD83B36),
                 shadowElevation = if (online) 4.dp else 2.dp,
@@ -1171,7 +1172,8 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     if (poiLoading) { Spacer(Modifier.width(6.dp)); CircularProgressIndicator(Modifier.size(12.dp), color = Color.White, strokeWidth = 1.5.dp) }
                 }
             }
-        }
+
+            }        }
 
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("Petrol", "Food", "Hospital", "ATM").forEach { category ->                val active = selectedPoi == category
