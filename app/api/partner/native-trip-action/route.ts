@@ -124,7 +124,22 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ error: "Unsupported trip action." }, { status: 400 });
   } catch (error) {
-    console.error("QORZ native trip action error", error instanceof Error ? error.message : "Unknown error");
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Could not process trip action." }, { status: 500 });
+    const detail = error && typeof error === "object"
+      ? error as { message?: unknown; code?: unknown; details?: unknown; hint?: unknown }
+      : null;
+    const message = error instanceof Error
+      ? error.message
+      : (typeof detail?.message === "string" ? detail.message : "Could not process trip action.");
+    console.error("QORZ native trip action error", {
+      message,
+      code: detail?.code ?? null,
+      details: detail?.details ?? null,
+      hint: detail?.hint ?? null
+    });
+    return NextResponse.json({
+      error: message,
+      code: typeof detail?.code === "string" ? detail.code : undefined,
+      details: typeof detail?.details === "string" ? detail.details : undefined
+    }, { status: 500 });
   }
 }
