@@ -406,8 +406,7 @@ export class PartnerHub extends DurableObject {
 
     const next = candidates[0];
     if (!next) {
-      const remaining = Math.max(0, pending.expiresAt - Date.now());
-      if (remaining > 0) await this.ctx.storage.setAlarm(Date.now() + Math.min(remaining, 10000));
+      await this.scheduleNextAlarm();
       return false;
     }
 
