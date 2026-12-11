@@ -93,6 +93,7 @@ class FloatingBubbleService : Service() {
     private var reconnectScheduled = false
     private var heartbeatStarted = false
     private var manuallyStopping = false
+    @Volatile private var socketConnected = false
     @Volatile private var tokenRefreshInProgress = false
 
     private val handler = Handler(Looper.getMainLooper())
@@ -159,7 +160,7 @@ class FloatingBubbleService : Service() {
             return START_NOT_STICKY
         }
 
-        startForeground(NOTIFICATION_ID, buildNotification())
+        startForeground(NOTIFICATION_ID, buildNotification(if (socketConnected) "Live booking connection active." else "Connecting to live booking server…"))
         manuallyStopping = false
         ensureConnected()
         startLocationUpdates()
@@ -303,6 +304,8 @@ class FloatingBubbleService : Service() {
                 activeSocket = webSocket
                 reconnectDelayMs = 2000L
                 reconnectScheduled = false
+                socketConnected = true
+                updateForegroundNotification("Live booking connection active.")
                 Log.i(TAG, "WebSocket Connected")
                 val location = latestLocation()
                 if (location != null) {
@@ -323,6 +326,8 @@ class FloatingBubbleService : Service() {
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 if (socket === webSocket) socket = null
                 if (activeSocket === webSocket) activeSocket = null
+                socketConnected = false
+                updateForegroundNotification("Connection lost — reconnecting…")
                 if (isHeroOnline() && !manuallyStopping) {
                     Log.w(TAG, "WebSocket Disconnected - Reconnecting")
                     scheduleReconnect()
@@ -332,6 +337,8 @@ class FloatingBubbleService : Service() {
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 if (socket === webSocket) socket = null
                 if (activeSocket === webSocket) activeSocket = null
+                socketConnected = false
+                updateForegroundNotification("Connection failed — retrying…")
                 if (isHeroOnline() && !manuallyStopping) {
                     Log.e(TAG, "WebSocket Disconnected - Reconnecting", t)
                     scheduleReconnect()
@@ -545,6 +552,7 @@ class FloatingBubbleService : Service() {
         } catch (_: Exception) {}
         socket = null
         activeSocket = null
+        socketConnected = false
         try { locationManager?.removeUpdates(locationListener) } catch (_: Exception) {}
         currentLocation = null
     }
@@ -569,7 +577,13 @@ class FloatingBubbleService : Service() {
         }
     }
 
-    private fun buildNotification(): Notification {
+    private fun updateForegroundNotification(message: String) {
+        if (!isHeroOnline()) return
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(NOTIFICATION_ID, buildNotification(message))
+    }
+
+    private fun buildNotification(message: String): Notification {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -577,7 +591,7 @@ class FloatingBubbleService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.qorz_hero_app_icon)
             .setContentTitle("QORZ Hero is online")
-            .setContentText("Live booking connection is active.")
+            .setContentText(message)
             .setContentIntent(pending)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
