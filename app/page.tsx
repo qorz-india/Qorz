@@ -859,6 +859,14 @@ export default function Home() {
     const { error } = await supabase.from("bookings").update({ status: "cancelled", booking_details: details }).eq("id", booking.id).eq("user_id", session.user.id).eq("status", "requested");
     setCancellingBookingId(null);
     if (error) { setNotice("Booking cancellation failed. Please try again."); return; }
+    if (session?.access_token) {
+      void fetch("https://hero.qorz.in/ws/cancel", {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + session.access_token, "Content-Type": "application/json" },
+        body: JSON.stringify({ booking_id: booking.id }),
+        cache: "no-store",
+      }).catch((cancelError) => console.warn("QORZ BOOKING: realtime cancellation failed", cancelError));
+    }
     try { localStorage.removeItem("qorz_search_started_" + booking.id); } catch {}
     await loadBookings(session.user.id);
     setInstantSearchBooking(null);
