@@ -251,7 +251,7 @@ private fun QorzHeroApp() {
     val firstRunComplete = remember { prefs.getBoolean("setup_completed", false) }
     var permissionStage by remember { mutableStateOf(if (firstRunComplete) "done" else "location") }
     var permissionFlowComplete by remember { mutableStateOf(firstRunComplete) }
-    var showSplash by remember { mutableStateOf(firstRunComplete) }
+    var showSplash by remember { mutableStateOf(false) }
     var showDashboard by remember { mutableStateOf(activity.partnerAccessToken().isNotBlank()) }
 
     val locationLauncher = rememberLauncherForActivityResult(
