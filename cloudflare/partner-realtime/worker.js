@@ -338,12 +338,12 @@ export class PartnerHub extends DurableObject {
     }
     for (const [key, value] of await this.ctx.storage.list({ prefix: "pending:" })) {
       if (value.activeUserId === state.userId) {
-        value.attempted = [...new Set([...(value.attempted || []), state.userId])];
+        if (code !== 4001) value.attempted = [...new Set([...(value.attempted || []), state.userId])];
         value.activeUserId = null;
         value.pendingAction = null;
         value.actionUserId = null;
         await this.ctx.storage.put(key, value);
-        await this.dispatchNext(key.slice("pending:".length));
+        if (code !== 4001) await this.dispatchNext(key.slice("pending:".length));
       }
     }
   }
@@ -351,6 +351,24 @@ export class PartnerHub extends DurableObject {
   async webSocketError(ws, error) {
     const state = ws.deserializeAttachment() || {};
     console.error("BOOKING: WebSocket error", state.userId || "unknown", String(error));
+  }
+
+  sendToUser(userId, payload) {
+    for (const ws of this.ctx.getWebSockets()) {
+      const state = ws.deserializeAttachment() || {};
+      if (state.userId === userId) {
+        try { ws.send(JSON.stringify(payload)); } catch {}
+      }
+    }
+  }
+
+  async scheduleNextAlarm() {
+    const rows = await this.ctx.storage.list({ prefix: "pending:" });
+    const deadlines = [...rows.values()]
+      .map((item) => item.activeUserId ? item.deadline : item.expiresAt)
+      .filter((value) => Number.isFinite(value));
+    if (deadlines.length) await this.ctx.storage.setAlarm(Math.min(...deadlines));
+    else await this.ctx.storage.deleteAlarm();
   }
 
   broadcast(payload) {
@@ -373,10 +391,12 @@ export class PartnerHub extends DurableObject {
     if (!pending || pending.expiresAt <= Date.now() || pending.activeUserId) return false;
 
     const attempted = new Set(pending.attempted || []);
+    const allPending = await this.ctx.storage.list({ prefix: "pending:" });
+    const busyUsers = new Set([...allPending.values()].filter((item) => item.activeUserId && item.booking?.booking_id !== bookingId).map((item) => item.activeUserId));
     const candidates = [];
     for (const ws of this.ctx.getWebSockets()) {
       const state = ws.deserializeAttachment() || {};
-      if (!state.userId || attempted.has(state.userId) || !state.isOnline) continue;
+      if (!state.userId || attempted.has(state.userId) || busyUsers.has(state.userId) || !state.isOnline) continue;
       if (!Number.isFinite(state.lat) || !Number.isFinite(state.lng)) continue;
       if (Date.now() - Number(state.lastHeartbeat || 0) > 25000) continue;
       const distance = distanceKm(state.lat, state.lng, pending.booking.pickup_lat, pending.booking.pickup_lng);
@@ -408,7 +428,7 @@ export class PartnerHub extends DurableObject {
         pickup_distance_km: next.distance.toFixed(1),
       }));
       console.log("BOOKING: NEW BOOKING sent", pending.booking.booking_id, next.state.userId, next.distance);
-      await this.ctx.storage.setAlarm(pending.deadline);
+      await this.scheduleNextAlarm();
       return true;
     } catch (error) {
       pending.attempted = [...new Set([...(pending.attempted || []), next.state.userId])];
@@ -437,10 +457,6 @@ export class PartnerHub extends DurableObject {
         await this.dispatchNext(key.slice("pending:".length));
       }
     }
-    const remaining = await this.ctx.storage.list({ prefix: "pending:" });
-    if (remaining.size) {
-      const deadlines = [...remaining.values()].map((p) => p.deadline || p.expiresAt).filter(Number.isFinite);
-      if (deadlines.length) await this.ctx.storage.setAlarm(Math.min(...deadlines));
-    }
+    await this.scheduleNextAlarm();
   }
 }
