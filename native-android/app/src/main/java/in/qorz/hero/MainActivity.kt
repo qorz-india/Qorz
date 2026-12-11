@@ -141,9 +141,28 @@ class MainActivity : ComponentActivity() {
     fun savePartnerSession(accessToken: String, refreshToken: String, userId: String) {
         securePrefs().edit().putString("access_token", accessToken)
             .putString("refresh_token", refreshToken).putString("user_id", userId).apply()
+        registerNativePushToken()
     }
 
     fun partnerAccessToken(): String = securePrefs().getString("access_token", "").orEmpty()
+
+    fun lastKnownLocationForPresence(): Location? {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
+        return try {
+            val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+            manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                ?: manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+        } catch (_: Exception) { null }
+    }
+
+    suspend fun syncPartnerPresence(online: Boolean, latitude: Double? = null, longitude: Double? = null): ApiResult {
+        val body = JSONObject().put("action", "presence").put("online", online)
+        if (online && latitude != null && longitude != null) {
+            body.put("latitude", latitude).put("longitude", longitude)
+        }
+        return postQorz("/api/partner/native-push", body, partnerAccessToken())
+    }
 
     private fun registerNativePushToken() {
         val access = partnerAccessToken()
@@ -345,8 +364,20 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var showNotifications by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
     var online by remember { mutableStateOf(activity.isPartnerOnline()) }
+    suspend fun activateNativePresence() {
+        val location = activity.lastKnownLocationForPresence()
+        if (location == null) {
+            Toast.makeText(activity, "Turn on GPS and wait for your location before going online.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val result = activity.syncPartnerPresence(true, location.latitude, location.longitude)
+        if (result.ok) {
+            online = true
+            activity.setPartnerOnline(true)
+        } else Toast.makeText(activity, result.message, Toast.LENGTH_LONG).show()
+    }
     val overlayPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (Settings.canDrawOverlays(activity)) { online = true; activity.setPartnerOnline(true) }
+        if (Settings.canDrawOverlays(activity)) scope.launch { activateNativePresence() }
         else Toast.makeText(activity, "Overlay permission is needed for the online booking reminder bubble.", Toast.LENGTH_LONG).show()
     }
     BackHandler(enabled = true) {
@@ -412,9 +443,33 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     LaunchedEffect(selected) { if (selected == PartnerTab.TRIPS || selected == PartnerTab.REWARDS) refreshTrips() }
     val p = partner
     fun toggleOnline() {
-        if (online) { online = false; activity.setPartnerOnline(false) }
-        else if (Settings.canDrawOverlays(activity)) { online = true; activity.setPartnerOnline(true) }
-        else overlayPermissionLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
+        if (online) {
+            scope.launch {
+                val result = activity.syncPartnerPresence(false)
+                if (result.ok) { online = false; activity.setPartnerOnline(false) }
+                else Toast.makeText(activity, result.message, Toast.LENGTH_LONG).show()
+            }
+        } else if (Settings.canDrawOverlays(activity)) {
+            scope.launch { activateNativePresence() }
+        } else overlayPermissionLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
+    }
+
+    LaunchedEffect(online) {
+        if (online) {
+            while (true) {
+                kotlinx.coroutines.delay(5000)
+                val location = activity.lastKnownLocationForPresence()
+                if (location != null) {
+                    val result = activity.syncPartnerPresence(true, location.latitude, location.longitude)
+                    if (!result.ok) {
+                        online = false
+                        activity.setPartnerOnline(false)
+                        Toast.makeText(activity, result.message, Toast.LENGTH_LONG).show()
+                        break
+                    }
+                }
+            }
+        }
     }
     Box(Modifier.fillMaxSize().background(Color(0xFFF6F7F8)).statusBarsPadding()) {
         if (showNotifications) {
