@@ -543,6 +543,9 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             refresh(showLoader = false)
         }
     }
+    LaunchedEffect(activeBooking?.optString("id")) {
+        if (activeBooking != null) selected = PartnerTab.HOME
+    }
     LaunchedEffect(activeBooking?.optString("id"), activeBooking?.optString("status")) {
         val trip = activeBooking ?: return@LaunchedEffect
         if (trip.optString("status") == "in_progress") {
@@ -690,6 +693,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     }
                     }
                 }
+                if (activeBooking == null) {
                 Box(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
@@ -733,7 +737,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                         }
                     }
                 }
-            }
+
+                }            }
         }
     }
 }
