@@ -22,6 +22,11 @@ import android.widget.Toast
 import android.provider.Settings
 import androidx.activity.result.contract.ActivityResultContracts
 import android.app.DatePickerDialog
+import android.app.NotificationManager
+import android.os.Build
+import android.os.PowerManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.ui.platform.LocalContext
 import java.net.URLEncoder
 import java.time.Instant
 import java.time.LocalDate
@@ -225,8 +230,12 @@ private suspend fun postQorz(path: String, payload: JSONObject, accessToken: Str
 
 @Composable
 private fun QorzHeroApp() {
-    val activity = androidx.compose.ui.platform.LocalContext.current as MainActivity
+    val activity = LocalContext.current as MainActivity
     var showSplash by remember { mutableStateOf(true) }
+    var permissionsDone by remember {
+        mutableStateOf(activity.getSharedPreferences("qorz_permissions", Context.MODE_PRIVATE)
+            .getBoolean("setup_completed", false))
+    }
     var showDashboard by remember { mutableStateOf(activity.partnerAccessToken().isNotBlank()) }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(2400); showSplash = false }
     MaterialTheme(colorScheme = lightColorScheme(
@@ -236,11 +245,117 @@ private fun QorzHeroApp() {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             when {
                 showSplash -> SplashScreen()
+                !permissionsDone -> PermissionSetupScreen(activity) {
+                    activity.getSharedPreferences("qorz_permissions", Context.MODE_PRIVATE)
+                        .edit().putBoolean("setup_completed", true).apply()
+                    permissionsDone = true
+                }
                 showDashboard -> PartnerDashboardScreen(
                     onLogout = { activity.clearPartnerSession(); showDashboard = false }
                 )
                 else -> PartnerLoginScreen(onLoginSuccess = { showDashboard = true })
             }
+        }
+    }
+}
+
+@Composable
+private fun PermissionSetupScreen(activity: MainActivity, onContinue: () -> Unit) {
+    var refresh by remember { mutableIntStateOf(0) }
+    val locationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { refresh++ }
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { refresh++ }
+
+    val locationGranted = ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    val notificationGranted = Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    val overlayGranted = Settings.canDrawOverlays(activity)
+    val fullScreenGranted = Build.VERSION.SDK_INT < 34 ||
+        (activity.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).canUseFullScreenIntent()
+    val powerManager = activity.getSystemService(Context.POWER_SERVICE) as PowerManager
+    val batteryExempt = powerManager.isIgnoringBatteryOptimizations(activity.packageName)
+
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFFFFFAF3)).statusBarsPadding()
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())
+            .padding(horizontal = 22.dp, vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        BrandLogo(Modifier.width(142.dp).height(112.dp))
+        Text("Set up your Hero app", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Allow the permissions needed to receive booking alerts while you are online. You stay in control of every setting.",
+            color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 19.sp
+        )
+        Spacer(Modifier.height(18.dp))
+
+        PermissionRow("Location access", if (locationGranted) "Allowed" else "Required for pickup and online location", locationGranted) {
+            locationLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+        PermissionRow("Notifications", if (notificationGranted) "Allowed" else "Allow booking alerts and updates", notificationGranted) {
+            if (Build.VERSION.SDK_INT >= 33) notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else refresh++
+        }
+        PermissionRow("Display over other apps", if (overlayGranted) "Allowed" else "Needed for the online reminder bubble", overlayGranted) {
+            activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${activity.packageName}")))
+        }
+        PermissionRow(
+            "Full-screen booking alert",
+            if (fullScreenGranted) "Allowed / not required on this Android version" else "Open Android special access settings",
+            fullScreenGranted
+        ) {
+            if (Build.VERSION.SDK_INT >= 34) {
+                try {
+                    activity.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${activity.packageName}")))
+                } catch (_: Exception) { activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}"))) }
+            } else refresh++
+        }
+        PermissionRow(
+            "Battery optimization",
+            if (batteryExempt) "Optimization exemption enabled" else "Optional: reduce background restrictions",
+            batteryExempt
+        ) {
+            try {
+                activity.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${activity.packageName}")))
+            } catch (_: Exception) {
+                activity.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Android or your phone manufacturer may limit full-screen alerts or background activity. If full-screen access is unavailable, booking alerts will use the normal high-priority notification instead. Battery exemption is optional and may increase battery use.",
+            color = Muted, fontSize = 11.sp, lineHeight = 16.sp, textAlign = TextAlign.Start
+        )
+        Spacer(Modifier.height(18.dp))
+        Button(
+            onClick = onContinue,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(26.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Orange)
+        ) {
+            Text("CONTINUE TO LOGIN", color = Color.White, fontWeight = FontWeight.Bold)
+        }
+        TextButton(onClick = onContinue) { Text("Continue for now", color = Muted) }
+    }
+}
+
+@Composable
+private fun PermissionRow(title: String, status: String, granted: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 5.dp)
+            .background(Color.White, RoundedCornerShape(14.dp)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(status, color = if (granted) Color(0xFF23834F) else Muted, fontSize = 11.sp)
+        }
+        TextButton(onClick = onClick) {
+            Text(if (granted) "CHECK" else "ALLOW", color = Orange, fontWeight = FontWeight.Bold)
         }
     }
 }
