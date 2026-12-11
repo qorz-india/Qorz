@@ -66,7 +66,7 @@ export default function Msg91WidgetButton({
           if (!existing) {
             script.src = src;
             script.async = true;
-            script.dataset.yrelMsg91Src = src;
+            script.dataset.qorzMsg91Src = src;
             document.head.appendChild(script);
           }
         });
