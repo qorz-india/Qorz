@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "343762432608",
+    "project_id": "qorz-7e93f",
+    "storage_bucket": "qorz-7e93f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:343762432608:android:b5cd056234c5f845de0905",
+        "android_client_info": {
+          "package_name": "com.qorz.hero"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD_73c0ym9mtSXEvlACmQaZsLfhkPFj_wE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
