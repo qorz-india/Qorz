@@ -3,7 +3,7 @@
 This is a separate Kotlin + Jetpack Compose Android application. It does not replace or modify the Next.js Partner website.
 
 ## Project
-- Application ID: `in.qorz.hero`
+- Application ID: `com.qorz.hero` (Firebase Android registration: `qorz_hero`)
 - Source website: `app/partner/page.tsx` and `app/partner/partner.css`
 - Backend: existing QORZ Supabase project and existing Partner WhatsApp OTP endpoints.
 - Production web app remains on `main`; this project is developed on `native-android-partner`.
