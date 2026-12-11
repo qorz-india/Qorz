@@ -147,7 +147,8 @@ export default {
     }
 
     if (url.pathname === "/ws/cancel" && request.method === "POST") {
-      const user = await authenticate(env, bearer(request));
+      const accessToken = bearer(request);
+      const user = await authenticate(accessToken);
       if (!user?.id) return json(request, { error: "Customer session expired." }, 401);
       const body = await request.json().catch(() => ({}));
       const bookingId = String(body.booking_id || "");
