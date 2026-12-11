@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
     }
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: dashboardFetch } });
-    const [profileResult, applicationResult, walletResult] = await Promise.all([
+    const [profileResult, applicationResult, walletResult, activeBookingResult] = await Promise.all([
       admin.from("driver_profiles")
         .select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active")
         .eq("user_id", user.id).maybeSingle(),
@@ -36,12 +36,20 @@ export async function GET(request: NextRequest) {
         .select("full_name,phone,email,partner_type,application_status,approval_status")
         .eq("user_id", user.id).maybeSingle(),
       admin.from("driver_wallets").select("balance,currency,is_online_blocked")
-        .eq("driver_user_id", user.id).maybeSingle()
+        .eq("driver_user_id", user.id).maybeSingle(),
+      admin.from("bookings")
+        .select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,payment_amount,status,created_at,booking_details")
+        .eq("assigned_driver_id", user.id)
+        .in("status", ["accepted", "driver_arrived", "in_progress"])
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle()
     ]);
 
     if (profileResult.error) throw profileResult.error;
     if (applicationResult.error) throw applicationResult.error;
     if (walletResult.error) throw walletResult.error;
+    if (activeBookingResult.error) throw activeBookingResult.error;
 
     const profile = profileResult.data;
     const application = applicationResult.data;
@@ -68,7 +76,8 @@ export async function GET(request: NextRequest) {
         walletBalance: Number(walletResult.data?.balance || 0),
         walletCurrency: walletResult.data?.currency || "INR",
         walletOnlineBlocked: walletResult.data?.is_online_blocked === true
-      }
+      },
+      activeBooking: activeBookingResult.data || null
     });
   } catch (error) {
     console.error("QORZ native Partner dashboard error", error instanceof Error ? error.message : "Unknown error");
