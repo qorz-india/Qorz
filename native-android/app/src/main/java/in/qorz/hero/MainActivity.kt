@@ -974,12 +974,11 @@ private fun ActiveTripScreen(
 @Composable
 private fun SwipeTripAction(label: String, busy: Boolean, onComplete: () -> Unit) {
     var offsetPx by remember(label) { mutableFloatStateOf(0f) }
-    var widthPx by remember { mutableFloatStateOf(1f) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(30.dp)).background(Orange)
     ) {
-        widthPx = with(density) { maxWidth.toPx() }
+        val widthPx = with(density) { maxWidth.toPx() }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(if (busy) "PLEASE WAIT…" else "  ›  ›  ›     SLIDE TO $label", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
         }
