@@ -49,7 +49,14 @@ export async function POST(request: NextRequest) {
       const { data: points, error: pointsError } = await admin.from("trip_locations").select("lat,lng,recorded_at").eq("trip_id", booking_id).eq("driver_user_id", userId).order("recorded_at", { ascending: true });
       if (pointsError) throw pointsError;
       const gps = points || [];
-      if (gps.length < 2) return NextResponse.json({ error: "At least two GPS points are required for actual-distance billing. Keep location enabled and continue the trip briefly." }, { status: 409 });
+      const d = (booking.booking_details && typeof booking.booking_details === "object" ? booking.booking_details : {}) as Record<string, any>;
+      const estimatedKm = Number(d.distance_km ?? d.distance ?? 0);
+      // GPS traces are preferred, but a missing/short trace must not trap a Hero
+      // on the completion screen. Use the booking's quoted distance as a clearly
+      // recorded fallback; never invent a zero-distance fare.
+      if (gps.length < 2 && (!Number.isFinite(estimatedKm) || estimatedKm <= 0)) {
+        return NextResponse.json({ error: "Trip GPS was not recorded and the booking has no valid estimated distance. Please contact QORZ Support to complete this trip safely." }, { status: 409 });
+      }
       const rad = (n: number) => n * Math.PI / 180;
       const distance = (a: any, b: any) => {
         const dLat = rad(Number(b.lat) - Number(a.lat)), dLng = rad(Number(b.lng) - Number(a.lng));
@@ -58,9 +65,8 @@ export async function POST(request: NextRequest) {
       };
       let actualKm = 0;
       for (let i = 1; i < gps.length; i++) actualKm += distance(gps[i - 1], gps[i]);
-      actualKm = Number(actualKm.toFixed(2));
-      const d = (booking.booking_details && typeof booking.booking_details === "object" ? booking.booking_details : {}) as Record<string, any>;
-      const estimatedKm = Number(d.distance_km ?? d.distance ?? 0);
+      const distanceSource = gps.length >= 2 ? "gps" : "booking_estimate_fallback";
+      actualKm = Number((gps.length >= 2 ? actualKm : estimatedKm).toFixed(2));
       const vehicle = String(booking.vehicle_type || "").toLowerCase();
       const serviceName = String(d.service || booking.service_type || "cab").toLowerCase();
       const area = String(d.area || booking.service_type || "city").toLowerCase();
@@ -99,7 +105,7 @@ export async function POST(request: NextRequest) {
       const waitingCharge = Number((waitingMinutes * 1.5).toFixed(2));
       const totalFare = Math.floor(baseFare + kmFare + waitingCharge + 0.5);
       const finishedAt = new Date().toISOString();
-      const details = { ...d, estimated_km_at_booking: estimatedKm, actual_travelled_km: actualKm, billable_km: billableKm, base_fare: baseFare, per_km_rate: rate, km_fare: kmFare, waiting_minutes: waitingMinutes, waiting_charge: waitingCharge, total_fare: totalFare, payment_mode: d.payment_mode || "Cash", route_deviated: estimatedKm > 0 && actualKm > estimatedKm * 1.2, trip_finished_at: finishedAt, gps_points_count: gps.length };
+      const details = { ...d, estimated_km_at_booking: estimatedKm, actual_travelled_km: actualKm, distance_source: distanceSource, gps_points_count: gps.length, billable_km: billableKm, base_fare: baseFare, per_km_rate: rate, km_fare: kmFare, waiting_minutes: waitingMinutes, waiting_charge: waitingCharge, total_fare: totalFare, payment_mode: d.payment_mode || "Cash", route_deviated: estimatedKm > 0 && actualKm > estimatedKm * 1.2, trip_finished_at: finishedAt, gps_points_count: gps.length };
       const { data: updated, error: updateError } = await admin.from("bookings").update({ status: "completed", payment_amount: totalFare, payment_method: details.payment_mode, payment_status: "pending", booking_details: details }).eq("id", booking_id).eq("assigned_driver_id", userId).eq("status", "in_progress").select("*").maybeSingle();
       if (updateError) throw updateError;
       if (!updated) return NextResponse.json({ error: "Trip status changed before completion. Refresh and try again." }, { status: 409 });
