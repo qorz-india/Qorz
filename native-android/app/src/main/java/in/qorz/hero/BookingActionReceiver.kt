@@ -28,6 +28,11 @@ class BookingActionReceiver : BroadcastReceiver() {
             else -> return
         }
         if (bookingId.isBlank()) return
+
+        FloatingBubbleService.sendBookingAction(action, bookingId)
+        FloatingBubbleService.stopBookingAlert(context, bookingId)
+        NotificationManagerCompat.from(context).cancel(bookingId.hashCode())
+
         val pending = goAsync()
         executor.execute {
             try {
@@ -53,16 +58,25 @@ class BookingActionReceiver : BroadcastReceiver() {
                     connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
                     connection.responseCode
                 } finally { connection.disconnect() }
-                if (code !in 200..299) throw IllegalStateException("Booking $action failed. Open QORZ Hero to refresh.")
-                NotificationManagerCompat.from(context).cancel(bookingId.hashCode())
+
+                if (code !in 200..299) {
+                    FloatingBubbleService.sendActionResult(action, bookingId, false, "REST backup failed ($code)")
+                    throw IllegalStateException("Booking $action failed. Please check your connection.")
+                }
+                FloatingBubbleService.sendActionResult(action, bookingId, true)
                 val message = if (action == "accept") "QORZ booking accepted." else "Booking rejected."
-                android.os.Handler(context.mainLooper).post { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
+                android.os.Handler(context.mainLooper).post {
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                }
             } catch (e: Exception) {
-                Log.e("QORZ-BOOKING", "Native booking action failed", e)
+                Log.e("BOOKING", "Native booking action failed", e)
+                FloatingBubbleService.sendActionResult(action, bookingId, false, e.message ?: "REST backup failed")
                 android.os.Handler(context.mainLooper).post {
                     Toast.makeText(context, e.message ?: "Could not process booking.", Toast.LENGTH_LONG).show()
                 }
-            } finally { pending.finish() }
+            } finally {
+                pending.finish()
+            }
         }
     }
 }
