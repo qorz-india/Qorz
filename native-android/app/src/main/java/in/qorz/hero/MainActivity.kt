@@ -422,6 +422,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf("") }
     var partner by remember { mutableStateOf<JSONObject?>(null) }
+    var activeBooking by remember { mutableStateOf<JSONObject?>(null) }
     var walletData by remember { mutableStateOf<JSONObject?>(null) }
     var walletLoading by remember { mutableStateOf(false) }
     var walletError by remember { mutableStateOf("") }
@@ -496,7 +497,11 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         if (showLoader) { loading = true; message = "" }
         try {
             val result = getQorz("/api/partner/native-dashboard", activity.partnerAccessToken())
-            if (result.ok) { partner = result.body.optJSONObject("partner"); if (partner == null) message = "Dashboard data was empty." }
+            if (result.ok) {
+                partner = result.body.optJSONObject("partner")
+                activeBooking = result.body.optJSONObject("activeBooking")
+                if (partner == null) message = "Dashboard data was empty."
+            }
             else { message = result.message; if (message.contains("Session expired", true) || message.contains("sign-in required", true)) onLogout() }
         } catch (e: Exception) { message = e.message ?: "Could not load dashboard." }
         finally { if (showLoader) loading = false }
@@ -504,7 +509,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     LaunchedEffect(Unit) {
         refresh()
         while (true) {
-            kotlinx.coroutines.delay(60_000)
+            kotlinx.coroutines.delay(10_000)
             refresh(showLoader = false)
         }
     }
@@ -611,7 +616,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                             TextButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)) { Text("LOG OUT", color = Orange, fontWeight = FontWeight.Bold) }
                         }
                         else -> when (animatedTab) {
-                            PartnerTab.HOME -> PartnerHomeContent(p, online, activity, ::toggleOnline)
+                            PartnerTab.HOME -> PartnerHomeContent(p, online, activity, ::toggleOnline, activeBooking)
                             PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet() } })
                             PartnerTab.REWARDS -> PartnerRewardsContent(tripsData?.optInt("completedTrips", 0) ?: 0, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
                             PartnerTab.TRIPS -> PartnerTripsContent(tripsData, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
@@ -722,7 +727,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
 }
 
 @Composable
-private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainActivity, onToggleOnline: () -> Unit) {
+private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainActivity, onToggleOnline: () -> Unit, activeBooking: JSONObject?) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     val locationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
@@ -993,7 +998,23 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
     }
 
     Column(Modifier.fillMaxSize().background(Color.White), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Box(Modifier.fillMaxWidth().weight(0.60f).heightIn(min = 190.dp).background(Color(0xFFF6F7F8))) {
+        if (activeBooking != null) {
+            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1E8)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Orange)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("ACTIVE TRIP", Modifier.weight(1f), color = Orange, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(activeBooking.optString("status").replace("_", " ").uppercase(), color = Color(0xFF168A50), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(activeBooking.optString("booking_code", "QORZ Booking"), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("Pickup: " + activeBooking.optString("pickup", "—"), color = Ink, fontSize = 12.sp)
+                    Text("Drop: " + activeBooking.optString("dropoff", "—"), color = Ink, fontSize = 12.sp)
+                    Text("₹" + activeBooking.optString("estimated_fare", "—"), color = Orange, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().weight(if (activeBooking != null) 0.54f else 0.60f).heightIn(min = 190.dp).background(Color(0xFFF6F7F8))) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = {
@@ -1064,7 +1085,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            PartnerStatCard("TODAY'S TRIPS", p.optInt("todayTrips", 0).toString(), Modifier.weight(1f).height(76.dp))
+            PartnerStatCard(if (activeBooking != null) "ACTIVE TRIP" else "TODAY'S TRIPS", if (activeBooking != null) "1" else p.optInt("todayTrips", 0).toString(), Modifier.weight(1f).height(76.dp))
             PartnerStatCard("TODAY'S EARNINGS", "₹" + String.format("%.0f", p.optDouble("todayEarnings", 0.0)), Modifier.weight(1f).height(76.dp))
             PartnerStatCard("WALLET", "₹" + String.format("%.0f", p.optDouble("walletBalance", 0.0)), Modifier.weight(1f).height(76.dp))
         }
