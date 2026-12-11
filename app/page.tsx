@@ -1166,6 +1166,34 @@ export default function Home() {
     return () => window.clearInterval(timer);
   }, [instantSearchBooking?.id, instantSearchBooking?.booking_details?.search_started_at, instantSearchBooking?.created_at]);
 
+  // Re-dispatch during the active 60-second search window. A Hero may come online
+  // moments after the customer starts searching; one initial push is not sufficient.
+  useEffect(() => {
+    if (!instantSearchBooking?.id || !session?.user?.id) return;
+    const stored = instantSearchBooking.booking_details?.search_started_at;
+    const startValue = typeof stored === "string" || typeof stored === "number"
+      ? stored
+      : instantSearchBooking.created_at;
+    const parsedStart = new Date(startValue).getTime();
+    const startedAtMs = Number.isFinite(parsedStart) ? parsedStart : Date.now();
+    const timer = window.setInterval(() => {
+      if (Date.now() - startedAtMs >= 58000) {
+        window.clearInterval(timer);
+        return;
+      }
+      void supabase.functions.invoke("notify-partner-booking", {
+        body: { booking_id: instantSearchBooking.id }
+      }).then(({ data: pushData, error: pushError }) => {
+        if (pushError) {
+          console.warn("QORZ Hero retry dispatch:", pushError.message);
+          return;
+        }
+        console.info("QORZ Hero booking dispatch retry:", pushData);
+      });
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [instantSearchBooking?.id, instantSearchBooking?.booking_details?.search_started_at, instantSearchBooking?.created_at, session?.user?.id]);
+
   useEffect(() => {
     if (!instantSearchBooking?.id) return;
     const channel = supabase.channel(`qorz-booking-${instantSearchBooking.id}`)
