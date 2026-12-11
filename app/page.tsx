@@ -820,6 +820,15 @@ export default function Home() {
     setSearchScreenMinimized(false);
     setInstantSearchElapsed(0);
     setNotice("");
+    void supabase.functions.invoke("notify-partner-booking", { body: { booking_id: booking.id } }).then(({data:pushData,error:pushError}) => {
+      if (pushError) {
+        console.warn("QORZ Hero retry dispatch:", pushError.message);
+        setNotice("Search restarted, but the Hero alert could not be sent. Please retry again.");
+      } else if (pushData && Number(pushData.sent ?? 0) === 0) {
+        console.info("QORZ Hero retry dispatch returned no delivered push:", pushData);
+        setNotice("Search restarted, but no eligible Hero received the alert yet.");
+      }
+    });
   }
 
   async function cancelSearchAndGoHome(booking: Booking) {
@@ -2351,7 +2360,17 @@ export default function Home() {
     }
 
     if (schedule === "now") {
-      void supabase.functions.invoke("notify-partner-booking", { body: { booking_id: (data as Booking).id } }).then(({error:pushError}) => { if (pushError) console.warn("QORZ Partner push dispatch:", pushError.message); });
+      void supabase.functions.invoke("notify-partner-booking", { body: { booking_id: (data as Booking).id } }).then(({data:pushData,error:pushError}) => {
+        if (pushError) {
+          console.warn("QORZ Hero push dispatch:", pushError.message);
+          setNotice("Your booking is saved, but the Hero alert could not be sent. Please retry the search.");
+          return;
+        }
+        if (pushData && Number(pushData.sent ?? 0) === 0) {
+          console.info("QORZ Hero dispatch returned no delivered push:", pushData);
+          setNotice("Your booking is saved, but no eligible Hero received the alert yet. Please retry the search.");
+        }
+      });
       const startedAt = new Date().toISOString();
       const searchingBooking = { ...(data as Booking), booking_details: { ...((data as Booking).booking_details || {}), search_started_at: startedAt } };
       try { localStorage.setItem("qorz_search_started_" + searchingBooking.id, startedAt); } catch {}
