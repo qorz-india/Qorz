@@ -1,6 +1,8 @@
 package `in`.qorz.hero
 
 import android.os.Bundle
+import com.google.firebase.messaging.FirebaseMessaging
+import androidx.lifecycle.lifecycleScope
 import android.util.Log
 import android.Manifest
 import android.content.Context
@@ -107,6 +109,7 @@ class MainActivity : ComponentActivity() {
             android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
             android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         setContent { QorzHeroApp() }
+        registerNativePushToken()
     }
 
     override fun onStart() {
@@ -140,7 +143,7 @@ class MainActivity : ComponentActivity() {
             .putString("refresh_token", refreshToken).putString("user_id", userId).apply()
     }
 
-    fun partnerAccessToken(): String = securePrefs().getString("access_token", "").orEmpty()
+    fun partnerAccessToken(): String = securePrefs().getString("access_token", "").orEmpty()\n\n    private fun registerNativePushToken() {\n        val access = partnerAccessToken()\n        if (access.isBlank()) return\n        FirebaseMessaging.getInstance().token.addOnSuccessListener { fcmToken ->\n            if (fcmToken.isBlank()) return@addOnSuccessListener\n            lifecycleScope.launch {\n                try { postQorz("/api/partner/native-push", JSONObject().put("action", "register").put("fcm_token", fcmToken), access) }\n                catch (e: Exception) { Log.e("QORZ-FCM", "Could not register Hero push token", e) }\n            }\n        }.addOnFailureListener { Log.e("QORZ-FCM", "Could not obtain Firebase token", it) }\n    }
     fun clearPartnerSession() { securePrefs().edit().clear().apply() }
 }
 
@@ -164,7 +167,7 @@ private suspend fun getQorz(path: String, accessToken: String): ApiResult = with
     } finally { connection.disconnect() }
 }
 
-private suspend fun postQorz(path: String, payload: JSONObject): ApiResult = withContext(Dispatchers.IO) {
+private suspend fun postQorz(path: String, payload: JSONObject, accessToken: String? = null): ApiResult = withContext(Dispatchers.IO) {
     val connection = (URL("$QORZ_API$path").openConnection() as HttpURLConnection).apply {
         requestMethod = "POST"
         connectTimeout = 15000
