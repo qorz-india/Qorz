@@ -918,6 +918,10 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                         Text("Payment: " + details.optString("trip_payment_mode", details.optString("payment_mode", "—")), color = Muted, fontSize = 10.sp)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Base fare: ₹" + details.optString("base_fare", "—"), color = Muted, fontSize = 10.sp)
+                        Text("Distance fare: ₹" + details.optString("km_fare", "—"), color = Muted, fontSize = 10.sp)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Waiting: " + details.optString("waiting_minutes", "0") + " min", color = Muted, fontSize = 10.sp)
                         Text("Waiting charge: ₹" + details.optString("waiting_charge", "0"), color = Muted, fontSize = 10.sp)
                     }
