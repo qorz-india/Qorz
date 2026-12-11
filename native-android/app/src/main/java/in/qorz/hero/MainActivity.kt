@@ -472,6 +472,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var tripOtp by remember { mutableStateOf("") }
     var tripActionBusy by remember { mutableStateOf(false) }
     var tripBill by remember { mutableStateOf<JSONObject?>(null) }
+    var lastCompletedBooking by remember { mutableStateOf<JSONObject?>(null) }
     var walletData by remember { mutableStateOf<JSONObject?>(null) }
     var walletLoading by remember { mutableStateOf(false) }
     var walletError by remember { mutableStateOf("") }
@@ -506,26 +507,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             else -> showExitDialog = true
         }
     }
-    if (tripBill != null) {
-        val bill = tripBill!!
-        AlertDialog(
-            onDismissRequest = { tripBill = null },
-            title = { Text("Trip completed") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Actual distance: " + bill.optString("actualKm") + " km")
-                    Text("Base fare: ₹" + bill.optString("baseFare"))
-                    Text("Distance charge: ₹" + bill.optString("kmFare"))
-                    Text("Waiting charge: ₹" + bill.optString("waitingCharge"))
-                    Text("Payment mode: " + bill.optString("paymentMode", "Cash"))
-                    Text("TOTAL FARE: ₹" + qorzRoundedFare(bill.optDouble("totalFare", 0.0)), fontWeight = FontWeight.ExtraBold, color = Orange)
-                    if (bill.optBoolean("routeDeviated")) Text("Route deviation flagged for QORZ Admin.", color = Color(0xFFB23A32))
-                }
-            },
-            confirmButton = { TextButton(onClick = { tripBill = null }) { Text("DONE", color = Orange) } },
-            containerColor = Color.White
-        )
-    }
+    // Completed-trip bill is rendered as a full-screen collection step below, not a popup.
     if (showExitDialog) AlertDialog(
         onDismissRequest = { showExitDialog = false },
         title = { Text("Exit QORZ Hero?") },
@@ -605,7 +587,10 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             val result = activity.nativeTripAction(trip.optString("id"), action, tripOtp)
             if (!result.ok) throw IllegalStateException(result.message)
             if (action == "complete" || action == "cancel") {
-                tripBill = result.body.optJSONObject("bill")
+                if (action == "complete") {
+                    lastCompletedBooking = activeBooking
+                    tripBill = result.body.optJSONObject("bill")
+                }
                 activeBooking = null
                 refresh(showLoader = false)
                 refreshTrips()
@@ -722,7 +707,20 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                             Button(onClick = { scope.launch { refresh() } }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("RETRY") }
                             TextButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)) { Text("LOG OUT", color = Orange, fontWeight = FontWeight.Bold) }
                         }
-                        else -> if (activeBooking != null) {
+                        else -> if (tripBill != null) {
+                            TripBillCollectionScreen(
+                                bill = tripBill!!,
+                                booking = lastCompletedBooking,
+                                onCollected = {
+                                    tripBill = null
+                                    lastCompletedBooking = null
+                                    scope.launch {
+                                        refresh(showLoader = false)
+                                        refreshTrips()
+                                    }
+                                }
+                            )
+                        } else if (activeBooking != null) {
                             ActiveTripScreen(
                                 booking = activeBooking!!,
                                 otp = tripOtp,
@@ -968,6 +966,58 @@ private fun ActiveTripScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TripBillCollectionScreen(
+    bill: JSONObject,
+    booking: JSONObject?,
+    onCollected: () -> Unit
+) {
+    val details = booking?.optJSONObject("booking_details") ?: JSONObject()
+    val pickup = booking?.optString("pickup").orEmpty().ifBlank { details.optString("pickup").ifBlank { "—" } }
+    val drop = booking?.optString("drop").orEmpty().ifBlank { details.optString("drop").ifBlank { "—" } }
+    val distance = bill.optDouble("actualKm", 0.0)
+    val durationMinutes = bill.optInt("travelDurationMinutes", 0)
+    val waiting = bill.optDouble("waitingCharge", 0.0)
+    val rate = bill.optDouble("perKmRate", 0.0)
+    val total = qorzRoundedFare(bill.optDouble("totalFare", 0.0))
+    var collected by remember { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxSize().background(Color.White).statusBarsPadding().padding(horizontal = 22.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("TRIP BILL SUMMARY", color = Orange, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Pickup location", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(pickup, color = Ink, fontSize = 15.sp)
+        HorizontalDivider(color = Color(0xFFE9E9E9))
+        Text("Drop location", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(drop, color = Ink, fontSize = 15.sp)
+        HorizontalDivider(color = Color(0xFFE9E9E9))
+        BillSummaryRow("Distance travelled", String.format(java.util.Locale.US, "%.2f km", distance))
+        BillSummaryRow("Travel time duration", if (durationMinutes > 0) "${durationMinutes / 60}h ${durationMinutes % 60}m" else "—")
+        if (waiting > 0) BillSummaryRow("Waiting charges", "₹" + qorzRoundedFare(waiting))
+        BillSummaryRow("Per km earning", "₹" + qorzRoundedFare(rate) + " / km")
+        Spacer(Modifier.weight(1f))
+        HorizontalDivider(color = Color(0xFFE9E9E9))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("TOTAL FARE", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("₹$total", color = Orange, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        SwipeTripAction(
+            label = if (collected) "FARE COLLECTED" else "SLIDE TO COLLECT FARE",
+            busy = collected,
+            onComplete = { if (!collected) { collected = true; onCollected() } }
+        )
+    }
+}
+
+@Composable
+private fun BillSummaryRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(value, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
