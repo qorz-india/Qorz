@@ -182,7 +182,7 @@ class MainActivity : ComponentActivity() {
     fun clearPartnerSession() { securePrefs().edit().clear().apply() }
 }
 
-private data class ApiResult(val ok: Boolean, val body: JSONObject, val message: String)
+data class ApiResult(val ok: Boolean, val body: JSONObject, val message: String)
 
 private suspend fun getQorz(path: String, accessToken: String): ApiResult = withContext(Dispatchers.IO) {
     val connection = (URL("$QORZ_API$path").openConnection() as HttpURLConnection).apply {
