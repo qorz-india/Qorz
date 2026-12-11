@@ -1111,6 +1111,11 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                         }, modifier = Modifier.fillMaxWidth()) { Text("NAVIGATE TO DROP") }
                         Button(onClick = { onTripAction("complete") }, enabled = !tripActionBusy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168A50))) { Text(if (tripActionBusy) "CALCULATING FARE…" else "COMPLETE TRIP & GENERATE BILL") }
                     }
+                    if (status in listOf("accepted", "driver_arrived", "in_progress")) {
+                        OutlinedButton(onClick = { onTripAction("cancel") }, enabled = !tripActionBusy, modifier = Modifier.fillMaxWidth()) {
+                            Text("CANCEL BOOKING", color = Color(0xFFB23A32), fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }
