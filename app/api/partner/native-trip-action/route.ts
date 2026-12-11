@@ -105,7 +105,7 @@ export async function POST(request: NextRequest) {
       const waitingCharge = Number((waitingMinutes * 1.5).toFixed(2));
       const totalFare = Math.floor(baseFare + kmFare + waitingCharge + 0.5);
       const finishedAt = new Date().toISOString();
-      const details = { ...d, estimated_km_at_booking: estimatedKm, actual_travelled_km: actualKm, distance_source: distanceSource, gps_points_count: gps.length, billable_km: billableKm, base_fare: baseFare, per_km_rate: rate, km_fare: kmFare, waiting_minutes: waitingMinutes, waiting_charge: waitingCharge, total_fare: totalFare, payment_mode: d.payment_mode || "Cash", route_deviated: estimatedKm > 0 && actualKm > estimatedKm * 1.2, trip_finished_at: finishedAt, gps_points_count: gps.length };
+      const details = { ...d, estimated_km_at_booking: estimatedKm, actual_travelled_km: actualKm, distance_source: distanceSource, billable_km: billableKm, base_fare: baseFare, per_km_rate: rate, km_fare: kmFare, waiting_minutes: waitingMinutes, waiting_charge: waitingCharge, total_fare: totalFare, payment_mode: d.payment_mode || "Cash", route_deviated: estimatedKm > 0 && actualKm > estimatedKm * 1.2, trip_finished_at: finishedAt, gps_points_count: gps.length };
       const { data: updated, error: updateError } = await admin.from("bookings").update({ status: "completed", payment_amount: totalFare, payment_method: details.payment_mode, payment_status: "pending", booking_details: details }).eq("id", booking_id).eq("assigned_driver_id", userId).eq("status", "in_progress").select("*").maybeSingle();
       if (updateError) throw updateError;
       if (!updated) return NextResponse.json({ error: "Trip status changed before completion. Refresh and try again." }, { status: 409 });
