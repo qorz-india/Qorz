@@ -229,7 +229,12 @@ export class PartnerHub extends DurableObject {
 
     if (url.pathname === "/cancel" && request.method === "POST") {
       const body = await request.json();
-      await this.ctx.storage.delete("pending:" + String(body.booking_id || ""));
+      const bookingId = String(body.booking_id || "");
+      const key = "pending:" + bookingId;
+      const pending = await this.ctx.storage.get(key);
+      if (pending?.activeUserId) this.sendToUser(pending.activeUserId, { type: "BOOKING_CLOSED", booking_id: bookingId, status: "cancelled" });
+      await this.ctx.storage.delete(key);
+      await this.scheduleNextAlarm();
       return Response.json({ ok: true, cancelled: true });
     }
 
