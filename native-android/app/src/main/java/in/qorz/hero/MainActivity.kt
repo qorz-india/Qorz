@@ -1125,8 +1125,11 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            BrandLogo(Modifier.width(76.dp).height(92.dp))
-            Spacer(Modifier.height(12.dp))
+            // Keep the login card centered on screen; position the brand mark above it.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                BrandLogo(Modifier.width(76.dp).height(76.dp))
+            }
+            Spacer(Modifier.height(4.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
