@@ -167,6 +167,36 @@ class MainActivity : ComponentActivity() {
 
     fun partnerAccessToken(): String = securePrefs().getString("access_token", "").orEmpty()
 
+    suspend fun refreshPartnerSession(): Boolean {
+        val refresh = securePrefs().getString("refresh_token", "").orEmpty()
+        if (refresh.isBlank()) return false
+        val result = postQorz("/api/partner/native-session-refresh", JSONObject().put("refresh_token", refresh))
+        if (!result.ok) return false
+        val session = result.body.optJSONObject("session") ?: return false
+        val access = session.optString("access_token")
+        val nextRefresh = session.optString("refresh_token")
+        val userId = session.optString("user_id")
+        if (access.isBlank() || nextRefresh.isBlank() || userId.isBlank()) return false
+        securePrefs().edit().putString("access_token", access).putString("refresh_token", nextRefresh).putString("user_id", userId).apply()
+        return true
+    }
+
+    suspend fun authenticatedGet(path: String): ApiResult {
+        var result = getQorz(path, partnerAccessToken())
+        if (result.message.contains("session expired", true) || result.message.contains("invalid jwt", true) || result.message.contains("token is expired", true)) {
+            if (refreshPartnerSession()) result = getQorz(path, partnerAccessToken())
+        }
+        return result
+    }
+
+    suspend fun authenticatedPost(path: String, payload: JSONObject): ApiResult {
+        var result = postQorz(path, payload, partnerAccessToken())
+        if (result.message.contains("session expired", true) || result.message.contains("invalid jwt", true) || result.message.contains("token is expired", true)) {
+            if (refreshPartnerSession()) result = postQorz(path, payload, partnerAccessToken())
+        }
+        return result
+    }
+
     fun lastKnownLocationForPresence(): Location? {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
@@ -182,14 +212,14 @@ class MainActivity : ComponentActivity() {
         if (online && latitude != null && longitude != null) {
             body.put("latitude", latitude).put("longitude", longitude)
         }
-        return postQorz("/api/partner/native-push", body, partnerAccessToken())
+        return authenticatedPost("/api/partner/native-push", body)
     }
 
     suspend fun nativeTripAction(bookingId: String, action: String, otp: String = "", location: Location? = null): ApiResult {
         val body = JSONObject().put("booking_id", bookingId).put("action", action)
         if (otp.isNotBlank()) body.put("otp", otp)
         if (location != null) body.put("latitude", location.latitude).put("longitude", location.longitude)
-        return postQorz("/api/partner/native-trip-action", body, partnerAccessToken())
+        return authenticatedPost("/api/partner/native-trip-action", body)
     }
 
     private fun registerNativePushToken() {
@@ -498,7 +528,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     suspend fun refreshWallet() {
         walletLoading = true
         try {
-            val result = getQorz("/api/partner/native-wallet", activity.partnerAccessToken())
+            val result = activity.authenticatedGet("/api/partner/native-wallet")
             if (result.ok) { walletData = result.body; walletError = "" }
             else {
                 walletError = result.message
@@ -511,7 +541,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         tripsLoading = true
         tripsError = ""
         try {
-            val result = getQorz("/api/partner/native-trips", activity.partnerAccessToken())
+            val result = activity.authenticatedGet("/api/partner/native-trips")
             if (result.ok) tripsData = result.body
             else {
                 tripsError = result.message
@@ -526,7 +556,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     suspend fun refresh(showLoader: Boolean = true) {
         if (showLoader) { loading = true; message = "" }
         try {
-            val result = getQorz("/api/partner/native-dashboard", activity.partnerAccessToken())
+            val result = activity.authenticatedGet("/api/partner/native-dashboard")
             if (result.ok) {
                 partner = result.body.optJSONObject("partner")
                 activeBooking = result.body.optJSONObject("activeBooking")
