@@ -1096,11 +1096,10 @@ export default function Home() {
     const userId = session?.user?.id;
     if (!userId) return;
     const refresh = () => { void loadBookings(userId); };
-    const timer = window.setInterval(refresh, 5000);
     const channel = supabase.channel("qorz-customer-booking-live-"+userId)
       .on("postgres_changes", {event:"*",schema:"public",table:"bookings",filter:"user_id=eq."+userId}, refresh)
       .subscribe();
-    return () => { window.clearInterval(timer); void supabase.removeChannel(channel); };
+    return () => { void supabase.removeChannel(channel); };
   }, [session?.user?.id]);
 
   useEffect(() => {
@@ -1111,8 +1110,10 @@ export default function Home() {
       if(active)setCustomerTripOtp(String(data?.otp_code||""));
     };
     void refreshOtp();
-    const timer=window.setInterval(()=>void refreshOtp(),5000);
-    return()=>{active=false;window.clearInterval(timer);};
+    const channel=supabase.channel("qorz-customer-trip-otp-"+trackingBookingId)
+      .on("postgres_changes",{event:"*",schema:"public",table:"booking_trip_otps",filter:"booking_id=eq."+trackingBookingId},()=>void refreshOtp())
+      .subscribe();
+    return()=>{active=false;void supabase.removeChannel(channel);};
   },[trackingBookingId]);
 
   useEffect(() => {
