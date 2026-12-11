@@ -788,6 +788,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     }
 }
 
+// Daily totals are grouped by Asia/Kolkata day; historical trip rows remain untouched.
 @Composable
 private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, error: String, onRefresh: () -> Unit) {
     val context = LocalContext.current
