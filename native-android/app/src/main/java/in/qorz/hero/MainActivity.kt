@@ -851,6 +851,8 @@ private fun ActiveTripScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    val screenHeightDp = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    val compactScreen = screenHeightDp < 700
     val status = booking.optString("status")
     val details = booking.optJSONObject("booking_details") ?: JSONObject()
     val pickup = booking.optString("pickup", "Pickup")
@@ -879,7 +881,7 @@ private fun ActiveTripScreen(
         }
     }
     Column(Modifier.fillMaxSize().background(Color.White)) {
-        Box(Modifier.fillMaxWidth().weight(0.34f).padding(horizontal = 12.dp, vertical = 8.dp).clip(RoundedCornerShape(18.dp))) {
+        Box(Modifier.fillMaxWidth().weight(if (compactScreen) 0.26f else 0.34f).padding(horizontal = 12.dp, vertical = if (compactScreen) 4.dp else 8.dp).clip(RoundedCornerShape(18.dp))) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { mapView.apply {
@@ -925,7 +927,7 @@ private fun ActiveTripScreen(
                 shape = RoundedCornerShape(20.dp), color = Orange
             ) { Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text(if (isStarted) "NAVIGATE TO DROP" else "NAVIGATE TO PICKUP", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) } }
         }
-        Column(Modifier.fillMaxWidth().weight(0.25f).padding(horizontal = 18.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.27f else 0.25f).padding(horizontal = 18.dp, vertical = if (compactScreen) 2.dp else 4.dp), verticalArrangement = Arrangement.spacedBy(if (compactScreen) 3.dp else 5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(booking.optString("booking_code", "QORZ TRIP"), Modifier.weight(1f), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                 Text(status.replace("_", " ").uppercase(), color = Color(0xFF168A50), fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -947,7 +949,7 @@ private fun ActiveTripScreen(
                 }, modifier = Modifier.weight(1f).height(38.dp), contentPadding = PaddingValues(4.dp)) { Text("▢ CHAT", fontSize = 11.sp) }
             }
         }
-        Column(Modifier.fillMaxWidth().weight(0.30f).padding(horizontal = 18.dp, vertical = 6.dp), verticalArrangement = Arrangement.Center) {
+        Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.43f else 0.30f).padding(horizontal = 18.dp, vertical = if (compactScreen) 2.dp else 6.dp), verticalArrangement = Arrangement.Center) {
             when (status) {
                 "accepted" -> SwipeTripAction(label = "REACHED PICKUP", busy = busy, onComplete = { onAction("arrived") })
                 "driver_arrived" -> {
