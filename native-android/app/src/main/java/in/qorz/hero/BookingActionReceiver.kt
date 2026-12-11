@@ -73,7 +73,6 @@ class BookingActionReceiver : BroadcastReceiver() {
                 FloatingBubbleService.stopBookingAlert(context, bookingId)
                 NotificationManagerCompat.from(context).cancel(bookingId.hashCode())
                 if (action == "accept") {
-                    QorzBookingEvents.current.value = JSONObject().put("type", "BOOKING_ACCEPTED").put("booking_id", bookingId)
                     context.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE)
                         .edit().putString("active_booking_id", bookingId).apply()
                 }
