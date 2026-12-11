@@ -211,6 +211,7 @@ private suspend fun postQorz(path: String, payload: JSONObject, accessToken: Str
         setRequestProperty("Content-Type", "application/json")
         setRequestProperty("Accept", "application/json")
         setRequestProperty("Cache-Control", "no-store")
+        if (!accessToken.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $accessToken")
     }
     try {
         connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
