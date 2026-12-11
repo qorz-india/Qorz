@@ -55,6 +55,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // OpenGL ES renderer maximizes compatibility with older Android hardware.
     implementation("org.maplibre.gl:android-sdk-opengl:13.6.1")
+    implementation("com.google.firebase:firebase-messaging:24.1.1")
     implementation("com.google.errorprone:error_prone_annotations:2.36.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
