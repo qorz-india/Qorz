@@ -52,18 +52,19 @@ class BookingActionReceiver : BroadcastReceiver() {
                     setRequestProperty("Accept", "application/json")
                 }
                 val payload = JSONObject().put("action", action).put("booking_id", bookingId)
+                var responseBody = ""
                 val code = try {
                     connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-                    connection.responseCode
+                    val responseCode = connection.responseCode
+                    val stream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
+                    responseBody = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    responseCode
                 } finally { connection.disconnect() }
 
                 if (code !in 200..299) {
-                    FloatingBubbleService.sendActionResult(action, bookingId, false, "REST backup failed ($code)")
-                    throw IllegalStateException("Booking $action failed. Please check your connection.")
+                    FloatingBubbleService.sendActionResult(action, bookingId, false, "REST backup failed ($code): $responseBody")
+                    throw IllegalStateException("Booking $action failed. " + responseBody.take(180))
                 }
-                val responseBody = try {
-                    connection.inputStream.bufferedReader().use { it.readText() }
-                } catch (_: Exception) { "" }
                 val responseJson = try { JSONObject(responseBody) } catch (_: Exception) { JSONObject() }
                 if (responseJson.optBoolean("ok") != true) {
                     throw IllegalStateException(responseJson.optString("error").ifBlank { "Booking action was not confirmed by the server." })
