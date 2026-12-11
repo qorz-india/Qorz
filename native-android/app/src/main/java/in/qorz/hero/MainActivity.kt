@@ -185,6 +185,13 @@ class MainActivity : ComponentActivity() {
         return postQorz("/api/partner/native-push", body, partnerAccessToken())
     }
 
+    suspend fun nativeTripAction(bookingId: String, action: String, otp: String = "", location: Location? = null): ApiResult {
+        val body = JSONObject().put("booking_id", bookingId).put("action", action)
+        if (otp.isNotBlank()) body.put("otp", otp)
+        if (location != null) body.put("latitude", location.latitude).put("longitude", location.longitude)
+        return postQorz("/api/partner/native-trip-action", body, partnerAccessToken())
+    }
+
     private fun registerNativePushToken() {
         val access = partnerAccessToken()
         if (access.isBlank()) return
@@ -423,6 +430,9 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var message by remember { mutableStateOf("") }
     var partner by remember { mutableStateOf<JSONObject?>(null) }
     var activeBooking by remember { mutableStateOf<JSONObject?>(null) }
+    var tripOtp by remember { mutableStateOf("") }
+    var tripActionBusy by remember { mutableStateOf(false) }
+    var tripBill by remember { mutableStateOf<JSONObject?>(null) }
     var walletData by remember { mutableStateOf<JSONObject?>(null) }
     var walletLoading by remember { mutableStateOf(false) }
     var walletError by remember { mutableStateOf("") }
@@ -512,6 +522,41 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             kotlinx.coroutines.delay(10_000)
             refresh(showLoader = false)
         }
+    }
+    LaunchedEffect(activeBooking?.optString("id"), activeBooking?.optString("status")) {
+        val trip = activeBooking ?: return@LaunchedEffect
+        if (trip.optString("status") == "in_progress") {
+            while (true) {
+                val point = activity.lastKnownLocationForPresence()
+                if (point != null) {
+                    try { activity.nativeTripAction(trip.optString("id"), "location", location = point) }
+                    catch (e: Exception) { Log.w("QORZ_TRIP", "GPS point upload failed", e) }
+                }
+                kotlinx.coroutines.delay(15_000)
+            }
+        }
+    }
+    suspend fun performTripAction(action: String) {
+        val trip = activeBooking ?: return
+        tripActionBusy = true
+        try {
+            val result = activity.nativeTripAction(trip.optString("id"), action, tripOtp)
+            if (!result.ok) throw IllegalStateException(result.message)
+            if (action == "complete") {
+                tripBill = result.body.optJSONObject("bill")
+                activeBooking = null
+                refresh(showLoader = false)
+                refreshTrips()
+                activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit().remove("active_booking_id").apply()
+            } else {
+                tripOtp = ""
+                refresh(showLoader = false)
+                activeBooking = result.body.optJSONObject("booking") ?: activeBooking
+            }
+            Toast.makeText(activity, when(action) { "arrived" -> "Pickup arrival recorded. Ask customer for OTP."; "start" -> "Trip started. Live GPS tracking is active."; "complete" -> "Trip completed and fare calculated."; else -> "Trip updated." }, Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(activity, e.message ?: "Trip action failed.", Toast.LENGTH_LONG).show()
+        } finally { tripActionBusy = false }
     }
     LaunchedEffect(selected) { if (selected == PartnerTab.EARNINGS) { refreshWallet(); while (true) { kotlinx.coroutines.delay(30_000); refreshWallet() } } }
     LaunchedEffect(selected) { if (selected == PartnerTab.TRIPS || selected == PartnerTab.REWARDS) refreshTrips() }
@@ -616,7 +661,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                             TextButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)) { Text("LOG OUT", color = Orange, fontWeight = FontWeight.Bold) }
                         }
                         else -> when (animatedTab) {
-                            PartnerTab.HOME -> PartnerHomeContent(p, online, activity, ::toggleOnline, activeBooking)
+                            PartnerTab.HOME -> PartnerHomeContent(p, online, activity, ::toggleOnline, activeBooking, tripOtp, { tripOtp = it }, tripActionBusy, { action -> scope.launch { performTripAction(action) } })
                             PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet() } })
                             PartnerTab.REWARDS -> PartnerRewardsContent(tripsData?.optInt("completedTrips", 0) ?: 0, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
                             PartnerTab.TRIPS -> PartnerTripsContent(tripsData, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
@@ -727,7 +772,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
 }
 
 @Composable
-private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainActivity, onToggleOnline: () -> Unit, activeBooking: JSONObject?) {
+private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainActivity, onToggleOnline: () -> Unit, activeBooking: JSONObject?, tripOtp: String, onOtpChange: (String) -> Unit, tripActionBusy: Boolean, onTripAction: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     val locationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
@@ -999,18 +1044,48 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
 
     Column(Modifier.fillMaxSize().background(Color.White), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         if (activeBooking != null) {
+            val status = activeBooking.optString("status")
+            val details = activeBooking.optJSONObject("booking_details") ?: JSONObject()
+            val pickupLat = details.optDouble("pickup_lat", Double.NaN)
+            val pickupLng = details.optDouble("pickup_lng", Double.NaN)
+            val dropLat = details.optDouble("drop_lat", details.optDouble("dropoff_lat", Double.NaN))
+            val dropLng = details.optDouble("drop_lng", details.optDouble("dropoff_lng", Double.NaN))
             Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1E8)),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Orange)) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("ACTIVE TRIP", Modifier.weight(1f), color = Orange, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(activeBooking.optString("status").replace("_", " ").uppercase(), color = Color(0xFF168A50), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(status.replace("_", " ").uppercase(), color = Color(0xFF168A50), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
                     Text(activeBooking.optString("booking_code", "QORZ Booking"), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text("Pickup: " + activeBooking.optString("pickup", "—"), color = Ink, fontSize = 12.sp)
                     Text("Drop: " + activeBooking.optString("dropoff", "—"), color = Ink, fontSize = 12.sp)
                     Text("₹" + activeBooking.optString("estimated_fare", "—"), color = Orange, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                    if (status == "accepted" || status == "driver_arrived") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                val destination = if (status == "accepted" && pickupLat.isFinite() && pickupLng.isFinite()) "$pickupLat,$pickupLng" else activeBooking.optString(if (status == "accepted") "pickup" else "dropoff")
+                                val uri = if (destination.contains(",")) Uri.parse("google.navigation:q=" + Uri.encode(destination)) else Uri.parse("google.navigation:q=" + Uri.encode(destination))
+                                try { context.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.maps")) }
+                                catch (_: Exception) { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + Uri.encode(destination)))) }
+                            }, modifier = Modifier.weight(1f)) { Text(if (status == "accepted") "NAVIGATE TO PICKUP" else "NAVIGATE TO DROP") }
+                            Button(onClick = { onTripAction("arrived") }, enabled = !tripActionBusy && status == "accepted", modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("ARRIVED") }
+                        }
+                    }
+                    if (status == "driver_arrived") {
+                        OutlinedTextField(value = tripOtp, onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) onOtpChange(it) }, label = { Text("Customer 6-digit OTP") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                        Button(onClick = { onTripAction("start") }, enabled = !tripActionBusy && tripOtp.length == 6, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168A50))) { Text("VERIFY OTP & START TRIP") }
+                    }
+                    if (status == "in_progress") {
+                        Text("Trip GPS is being recorded automatically. Navigate to the customer's drop location.", color = Muted, fontSize = 12.sp)
+                        Button(onClick = {
+                            val destination = if (dropLat.isFinite() && dropLng.isFinite()) "$dropLat,$dropLng" else activeBooking.optString("dropoff")
+                            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(destination))).setPackage("com.google.android.apps.maps")) }
+                            catch (_: Exception) { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + Uri.encode(destination)))) }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("NAVIGATE TO DROP") }
+                        Button(onClick = { onTripAction("complete") }, enabled = !tripActionBusy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168A50))) { Text(if (tripActionBusy) "CALCULATING FARE…" else "COMPLETE TRIP & GENERATE BILL") }
+                    }
                 }
             }
         }
