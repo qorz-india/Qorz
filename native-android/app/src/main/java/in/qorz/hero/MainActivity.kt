@@ -565,7 +565,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         try {
             val result = activity.nativeTripAction(trip.optString("id"), action, tripOtp)
             if (!result.ok) throw IllegalStateException(result.message)
-            if (action == "complete") {
+            if (action == "complete" || action == "cancel") {
                 tripBill = result.body.optJSONObject("bill")
                 activeBooking = null
                 refresh(showLoader = false)
@@ -576,7 +576,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 refresh(showLoader = false)
                 activeBooking = result.body.optJSONObject("booking") ?: activeBooking
             }
-            Toast.makeText(activity, when(action) { "arrived" -> "Pickup arrival recorded. Ask customer for OTP."; "start" -> "Trip started. Live GPS tracking is active."; "complete" -> "Trip completed and fare calculated."; else -> "Trip updated." }, Toast.LENGTH_LONG).show()
+            Toast.makeText(activity, when(action) { "arrived" -> "Pickup arrival recorded. Ask customer for OTP."; "start" -> "Trip started. Live GPS tracking is active."; "complete" -> "Trip completed and fare calculated."; "cancel" -> "Booking cancelled. You can go online for new bookings."; else -> "Trip updated." }, Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             Toast.makeText(activity, e.message ?: "Trip action failed.", Toast.LENGTH_LONG).show()
         } finally { tripActionBusy = false }
