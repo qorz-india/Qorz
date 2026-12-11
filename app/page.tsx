@@ -916,18 +916,15 @@ export default function Home() {
 
   async function cancelCustomerBooking(booking: Booking) {
     const status = booking.status.toLowerCase();
-    const cancellable = ["requested", "accepted", "assigned", "driver_assigned", "driver_arrived"].includes(status);
+    const cancellable = ["requested", "searching", "accepted", "assigned", "driver_assigned"].includes(status);
     if (!cancellable || !session?.user?.id || cancellingBookingId) return;
-    const arrived = status === "driver_arrived";
-    const message = arrived
-      ? "The driver has reached the pickup point. A ₹30 cancellation charge may apply. Do you want to continue?"
-      : "Cancel this booking? No cancellation fee applies before the driver reaches the pickup point.";
+    const message = "Cancel this booking? You can cancel only before the Hero marks arrival at pickup.";
     if (!window.confirm(message)) return;
     setCancellingBookingId(booking.id);
     const details = {
       ...(booking.booking_details || {}),
       cancellation_reason: "Cancelled by customer",
-      cancellation_fee: arrived ? 30 : 0,
+      cancellation_fee: 0,
       cancelled_at: new Date().toISOString(),
     };
     const { data: cancelled, error } = await supabase
@@ -959,9 +956,7 @@ export default function Home() {
     await loadBookings(session.user.id);
     setTrackingBookingId(null);
     if (instantSearchBooking?.id === booking.id) setInstantSearchBooking(null);
-    setNotice(arrived
-      ? "Booking cancelled. The ₹30 cancellation charge is recorded for this booking."
-      : "Booking cancelled successfully. No cancellation fee.");
+    setNotice("Booking cancelled successfully.");
   }
 
   async function loadSeatShareBookings(userId: string) {
