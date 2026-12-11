@@ -30,6 +30,10 @@ import android.view.WindowManager
 import android.widget.ImageView
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import okhttp3.Callback
+import okhttp3.Call
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -89,6 +93,7 @@ class FloatingBubbleService : Service() {
     private var reconnectScheduled = false
     private var heartbeatStarted = false
     private var manuallyStopping = false
+    @Volatile private var tokenRefreshInProgress = false
 
     private val handler = Handler(Looper.getMainLooper())
     private val client by lazy {
@@ -189,13 +194,101 @@ class FloatingBubbleService : Service() {
     }
 
     private fun connectWebSocket() {
-        if (!isHeroOnline() || socket != null) return
-        val token = accessToken()
-        if (token.isBlank()) {
-            Log.e(TAG, "No access token; WebSocket cannot connect")
-            scheduleReconnect()
+        if (!isHeroOnline() || socket != null || tokenRefreshInProgress) return
+        val refresh = refreshToken()
+        if (refresh.isBlank()) {
+            val current = accessToken()
+            if (current.isBlank()) {
+                Log.e(TAG, "No access or refresh token; WebSocket cannot connect")
+                scheduleReconnect()
+            } else openSocket(current)
             return
         }
+
+        tokenRefreshInProgress = true
+        val body = JSONObject().put("refresh_token", refresh)
+            .toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+        val refreshRequest = Request.Builder()
+            .url("https://wuoxlqhjguyvbehfhlot.supabase.co/auth/v1/token?grant_type=refresh_token")
+            .header("apikey", "sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-")
+            .header("Content-Type", "application/json")
+            .post(body)
+            .build()
+        client.newCall(refreshRequest).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: java.io.IOException) {
+                tokenRefreshInProgress = false
+                Log.w(TAG, "Access-token refresh failed; retrying with the current session", e)
+                handler.post {
+                    if (isHeroOnline() && !manuallyStopping) {
+                        val current = accessToken()
+                        if (current.isNotBlank()) openSocket(current) else scheduleReconnect()
+                    }
+                }
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                val raw = response.body?.string().orEmpty()
+                tokenRefreshInProgress = false
+                if (response.isSuccessful) {
+                    try {
+                        val tokens = JSONObject(raw)
+                        val newAccess = tokens.optString("access_token")
+                        val newRefresh = tokens.optString("refresh_token")
+                        if (newAccess.isNotBlank()) saveRefreshedTokens(newAccess, newRefresh)
+                        handler.post {
+                            if (isHeroOnline() && !manuallyStopping && newAccess.isNotBlank()) openSocket(newAccess)
+                            else if (isHeroOnline() && !manuallyStopping) scheduleReconnect()
+                        }
+                        return
+                    } catch (error: Exception) {
+                        Log.e(TAG, "Invalid token refresh response", error)
+                    }
+                } else {
+                    Log.w(TAG, "Access-token refresh returned HTTP " + response.code)
+                }
+                handler.post {
+                    if (isHeroOnline() && !manuallyStopping) {
+                        val current = accessToken()
+                        if (current.isNotBlank()) openSocket(current) else scheduleReconnect()
+                    }
+                }
+            }
+        })
+    }
+
+    private fun refreshToken(): String = try {
+        val masterKey = androidx.security.crypto.MasterKey.Builder(this)
+            .setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM).build()
+        val prefs = androidx.security.crypto.EncryptedSharedPreferences.create(
+            this, "qorz_partner_secure_session", masterKey,
+            androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+        prefs.getString("refresh_token", "").orEmpty()
+    } catch (error: Exception) {
+        Log.e(TAG, "Could not read Hero refresh token", error)
+        ""
+    }
+
+    private fun saveRefreshedTokens(access: String, refresh: String) {
+        try {
+            val masterKey = androidx.security.crypto.MasterKey.Builder(this)
+                .setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM).build()
+            val prefs = androidx.security.crypto.EncryptedSharedPreferences.create(
+                this, "qorz_partner_secure_session", masterKey,
+                androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+            val editor = prefs.edit().putString("access_token", access)
+            if (refresh.isNotBlank()) editor.putString("refresh_token", refresh)
+            editor.apply()
+        } catch (error: Exception) {
+            Log.e(TAG, "Could not store refreshed Hero tokens", error)
+        }
+    }
+
+    private fun openSocket(token: String) {
+        if (!isHeroOnline() || manuallyStopping || socket != null) return
         val request = Request.Builder()
             .url(SOCKET_URL)
             .header("Authorization", "Bearer $token")
