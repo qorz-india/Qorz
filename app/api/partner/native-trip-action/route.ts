@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
     const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
     const service = process.env.SUPABASE_SERVICE_ROLE_KEY!;
     if (!url || !anon || !service) return NextResponse.json({ error: "Trip service is not configured." }, { status: 503 });
-    const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
     const { data: authData, error: authError } = await auth.auth.getUser(token);
     if (authError || !authData.user) return NextResponse.json({ error: "Session expired. Please sign in again." }, { status: 401 });
     const userId = authData.user.id;
@@ -25,14 +25,14 @@ export async function POST(request: NextRequest) {
 
     if (action === "arrived") {
       if (booking.status !== "accepted") return NextResponse.json({ error: "Only an accepted trip can be marked arrived." }, { status: 409 });
-      const { data, error } = await admin.rpc("qorz_partner_mark_arrived", { p_booking_id: booking_id });
+      const { data, error } = await auth.rpc("qorz_partner_mark_arrived", { p_booking_id: booking_id });
       if (error) throw error;
       return NextResponse.json({ ok: true, booking: Array.isArray(data) ? data[0] : data });
     }
     if (action === "start") {
       if (booking.status !== "driver_arrived") return NextResponse.json({ error: "Mark arrival before starting the trip." }, { status: 409 });
       if (typeof otp !== "string" || !/^\\d{6}$/.test(otp)) return NextResponse.json({ error: "Enter the customer's 6-digit OTP." }, { status: 400 });
-      const { data, error } = await admin.rpc("qorz_partner_start_trip", { p_booking_id: booking_id, p_otp: otp });
+      const { data, error } = await auth.rpc("qorz_partner_start_trip", { p_booking_id: booking_id, p_otp: otp });
       if (error) throw error;
       return NextResponse.json({ ok: true, booking: Array.isArray(data) ? data[0] : data });
     }
