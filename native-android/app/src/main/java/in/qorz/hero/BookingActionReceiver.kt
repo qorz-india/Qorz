@@ -30,8 +30,6 @@ class BookingActionReceiver : BroadcastReceiver() {
         if (bookingId.isBlank()) return
 
         FloatingBubbleService.sendBookingAction(action, bookingId)
-        FloatingBubbleService.stopBookingAlert(context, bookingId)
-        NotificationManagerCompat.from(context).cancel(bookingId.hashCode())
 
         val pending = goAsync()
         executor.execute {
@@ -63,8 +61,22 @@ class BookingActionReceiver : BroadcastReceiver() {
                     FloatingBubbleService.sendActionResult(action, bookingId, false, "REST backup failed ($code)")
                     throw IllegalStateException("Booking $action failed. Please check your connection.")
                 }
+                val responseBody = try {
+                    connection.inputStream.bufferedReader().use { it.readText() }
+                } catch (_: Exception) { "" }
+                val responseJson = try { JSONObject(responseBody) } catch (_: Exception) { JSONObject() }
+                if (responseJson.optBoolean("ok") != true) {
+                    throw IllegalStateException(responseJson.optString("error").ifBlank { "Booking action was not confirmed by the server." })
+                }
                 FloatingBubbleService.sendActionResult(action, bookingId, true)
-                val message = if (action == "accept") "QORZ booking accepted." else "Booking rejected."
+                FloatingBubbleService.stopBookingAlert(context, bookingId)
+                NotificationManagerCompat.from(context).cancel(bookingId.hashCode())
+                if (action == "accept") {
+                    QorzBookingEvents.current.value = JSONObject().put("type", "BOOKING_ACCEPTED").put("booking_id", bookingId)
+                    context.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE)
+                        .edit().putString("active_booking_id", bookingId).apply()
+                }
+                val message = if (action == "accept") "QORZ booking accepted. Loading your active trip…" else "Booking rejected."
                 android.os.Handler(context.mainLooper).post {
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 }
