@@ -976,8 +976,8 @@ private fun TripBillCollectionScreen(
     onCollected: () -> Unit
 ) {
     val details = booking?.optJSONObject("booking_details") ?: JSONObject()
-    val pickup = booking?.optString("pickup").orEmpty().ifBlank { details.optString("pickup").ifBlank { "—" } }
-    val drop = booking?.optString("drop").orEmpty().ifBlank { details.optString("drop").ifBlank { "—" } }
+    val pickup = bill.optString("pickupLocation").ifBlank { booking?.optString("pickup").orEmpty().ifBlank { details.optString("pickup").ifBlank { "—" } } }
+    val drop = bill.optString("dropLocation").ifBlank { booking?.optString("drop").orEmpty().ifBlank { details.optString("drop").ifBlank { "—" } } }
     val distance = bill.optDouble("actualKm", 0.0)
     val durationMinutes = bill.optInt("travelDurationMinutes", 0)
     val waiting = bill.optDouble("waitingCharge", 0.0)
