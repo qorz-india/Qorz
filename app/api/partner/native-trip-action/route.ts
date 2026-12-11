@@ -105,12 +105,14 @@ export async function POST(request: NextRequest) {
       const waitingCharge = Number((waitingMinutes * 1.5).toFixed(2));
       const totalFare = Math.floor(baseFare + kmFare + waitingCharge + 0.5);
       const finishedAt = new Date().toISOString();
-      const details = { ...d, estimated_km_at_booking: estimatedKm, actual_travelled_km: actualKm, distance_source: distanceSource, billable_km: billableKm, base_fare: baseFare, per_km_rate: rate, km_fare: kmFare, waiting_minutes: waitingMinutes, waiting_charge: waitingCharge, total_fare: totalFare, payment_mode: d.payment_mode || "Cash", route_deviated: estimatedKm > 0 && actualKm > estimatedKm * 1.2, trip_finished_at: finishedAt, gps_points_count: gps.length };
+      const tripStartedAt = Date.parse(String(d.trip_started_at || ""));
+      const travelDurationMinutes = Number.isFinite(tripStartedAt) ? Math.max(0, Math.round((Date.parse(finishedAt) - tripStartedAt) / 60000)) : 0;
+      const details = { ...d, estimated_km_at_booking: estimatedKm, actual_travelled_km: actualKm, distance_source: distanceSource, billable_km: billableKm, base_fare: baseFare, per_km_rate: rate, km_fare: kmFare, waiting_minutes: waitingMinutes, waiting_charge: waitingCharge, total_fare: totalFare, payment_mode: d.payment_mode || "Cash", route_deviated: estimatedKm > 0 && actualKm > estimatedKm * 1.2, trip_finished_at: finishedAt, gps_points_count: gps.length, travel_duration_minutes: travelDurationMinutes };
       const { data: updated, error: updateError } = await admin.from("bookings").update({ status: "completed", payment_amount: totalFare, payment_method: details.payment_mode, payment_status: "pending", booking_details: details }).eq("id", booking_id).eq("assigned_driver_id", userId).eq("status", "in_progress").select("*").maybeSingle();
       if (updateError) throw updateError;
       if (!updated) return NextResponse.json({ error: "Trip status changed before completion. Refresh and try again." }, { status: 409 });
       if (details.route_deviated) await admin.rpc("qorz_report_route_deviation", { p_booking_id: booking_id, p_actual_km: actualKm, p_estimated_km: estimatedKm });
-      return NextResponse.json({ ok: true, booking: updated, bill: { actualKm, estimatedKm, baseFare, billableKm, rate, kmFare, waitingMinutes, waitingCharge, totalFare, paymentMode: details.payment_mode, routeDeviated: details.route_deviated } });
+      return NextResponse.json({ ok: true, booking: updated, bill: { actualKm, estimatedKm, baseFare, billableKm, rate, perKmRate: rate, kmFare, waitingMinutes, waitingCharge, totalFare, paymentMode: details.payment_mode, routeDeviated: details.route_deviated, travelDurationMinutes, pickupLocation: booking.pickup || d.pickup || d.pickup_address || "", dropLocation: booking.drop || d.drop || d.drop_address || "" } });
     }
     if (action === "cancel") {
       if (!["accepted", "driver_arrived", "in_progress"].includes(String(booking.status))) return NextResponse.json({ error: "This booking can no longer be cancelled by Hero." }, { status: 409 });
