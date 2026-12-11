@@ -7,7 +7,8 @@ export function middleware(request: NextRequest) {
   // The standalone Kotlin/Jetpack QORZ Hero app is now the supported Partner client.
   // Retire the public web Hero UI without disabling /api/partner/* endpoints used by
   // the native app or the shared Customer/Admin applications.
-  if (host === "hero.qorz.in" || pathname === "/partner" || pathname.startsWith("/partner/")) {
+  const nativePartnerApi = pathname.startsWith("/api/partner/");
+  if ((host === "hero.qorz.in" && !nativePartnerApi) || pathname === "/partner" || pathname.startsWith("/partner/")) {
     return new NextResponse(
       "QORZ Hero is now available through the Native Android app. The Hero web app has been retired.",
       {
@@ -32,5 +33,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/partner/:path*"]
+  matcher: ["/:path*"]
 };
