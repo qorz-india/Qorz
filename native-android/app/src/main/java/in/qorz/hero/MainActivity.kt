@@ -239,7 +239,7 @@ private fun SplashScreen() {
     val logoScale = remember { androidx.compose.animation.core.Animatable(0.72f) }
     LaunchedEffect(Unit) { logoScale.animateTo(1f, animationSpec = tween(560)) }
     Box(
-        modifier = Modifier.fillMaxSize().background(CanvasCream).statusBarsPadding(),
+        modifier = Modifier.fillMaxSize().background(Color.White).statusBarsPadding(),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -1134,7 +1134,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = CardWhite),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF0DFD1)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Line),
                 elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
             ) {
                 Column(
