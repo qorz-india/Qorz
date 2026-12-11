@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 
 const SUPABASE_URL = "https://wuoxlqhjguyvbehfhlot.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-";
 const CORS_ORIGINS = new Set([
   "https://qorz.in",
   "https://www.qorz.in",
@@ -30,28 +31,23 @@ function bearer(request) {
   return value.match(/^Bearer\s+(.+)$/i)?.[1] || "";
 }
 
-async function supabaseFetch(env, path, init = {}) {
-  const headers = new Headers(init.headers || {});
-  headers.set("apikey", env.SUPABASE_SERVICE_ROLE_KEY);
-  headers.set("Authorization", "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY);
-  headers.set("Accept", "application/json");
-  return fetch(SUPABASE_URL + path, { ...init, headers });
-}
-
-async function authenticate(env, accessToken) {
+async function authenticate(accessToken) {
   if (!accessToken) return null;
   const response = await fetch(SUPABASE_URL + "/auth/v1/user", {
-    headers: {
-      "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
-      "Authorization": "Bearer " + accessToken,
-    },
+    headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + accessToken },
   });
   if (!response.ok) return null;
   return response.json();
 }
 
-async function readRows(env, table, query) {
-  const response = await supabaseFetch(env, "/rest/v1/" + table + "?" + query);
+async function readRows(table, query, accessToken) {
+  const response = await fetch(SUPABASE_URL + "/rest/v1/" + table + "?" + query, {
+    headers: {
+      "apikey": SUPABASE_ANON_KEY,
+      "Authorization": "Bearer " + accessToken,
+      "Accept": "application/json",
+    },
+  });
   if (!response.ok) throw new Error("Supabase " + table + " query failed: " + response.status);
   return response.json();
 }
@@ -75,20 +71,20 @@ export default {
         return json(request, { error: "WebSocket upgrade required." }, 426);
       }
       const accessToken = bearer(request);
-      const user = await authenticate(env, accessToken);
+      const user = await authenticate(accessToken);
       if (!user?.id) return json(request, { error: "Partner session expired." }, 401);
 
-      const profiles = await readRows(env, "driver_profiles",
-        "select=user_id,full_name,is_online,is_active,is_blocked,approval_status&user_id=eq." + encodeURIComponent(user.id) + "&limit=1");
-      const profile = profiles[0];
-      if (!profile) return json(request, { error: "QORZ Hero profile not found." }, 403);
-      if (profile.is_online !== true) return json(request, { error: "Set Hero status to ONLINE before connecting." }, 409);
-      if (profile.is_active !== true || profile.is_blocked === true || profile.approval_status !== "approved") {
+      const profileResponse = await fetch("https://hero.qorz.in/api/partner/native-dashboard", {
+        headers: { "Authorization": "Bearer " + accessToken, "Accept": "application/json" },
+      });
+      const profileBody = await profileResponse.json().catch(() => ({}));
+      const profile = profileBody.partner;
+      if (!profileResponse.ok || !profile) return json(request, { error: profileBody.error || "QORZ Hero profile not found." }, 403);
+      if (profile.isOnline !== true) return json(request, { error: "Set Hero status to ONLINE before connecting." }, 409);
+      if (profile.isActive !== true || profile.isBlocked === true || profile.approvalStatus !== "approved") {
         return json(request, { error: "This Hero account is not eligible to receive bookings." }, 403);
       }
-      const wallets = await readRows(env, "driver_wallets",
-        "select=balance,is_online_blocked&driver_user_id=eq." + encodeURIComponent(user.id) + "&limit=1");
-      if (wallets[0]?.is_online_blocked === true || Number(wallets[0]?.balance ?? 0) < -200) {
+      if (profile.walletOnlineBlocked === true || Number(profile.walletBalance ?? 0) < -200) {
         return json(request, { error: "Hero wallet is blocked from going online." }, 403);
       }
 
@@ -96,19 +92,21 @@ export default {
       const stub = env.PARTNER_HUB.get(id);
       const forwarded = new Request(request);
       forwarded.headers.set("x-qorz-user-id", user.id);
-      forwarded.headers.set("x-qorz-user-name", profile.full_name || "QORZ Hero");
+      forwarded.headers.set("x-qorz-user-name", profile.name || "QORZ Hero");
+      forwarded.headers.set("x-qorz-access-token", accessToken);
       return stub.fetch(forwarded);
     }
 
     if (url.pathname === "/ws/dispatch" && request.method === "POST") {
-      const user = await authenticate(env, bearer(request));
+      const accessToken = bearer(request);
+      const user = await authenticate(accessToken);
       if (!user?.id) return json(request, { error: "Customer session expired." }, 401);
       const body = await request.json().catch(() => ({}));
       const bookingId = String(body.booking_id || "");
       if (!/^[0-9a-f-]{36}$/i.test(bookingId)) return json(request, { error: "Valid booking_id is required." }, 400);
 
-      const rows = await readRows(env, "bookings",
-        "select=id,user_id,booking_code,pickup,dropoff,estimated_fare,booking_details,status,scheduled_at&id=eq." + encodeURIComponent(bookingId) + "&limit=1");
+      const rows = await readRows("bookings",
+        "select=id,user_id,booking_code,pickup,dropoff,estimated_fare,booking_details,status,scheduled_at&id=eq." + encodeURIComponent(bookingId) + "&limit=1", accessToken);
       const booking = rows[0];
       if (!booking || booking.user_id !== user.id) return json(request, { error: "Booking not found for this customer." }, 404);
       if (!["requested", "searching"].includes(String(booking.status).toLowerCase()) || booking.scheduled_at) {
@@ -121,8 +119,8 @@ export default {
         return json(request, { error: "Booking pickup GPS coordinates are missing." }, 422);
       }
 
-      const customers = await readRows(env, "customers",
-        "select=full_name&id=eq." + encodeURIComponent(user.id) + "&limit=1");
+      const customers = await readRows("customers",
+        "select=full_name&id=eq." + encodeURIComponent(user.id) + "&limit=1", accessToken).catch(() => []);
       const customerName = customers[0]?.full_name || "QORZ Customer";
       const payload = {
         type: "DISPATCH_BOOKING",
@@ -154,8 +152,8 @@ export default {
       const body = await request.json().catch(() => ({}));
       const bookingId = String(body.booking_id || "");
       if (!/^[0-9a-f-]{36}$/i.test(bookingId)) return json(request, { error: "Valid booking_id is required." }, 400);
-      const rows = await readRows(env, "bookings",
-        "select=id,user_id&id=eq." + encodeURIComponent(bookingId) + "&limit=1");
+      const rows = await readRows("bookings",
+        "select=id,user_id&id=eq." + encodeURIComponent(bookingId) + "&limit=1", accessToken);
       if (!rows[0] || rows[0].user_id !== user.id) return json(request, { error: "Booking not found." }, 404);
       const stub = env.PARTNER_HUB.get(env.PARTNER_HUB.idFromName("qorz-global-live-heroes"));
       const result = await stub.fetch("https://qorz-hub.internal/cancel", {
@@ -180,6 +178,7 @@ export class PartnerHub extends DurableObject {
     if (url.pathname === "/ws/partner") {
       const userId = request.headers.get("x-qorz-user-id");
       const userName = request.headers.get("x-qorz-user-name") || "QORZ Hero";
+      const accessToken = request.headers.get("x-qorz-access-token") || "";
       if (!userId || request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
         return new Response("Invalid WebSocket session.", { status: 400 });
       }
@@ -195,7 +194,7 @@ export class PartnerHub extends DurableObject {
       const [client, server] = Object.values(pair);
       this.ctx.acceptWebSocket(server, [userId]);
       server.serializeAttachment({
-        userId, userName, isOnline: true, lat: null, lng: null,
+        userId, userName, accessToken, isOnline: true, lat: null, lng: null,
         bearing: 0, speed: 0, lastHeartbeat: 0, connectedAt: Date.now(),
       });
       console.log("BOOKING: WebSocket Connected", userId);
@@ -242,23 +241,22 @@ export class PartnerHub extends DurableObject {
   }
 
   async persistLocation(state, online) {
-    const patch = {
-      is_online: online,
-      last_seen_at: new Date().toISOString(),
-    };
+    const body = { action: "presence", online };
     if (online && Number.isFinite(state.lat) && Number.isFinite(state.lng)) {
-      patch.current_lat = state.lat;
-      patch.current_lng = state.lng;
-      patch.current_bearing = Number(state.bearing || 0);
-      patch.current_speed = Number(state.speed || 0);
-      patch.location_updated_at = new Date().toISOString();
+      body.latitude = state.lat;
+      body.longitude = state.lng;
+      body.bearing = Number(state.bearing || 0);
+      body.speed = Number(state.speed || 0);
     }
-    const response = await supabaseFetch(this.env,
-      "/rest/v1/driver_profiles?user_id=eq." + encodeURIComponent(state.userId), {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", "Prefer": "return=minimal" },
-        body: JSON.stringify(patch),
-      });
+    const response = await fetch("https://hero.qorz.in/api/partner/native-push", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + state.accessToken,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
     if (!response.ok) console.error("BOOKING: Presence update failed", state.userId, response.status);
   }
 
