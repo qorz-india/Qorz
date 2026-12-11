@@ -143,7 +143,23 @@ class MainActivity : ComponentActivity() {
             .putString("refresh_token", refreshToken).putString("user_id", userId).apply()
     }
 
-    fun partnerAccessToken(): String = securePrefs().getString("access_token", "").orEmpty()\n\n    private fun registerNativePushToken() {\n        val access = partnerAccessToken()\n        if (access.isBlank()) return\n        FirebaseMessaging.getInstance().token.addOnSuccessListener { fcmToken ->\n            if (fcmToken.isBlank()) return@addOnSuccessListener\n            lifecycleScope.launch {\n                try { postQorz("/api/partner/native-push", JSONObject().put("action", "register").put("fcm_token", fcmToken), access) }\n                catch (e: Exception) { Log.e("QORZ-FCM", "Could not register Hero push token", e) }\n            }\n        }.addOnFailureListener { Log.e("QORZ-FCM", "Could not obtain Firebase token", it) }\n    }
+    fun partnerAccessToken(): String = securePrefs().getString("access_token", "").orEmpty()
+
+    private fun registerNativePushToken() {
+        val access = partnerAccessToken()
+        if (access.isBlank()) return
+        FirebaseMessaging.getInstance().token.addOnSuccessListener { fcmToken ->
+            if (fcmToken.isBlank()) return@addOnSuccessListener
+            lifecycleScope.launch {
+                try {
+                    postQorz("/api/partner/native-push", JSONObject().put("action", "register").put("fcm_token", fcmToken), access)
+                } catch (e: Exception) {
+                    Log.e("QORZ-FCM", "Could not register Hero push token", e)
+                }
+            }
+        }.addOnFailureListener { Log.e("QORZ-FCM", "Could not obtain Firebase token", it) }
+    }
+
     fun clearPartnerSession() { securePrefs().edit().clear().apply() }
 }
 
