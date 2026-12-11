@@ -64,6 +64,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.composed
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -105,6 +108,11 @@ private val Ink = Color(0xFF24282D)
 private val Muted = Color(0xFF747B83)
 private val Orange = Color(0xFFE76523)
 private val Line = Color(0xFFE3E6E9)
+
+private fun qorzRoundedFare(value: Double): String {
+    if (!value.isFinite()) return "0"
+    return kotlin.math.floor(value + 0.5).toLong().toString()
+}
 
 object QorzBookingEvents {
     val current = MutableStateFlow<JSONObject?>(null)
@@ -509,7 +517,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     Text("Distance charge: ₹" + bill.optString("kmFare"))
                     Text("Waiting charge: ₹" + bill.optString("waitingCharge"))
                     Text("Payment mode: " + bill.optString("paymentMode", "Cash"))
-                    Text("TOTAL FARE: ₹" + bill.optString("totalFare"), fontWeight = FontWeight.ExtraBold, color = Orange)
+                    Text("TOTAL FARE: ₹" + qorzRoundedFare(bill.optDouble("totalFare", 0.0)), fontWeight = FontWeight.ExtraBold, color = Orange)
                     if (bill.optBoolean("routeDeviated")) Text("Route deviation flagged for QORZ Admin.", color = Color(0xFFB23A32))
                 }
             },
@@ -649,7 +657,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     Text("DROP", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(booking.optString("drop", "—"), color = Ink, fontSize = 17.sp, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(18.dp))
-                    Text("₹" + booking.optString("fare", "—"), color = Orange, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("₹" + qorzRoundedFare(booking.optDouble("fare", 0.0)), color = Orange, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
                     Text(booking.optString("distance", "—") + " km trip · " + booking.optString("pickup_distance_km", "—") + " km away", color = Muted, fontSize = 13.sp)
                     Spacer(Modifier.height(34.dp))
                     Button(
@@ -713,8 +721,16 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                             Button(onClick = { scope.launch { refresh() } }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("RETRY") }
                             TextButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)) { Text("LOG OUT", color = Orange, fontWeight = FontWeight.Bold) }
                         }
-                        else -> when (animatedTab) {
-                            PartnerTab.HOME -> PartnerHomeContent(p, online, activity, ::toggleOnline, activeBooking, tripOtp, { tripOtp = it }, tripActionBusy, { action -> scope.launch { performTripAction(action) } })
+                        else -> if (activeBooking != null) {
+                            ActiveTripScreen(
+                                booking = activeBooking!!,
+                                otp = tripOtp,
+                                onOtpChange = { tripOtp = it },
+                                busy = tripActionBusy,
+                                onAction = { action -> scope.launch { performTripAction(action) } }
+                            )
+                        } else when (animatedTab) {
+                            PartnerTab.HOME -> PartnerHomeContent(p, online, activity, ::toggleOnline, null, tripOtp, { tripOtp = it }, tripActionBusy, { action -> scope.launch { performTripAction(action) } })
                             PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet() } })
                             PartnerTab.REWARDS -> PartnerRewardsContent(tripsData?.optInt("completedTrips", 0) ?: 0, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
                             PartnerTab.TRIPS -> PartnerTripsContent(tripsData, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
@@ -824,6 +840,154 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
    }
   }
  }
+}
+
+@Composable
+private fun ActiveTripScreen(
+    booking: JSONObject,
+    otp: String,
+    onOtpChange: (String) -> Unit,
+    busy: Boolean,
+    onAction: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val status = booking.optString("status")
+    val details = booking.optJSONObject("booking_details") ?: JSONObject()
+    val pickup = booking.optString("pickup", "Pickup")
+    val drop = booking.optString("dropoff", "Drop")
+    val isStarted = status == "in_progress"
+    val destinationName = if (isStarted) drop else pickup
+    val lat = if (isStarted) details.optDouble("drop_lat", details.optDouble("dropoff_lat", Double.NaN)) else details.optDouble("pickup_lat", Double.NaN)
+    val lng = if (isStarted) details.optDouble("drop_lng", details.optDouble("dropoff_lng", Double.NaN)) else details.optDouble("pickup_lng", Double.NaN)
+    val phone = booking.optString("customer_phone").ifBlank { details.optString("customer_phone") }.ifBlank { details.optString("phone") }
+    val mapView = remember { org.maplibre.android.MapLibre.getInstance(context); MapView(context) }
+    var mapReady by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        onDispose { try { mapView.onPause(); mapView.onStop(); mapView.onDestroy() } catch (_: Exception) {} }
+    }
+    Column(Modifier.fillMaxSize().background(Color.White)) {
+        Box(Modifier.fillMaxWidth().weight(0.34f).padding(horizontal = 12.dp, vertical = 8.dp).clip(RoundedCornerShape(18.dp))) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { mapView.apply {
+                    onCreate(null)
+                    getMapAsync { map ->
+                        map.setStyle(org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json")) { style ->
+                            mapReady = true
+                            if (lat.isFinite() && lng.isFinite()) {
+                                map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+                                    .target(org.maplibre.android.geometry.LatLng(lat, lng)).zoom(15.5).build()
+                                try {
+                                    val sourceId = "qorz-active-trip-point"
+                                    if (style.getSource(sourceId) == null) style.addSource(org.maplibre.android.style.sources.GeoJsonSource(sourceId,
+                                        org.maplibre.geojson.Feature.fromGeometry(org.maplibre.geojson.Point.fromLngLat(lng, lat))))
+                                    if (style.getLayer("qorz-active-trip-marker") == null) style.addLayer(
+                                        org.maplibre.android.style.layers.CircleLayer("qorz-active-trip-marker", sourceId)
+                                            .withProperties(
+                                                org.maplibre.android.style.layers.PropertyFactory.circleColor("#E76523"),
+                                                org.maplibre.android.style.layers.PropertyFactory.circleRadius(10f),
+                                                org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor("#FFFFFF"),
+                                                org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth(3f)
+                                            )
+                                    )
+                                } catch (e: Exception) { Log.w("QORZ_TRIP_MAP", "Could not add trip marker", e) }
+                            }
+                        }
+                    }
+                } }
+            )
+            Surface(Modifier.align(Alignment.TopStart).padding(9.dp), color = Color.White.copy(alpha = .95f), shape = RoundedCornerShape(10.dp)) {
+                Text(if (isStarted) "DROP LOCATION" else "PICKUP LOCATION", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            if (!mapReady) CircularProgressIndicator(Modifier.align(Alignment.Center).size(24.dp), color = Orange, strokeWidth = 2.dp)
+            Surface(
+                onClick = {
+                    if (lat.isFinite() && lng.isFinite()) {
+                        val uri = Uri.parse("google.navigation:q=$lat,$lng")
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.maps")) }
+                        catch (_: Exception) { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng"))) }
+                    } else Toast.makeText(context, "Location coordinates are not available for navigation.", Toast.LENGTH_LONG).show()
+                },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(9.dp).height(38.dp),
+                shape = RoundedCornerShape(20.dp), color = Orange
+            ) { Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text(if (isStarted) "NAVIGATE TO DROP" else "NAVIGATE TO PICKUP", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) } }
+        }
+        Column(Modifier.fillMaxWidth().weight(0.25f).padding(horizontal = 18.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(booking.optString("booking_code", "QORZ TRIP"), Modifier.weight(1f), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                Text(status.replace("_", " ").uppercase(), color = Color(0xFF168A50), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+            Text("₹" + qorzRoundedFare(booking.optDouble("estimated_fare", booking.optDouble("payment_amount", 0.0))), color = Orange, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+            Text(if (isStarted) "DROP" else "PICKUP", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(destinationName, color = Ink, fontSize = 13.sp, maxLines = 2, lineHeight = 17.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                OutlinedButton(onClick = {
+                    if (phone.isNotBlank()) try { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))) } catch (_: Exception) {}
+                    else Toast.makeText(context, "Customer phone number is unavailable.", Toast.LENGTH_SHORT).show()
+                }, modifier = Modifier.weight(1f).height(38.dp), contentPadding = PaddingValues(4.dp)) { Text("☎ CALL", fontSize = 11.sp) }
+                OutlinedButton(onClick = {
+                    val text = "QORZ booking " + booking.optString("booking_code") + " - " + destinationName
+                    if (phone.isNotBlank()) try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + phone.filter(Char::isDigit) + "?text=" + Uri.encode(text)))) } catch (_: Exception) {}
+                    else Toast.makeText(context, "Customer chat contact is unavailable.", Toast.LENGTH_SHORT).show()
+                }, modifier = Modifier.weight(1f).height(38.dp), contentPadding = PaddingValues(4.dp)) { Text("▢ CHAT", fontSize = 11.sp) }
+            }
+        }
+        Column(Modifier.fillMaxWidth().weight(0.30f).padding(horizontal = 18.dp, vertical = 6.dp), verticalArrangement = Arrangement.Center) {
+            when (status) {
+                "accepted" -> SwipeTripAction(label = "REACHED PICKUP", busy = busy, onComplete = { onAction("arrived") })
+                "driver_arrived" -> {
+                    OutlinedTextField(value = otp, onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) onOtpChange(it) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("ENTER CUSTOMER OTP") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    Spacer(Modifier.height(8.dp))
+                    SwipeTripAction(label = "VERIFY OTP  →  START TRIP", busy = busy || otp.length != 6, onComplete = { onAction("start") })
+                }
+                "in_progress" -> SwipeTripAction(label = "COMPLETE TRIP", busy = busy, onComplete = { onAction("complete") })
+            }
+            if (status == "accepted" || status == "driver_arrived") {
+                Spacer(Modifier.height(7.dp))
+                TextButton(onClick = { onAction("cancel") }, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally).height(38.dp)) {
+                    Text("CANCEL BOOKING", color = Color(0xFFB23A32), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwipeTripAction(label: String, busy: Boolean, onComplete: () -> Unit) {
+    var offsetPx by remember(label) { mutableFloatStateOf(0f) }
+    var widthPx by remember { mutableFloatStateOf(1f) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(30.dp)).background(Orange)
+    ) {
+        widthPx = with(density) { maxWidth.toPx() }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(if (busy) "PLEASE WAIT…" else "  ›  ›  ›     SLIDE TO $label", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        Box(
+            Modifier.offset { IntOffset(offsetPx.roundToInt(), 0) }
+                .padding(4.dp).size(50.dp).clip(RoundedCornerShape(50)).background(Color.White)
+                .pointerInput(label, busy, widthPx) {
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { change, drag ->
+                            change.consume()
+                            if (!busy) offsetPx = (offsetPx + drag).coerceIn(0f, (widthPx - with(density) { 58.dp.toPx() }).coerceAtLeast(0f))
+                        },
+                        onDragEnd = {
+                            if (!busy && offsetPx >= widthPx * 0.68f) {
+                                offsetPx = 0f
+                                onComplete()
+                            } else offsetPx = 0f
+                        }
+                    )
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Text("➜", color = Orange, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+        }
+    }
 }
 
 @Composable
@@ -1116,7 +1280,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     Text(activeBooking.optString("booking_code", "QORZ Booking"), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text("Pickup: " + activeBooking.optString("pickup", "—"), color = Ink, fontSize = 12.sp)
                     Text("Drop: " + activeBooking.optString("dropoff", "—"), color = Ink, fontSize = 12.sp)
-                    Text("₹" + activeBooking.optString("estimated_fare", "—"), color = Orange, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("₹" + qorzRoundedFare(activeBooking.optDouble("estimated_fare", 0.0)), color = Orange, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
                     if (status == "accepted" || status == "driver_arrived") {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = {
