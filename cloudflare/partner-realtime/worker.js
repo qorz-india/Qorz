@@ -135,6 +135,7 @@ export default {
           customer_name: customerName,
           pickup_lat: pickupLat,
           pickup_lng: pickupLng,
+          customer_access_token: accessToken,
         },
       };
       const stub = env.PARTNER_HUB.get(env.PARTNER_HUB.idFromName("qorz-global-live-heroes"));
@@ -388,17 +389,50 @@ export class PartnerHub extends DurableObject {
     }
   }
 
+  async bookingStillOpen(pending) {
+    const token = pending?.booking?.customer_access_token;
+    if (!token) return true;
+    try {
+      const response = await fetch(SUPABASE_URL + "/rest/v1/bookings?id=eq." +
+        encodeURIComponent(pending.booking.booking_id) + "&select=status,scheduled_at&limit=1", {
+          headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + token, "Accept": "application/json" },
+        });
+      if (!response.ok) {
+        console.error("BOOKING: Could not revalidate active booking", response.status);
+        return true;
+      }
+      const rows = await response.json();
+      return rows.length > 0 && ["requested", "searching"].includes(String(rows[0].status || "").toLowerCase()) && !rows[0].scheduled_at;
+    } catch (error) {
+      console.error("BOOKING: Booking status revalidation failed", String(error));
+      return true;
+    }
+  }
+
   async dispatchPendingForConnectedHeroes() {
-    const pending = await this.ctx.storage.list({ prefix: "pending:" });
-    for (const key of pending.keys()) {
+    const pendingRows = await this.ctx.storage.list({ prefix: "pending:" });
+    for (const [key, pending] of pendingRows) {
+      if (!(await this.bookingStillOpen(pending))) {
+        if (pending.activeUserId) this.sendToUser(pending.activeUserId, {
+          type: "BOOKING_CLOSED", booking_id: pending.booking.booking_id, status: "cancelled",
+        });
+        await this.ctx.storage.delete(key);
+        continue;
+      }
       await this.dispatchNext(key.slice("pending:".length));
     }
+    await this.scheduleNextAlarm();
   }
 
   async dispatchNext(bookingId) {
     const key = "pending:" + bookingId;
     const pending = await this.ctx.storage.get(key);
     if (!pending || pending.expiresAt <= Date.now() || pending.activeUserId) return false;
+    if (!(await this.bookingStillOpen(pending))) {
+      await this.ctx.storage.delete(key);
+      await this.scheduleNextAlarm();
+      return false;
+    }
 
     const attempted = new Set(pending.attempted || []);
     const allPending = await this.ctx.storage.list({ prefix: "pending:" });
