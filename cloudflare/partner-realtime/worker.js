@@ -64,7 +64,8 @@ function distanceKm(aLat, aLng, bLat, bLng) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request) });\n    if (url.pathname === "/ws/health" && request.method === "GET") return json(request, { ok: true, service: "qorz-hero-realtime" });
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request) });
+    if (url.pathname === "/ws/health" && request.method === "GET") return json(request, { ok: true, service: "qorz-hero-realtime" });
 
     if (url.pathname === "/ws/partner") {
       if (request.method !== "GET" || request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
@@ -218,7 +219,8 @@ export class PartnerHub extends DurableObject {
       };
       pending.booking = booking;
       await this.ctx.storage.put(key, pending);
-      await this.ctx.storage.setAlarm(pending.expiresAt);\n      const delivered = await this.dispatchNext(booking.booking_id);
+      await this.ctx.storage.setAlarm(pending.expiresAt);
+      const delivered = await this.dispatchNext(booking.booking_id);
       return Response.json({
         ok: true,
         queued: true,
