@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
       });
     if (storeError) throw storeError;
 
-    console.info("YREL Customer WhatsApp OTP template request", {
+    console.info("QORZ Customer WhatsApp OTP template request", {
       template: templateName,
       language: languageCode,
       integratedNumber,
@@ -157,7 +157,7 @@ export async function POST(request: NextRequest) {
       Boolean(result?.request_id);
 
     if (!isSuccess) {
-      console.error("YREL Customer WhatsApp OTP MSG91 rejection", {
+      console.error("QORZ Customer WhatsApp OTP MSG91 rejection", {
         httpStatus: upstream.status,
         status: typeof result?.status === "string" ? result.status : null,
         hasError: typeof result?.hasError === "boolean" ? result.hasError : null,
@@ -190,7 +190,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error(
-      "YREL WhatsApp OTP send error",
+      "QORZ WhatsApp OTP send error",
       error instanceof Error ? error.message : "Unknown error"
     );
     return NextResponse.json(
