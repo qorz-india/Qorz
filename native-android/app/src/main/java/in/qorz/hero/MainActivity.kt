@@ -186,6 +186,7 @@ class MainActivity : ComponentActivity() {
         val userId = session.optString("user_id")
         if (access.isBlank() || nextRefresh.isBlank() || userId.isBlank()) return false
         securePrefs().edit().putString("access_token", access).putString("refresh_token", nextRefresh).putString("user_id", userId).apply()
+        registerNativePushToken()
         return true
     }
 
@@ -851,6 +852,7 @@ private fun ActiveTripScreen(
     onAction: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     val status = booking.optString("status")
     val details = booking.optJSONObject("booking_details") ?: JSONObject()
     val pickup = booking.optString("pickup", "Pickup")
@@ -862,8 +864,21 @@ private fun ActiveTripScreen(
     val phone = booking.optString("customer_phone").ifBlank { details.optString("customer_phone") }.ifBlank { details.optString("phone") }
     val mapView = remember { org.maplibre.android.MapLibre.getInstance(context); MapView(context) }
     var mapReady by remember { mutableStateOf(false) }
-    DisposableEffect(Unit) {
-        onDispose { try { mapView.onPause(); mapView.onStop(); mapView.onDestroy() } catch (_: Exception) {} }
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> mapView.onStart()
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> mapView.onStop()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            try { mapView.onPause(); mapView.onStop(); mapView.onDestroy() } catch (_: Exception) {}
+        }
     }
     Column(Modifier.fillMaxSize().background(Color.White)) {
         Box(Modifier.fillMaxWidth().weight(0.34f).padding(horizontal = 12.dp, vertical = 8.dp).clip(RoundedCornerShape(18.dp))) {
@@ -918,6 +933,8 @@ private fun ActiveTripScreen(
                 Text(status.replace("_", " ").uppercase(), color = Color(0xFF168A50), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Text("₹" + qorzRoundedFare(booking.optDouble("estimated_fare", booking.optDouble("payment_amount", 0.0))), color = Orange, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+            val distanceKm = details.optDouble("distance_km", details.optDouble("estimated_km", 0.0))
+            if (distanceKm > 0) Text(String.format(java.util.Locale.US, "%.1f km trip", distanceKm), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             Text(if (isStarted) "DROP" else "PICKUP", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Text(destinationName, color = Ink, fontSize = 13.sp, maxLines = 2, lineHeight = 17.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
