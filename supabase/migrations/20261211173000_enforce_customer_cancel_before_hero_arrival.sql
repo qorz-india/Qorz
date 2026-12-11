@@ -39,7 +39,7 @@ begin
   end if;
   if v_is_assigned_partner then
     if (new.id,new.booking_code,new.user_id,new.service_type,new.vehicle_type,new.pickup,new.dropoff,new.scheduled_at,new.estimated_fare,new.assigned_driver_id,new.assigned_at,new.created_at)
-       is distinct from (old.id,old.booking_code,old.user_id,old.service_type,old.vehicle_type,old.pickup,new.dropoff,old.scheduled_at,old.estimated_fare,old.assigned_driver_id,old.assigned_at,old.created_at) then
+       is distinct from (old.id,old.booking_code,old.user_id,old.service_type,old.vehicle_type,old.pickup,old.dropoff,old.scheduled_at,old.estimated_fare,old.assigned_driver_id,old.assigned_at,old.created_at) then
       raise exception 'Partners cannot change protected booking, fare or assignment fields.';
     end if;
     if new.status is distinct from old.status and not (
