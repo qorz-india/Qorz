@@ -108,7 +108,7 @@ export default {
       if (!/^[0-9a-f-]{36}$/i.test(bookingId)) return json(request, { error: "Valid booking_id is required." }, 400);
 
       const rows = await readRows(env, "bookings",
-        "select=id,user_id,booking_code,pickup,dropoff,estimated_fare,booking_details,status,scheduled_at& id=eq." + encodeURIComponent(bookingId) + "&limit=1".replace("& ", "&"));
+        "select=id,user_id,booking_code,pickup,dropoff,estimated_fare,booking_details,status,scheduled_at&id=eq." + encodeURIComponent(bookingId) + "&limit=1");
       const booking = rows[0];
       if (!booking || booking.user_id !== user.id) return json(request, { error: "Booking not found for this customer." }, 404);
       if (!["requested", "searching"].includes(String(booking.status).toLowerCase()) || booking.scheduled_at) {
@@ -155,7 +155,7 @@ export default {
       const bookingId = String(body.booking_id || "");
       if (!/^[0-9a-f-]{36}$/i.test(bookingId)) return json(request, { error: "Valid booking_id is required." }, 400);
       const rows = await readRows(env, "bookings",
-        "select=id,user_id& id=eq." + encodeURIComponent(bookingId) + "&limit=1".replace("& ", "&"));
+        "select=id,user_id&id=eq." + encodeURIComponent(bookingId) + "&limit=1");
       if (!rows[0] || rows[0].user_id !== user.id) return json(request, { error: "Booking not found." }, 404);
       const stub = env.PARTNER_HUB.get(env.PARTNER_HUB.idFromName("qorz-global-live-heroes"));
       const result = await stub.fetch("https://qorz-hub.internal/cancel", {
@@ -218,7 +218,7 @@ export class PartnerHub extends DurableObject {
       };
       pending.booking = booking;
       await this.ctx.storage.put(key, pending);
-      const delivered = await this.dispatchNext(booking.booking_id);
+      await this.ctx.storage.setAlarm(pending.expiresAt);\n      const delivered = await this.dispatchNext(booking.booking_id);
       return Response.json({
         ok: true,
         queued: true,
