@@ -106,6 +106,16 @@ export async function POST(request: NextRequest) {
       if (details.route_deviated) await admin.rpc("qorz_report_route_deviation", { p_booking_id: booking_id, p_actual_km: actualKm, p_estimated_km: estimatedKm });
       return NextResponse.json({ ok: true, booking: updated, bill: { actualKm, estimatedKm, baseFare, billableKm, rate, kmFare, waitingMinutes, waitingCharge, totalFare, paymentMode: details.payment_mode, routeDeviated: details.route_deviated } });
     }
+    if (action === "cancel") {
+      if (!["accepted", "driver_arrived", "in_progress"].includes(String(booking.status))) return NextResponse.json({ error: "This booking can no longer be cancelled by Hero." }, { status: 409 });
+      const finishedAt = new Date().toISOString();
+      const details = { ...(booking.booking_details || {}), cancellation_reason: "Cancelled by Hero", cancelled_by: "hero", trip_finished_at: finishedAt };
+      const { data: cancelled, error } = await admin.from("bookings").update({ status: "cancelled", booking_details: details }).eq("id", booking_id).eq("assigned_driver_id", userId).eq("status", booking.status).select("id,status").maybeSingle();
+      if (error) throw error;
+      if (!cancelled) return NextResponse.json({ error: "Booking changed before cancellation. Refresh and try again." }, { status: 409 });
+      await admin.from("driver_profiles").update({ is_online: true, last_seen_at: finishedAt }).eq("user_id", userId);
+      return NextResponse.json({ ok: true, booking: cancelled });
+    }
     return NextResponse.json({ error: "Unsupported trip action." }, { status: 400 });
   } catch (error) {
     console.error("QORZ native trip action error", error instanceof Error ? error.message : "Unknown error");
