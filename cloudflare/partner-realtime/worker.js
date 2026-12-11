@@ -276,6 +276,8 @@ export class PartnerHub extends DurableObject {
     if (!state.userId) return;
 
     if (data.type === "heartbeat" || data.type === "location") {
+      const previousLat = Number(state.lat);
+      const previousLng = Number(state.lng);
       const lat = Number(data.lat);
       const lng = Number(data.lng);
       const bearing = Number(data.bearing || 0);
@@ -292,8 +294,15 @@ export class PartnerHub extends DurableObject {
       state.lastHeartbeat = Date.now();
       ws.serializeAttachment(state);
       await this.persistLocation(state, state.isOnline);
-      if (data.type === "heartbeat") console.log("BOOKING: Heartbeat received", state.userId);
-      await this.dispatchPendingForConnectedHeroes();
+      if (data.type === "heartbeat") {
+        console.log("BOOKING: Heartbeat received", state.userId);
+        await this.dispatchPendingForConnectedHeroes();
+      } else {
+        const movedKm = Number.isFinite(previousLat) && Number.isFinite(previousLng)
+          ? distanceKm(previousLat, previousLng, lat, lng)
+          : Infinity;
+        if (movedKm >= 0.1) await this.dispatchPendingForConnectedHeroes();
+      }
       return;
     }
 
