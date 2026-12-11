@@ -1132,8 +1132,15 @@ export default function Home() {
       if(active && data) setTrackingRoute(data.map((p:any)=>({lat:Number(p.lat),lng:Number(p.lng)})));
     };
     void refreshRoute();
-    const timer=window.setInterval(()=>void refreshRoute(),5000);
-    return()=>{active=false;window.clearInterval(timer);};
+    const channel=supabase.channel("qorz-customer-trip-route-"+trackingBookingId)
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"trip_locations",filter:"trip_id=eq."+trackingBookingId},payload=>{
+        const point=payload.new as {lat?:number;lng?:number};
+        if(Number.isFinite(Number(point.lat))&&Number.isFinite(Number(point.lng))){
+          setTrackingRoute(previous=>[...previous,{lat:Number(point.lat),lng:Number(point.lng)}].slice(-2500));
+        }
+      })
+      .subscribe();
+    return()=>{active=false;void supabase.removeChannel(channel);};
   },[trackingBookingId]);
   useEffect(() => {
     if(!trackingBookingId)return;
