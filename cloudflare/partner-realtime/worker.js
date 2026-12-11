@@ -211,13 +211,17 @@ export class PartnerHub extends DurableObject {
       }
       const key = "pending:" + booking.booking_id;
       const existing = await this.ctx.storage.get(key);
-      const pending = existing || {
+      if (existing?.activeUserId) {
+        this.sendToUser(existing.activeUserId, { type: "BOOKING_CLOSED", booking_id: booking.booking_id, status: "restarted" });
+      }
+      const pending = {
         booking,
         attempted: [],
         activeUserId: null,
+        pendingAction: null,
+        actionUserId: null,
         expiresAt: Date.now() + 90000,
       };
-      pending.booking = booking;
       await this.ctx.storage.put(key, pending);
       await this.ctx.storage.setAlarm(pending.expiresAt);
       const delivered = await this.dispatchNext(booking.booking_id);
