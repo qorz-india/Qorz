@@ -1100,15 +1100,32 @@ export default function Home() {
   useEffect(() => {
     if (!trackingBookingId) { setCustomerTripOtp(""); return; }
     let active=true;
+    let timer: ReturnType<typeof window.setInterval> | null = null;
     const refreshOtp=async()=>{
-      const {data}=await supabase.from("booking_trip_otps").select("otp_code").eq("booking_id",trackingBookingId).maybeSingle();
-      if(active)setCustomerTripOtp(String(data?.otp_code||""));
+      const {data,error}=await supabase.from("booking_trip_otps")
+        .select("otp_code,expires_at,used_at")
+        .eq("booking_id",trackingBookingId).maybeSingle();
+      if(!active)return;
+      if(error){
+        console.warn("QORZ customer trip OTP fetch failed",error.message);
+        return;
+      }
+      const valid=data && !data.used_at && Date.parse(String(data.expires_at))>Date.now();
+      setCustomerTripOtp(valid ? String(data.otp_code||"") : "");
+      if(valid && timer){ window.clearInterval(timer); timer=null; }
     };
     void refreshOtp();
     const channel=supabase.channel("qorz-customer-trip-otp-"+trackingBookingId)
       .on("postgres_changes",{event:"*",schema:"public",table:"booking_trip_otps",filter:"booking_id=eq."+trackingBookingId},()=>void refreshOtp())
       .subscribe();
-    return()=>{active=false;void supabase.removeChannel(channel);};
+    // Poll until the Hero marks ARRIVED and the OTP row becomes visible. This is
+    // deliberately retained as a fallback if Realtime is unavailable on a device.
+    timer=window.setInterval(()=>void refreshOtp(),3000);
+    return()=>{
+      active=false;
+      if(timer)window.clearInterval(timer);
+      void supabase.removeChannel(channel);
+    };
   },[trackingBookingId]);
 
   useEffect(() => {
