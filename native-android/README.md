@@ -19,3 +19,10 @@ Initial native project scaffold and first Splash/Login Compose screens are in pl
 - The native Partner Home packages the existing QORZ Leaflet/OpenStreetMap live map, uses device location while the Home screen is visible, and provides recenter and refresh controls.
 - The launcher uses the QORZ transparent Hero icon through an Android adaptive-icon resource for modern Android launchers.
 - Wallet payment gateway integration remains a separate next phase after map verification.
+
+
+## Native booking notifications
+- Native Hero registers its Firebase Cloud Messaging token against the signed-in Partner account using `/api/partner/native-push`.
+- Native online/offline status and current GPS are synchronized to the existing `driver_profiles` record so the existing booking dispatch target function can select this same Partner account.
+- High-priority data messages display a booking notification with Accept and Reject actions. Both actions call the existing QORZ Partner booking RPCs through the authenticated native endpoint.
+- Customer booking creation and the existing web Partner realtime booking flow are unchanged.
