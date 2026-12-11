@@ -31,16 +31,27 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "This account is not a QORZ Partner account." }, { status: 403 });
     }
 
-    const { data, error } = await admin.from("bookings")
-      .select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,payment_amount,status,created_at,booking_details")
-      .eq("assigned_driver_id", user.id)
-      .eq("status", "completed")
-      .order("created_at", { ascending: false })
-      .limit(500);
+    const [completedResult, activeResult] = await Promise.all([
+      admin.from("bookings")
+        .select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,payment_amount,status,created_at,booking_details")
+        .eq("assigned_driver_id", user.id)
+        .eq("status", "completed")
+        .order("created_at", { ascending: false })
+        .limit(500),
+      admin.from("bookings")
+        .select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,payment_amount,status,created_at,booking_details")
+        .eq("assigned_driver_id", user.id)
+        .in("status", ["accepted", "driver_arrived", "in_progress"])
+        .order("created_at", { ascending: false })
+        .limit(10)
+    ]);
 
-    if (error) throw error;
+    if (completedResult.error) throw completedResult.error;
+    if (activeResult.error) throw activeResult.error;
 
-    const trips = (data || []).map((booking) => {
+    const data = completedResult.data || [];
+    const activeTrips = activeResult.data || [];
+    const trips = data.map((booking) => {
       const details = booking.booking_details && typeof booking.booking_details === "object"
         ? booking.booking_details as Record<string, unknown>
         : {};
@@ -50,7 +61,7 @@ export async function GET(request: NextRequest) {
       return { ...booking, completedAt };
     });
 
-    return NextResponse.json({ trips, completedTrips: trips.length });
+    return NextResponse.json({ trips, activeTrips, completedTrips: trips.length });
   } catch (error) {
     console.error("QORZ native Partner trips error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Could not load completed trips. Please try again." }, { status: 500 });
