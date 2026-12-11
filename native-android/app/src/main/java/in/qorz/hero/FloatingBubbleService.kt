@@ -158,7 +158,6 @@ class FloatingBubbleService : Service() {
         manuallyStopping = false
         ensureConnected()
         startLocationUpdates()
-        startHeartbeat()
         when (intent?.action) {
             ACTION_APP_BACKGROUND -> showBubble()
             ACTION_APP_FOREGROUND, ACTION_ENABLE -> removeBubble()
@@ -261,7 +260,7 @@ class FloatingBubbleService : Service() {
         if (heartbeatStarted) return
         heartbeatStarted = true
         handler.removeCallbacks(heartbeatRunnable)
-        handler.post(heartbeatRunnable)
+        handler.postDelayed(heartbeatRunnable, 10_000L)
     }
 
     private fun latestLocation(): Location? {
