@@ -5,6 +5,7 @@ export const runtime = "nodejs";
 export const preferredRegion = "bom1";
 
 export async function POST(request: NextRequest) {
+  let action = "unknown";
   try {
     const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
     if (!token) return NextResponse.json({ error: "Partner sign-in required." }, { status: 401 });
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest) {
     if (application.error) throw application.error;
     if (!profile.data && !application.data) return NextResponse.json({ error: "This account is not a QORZ Partner account." }, { status: 403 });
 
-    const action = String(body.action || "");
+    action = String(body.action || "");
     if (action === "register") {
       const fcmToken = String(body.fcm_token || "").trim();
       if (!fcmToken) return NextResponse.json({ error: "fcm_token is required." }, { status: 400 });
@@ -84,7 +85,16 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: "Unsupported action." }, { status: 400 });
   } catch (error) {
-    console.error("QORZ native push/action endpoint:", error instanceof Error ? error.message : "Unknown error");
+    const detail = error && typeof error === "object"
+      ? error as { message?: unknown; code?: unknown; details?: unknown; hint?: unknown }
+      : null;
+    console.error("QORZ native push/action endpoint failed", {
+      action,
+      code: typeof detail?.code === "string" ? detail.code : undefined,
+      message: typeof detail?.message === "string" ? detail.message : error instanceof Error ? error.message : String(error),
+      details: typeof detail?.details === "string" ? detail.details : undefined,
+      hint: typeof detail?.hint === "string" ? detail.hint : undefined,
+    });
     return NextResponse.json({ error: "Could not process the native Hero request." }, { status: 500 });
   }
 }
