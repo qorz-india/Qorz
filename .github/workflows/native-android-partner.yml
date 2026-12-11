@@ -1,4 +1,5 @@
 name: QORZ Hero Native Android Build
+# Build the current native-android-partner branch revision for verification.
 
 on:
   push:
