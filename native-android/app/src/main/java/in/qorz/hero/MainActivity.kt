@@ -1131,12 +1131,23 @@ private fun PartnerRewardsContent(completedTrips:Int,loading:Boolean,error:Strin
 
 @Composable
 private fun PartnerTripsContent(data:JSONObject?,loading:Boolean,error:String,onRefresh:()->Unit){
- val a=data?.optJSONArray("trips");val trips=(0 until (a?.length()?:0)).mapNotNull{a?.optJSONObject(it)};val fmt=DateTimeFormatter.ofPattern("dd MMM yyyy")
+ val a=data?.optJSONArray("trips");val trips=(0 until (a?.length()?:0)).mapNotNull{a?.optJSONObject(it)};val active=data?.optJSONArray("activeTrips");val activeTrips=(0 until (active?.length()?:0)).mapNotNull{active?.optJSONObject(it)};val fmt=DateTimeFormatter.ofPattern("dd MMM yyyy")
  Column(Modifier.fillMaxSize().background(Color(0xFFF6F7F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("My Trips",Modifier.weight(1f),color=Ink,fontSize=26.sp,fontWeight=FontWeight.Bold);TextButton(onClick=onRefresh,enabled=!loading,modifier=Modifier.height(44.dp).physicalButtonFeedback(),shape=RoundedCornerShape(22.dp)){if(loading)CircularProgressIndicator(Modifier.size(16.dp),color=Orange,strokeWidth=2.dp) else Text("REFRESH",color=Orange,fontSize=10.sp)}}
   if(loading&&data==null)Box(Modifier.fillMaxWidth().padding(36.dp),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Orange)}
-  else if(trips.isEmpty())Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line)){Column(Modifier.fillMaxWidth().padding(26.dp),horizontalAlignment=Alignment.CenterHorizontally){Text("No completed trips yet",color=Ink,fontSize=16.sp,fontWeight=FontWeight.Bold);Text("Your trip history will appear here.",color=Muted,fontSize=12.sp);if(error.isNotBlank())Text(error,color=Color(0xFFB23A32),fontSize=11.sp)}}
-  else trips.forEach{t->val raw=t.optString("completedAt");val date=try{Instant.parse(raw).atZone(ZoneId.systemDefault()).toLocalDate().format(fmt)}catch(_:Exception){try{java.time.OffsetDateTime.parse(raw).atZoneSameInstant(ZoneId.systemDefault()).toLocalDate().format(fmt)}catch(_:Exception){raw.take(10).ifBlank{"—"}}}
+  if(activeTrips.isNotEmpty()){
+   Text("ACTIVE / ONGOING",color=Orange,fontSize=12.sp,fontWeight=FontWeight.ExtraBold)
+   activeTrips.forEach{t->Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(17.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Orange)){
+    Column(Modifier.fillMaxWidth().padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+     Row(verticalAlignment=Alignment.CenterVertically){Text(t.optString("booking_code").ifBlank{"QORZ TRIP"},Modifier.weight(1f),color=Ink,fontSize=14.sp,fontWeight=FontWeight.ExtraBold);Text(t.optString("status").replace("_"," ").uppercase(),color=Color(0xFF168A50),fontSize=10.sp,fontWeight=FontWeight.Bold)}
+     Text("Pickup · "+t.optString("pickup").ifBlank{"—"},color=Muted,fontSize=12.sp)
+     Text("Drop · "+t.optString("dropoff").ifBlank{"—"},color=Muted,fontSize=12.sp)
+     Text("₹"+t.optString("estimated_fare","—"),color=Orange,fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
+    }
+   }}
+  }
+  if(trips.isEmpty()&&activeTrips.isEmpty())Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line)){Column(Modifier.fillMaxWidth().padding(26.dp),horizontalAlignment=Alignment.CenterHorizontally){Text("No trips yet",color=Ink,fontSize=16.sp,fontWeight=FontWeight.Bold);Text("Your active and completed trips will appear here.",color=Muted,fontSize=12.sp);if(error.isNotBlank())Text(error,color=Color(0xFFB23A32),fontSize=11.sp)}}
+  trips.forEach{t->val raw=t.optString("completedAt");val date=try{Instant.parse(raw).atZone(ZoneId.systemDefault()).toLocalDate().format(fmt)}catch(_:Exception){try{java.time.OffsetDateTime.parse(raw).atZoneSameInstant(ZoneId.systemDefault()).toLocalDate().format(fmt)}catch(_:Exception){raw.take(10).ifBlank{"—"}}}
    Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(17.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){
     Column(Modifier.fillMaxWidth().padding(15.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
      Row(verticalAlignment=Alignment.CenterVertically){Text(t.optString("booking_code").ifBlank{"TRIP"},Modifier.weight(1f),color=Ink,fontSize=14.sp,fontWeight=FontWeight.ExtraBold);Surface(shape=RoundedCornerShape(7.dp),color=Color(0xFFE7F5EC)){Text("COMPLETED",Modifier.padding(horizontal=9.dp,vertical=5.dp),color=Color(0xFF25815B),fontSize=9.sp,fontWeight=FontWeight.ExtraBold)}}
