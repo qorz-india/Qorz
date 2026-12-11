@@ -151,10 +151,38 @@ Deno.serve(async (req) => {
         }),
       });
       const result = await response.json().catch(() => ({}));
-      return { ok: response.ok, result };
+      return { ok: response.ok, result, token: tokenRow.token };
     }));
     const sent = results.filter((result) => result.ok).length;
-    return json({ booking_id: bookingId, eligible_partners: targetIds.length, registered_tokens: uniqueTokens.length, sent, failed: uniqueTokens.length - sent });
+    const failedRows = results.filter((result) => !result.ok);
+    const failures = failedRows.slice(0, 5).map(({ result }: any) => ({
+      status: result?.error?.status || "UNKNOWN",
+      code: result?.error?.details?.find((item: any) => item?.errorCode)?.errorCode || null,
+      message: result?.error?.message || "FCM send failed",
+    }));
+    console.error("QORZ FCM booking dispatch", {
+      booking_id: bookingId,
+      eligible_partners: targetIds.length,
+      registered_tokens: uniqueTokens.length,
+      sent,
+      failed: failedRows.length,
+      failures,
+    });
+    const invalidTokens = failedRows
+      .filter(({ result }: any) => result?.error?.details?.some((item: any) => item?.errorCode === "UNREGISTERED"))
+      .map(({ token }: any) => token);
+    if (invalidTokens.length) {
+      const { error: cleanupError } = await admin.from("partner_push_tokens").delete().in("token", invalidTokens);
+      if (cleanupError) console.error("QORZ stale FCM token cleanup failed", cleanupError.message);
+    }
+    return json({
+      booking_id: bookingId,
+      eligible_partners: targetIds.length,
+      registered_tokens: uniqueTokens.length,
+      sent,
+      failed: failedRows.length,
+      failures,
+    });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "FCM delivery failed" }, 502);
   }
