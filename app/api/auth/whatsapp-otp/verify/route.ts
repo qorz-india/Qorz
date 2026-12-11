@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (user?.user_metadata?.account_type && user.user_metadata.account_type !== "customer") {
-      return NextResponse.json({ error: "This number belongs to a different YREL account type." }, { status: 403 });
+      return NextResponse.json({ error: "This number belongs to a different QORZ account type." }, { status: 403 });
     }
 
     const temporaryPassword = randomBytes(32).toString("hex");
