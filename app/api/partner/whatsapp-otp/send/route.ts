@@ -169,7 +169,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error(
-      "YREL WhatsApp OTP send error",
+      "QORZ WhatsApp OTP send error",
       error instanceof Error ? error.message : "Unknown error"
     );
     return NextResponse.json(
