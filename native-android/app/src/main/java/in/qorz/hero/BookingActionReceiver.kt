@@ -29,8 +29,9 @@ class BookingActionReceiver : BroadcastReceiver() {
         }
         if (bookingId.isBlank()) return
 
-        FloatingBubbleService.sendBookingAction(action, bookingId)
-
+        // The authenticated REST RPC is the single source of truth for accept/reject.
+        // Do not also send the same action over WebSocket: that creates two competing
+        // writes, so the first can accept/reject and the second returns "already declined".
         val pending = goAsync()
         executor.execute {
             try {
