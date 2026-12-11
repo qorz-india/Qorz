@@ -467,6 +467,26 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             else -> showExitDialog = true
         }
     }
+    if (tripBill != null) {
+        val bill = tripBill!!
+        AlertDialog(
+            onDismissRequest = { tripBill = null },
+            title = { Text("Trip completed") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Actual distance: " + bill.optString("actualKm") + " km")
+                    Text("Base fare: ₹" + bill.optString("baseFare"))
+                    Text("Distance charge: ₹" + bill.optString("kmFare"))
+                    Text("Waiting charge: ₹" + bill.optString("waitingCharge"))
+                    Text("Payment mode: " + bill.optString("paymentMode", "Cash"))
+                    Text("TOTAL FARE: ₹" + bill.optString("totalFare"), fontWeight = FontWeight.ExtraBold, color = Orange)
+                    if (bill.optBoolean("routeDeviated")) Text("Route deviation flagged for QORZ Admin.", color = Color(0xFFB23A32))
+                }
+            },
+            confirmButton = { TextButton(onClick = { tripBill = null }) { Text("DONE", color = Orange) } },
+            containerColor = Color.White
+        )
+    }
     if (showExitDialog) AlertDialog(
         onDismissRequest = { showExitDialog = false },
         title = { Text("Exit QORZ Hero?") },
