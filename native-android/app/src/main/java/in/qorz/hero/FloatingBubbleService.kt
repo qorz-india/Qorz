@@ -1,20 +1,42 @@
 package `in`.qorz.hero
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.PixelFormat
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.provider.Settings
+import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.ImageView
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 
 class FloatingBubbleService : Service() {
     companion object {
@@ -22,28 +44,121 @@ class FloatingBubbleService : Service() {
         const val ACTION_APP_FOREGROUND = "in.qorz.hero.APP_FOREGROUND"
         const val ACTION_APP_BACKGROUND = "in.qorz.hero.APP_BACKGROUND"
         const val ACTION_STOP = "in.qorz.hero.BUBBLE_STOP"
+        const val ACTION_STOP_ALERT = "in.qorz.hero.STOP_BOOKING_ALERT"
         private const val CHANNEL_ID = "qorz_booking_reminder"
+        private const val ALERT_CHANNEL_ID = "qorz_booking_alerts_ws_v1"
         private const val NOTIFICATION_ID = 2401
+        private const val SOCKET_URL = "wss://hero.qorz.in/ws/partner"
+        private const val TAG = "BOOKING"
+
+        @Volatile private var activeSocket: WebSocket? = null
+
+        fun sendBookingAction(action: String, bookingId: String): Boolean {
+            val payload = JSONObject().put("type", action.uppercase()).put("booking_id", bookingId)
+            return activeSocket?.send(payload.toString()) == true
+        }
+
+        fun sendActionResult(action: String, bookingId: String, success: Boolean, message: String = ""): Boolean {
+            val payload = JSONObject()
+                .put("type", "ACTION_RESULT")
+                .put("action", action.uppercase())
+                .put("booking_id", bookingId)
+                .put("success", success)
+                .put("message", message)
+            return activeSocket?.send(payload.toString()) == true
+        }
+
+        fun stopBookingAlert(context: Context, bookingId: String) {
+            context.startService(Intent(context, FloatingBubbleService::class.java).apply {
+                action = ACTION_STOP_ALERT
+                putExtra("booking_id", bookingId)
+            })
+        }
     }
 
     private var windowManager: WindowManager? = null
     private var bubbleView: ImageView? = null
+    private var locationManager: LocationManager? = null
+    private var currentLocation: Location? = null
+    private var socket: WebSocket? = null
+    private var mediaPlayer: MediaPlayer? = null
+    private var vibrator: Vibrator? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var activeBookingId: String? = null
+    private var reconnectDelayMs = 2000L
+    private var reconnectScheduled = false
+    private var heartbeatStarted = false
+    private var manuallyStopping = false
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val client by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(0, TimeUnit.MILLISECONDS)
+            .pingInterval(20, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
+
+    private val locationListener = LocationListener { location ->
+        currentLocation = location
+        sendLocation("location")
+    }
+
+    private val heartbeatRunnable = object : Runnable {
+        override fun run() {
+            if (!isHeroOnline()) {
+                heartbeatStarted = false
+                return
+            }
+            val location = latestLocation()
+            if (location != null) {
+                val sent = socket?.send(locationPayload("heartbeat", location).toString()) == true
+                if (sent) Log.i(TAG, "Heartbeat sent")
+                else ensureConnected()
+            } else {
+                Log.w(TAG, "Heartbeat waiting for GPS fix")
+            }
+            handler.postDelayed(this, 10_000L)
+        }
+    }
+
+    private val reconnectRunnable = Runnable {
+        reconnectScheduled = false
+        if (isHeroOnline() && socket == null) connectWebSocket()
+    }
 
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
+        vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
         createNotificationChannel()
+        createAlertNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val online = getSharedPreferences("qorz_partner_state", MODE_PRIVATE).getBoolean("partner_online", false)
+        val online = isHeroOnline()
+        if (intent?.action == ACTION_STOP_ALERT) {
+            val bookingId = intent.getStringExtra("booking_id").orEmpty()
+            if (bookingId.isBlank() || activeBookingId == bookingId) stopAlertNow()
+            return START_STICKY
+        }
         if (intent?.action == ACTION_STOP || !online) {
+            manuallyStopping = true
+            sendOfflineAndClose()
             removeBubble()
+            stopAlertNow()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
+
         startForeground(NOTIFICATION_ID, buildNotification())
+        manuallyStopping = false
+        ensureConnected()
+        startLocationUpdates()
+        startHeartbeat()
         when (intent?.action) {
             ACTION_APP_BACKGROUND -> showBubble()
             ACTION_APP_FOREGROUND, ACTION_ENABLE -> removeBubble()
@@ -51,21 +166,326 @@ class FloatingBubbleService : Service() {
         return START_STICKY
     }
 
+    private fun isHeroOnline(): Boolean =
+        getSharedPreferences("qorz_partner_state", MODE_PRIVATE).getBoolean("partner_online", false)
+
+    private fun accessToken(): String =
+        try {
+            val masterKey = androidx.security.crypto.MasterKey.Builder(this)
+                .setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM).build()
+            val prefs = androidx.security.crypto.EncryptedSharedPreferences.create(
+                this, "qorz_partner_secure_session", masterKey,
+                androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+            prefs.getString("access_token", "").orEmpty()
+        } catch (error: Exception) {
+            Log.e(TAG, "Could not read encrypted Hero session", error)
+            ""
+        }
+
+    private fun ensureConnected() {
+        if (!isHeroOnline()) return
+        if (socket == null) connectWebSocket()
+    }
+
+    private fun connectWebSocket() {
+        if (!isHeroOnline() || socket != null) return
+        val token = accessToken()
+        if (token.isBlank()) {
+            Log.e(TAG, "No access token; WebSocket cannot connect")
+            scheduleReconnect()
+            return
+        }
+        val request = Request.Builder()
+            .url(SOCKET_URL)
+            .header("Authorization", "Bearer $token")
+            .build()
+        socket = client.newWebSocket(request, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                if (!isHeroOnline()) {
+                    webSocket.close(1000, "Hero is offline")
+                    return
+                }
+                socket = webSocket
+                activeSocket = webSocket
+                reconnectDelayMs = 2000L
+                reconnectScheduled = false
+                Log.i(TAG, "WebSocket Connected")
+                val location = latestLocation()
+                if (location != null) {
+                    webSocket.send(locationPayload("heartbeat", location).toString())
+                    Log.i(TAG, "Heartbeat sent")
+                }
+                startHeartbeat()
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                handleServerMessage(text)
+            }
+
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                webSocket.close(code, reason)
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                if (socket === webSocket) socket = null
+                if (activeSocket === webSocket) activeSocket = null
+                if (isHeroOnline() && !manuallyStopping) {
+                    Log.w(TAG, "WebSocket Disconnected - Reconnecting")
+                    scheduleReconnect()
+                }
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                if (socket === webSocket) socket = null
+                if (activeSocket === webSocket) activeSocket = null
+                if (isHeroOnline() && !manuallyStopping) {
+                    Log.e(TAG, "WebSocket Disconnected - Reconnecting", t)
+                    scheduleReconnect()
+                }
+            }
+        })
+    }
+
+    private fun scheduleReconnect() {
+        if (!isHeroOnline() || manuallyStopping || reconnectScheduled) return
+        reconnectScheduled = true
+        val delay = reconnectDelayMs
+        reconnectDelayMs = (reconnectDelayMs * 2).coerceAtMost(60_000L)
+        handler.removeCallbacks(reconnectRunnable)
+        handler.postDelayed(reconnectRunnable, delay)
+    }
+
+    private fun startHeartbeat() {
+        if (heartbeatStarted) return
+        heartbeatStarted = true
+        handler.removeCallbacks(heartbeatRunnable)
+        handler.post(heartbeatRunnable)
+    }
+
+    private fun latestLocation(): Location? {
+        currentLocation?.let { return it }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
+        return try {
+            locationManager?.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                ?: locationManager?.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not read last known GPS location", error)
+            null
+        }
+    }
+
+    private fun startLocationUpdates() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            Log.e(TAG, "Location permission is missing; cannot keep Hero GPS live")
+            return
+        }
+        try {
+            locationManager?.requestLocationUpdates(
+                LocationManager.GPS_PROVIDER, 1000L, 0f, locationListener, Looper.getMainLooper()
+            )
+            locationManager?.requestLocationUpdates(
+                LocationManager.NETWORK_PROVIDER, 3000L, 0f, locationListener, Looper.getMainLooper()
+            )
+            latestLocation()?.let { currentLocation = it; sendLocation("location") }
+        } catch (error: Exception) {
+            Log.e(TAG, "Could not start continuous location updates", error)
+        }
+    }
+
+    private fun sendLocation(type: String) {
+        if (!isHeroOnline()) return
+        val location = currentLocation ?: return
+        val sent = socket?.send(locationPayload(type, location).toString()) == true
+        if (!sent) ensureConnected()
+    }
+
+    private fun locationPayload(type: String, location: Location): JSONObject =
+        JSONObject()
+            .put("type", type)
+            .put("lat", location.latitude)
+            .put("lng", location.longitude)
+            .put("bearing", if (location.hasBearing()) location.bearing.toDouble() else 0.0)
+            .put("speed", if (location.hasSpeed()) location.speed.toDouble() else 0.0)
+            .put("is_online", true)
+
+    private fun handleServerMessage(raw: String) {
+        val message = try { JSONObject(raw) } catch (error: Exception) {
+            Log.e(TAG, "Invalid WebSocket server message", error)
+            return
+        }
+        when (message.optString("type")) {
+            "NEW_BOOKING" -> {
+                Log.i(TAG, "NEW BOOKING received")
+                showBookingAlert(message)
+            }
+            "BOOKING_CLOSED" -> {
+                val bookingId = message.optString("booking_id")
+                if (bookingId == activeBookingId) stopAlertNow()
+            }
+            "ERROR" -> Log.e(TAG, "Server error: " + message.optString("message"))
+        }
+    }
+
+    private fun showBookingAlert(data: JSONObject) {
+        val bookingId = data.optString("booking_id")
+        if (bookingId.isBlank()) return
+        activeBookingId = bookingId
+        QorzBookingEvents.current.value = JSONObject(data.toString())
+        startBookingToneAndVibration()
+
+        val payload = data.toString()
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("qorz_booking_payload", payload)
+        }
+        val fullScreen = PendingIntent.getActivity(
+            this, bookingId.hashCode(), openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val accept = PendingIntent.getBroadcast(this, bookingId.hashCode() xor 0x51,
+            Intent(this, BookingActionReceiver::class.java).apply {
+                action = BookingActionReceiver.ACTION_ACCEPT
+                putExtra("booking_id", bookingId)
+            }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val reject = PendingIntent.getBroadcast(this, bookingId.hashCode() xor 0x52,
+            Intent(this, BookingActionReceiver::class.java).apply {
+                action = BookingActionReceiver.ACTION_REJECT
+                putExtra("booking_id", bookingId)
+            }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+        val details = buildString {
+            append("Customer: ").append(data.optString("customer_name", "QORZ Customer"))
+            append("\nPickup: ").append(data.optString("pickup", "—"))
+            append("\nDrop: ").append(data.optString("drop", "—"))
+            append("\nFare: ₹").append(data.optString("fare", "—"))
+            append("\nDistance: ").append(data.optString("distance", "—")).append(" km")
+            append("\nPickup distance: ").append(data.optString("pickup_distance_km", "—")).append(" km")
+        }
+        val notification = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
+            .setSmallIcon(R.mipmap.qorz_hero_app_icon)
+            .setContentTitle("NEW BOOKING · " + data.optString("booking_code", bookingId.take(8)))
+            .setContentText(data.optString("pickup", "New customer booking"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(details))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setOnlyAlertOnce(true)
+            .setFullScreenIntent(fullScreen, true)
+            .setContentIntent(fullScreen)
+            .addAction(0, "REJECT", reject)
+            .addAction(0, "ACCEPT", accept)
+            .build()
+        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(bookingId.hashCode(), notification)
+    }
+
+    private fun startBookingToneAndVibration() {
+        stopToneAndVibration()
+        try {
+            mediaPlayer = MediaPlayer.create(this, R.raw.qorz_booking_tone)?.apply {
+                isLooping = true
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                start()
+            }
+        } catch (error: Exception) {
+            Log.e(TAG, "Could not start booking ringtone", error)
+        }
+        try {
+            vibrator?.let {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    it.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 900, 350, 900, 350), 0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    it.vibrate(longArrayOf(0, 900, 350, 900, 350), 0)
+                }
+            }
+        } catch (error: Exception) {
+            Log.e(TAG, "Could not start booking vibration", error)
+        }
+        try {
+            val power = getSystemService(POWER_SERVICE) as PowerManager
+            if (wakeLock?.isHeld != true) {
+                wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "QORZ:BookingAlert")
+                    .apply { acquire(120_000L) }
+            }
+        } catch (error: Exception) {
+            Log.e(TAG, "Could not acquire booking wake lock", error)
+        }
+    }
+
+    private fun stopToneAndVibration() {
+        try { mediaPlayer?.stop() } catch (_: Exception) {}
+        try { mediaPlayer?.release() } catch (_: Exception) {}
+        mediaPlayer = null
+        try { vibrator?.cancel() } catch (_: Exception) {}
+        try { wakeLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
+        wakeLock = null
+    }
+
+    private fun stopAlertNow() {
+        val bookingId = activeBookingId
+        activeBookingId = null
+        stopToneAndVibration()
+        if (!bookingId.isNullOrBlank()) {
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(bookingId.hashCode())
+        }
+        QorzBookingEvents.current.value = null
+    }
+
+    private fun sendOfflineAndClose() {
+        handler.removeCallbacks(heartbeatRunnable)
+        heartbeatStarted = false
+        handler.removeCallbacks(reconnectRunnable)
+        reconnectScheduled = false
+        try {
+            socket?.send(JSONObject().put("type", "offline").put("is_online", false).toString())
+            socket?.close(1000, "Hero went offline")
+        } catch (_: Exception) {}
+        socket = null
+        activeSocket = null
+        try { locationManager?.removeUpdates(locationListener) } catch (_: Exception) {}
+        currentLocation = null
+    }
+
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(CHANNEL_ID, "QORZ booking reminder", NotificationManager.IMPORTANCE_LOW)
-            channel.description = "Keeps the online booking reminder available while QORZ Hero is online."
+            channel.description = "Keeps the QORZ Hero live connection and booking reminder active while online."
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
+        }
+    }
+
+    private fun createAlertNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(ALERT_CHANNEL_ID, "QORZ Instant Booking Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Full-screen live booking alerts for online QORZ Heroes."
+                setSound(null, null)
+                enableVibration(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
     }
 
     private fun buildNotification(): Notification {
-        val openIntent = Intent(this, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP }
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
         val pending = PendingIntent.getActivity(this, 2402, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.qorz_hero_app_icon)
             .setContentTitle("QORZ Hero is online")
-            .setContentText("Booking reminder is active. Tap to open the app.")
+            .setContentText("Live booking connection is active.")
             .setContentIntent(pending)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -90,7 +510,7 @@ class FloatingBubbleService : Service() {
         val image = ImageView(this).apply {
             setImageResource(R.drawable.qorz_hero_floating_bubble)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "Drag to move QORZ Hero reminder. Tap to open the app."
+            contentDescription = "Drag to move QORZ Hero reminder bubble. Tap to open the app."
         }
         var downRawX = 0f
         var downRawY = 0f
@@ -115,7 +535,7 @@ class FloatingBubbleService : Service() {
                     if (moved) {
                         params.x = (startX + dx).coerceIn(0, maxX)
                         params.y = (startY + dy).coerceIn(0, maxY)
-                        try { windowManager?.updateViewLayout(view, params) } catch (_: Exception) { }
+                        try { windowManager?.updateViewLayout(view, params) } catch (_: Exception) {}
                     }
                     true
                 }
@@ -140,10 +560,22 @@ class FloatingBubbleService : Service() {
     }
 
     private fun removeBubble() {
-        bubbleView?.let { view -> try { windowManager?.removeView(view) } catch (_: Exception) { } }
+        bubbleView?.let { view -> try { windowManager?.removeView(view) } catch (_: Exception) {} }
         bubbleView = null
     }
 
-    override fun onDestroy() { removeBubble(); super.onDestroy() }
+    override fun onDestroy() {
+        handler.removeCallbacks(heartbeatRunnable)
+        handler.removeCallbacks(reconnectRunnable)
+        try { locationManager?.removeUpdates(locationListener) } catch (_: Exception) {}
+        removeBubble()
+        stopAlertNow()
+        try { socket?.cancel() } catch (_: Exception) {}
+        socket = null
+        activeSocket = null
+        client.dispatcher.executorService.shutdown()
+        super.onDestroy()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 }
