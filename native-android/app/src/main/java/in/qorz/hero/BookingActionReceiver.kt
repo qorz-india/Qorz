@@ -1,0 +1,68 @@
+package `in`.qorz.hero
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import android.widget.Toast
+import androidx.core.app.NotificationManagerCompat
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+
+class BookingActionReceiver : BroadcastReceiver() {
+    companion object {
+        const val ACTION_ACCEPT = "in.qorz.hero.BOOKING_ACCEPT"
+        const val ACTION_REJECT = "in.qorz.hero.BOOKING_REJECT"
+        private val executor = Executors.newSingleThreadExecutor()
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val bookingId = intent.getStringExtra("booking_id").orEmpty()
+        val action = when (intent.action) {
+            ACTION_ACCEPT -> "accept"
+            ACTION_REJECT -> "reject"
+            else -> return
+        }
+        if (bookingId.isBlank()) return
+        val pending = goAsync()
+        executor.execute {
+            try {
+                val masterKey = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+                val prefs = EncryptedSharedPreferences.create(
+                    context, "qorz_partner_secure_session", masterKey,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                )
+                val accessToken = prefs.getString("access_token", "").orEmpty()
+                if (accessToken.isBlank()) throw IllegalStateException("Please log in to QORZ Hero again.")
+                val connection = (URL("https://hero.qorz.in/api/partner/native-push").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 15000
+                    readTimeout = 20000
+                    doOutput = true
+                    setRequestProperty("Authorization", "Bearer $accessToken")
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Accept", "application/json")
+                }
+                val payload = JSONObject().put("action", action).put("booking_id", bookingId)
+                val code = try {
+                    connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                    connection.responseCode
+                } finally { connection.disconnect() }
+                if (code !in 200..299) throw IllegalStateException("Booking $action failed. Open QORZ Hero to refresh.")
+                NotificationManagerCompat.from(context).cancel(bookingId.hashCode())
+                val message = if (action == "accept") "QORZ booking accepted." else "Booking rejected."
+                android.os.Handler(context.mainLooper).post { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
+            } catch (e: Exception) {
+                Log.e("QORZ-BOOKING", "Native booking action failed", e)
+                android.os.Handler(context.mainLooper).post {
+                    Toast.makeText(context, e.message ?: "Could not process booking.", Toast.LENGTH_LONG).show()
+                }
+            } finally { pending.finish() }
+        }
+    }
+}
