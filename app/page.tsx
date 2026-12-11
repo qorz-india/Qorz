@@ -1100,7 +1100,7 @@ export default function Home() {
   useEffect(() => {
     if (!trackingBookingId) { setCustomerTripOtp(""); return; }
     let active=true;
-    let timer: ReturnType<typeof window.setInterval> | null = null;
+    let timer: number | null = null;
     const refreshOtp=async()=>{
       const {data,error}=await supabase.from("booking_trip_otps")
         .select("otp_code,expires_at,used_at")
