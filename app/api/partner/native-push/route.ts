@@ -63,6 +63,10 @@ export async function POST(request: NextRequest) {
         const now = new Date().toISOString();
         update.current_lat = lat;
         update.current_lng = lng;
+        const bearing = Number(body.bearing);
+        const speed = Number(body.speed);
+        if (Number.isFinite(bearing)) update.current_bearing = ((bearing % 360) + 360) % 360;
+        if (Number.isFinite(speed) && speed >= 0) update.current_speed = speed;
         update.location_updated_at = now;
       }
       const { error: presenceError } = await admin.from("driver_profiles").update(update).eq("user_id", user.id);
