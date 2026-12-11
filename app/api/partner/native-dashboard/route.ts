@@ -25,7 +25,22 @@ export async function GET(request: NextRequest) {
     }
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
-    const [profileResult, applicationResult, walletResult] = await Promise.all([
+    const [profileResult, applicationResult, walletResult, completedResult] = await Promise.all([
+      admin.from("driver_profiles")
+        .select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active")
+        .eq("user_id", user.id).maybeSingle(),
+      admin.from("partner_applications")
+        .select("full_name,phone,email,partner_type,application_status,approval_status")
+        .eq("user_id", user.id).maybeSingle(),
+      admin.from("driver_wallets").select("balance,currency,is_online_blocked")
+        .eq("driver_user_id", user.id).maybeSingle(),
+      admin.from("bookings")
+        .select("id,booking_code,pickup,dropoff,payment_amount,estimated_fare,created_at,booking_details")
+        .eq("assigned_driver_id", user.id)
+        .eq("status", "completed")
+        .order("created_at", { ascending: false })
+        .limit(1000)
+    ]);
       admin.from("driver_profiles")
         .select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active")
         .eq("user_id", user.id).maybeSingle(),
@@ -39,12 +54,38 @@ export async function GET(request: NextRequest) {
     if (profileResult.error) throw profileResult.error;
     if (applicationResult.error) throw applicationResult.error;
     if (walletResult.error) throw walletResult.error;
+    if (completedResult.error) throw completedResult.error;
 
     const profile = profileResult.data;
     const application = applicationResult.data;
     if (!profile && !application) {
       return NextResponse.json({ error: "Partner profile was not found. Please contact QORZ support." }, { status: 404 });
     }
+
+    const indiaDateKey = (value: string | Date) => {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit"
+      }).formatToParts(new Date(value));
+      const part = (type: string) => parts.find((item) => item.type === type)?.value || "";
+      return `${part("year")}-${part("month")}-${part("day")}`;
+    };
+    const todayKey = indiaDateKey(new Date());
+    const todayBookings = (completedResult.data || []).filter((booking) => {
+      const details = booking.booking_details && typeof booking.booking_details === "object"
+        ? booking.booking_details as Record<string, unknown>
+        : {};
+      const completedAt = typeof details.trip_finished_at === "string" && details.trip_finished_at
+        ? details.trip_finished_at
+        : booking.created_at;
+      return indiaDateKey(completedAt) === todayKey;
+    });
+    const todayEarnings = todayBookings.reduce((sum, booking) => {
+      const details = booking.booking_details && typeof booking.booking_details === "object"
+        ? booking.booking_details as Record<string, unknown>
+        : {};
+      const fare = Number(details.total_fare ?? booking.payment_amount ?? booking.estimated_fare ?? 0);
+      return sum + (Number.isFinite(fare) ? fare : 0);
+    }, 0);
 
     return NextResponse.json({
       partner: {
@@ -64,7 +105,9 @@ export async function GET(request: NextRequest) {
         isBlocked: profile?.is_blocked === true,
         walletBalance: Number(walletResult.data?.balance || 0),
         walletCurrency: walletResult.data?.currency || "INR",
-        walletOnlineBlocked: walletResult.data?.is_online_blocked === true
+        walletOnlineBlocked: walletResult.data?.is_online_blocked === true,
+        todayTrips: todayBookings.length,
+        todayEarnings
       }
     });
   } catch (error) {
