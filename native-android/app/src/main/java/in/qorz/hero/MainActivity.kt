@@ -99,6 +99,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -311,6 +313,7 @@ object QorzBookingEvents {
 }
 
 class MainActivity : ComponentActivity() {
+    private val sessionRefreshMutex = Mutex()
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         QorzI18n.language.value = getSharedPreferences("qorz_partner_preferences", MODE_PRIVATE).getString("language", "English") ?: "English"
@@ -368,19 +371,23 @@ class MainActivity : ComponentActivity() {
 
     fun partnerAccessToken(): String = securePrefs().getString("access_token", "").orEmpty()
 
-    suspend fun refreshPartnerSession(): Boolean {
-        val refresh = securePrefs().getString("refresh_token", "").orEmpty()
-        if (refresh.isBlank()) return false
+    suspend fun refreshPartnerSession(): Boolean = sessionRefreshMutex.withLock {
+        val prefs = securePrefs()
+        val refresh = prefs.getString("refresh_token", "").orEmpty()
+        if (refresh.isBlank()) return@withLock false
         val result = postQorz("/api/partner/native-session-refresh", JSONObject().put("refresh_token", refresh))
-        if (!result.ok) return false
-        val session = result.body.optJSONObject("session") ?: return false
+        if (!result.ok) {
+            Log.w("QORZ_AUTH", "Session refresh rejected: " + result.message)
+            return@withLock false
+        }
+        val session = result.body.optJSONObject("session") ?: return@withLock false
         val access = session.optString("access_token")
         val nextRefresh = session.optString("refresh_token")
         val userId = session.optString("user_id")
-        if (access.isBlank() || nextRefresh.isBlank() || userId.isBlank()) return false
-        securePrefs().edit().putString("access_token", access).putString("refresh_token", nextRefresh).putString("user_id", userId).apply()
+        if (access.isBlank() || nextRefresh.isBlank() || userId.isBlank()) return@withLock false
+        prefs.edit().putString("access_token", access).putString("refresh_token", nextRefresh).putString("user_id", userId).commit()
         registerNativePushToken()
-        return true
+        true
     }
 
     suspend fun authenticatedGet(path: String): ApiResult {
