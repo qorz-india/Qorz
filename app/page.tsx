@@ -148,7 +148,7 @@ const money = (n: number) =>
 const displayVehicleName = (value?: string | null) => {
   if (!value) return value;
   const normalized = value.trim().toLowerCase();
-  return normalized === "innova" || normalized === "innova crysta" ? "Crysta (SUV)" : value;
+  return normalized === "crysta" || normalized === "innova" || normalized === "innova crysta" ? "Innova (Crysta)" : value;
 };
 
 const normalizeCity = (value?: string) =>
@@ -3032,7 +3032,7 @@ export default function Home() {
               {!seatShareMode && (
                 <div className="vehicle-list" aria-label="Available cab vehicles">
                   {vehicleOptions.map((v) => {
-                    const vehicleName = v === "Ertiga" ? "Ertiga (MUV)" : v === "Crysta" ? "Crysta (SUV)" : v;
+                    const vehicleName = v === "Ertiga" ? "Ertiga (MUV)" : v === "Crysta" ? "Innova (Crysta)" : v;
                     const vehicleFare = getVehicleFare(v as Ride);
                     return (
                       <div
@@ -3288,7 +3288,7 @@ export default function Home() {
               <div className="field-label">Choose rental vehicle</div>
               <div className="vehicle-list">
                 {vehicleOptions.map((v) => {
-                  const vehicleName = v === "Ertiga" ? "Ertiga (MUV)" : v === "Crysta" ? "Crysta (SUV)" : v;
+                  const vehicleName = v === "Ertiga" ? "Ertiga (MUV)" : v === "Crysta" ? "Innova (Crysta)" : v;
                   const vehicleFare = getVehicleFare(v as Ride);
                   const rentalRateKey = v === "Ertiga" ? "MPV" : v === "Crysta" ? "SUV" : v;
                   const rentalRate = RENTAL_CITY[rentalRateKey] || RENTAL_CITY.Hatchback;
