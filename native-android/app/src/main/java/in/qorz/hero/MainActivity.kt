@@ -1074,13 +1074,13 @@ private fun ActiveTripScreen(
         }
     }
     Column(Modifier.fillMaxSize().background(Color.White)) {
-        Box(Modifier.fillMaxWidth().weight(if (compactScreen) 0.26f else 0.34f).padding(horizontal = 12.dp, vertical = if (compactScreen) 4.dp else 8.dp).clip(RoundedCornerShape(18.dp))) {
+        Box(Modifier.fillMaxWidth().weight(if (compactScreen) 0.52f else 0.58f).padding(horizontal = 0.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { mapView.apply {
                     onCreate(null)
                     getMapAsync { map ->
-                        map.setStyle(org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json")) { style ->
+                        map.setStyle(org.maplibre.android.maps.Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) { style ->
                             style.addSource(org.maplibre.android.style.sources.GeoJsonSource("qorz-navigation-route-source", org.maplibre.geojson.FeatureCollection.fromFeatures(emptyArray())))
                             style.addLayer(org.maplibre.android.style.layers.LineLayer("qorz-navigation-route-line", "qorz-navigation-route-source")
                                 .withProperties(
@@ -1099,13 +1099,34 @@ private fun ActiveTripScreen(
                             style.addLayer(org.maplibre.android.style.layers.SymbolLayer("qorz-trip-poi-labels", "qorz-trip-poi-source")
                                 .withProperties(
                                     org.maplibre.android.style.layers.PropertyFactory.textField("{name}"),
-                                    org.maplibre.android.style.layers.PropertyFactory.textSize(9f),
-                                    org.maplibre.android.style.layers.PropertyFactory.textColor("#30343A"),
+                                    org.maplibre.android.style.layers.PropertyFactory.textSize(10f),
+                                    org.maplibre.android.style.layers.PropertyFactory.textColor("#20252B"),
                                     org.maplibre.android.style.layers.PropertyFactory.textHaloColor("#FFFFFF"),
                                     org.maplibre.android.style.layers.PropertyFactory.textHaloWidth(1.6f),
                                     org.maplibre.android.style.layers.PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
                                     org.maplibre.android.style.layers.PropertyFactory.textMaxWidth(9f)))
                             mapReady = true
+                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                                try {
+                                    val locationOptions = org.maplibre.android.location.LocationComponentOptions.builder(context)
+                                        .accuracyColor(android.graphics.Color.rgb(66, 165, 245))
+                                        .accuracyAlpha(0.16f)
+                                        .elevation(4f)
+                                        .build()
+                                    map.locationComponent.activateLocationComponent(
+                                        org.maplibre.android.location.LocationComponentActivationOptions.builder(context, style)
+                                            .locationComponentOptions(locationOptions).build()
+                                    )
+                                    map.locationComponent.isLocationComponentEnabled = true
+                                    map.locationComponent.renderMode = org.maplibre.android.location.modes.RenderMode.COMPASS
+                                    map.locationComponent.cameraMode = org.maplibre.android.location.modes.CameraMode.TRACKING_COMPASS
+                                    map.uiSettings.setCompassEnabled(true)
+                                    map.uiSettings.setCompassGravity(android.view.Gravity.TOP or android.view.Gravity.RIGHT)
+                                    map.uiSettings.setCompassMargins(0, (12 * context.resources.displayMetrics.density).toInt(),
+                                        (12 * context.resources.displayMetrics.density).toInt(), 0)
+                                } catch (e: Exception) { Log.w("QORZ_TRIP_NAV", "Trip compass setup failed", e) }
+                            }
                             if (lat.isFinite() && lng.isFinite()) {
                                 map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
                                     .target(org.maplibre.android.geometry.LatLng(lat, lng)).zoom(15.5).build()
@@ -1149,29 +1170,36 @@ private fun ActiveTripScreen(
                 shape = RoundedCornerShape(20.dp), color = Orange
             ) { Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text("CENTER ON MY LOCATION", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) } }
         }
-        Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.27f else 0.25f).padding(horizontal = 18.dp, vertical = if (compactScreen) 2.dp else 4.dp), verticalArrangement = Arrangement.spacedBy(if (compactScreen) 3.dp else 5.dp)) {
+        Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.24f else 0.23f).padding(horizontal = 16.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(booking.optString("booking_code", "QORZ TRIP"), Modifier.weight(1f), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                Text(booking.optString("booking_code", "QORZ TRIP"), Modifier.weight(1f), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                 Text(status.replace("_", " ").uppercase(), color = Color(0xFF168A50), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            }
-            Text("₹" + qorzRoundedFare(booking.optDouble("estimated_fare", booking.optDouble("payment_amount", 0.0))), color = Orange, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-            val distanceKm = details.optDouble("distance_km", details.optDouble("estimated_km", 0.0))
-            if (distanceKm > 0) Text(String.format(java.util.Locale.US, "%.1f km trip", distanceKm), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            Text(if (isStarted) "DROP" else "PICKUP", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text(destinationName, color = Ink, fontSize = 13.sp, maxLines = 2, lineHeight = 17.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                OutlinedButton(onClick = {
+                Spacer(Modifier.width(8.dp))
+                Surface(onClick = {
                     if (phone.isNotBlank()) try { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))) } catch (_: Exception) {}
                     else Toast.makeText(context, "Customer phone number is unavailable.", Toast.LENGTH_SHORT).show()
-                }, modifier = Modifier.weight(1f).height(38.dp), contentPadding = PaddingValues(4.dp)) { Text("☎ CALL", fontSize = 11.sp) }
-                OutlinedButton(onClick = {
+                }, modifier = Modifier.size(38.dp), shape = CircleShape, color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+                    Box(contentAlignment = Alignment.Center) { Text("☎", color = Orange, fontSize = 18.sp) }
+                }
+                Spacer(Modifier.width(6.dp))
+                Surface(onClick = {
                     val text = "QORZ booking " + booking.optString("booking_code") + " - " + destinationName
                     if (phone.isNotBlank()) try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + phone.filter(Char::isDigit) + "?text=" + Uri.encode(text)))) } catch (_: Exception) {}
                     else Toast.makeText(context, "Customer chat contact is unavailable.", Toast.LENGTH_SHORT).show()
-                }, modifier = Modifier.weight(1f).height(38.dp), contentPadding = PaddingValues(4.dp)) { Text("▢ CHAT", fontSize = 11.sp) }
+                }, modifier = Modifier.size(38.dp), shape = CircleShape, color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+                    Box(contentAlignment = Alignment.Center) { Text("✉", color = Orange, fontSize = 18.sp) }
+                }
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("₹" + qorzRoundedFare(booking.optDouble("estimated_fare", booking.optDouble("payment_amount", 0.0))), color = Orange, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.width(10.dp))
+                val distanceKm = details.optDouble("distance_km", details.optDouble("estimated_km", 0.0))
+                if (distanceKm > 0) Text(String.format(java.util.Locale.US, "%.1f km trip", distanceKm), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Text(if (isStarted) "DROP" else "PICKUP", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(destinationName, color = Ink, fontSize = 12.sp, maxLines = 1, lineHeight = 15.sp)
         }
-        Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.43f else 0.30f).padding(horizontal = 18.dp, vertical = if (compactScreen) 2.dp else 6.dp), verticalArrangement = Arrangement.Center) {
+        Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.24f else 0.19f).padding(horizontal = 0.dp, vertical = 4.dp), verticalArrangement = Arrangement.Center) {
             when (status) {
                 "accepted" -> SwipeTripAction(label = "REACHED PICKUP", busy = busy, onComplete = { onAction("arrived") })
                 "driver_arrived" -> {
@@ -1319,11 +1347,15 @@ private suspend fun qorzFetchNearbyPlaces(latitude: Double, longitude: Double, r
     try {
         val lat = String.format(java.util.Locale.US, "%.6f", latitude)
         val lon = String.format(java.util.Locale.US, "%.6f", longitude)
-        val query = "[out:json][timeout:18];(" +
+        val query = "[out:json][timeout:20];(" +
             "node(around:$radiusMeters,$lat,$lon)[\"name\"][\"amenity\"];way(around:$radiusMeters,$lat,$lon)[\"name\"][\"amenity\"];" +
             "node(around:$radiusMeters,$lat,$lon)[\"name\"][\"shop\"];way(around:$radiusMeters,$lat,$lon)[\"name\"][\"shop\"];" +
             "node(around:$radiusMeters,$lat,$lon)[\"name\"][\"tourism\"];way(around:$radiusMeters,$lat,$lon)[\"name\"][\"tourism\"];" +
             "node(around:$radiusMeters,$lat,$lon)[\"name\"][\"leisure\"];way(around:$radiusMeters,$lat,$lon)[\"name\"][\"leisure\"];" +
+            "node(around:$radiusMeters,$lat,$lon)[\"name\"][\"office\"];way(around:$radiusMeters,$lat,$lon)[\"name\"][\"office\"];" +
+            "node(around:$radiusMeters,$lat,$lon)[\"name\"][\"healthcare\"];way(around:$radiusMeters,$lat,$lon)[\"name\"][\"healthcare\"];" +
+            "node(around:$radiusMeters,$lat,$lon)[\"name\"][\"historic\"];way(around:$radiusMeters,$lat,$lon)[\"name\"][\"historic\"];" +
+            "node(around:$radiusMeters,$lat,$lon)[\"name\"][\"public_transport\"];way(around:$radiusMeters,$lat,$lon)[\"name\"][\"public_transport\"];" +
             ");out center tags;"
         val connection = (URL("https://overpass-api.de/api/interpreter").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; connectTimeout = 10000; readTimeout = 22000; doOutput = true
@@ -1511,8 +1543,8 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 style.addLayer(org.maplibre.android.style.layers.SymbolLayer("qorz-poi-labels", "qorz-poi-source")
                     .withProperties(
                         org.maplibre.android.style.layers.PropertyFactory.textField("{name}"),
-                        org.maplibre.android.style.layers.PropertyFactory.textSize(10f),
-                        org.maplibre.android.style.layers.PropertyFactory.textColor("#30343A"),
+                        org.maplibre.android.style.layers.PropertyFactory.textSize(11f),
+                        org.maplibre.android.style.layers.PropertyFactory.textColor("#20252B"),
                         org.maplibre.android.style.layers.PropertyFactory.textHaloColor("#FFFFFF"),
                         org.maplibre.android.style.layers.PropertyFactory.textHaloWidth(1.8f),
                         org.maplibre.android.style.layers.PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
@@ -1737,7 +1769,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         mapError = ""
         mapView.getMapAsync { map ->
             map.setStyle(
-                org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json")
+                org.maplibre.android.maps.Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")
             ) { style ->
                 mapStyle = style
                 installPoiLayer(style)
@@ -1828,7 +1860,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                         }
                         getMapAsync { map ->
                             map.setStyle(
-                                org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json")
+                                org.maplibre.android.maps.Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")
                             ) { style ->
                                 mapStyle = style
                                 installPoiLayer(style)
