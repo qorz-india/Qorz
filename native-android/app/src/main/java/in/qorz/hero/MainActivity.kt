@@ -186,10 +186,57 @@ object QorzI18n {
         "UPLOADING…" to listOf("ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ…", "अपलोड हो रहा है…", "பதிவேற்றப்படுகிறது…", "అప్‌లోడ్ అవుతోంది…"),
         "SAVE EMAIL" to listOf("ಇಮೇಲ್ ಉಳಿಸಿ", "ईमेल सहेजें", "மின்னஞ்சலைச் சேமி", "ఇమెయిల్ సేవ్ చేయి"),
         "VERIFY OTP" to listOf("OTP ಪರಿಶೀಲಿಸಿ", "OTP सत्यापित करें", "OTP சரிபார்க்கவும்", "OTP ధృవీకరించండి"),
+        "CANCEL" to listOf("ರದ್ದುಮಾಡಿ", "रद्द करें", "ரத்துசெய்", "రద్దు చేయి"),
+        "Profile Details" to listOf("ಪ್ರೊಫೈಲ್ ವಿವರಗಳು", "प्रोफ़ाइल विवरण", "சுயவிவர விவரங்கள்", "ప్రొఫైల్ వివరాలు"),
+        "My Documents" to listOf("ನನ್ನ ದಾಖಲೆಗಳು", "मेरे दस्तावेज़", "எனது ஆவணங்கள்", "నా పత్రాలు"),
+        "Vehicle Details" to listOf("ವಾಹನ ವಿವರಗಳು", "वाहन विवरण", "வாகன விவரங்கள்", "వాహన వివరాలు"),
+        "Name, mobile number, email and account status" to listOf("ಹೆಸರು, ಮೊಬೈಲ್ ಸಂಖ್ಯೆ, ಇಮೇಲ್ ಮತ್ತು ಖಾತೆ ಸ್ಥಿತಿ", "नाम, मोबाइल नंबर, ईमेल और खाता स्थिति", "பெயர், மொபைல் எண், மின்னஞ்சல் மற்றும் கணக்கு நிலை", "పేరు, మొబైల్ నంబర్, ఇమెయిల్ మరియు ఖాతా స్థితి"),
+        "Aadhaar · PAN · Driving Licence" to listOf("ಆಧಾರ್ · PAN · ಚಾಲನಾ ಪರವಾನಗಿ", "आधार · PAN · ड्राइविंग लाइसेंस", "ஆதார் · PAN · ஓட்டுநர் உரிமம்", "ఆధార్ · PAN · డ్రైవింగ్ లైసెన్స్"),
+        "RC · Insurance · FC · Road Tax · Permit" to listOf("RC · ವಿಮೆ · FC · ರಸ್ತೆ ತೆರಿಗೆ · ಪರವಾನಗಿ", "RC · बीमा · FC · रोड टैक्स · परमिट", "RC · காப்பீடு · FC · சாலை வரி · அனுமதி", "RC · బీమా · FC · రోడ్ ట్యాక్స్ · పర్మిట్"),
+        "Share & Rate Us" to listOf("ಹಂಚಿಕೊಳ್ಳಿ ಮತ್ತು ರೇಟಿಂಗ್ ನೀಡಿ", "शेयर करें और रेटिंग दें", "பகிர்ந்து மதிப்பிடுங்கள்", "షేర్ చేసి రేటింగ్ ఇవ్వండి"),
+        "Coming later" to listOf("ಶೀಘ್ರದಲ್ಲೇ ಲಭ್ಯ", "जल्द उपलब्ध होगा", "விரைவில் கிடைக்கும்", "త్వరలో అందుబాటులోకి వస్తుంది"),
+        "Ambulance · 108" to listOf("ಆಂಬ್ಯುಲೆನ್ಸ್ · 108", "एम्बुलेंस · 108", "ஆம்புலன்ஸ் · 108", "అంబులెన్స్ · 108"),
+        "Emergency services · 112" to listOf("ತುರ್ತು ಸೇವೆಗಳು · 112", "आपातकालीन सेवाएं · 112", "அவசர சேவைகள் · 112", "అత్యవసర సేవలు · 112"),
+        "Full name" to listOf("ಪೂರ್ಣ ಹೆಸರು", "पूरा नाम", "முழுப் பெயர்", "పూర్తి పేరు"),
+        "Mobile number" to listOf("ಮೊಬೈಲ್ ಸಂಖ್ಯೆ", "मोबाइल नंबर", "மொபைல் எண்", "మొబైల్ నంబర్"),
+        "Email address" to listOf("ಇಮೇಲ್ ವಿಳಾಸ", "ईमेल पता", "மின்னஞ்சல் முகவரி", "ఇమెయిల్ చిరునామా"),
+        "Partner type" to listOf("Hero ಪ್ರಕಾರ", "Hero प्रकार", "Hero வகை", "Hero రకం"),
+        "Account status" to listOf("ಖಾತೆ ಸ್ಥಿತಿ", "खाता स्थिति", "கணக்கு நிலை", "ఖాతా స్థితి"),
+        "Vehicle type" to listOf("ವಾಹನದ ಪ್ರಕಾರ", "वाहन का प्रकार", "வாகன வகை", "వాహనం రకం"),
+        "Registration number" to listOf("ನೋಂದಣಿ ಸಂಖ್ಯೆ", "पंजीकरण संख्या", "பதிவு எண்", "రిజిస్ట్రేషన్ నంబర్"),
+        "Gear type" to listOf("ಗೇರ್ ಪ್ರಕಾರ", "गियर प्रकार", "கியர் வகை", "గేర్ రకం"),
+        "Driving Licence number" to listOf("ಚಾಲನಾ ಪರವಾನಗಿ ಸಂಖ್ಯೆ", "ड्राइविंग लाइसेंस नंबर", "ஓட்டுநர் உரிம எண்", "డ్రైవింగ్ లైసెన్స్ నంబర్"),
+        "Verified Partner" to listOf("ಪರಿಶೀಲಿತ Hero", "सत्यापित Hero", "சரிபார்க்கப்பட்ட Hero", "ధృవీకరించబడిన Hero"),
+        "Verification:" to listOf("ಪರಿಶೀಲನೆ:", "सत्यापन:", "சரிபார்ப்பு:", "ధృవీకరణ:"),
+        "Not provided" to listOf("ಒದಗಿಸಿಲ್ಲ", "उपलब्ध नहीं", "வழங்கப்படவில்லை", "అందించలేదు"),
+        "PENDING" to listOf("ಬಾಕಿ", "लंबित", "நிலுவை", "పెండింగ్"),
+        "SEND WHATSAPP OTP" to listOf("WhatsApp OTP ಕಳುಹಿಸಿ", "WhatsApp OTP भेजें", "WhatsApp OTP அனுப்பு", "WhatsApp OTP పంపండి"),
+        "SENDING…" to listOf("ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…", "भेजा जा रहा है…", "அனுப்பப்படுகிறது…", "పంపుతోంది…"),
+        "VERIFYING…" to listOf("ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…", "सत्यापित किया जा रहा है…", "சரிபார்க்கப்படுகிறது…", "ధృవీకరిస్తోంది…"),
+        "WhatsApp OTP sent. Enter the 6-digit code." to listOf("WhatsApp OTP ಕಳುಹಿಸಲಾಗಿದೆ. 6 ಅಂಕಿಯ ಕೋಡ್ ನಮೂದಿಸಿ.", "WhatsApp OTP भेजा गया। 6 अंकों का कोड दर्ज करें।", "WhatsApp OTP அனுப்பப்பட்டது. 6 இலக்கக் குறியீட்டை உள்ளிடவும்.", "WhatsApp OTP పంపబడింది. 6 అంకెల కోడ్ నమోదు చేయండి."),
+        "Mobile verified." to listOf("ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಪರಿಶೀಲಿಸಲಾಗಿದೆ.", "मोबाइल सत्यापित किया गया।", "மொபைல் சரிபார்க்கப்பட்டது.", "మొబైల్ ధృవీకరించబడింది."),
+        "Email saved." to listOf("ಇಮೇಲ್ ಉಳಿಸಲಾಗಿದೆ.", "ईमेल सहेजा गया।", "மின்னஞ்சல் சேமிக்கப்பட்டது.", "ఇమెయిల్ సేవ్ చేయబడింది."),
+        "Could not send OTP." to listOf("OTP ಕಳುಹಿಸಲಾಗಲಿಲ್ಲ.", "OTP नहीं भेजा जा सका।", "OTP அனுப்ப முடியவில்லை.", "OTP పంపలేకపోయాం."),
+        "OTP verification failed." to listOf("OTP ಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ.", "OTP सत्यापन विफल हुआ।", "OTP சரிபார்ப்பு தோல்வியடைந்தது.", "OTP ధృవీకరణ విఫలమైంది."),
+        "Could not save email." to listOf("ಇಮೇಲ್ ಉಳಿಸಲಾಗಲಿಲ್ಲ.", "ईमेल सहेजा नहीं जा सका।", "மின்னஞ்சலைச் சேமிக்க முடியவில்லை.", "ఇమెయిల్ సేవ్ చేయలేకపోయాం."),
+        "Your language choice is saved on this device. Language changes apply across supported screens." to listOf("ನಿಮ್ಮ ಭಾಷೆಯ ಆಯ್ಕೆ ಈ ಸಾಧನದಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ. ಬೆಂಬಲಿತ ಎಲ್ಲಾ ಪರದೆಗಳಲ್ಲಿ ಭಾಷೆ ಬದಲಾಗುತ್ತದೆ.", "आपकी भाषा पसंद इस डिवाइस पर सहेजी गई है। समर्थित सभी स्क्रीन पर भाषा लागू होगी।", "உங்கள் மொழித் தேர்வு இந்த சாதனத்தில் சேமிக்கப்படுகிறது. ஆதரிக்கப்படும் அனைத்து திரைகளிலும் மொழி மாறும்.", "మీ భాష ఎంపిక ఈ పరికరంలో సేవ్ అవుతుంది. మద్దతు ఉన్న అన్ని స్క్రీన్‌లకు భాష వర్తిస్తుంది."),
+        "AADHAAR CARD · FRONT" to listOf("ಆಧಾರ್ ಕಾರ್ಡ್ · ಮುಂಭಾಗ", "आधार कार्ड · आगे", "ஆதார் அட்டை · முன்பக்கம்", "ఆధార్ కార్డ్ · ముందు"),
+        "AADHAAR CARD · BACK" to listOf("ಆಧಾರ್ ಕಾರ್ಡ್ · ಹಿಂಭಾಗ", "आधार कार्ड · पीछे", "ஆதார் அட்டை · பின்பக்கம்", "ఆధార్ కార్డ్ · వెనుక"),
+        "PAN CARD" to listOf("PAN ಕಾರ್ಡ್", "PAN कार्ड", "PAN அட்டை", "PAN కార్డ్"),
+        "DRIVING LICENCE · FRONT" to listOf("ಚಾಲನಾ ಪರವಾನಗಿ · ಮುಂಭಾಗ", "ड्राइविंग लाइसेंस · आगे", "ஓட்டுநர் உரிமம் · முன்பக்கம்", "డ్రైవింగ్ లైసెన్స్ · ముందు"),
+        "DRIVING LICENCE · BACK" to listOf("ಚಾಲನಾ ಪರವಾನಗಿ · ಹಿಂಭಾಗ", "ड्राइविंग लाइसेंस · पीछे", "ஓட்டுநர் உரிமம் · பின்பக்கம்", "డ్రైవింగ్ లైసెన్స్ · వెనుక"),
+        "REGISTRATION CERTIFICATE (RC)" to listOf("ನೋಂದಣಿ ಪ್ರಮಾಣಪತ್ರ (RC)", "पंजीकरण प्रमाणपत्र (RC)", "பதிவுச் சான்றிதழ் (RC)", "రిజిస్ట్రేషన్ సర్టిఫికేట్ (RC)"),
+        "VEHICLE INSURANCE" to listOf("ವಾಹನ ವಿಮೆ", "वाहन बीमा", "வாகன காப்பீடு", "వాహన బీమా"),
+        "FITNESS CERTIFICATE (FC)" to listOf("ಫಿಟ್ನೆಸ್ ಪ್ರಮಾಣಪತ್ರ (FC)", "फिटनेस प्रमाणपत्र (FC)", "தகுதிச் சான்றிதழ் (FC)", "ఫిట్‌నెస్ సర్టిఫికేట్ (FC)"),
+        "ROAD TAX" to listOf("ರಸ್ತೆ ತೆರಿಗೆ", "रोड टैक्स", "சாலை வரி", "రోడ్ ట్యాక్స్"),
+        "PERMIT" to listOf("ಪರವಾನಗಿ", "परमिट", "அனுமதி", "పర్మిట్"),
+        "SELFIE PHOTO" to listOf("ಸೆಲ್ಫಿ ಫೋಟೋ", "सेल्फी फोटो", "செல்ஃபி புகைப்படம்", "సెల్ఫీ ఫోటో"),
+        "REVIEW IMAGE BEFORE UPLOAD" to listOf("ಅಪ್‌ಲೋಡ್ ಮೊದಲು ಚಿತ್ರ ಪರಿಶೀಲಿಸಿ", "अपलोड से पहले छवि जांचें", "பதிவேற்றும் முன் படத்தைச் சரிபார்க்கவும்", "అప్‌లోడ్‌కు ముందు చిత్రాన్ని పరిశీలించండి"),
     )
     fun t(source: String): String {
+        val normalized = source.trim()
         val index = when (language.value) { "ಕನ್ನಡ" -> 0; "हिन्दी" -> 1; "தமிழ்" -> 2; "తెలుగు" -> 3; else -> -1 }
-        return if (index < 0) source else dictionary[source]?.getOrNull(index) ?: source
+        return if (index < 0) source else dictionary[source]?.getOrNull(index) ?: dictionary[normalized]?.getOrNull(index) ?: source
     }
 }
 
@@ -2208,33 +2255,33 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var page by remember { mutableStateOf("home") }
  val initials=name.trim().split(Regex("\\s+")).filter{it.isNotBlank()}.take(2).joinToString(""){it.take(1).uppercase()}.ifBlank{"Q"}
  fun dial(n:String){try{context.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:$n")))}catch(_:Exception){Toast.makeText(context,"Unable to open phone app.",Toast.LENGTH_SHORT).show()}}
- @Composable fun header(title:String){Row(Modifier.fillMaxWidth().height(54.dp),verticalAlignment=Alignment.CenterVertically){Text(QorzI18n.t("‹"),Modifier.padding(end=14.dp).clickable{page="home"},color=Orange,fontSize=30.sp);Text(title,color=Ink,fontSize=21.sp,fontWeight=FontWeight.Bold)}}
- @Composable fun detail(label:String,value:String){Column(Modifier.fillMaxWidth().padding(vertical=10.dp)){Text(label.uppercase(),color=Muted,fontSize=9.sp,fontWeight=FontWeight.Bold,letterSpacing=.6.sp);Spacer(Modifier.height(4.dp));Text(value.ifBlank{"Not provided"},color=Ink,fontSize=14.sp,fontWeight=FontWeight.Medium)};HorizontalDivider(color=Line)}
- @Composable fun option(title:String,detail:String="",action:()->Unit,enabled:Boolean=true){Surface(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth(),color=Color.White){Row(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(title,color=if(enabled)Ink else Muted,fontSize=13.sp,fontWeight=FontWeight.SemiBold);if(detail.isNotBlank())Text(detail,color=Muted,fontSize=10.sp)};Text(if(enabled)"›" else "PENDING",color=if(enabled)Orange else Muted,fontSize=if(enabled)22.sp else 9.sp,fontWeight=FontWeight.Bold)}};HorizontalDivider(color=Line)}
+ @Composable fun header(title:String){Row(Modifier.fillMaxWidth().height(54.dp),verticalAlignment=Alignment.CenterVertically){Text(QorzI18n.t("‹"),Modifier.padding(end=14.dp).clickable{page="home"},color=Orange,fontSize=30.sp);Text(QorzI18n.t(title),color=Ink,fontSize=21.sp,fontWeight=FontWeight.Bold)}}
+ @Composable fun detail(label:String,value:String){Column(Modifier.fillMaxWidth().padding(vertical=10.dp)){Text(QorzI18n.t(label).uppercase(),color=Muted,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=.6.sp);Spacer(Modifier.height(4.dp));Text(QorzI18n.t(value.ifBlank{"Not provided"}),color=Ink,fontSize=15.sp,fontWeight=FontWeight.Medium)};HorizontalDivider(color=Line)}
+ @Composable fun option(title:String,detail:String="",action:()->Unit,enabled:Boolean=true){Surface(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth(),color=Color.White){Row(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(QorzI18n.t(title),color=if(enabled)Ink else Muted,fontSize=13.sp,fontWeight=FontWeight.SemiBold);if(detail.isNotBlank())Text(QorzI18n.t(detail),color=Muted,fontSize=11.sp)};Text(if(enabled)"›" else QorzI18n.t("PENDING"),color=if(enabled)Orange else Muted,fontSize=if(enabled)22.sp else 9.sp,fontWeight=FontWeight.Bold)}};HorizontalDivider(color=Line)}
  @Composable fun card(content:@Composable ColumnScope.()->Unit){Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=12.dp),content=content)}}
  Column(Modifier.fillMaxSize().background(Color(0xFFF6F7F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   when(page){
    "profile"->{
     header("Profile Details")
     card {
-     Row(verticalAlignment=Alignment.CenterVertically){Surface(Modifier.size(58.dp),shape=RoundedCornerShape(50),color=Color.White,border=androidx.compose.foundation.BorderStroke(3.dp,Orange)){Box(contentAlignment=Alignment.Center){Text(initials,color=Orange,fontSize=20.sp,fontWeight=FontWeight.ExtraBold)}};Spacer(Modifier.width(12.dp));Column{Text(name,color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold);Text(if(approved)"Verified Partner" else "Verification: "+status.uppercase(),color=Muted,fontSize=11.sp)}}
+     Row(verticalAlignment=Alignment.CenterVertically){Surface(Modifier.size(58.dp),shape=RoundedCornerShape(50),color=Color.White,border=androidx.compose.foundation.BorderStroke(3.dp,Orange)){Box(contentAlignment=Alignment.Center){Text(initials,color=Orange,fontSize=20.sp,fontWeight=FontWeight.ExtraBold)}};Spacer(Modifier.width(12.dp));Column{Text(name,color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold);Text(if(approved)QorzI18n.t("Verified Partner") else QorzI18n.t("Verification:")+ " " + QorzI18n.t(status.uppercase()),color=Muted,fontSize=12.sp)}}
      Spacer(Modifier.height(12.dp));detail("Full name",name);detail("Mobile number","+91 "+p.optString("phone"));detail("Email address",p.optString("email"));detail("Partner type",p.optString("partnerType"));detail("Account status",status.uppercase())
     }
     Text(QorzI18n.t("Profile name can only be changed by QORZ Admin. Contact support if a correction is needed."),color=Muted,fontSize=11.sp,lineHeight=16.sp)
     Text(QorzI18n.t("Mobile number changes require WhatsApp OTP verification. Email is optional."),color=Muted,fontSize=11.sp,lineHeight=16.sp)
     OutlinedTextField(value=phoneDraft,onValueChange={phoneDraft=it.filter(Char::isDigit).take(10);contactMessage=""},modifier=Modifier.fillMaxWidth(),label={Text(QorzI18n.t("New mobile number"))},leadingIcon={Text(QorzI18n.t("+91"))},singleLine=true,enabled=!contactBusy)
     if(!otpSent){
-     Button(onClick={scope.launch{contactBusy=true;try{val result=activity.authenticatedPost("/api/partner/phone-change/send",JSONObject().put("phone",phoneDraft));if(!result.ok)throw IllegalStateException(result.message);otpReqId=result.body.optString("reqId");otpSent=true;contactMessage="WhatsApp OTP sent. Enter the 6-digit code."}catch(e:Exception){contactMessage=e.message ?: "Could not send OTP."}finally{contactBusy=false}}},modifier=Modifier.fillMaxWidth(),enabled=!contactBusy&&phoneDraft.length==10,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(contactBusy)"SENDING OTP…" else "VERIFY NEW MOBILE WITH WHATSAPP OTP",color=Color.White)}
+     Button(onClick={scope.launch{contactBusy=true;try{val result=activity.authenticatedPost("/api/partner/phone-change/send",JSONObject().put("phone",phoneDraft));if(!result.ok)throw IllegalStateException(result.message);otpReqId=result.body.optString("reqId");otpSent=true;contactMessage="WhatsApp OTP sent. Enter the 6-digit code."}catch(e:Exception){contactMessage=e.message ?: "Could not send OTP."}finally{contactBusy=false}}},modifier=Modifier.fillMaxWidth(),enabled=!contactBusy&&phoneDraft.length==10,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(QorzI18n.t(if(contactBusy)"SENDING…" else "SEND WHATSAPP OTP"),color=Color.White,fontSize=13.sp,textAlign=TextAlign.Center,maxLines=2,lineHeight=16.sp)}
     }else{
      OutlinedTextField(value=otpDraft,onValueChange={otpDraft=it.filter(Char::isDigit).take(6)},modifier=Modifier.fillMaxWidth(),label={Text(QorzI18n.t("6-digit WhatsApp OTP"))},singleLine=true,enabled=!contactBusy)
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
       OutlinedButton(onClick={otpSent=false;otpDraft="";otpReqId=""},modifier=Modifier.weight(1f),enabled=!contactBusy){Text(QorzI18n.t("CHANGE NUMBER"))}
-      Button(onClick={scope.launch{contactBusy=true;try{val result=activity.authenticatedPost("/api/partner/phone-change/verify",JSONObject().put("phone",phoneDraft).put("otp",otpDraft).put("reqId",otpReqId));if(!result.ok)throw IllegalStateException(result.message);contactMessage=result.body.optString("message","Mobile verified.");otpSent=false;otpDraft=""}catch(e:Exception){contactMessage=e.message ?: "OTP verification failed."}finally{contactBusy=false}}},modifier=Modifier.weight(1f),enabled=!contactBusy&&otpDraft.length==6,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(contactBusy)"VERIFYING…" else "VERIFY OTP",color=Color.White)}
+      Button(onClick={scope.launch{contactBusy=true;try{val result=activity.authenticatedPost("/api/partner/phone-change/verify",JSONObject().put("phone",phoneDraft).put("otp",otpDraft).put("reqId",otpReqId));if(!result.ok)throw IllegalStateException(result.message);contactMessage=result.body.optString("message","Mobile verified.");otpSent=false;otpDraft=""}catch(e:Exception){contactMessage=e.message ?: "OTP verification failed."}finally{contactBusy=false}}},modifier=Modifier.weight(1f),enabled=!contactBusy&&otpDraft.length==6,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(QorzI18n.t(if(contactBusy)"VERIFYING…" else "VERIFY OTP"),color=Color.White,fontSize=12.sp,maxLines=1)}
      }
     }
     OutlinedTextField(value=emailDraft,onValueChange={emailDraft=it;contactMessage=""},modifier=Modifier.fillMaxWidth(),label={Text(QorzI18n.t("Email address (optional)"))},singleLine=true,enabled=!contactBusy)
     OutlinedButton(onClick={scope.launch{contactBusy=true;try{val result=activity.authenticatedPost("/api/partner/native-profile/email",JSONObject().put("email",emailDraft.trim()));if(!result.ok)throw IllegalStateException(result.message);contactMessage="Email saved."}catch(e:Exception){contactMessage=e.message ?: "Could not save email."}finally{contactBusy=false}}},modifier=Modifier.fillMaxWidth(),enabled=!contactBusy,colors=ButtonDefaults.outlinedButtonColors(contentColor=Orange)){Text(QorzI18n.t("SAVE EMAIL"))}
-    if(contactMessage.isNotBlank())Text(contactMessage,color=if(contactMessage.contains("saved",true)||contactMessage.contains("verified",true)||contactMessage.contains("sent",true))Color(0xFF27834A) else Color(0xFFB23A32),fontSize=11.sp)
+    if(contactMessage.isNotBlank())Text(QorzI18n.t(contactMessage),color=if(contactMessage.contains("saved",true)||contactMessage.contains("verified",true)||contactMessage.contains("sent",true))Color(0xFF27834A) else Color(0xFFB23A32),fontSize=11.sp)
     QorzDocumentUploadButton("selfie","Selfie photo",p.optString("profilePhotoPath"),documentFields.optString("profilePhoto"))
    }
    "documents"->{
@@ -2279,14 +2326,14 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
       if(item!=languages.last())HorizontalDivider(color=Line)
      }
     }
-    Text("Your language choice is saved on this device. Full translation of app and trip screens is still in progress.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
+    Text(QorzI18n.t("Your language choice is saved on this device. Language changes apply across supported screens."),color=Muted,fontSize=12.sp,lineHeight=17.sp)
    }
    else->{
     Text(QorzI18n.t("Account"),color=Ink,fontSize=26.sp,fontWeight=FontWeight.Bold)
     Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(19.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){
      Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
       Surface(Modifier.size(66.dp),shape=RoundedCornerShape(50),color=Color.White,border=androidx.compose.foundation.BorderStroke(4.dp,Orange)){Box(contentAlignment=Alignment.Center){Text(initials,color=Orange,fontSize=22.sp,fontWeight=FontWeight.ExtraBold)}}
-      Spacer(Modifier.width(13.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(name,color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold);Text(p.optString("phone"),color=Muted,fontSize=12.sp);Surface(shape=RoundedCornerShape(7.dp),color=if(approved)Color(0xFFE7F5EC) else Color(0xFFF0F1F2)){Text(if(approved)"APPROVED" else status.uppercase(),Modifier.padding(horizontal=9.dp,vertical=5.dp),color=if(approved)Color(0xFF25815B) else Muted,fontSize=9.sp,fontWeight=FontWeight.ExtraBold)}}
+      Spacer(Modifier.width(13.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(name,color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold);Text(p.optString("phone"),color=Muted,fontSize=12.sp);Surface(shape=RoundedCornerShape(7.dp),color=if(approved)Color(0xFFE7F5EC) else Color(0xFFF0F1F2)){Text(if(approved)QorzI18n.t("APPROVED") else QorzI18n.t(status.uppercase()),Modifier.padding(horizontal=9.dp,vertical=5.dp),color=if(approved)Color(0xFF25815B) else Muted,fontSize=9.sp,fontWeight=FontWeight.ExtraBold)}}
      }
     }
     card {
