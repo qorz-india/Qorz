@@ -296,7 +296,10 @@ object QorzI18n {
 
 
 private const val QORZ_API = "https://hero.qorz.in"
-private val CanvasCream = Color(0xFFF6F7F8)
+private val QorzSoftBackground = androidx.compose.ui.graphics.Brush.verticalGradient(
+    colors = listOf(Color(0xFFFFFDF2), Color(0xFFFFFAF6), Color(0xFFFFF3F2))
+)
+private val CanvasCream = Color(0xFFFFFAF7)
 private val CardWhite = Color.White
 private val Ink = Color(0xFF24282D)
 private val Muted = Color(0xFF747B83)
@@ -561,10 +564,10 @@ private fun QorzHeroApp() {
         primary = Orange, onPrimary = Color.White,
         background = Color.White, surface = CardWhite, onSurface = Ink
     )) {
-        Surface(Modifier.fillMaxSize(), color = Color.White) {
+        Box(Modifier.fillMaxSize().background(QorzSoftBackground)) {
             when {
                 !permissionFlowComplete -> Box(
-                    Modifier.fillMaxSize().background(Color(0xFFFFFAF3))
+                    Modifier.fillMaxSize().background(QorzSoftBackground)
                 )
                 showSplash -> SplashScreen()
                 showDashboard -> PartnerDashboardScreen(
@@ -609,7 +612,7 @@ private fun SplashScreen() {
     val logoScale = remember { androidx.compose.animation.core.Animatable(0.72f) }
     LaunchedEffect(Unit) { logoScale.animateTo(1f, animationSpec = tween(560)) }
     Box(
-        modifier = Modifier.fillMaxSize().background(Color.White).statusBarsPadding(),
+        modifier = Modifier.fillMaxSize().background(QorzSoftBackground).statusBarsPadding(),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -893,11 +896,11 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color(0xFFF6F7F8)).statusBarsPadding()) {
+    Box(Modifier.fillMaxSize().background(QorzSoftBackground).statusBarsPadding()) {
         if (showNotifications) {
             PartnerNotificationsContent(onBack = { showNotifications = false })
         } else {
-            Column(Modifier.fillMaxSize().background(Color(0xFFF6F7F8))) {
+            Column(Modifier.fillMaxSize().background(QorzSoftBackground)) {
                 Row(Modifier.fillMaxWidth().height(64.dp).background(Color.White).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Image(painterResource(R.drawable.qorz_main_logo_vertical_new), "QORZ", Modifier.width(76.dp).height(54.dp))
                     Spacer(Modifier.weight(1f))
@@ -909,7 +912,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     }
                 }
                 HorizontalDivider(color = Color(0xFFF0F1F2))
-                Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFFF6F7F8))) {
+                Box(Modifier.weight(1f).fillMaxWidth().background(QorzSoftBackground)) {
                     AnimatedContent(
                         targetState = selected,
                         transitionSpec = {
