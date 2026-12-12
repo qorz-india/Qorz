@@ -733,7 +733,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                             PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet() } })
                             PartnerTab.REWARDS -> PartnerRewardsContent(tripsData?.optInt("completedTrips", 0) ?: 0, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
                             PartnerTab.TRIPS -> PartnerTripsContent(tripsData, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
-                            PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout)
+                            PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout) { name -> activity.updateHeroProfile(name) }
                         }
                     }
                     }
@@ -1644,10 +1644,15 @@ private fun PartnerTripsContent(data:JSONObject?,loading:Boolean,error:String,on
 }
 
 @Composable
-private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit){
+private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:suspend (String)->ApiResult){
  val context=androidx.compose.ui.platform.LocalContext.current
  val prefs=context.getSharedPreferences("qorz_partner_preferences",Context.MODE_PRIVATE)
- val name=p.optString("name").ifBlank{"QORZ Hero"}
+ var name by remember(p.optString("name")) { mutableStateOf(p.optString("name").ifBlank{"QORZ Hero"}) }
+ var nameDraft by remember(name) { mutableStateOf(name) }
+ var editingProfile by remember { mutableStateOf(false) }
+ var savingProfile by remember { mutableStateOf(false) }
+ var profileMessage by remember { mutableStateOf("") }
+ val scope = rememberCoroutineScope()
  val status=p.optString("approvalStatus","pending")
  val approved=status.equals("approved",true)||status.equals("verified",true)
  val languages=listOf("English","ಕನ್ನಡ","हिन्दी","தமிழ்","తెలుగు")
@@ -1667,7 +1672,15 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit){
      Row(verticalAlignment=Alignment.CenterVertically){Surface(Modifier.size(58.dp),shape=RoundedCornerShape(50),color=Color.White,border=androidx.compose.foundation.BorderStroke(3.dp,Orange)){Box(contentAlignment=Alignment.Center){Text(initials,color=Orange,fontSize=20.sp,fontWeight=FontWeight.ExtraBold)}};Spacer(Modifier.width(12.dp));Column{Text(name,color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold);Text(if(approved)"Verified Partner" else "Verification: "+status.uppercase(),color=Muted,fontSize=11.sp)}}
      Spacer(Modifier.height(12.dp));detail("Full name",name);detail("Mobile number","+91 "+p.optString("phone"));detail("Email address",p.optString("email"));detail("Partner type",p.optString("partnerType"));detail("Account status",status.uppercase())
     }
-    Text("Profile information is currently read-only. Editing and saving will be enabled after the secure profile-update API is connected.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
+    if(editingProfile){
+     OutlinedTextField(value=nameDraft,onValueChange={nameDraft=it;profileMessage=""},modifier=Modifier.fillMaxWidth(),label={Text("Full name")},singleLine=true,enabled=!savingProfile)
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+      OutlinedButton(onClick={editingProfile=false;nameDraft=name},modifier=Modifier.weight(1f).height(44.dp),enabled=!savingProfile){Text("CANCEL")}
+      Button(onClick={scope.launch{val value=nameDraft.trim();if(value.length<2||value.length>80){profileMessage="Enter a name between 2 and 80 characters."}else{savingProfile=true;val result=onProfileSave(value);if(result.ok){name=value;nameDraft=value;editingProfile=false;profileMessage="Profile updated successfully."}else{profileMessage=result.message};savingProfile=false}}},modifier=Modifier.weight(1f).height(44.dp),enabled=!savingProfile&&nameDraft.trim().length>=2,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(savingProfile)"SAVING…" else "SAVE",color=Color.White,fontWeight=FontWeight.Bold)}
+     }
+    }else Button(onClick={nameDraft=name;profileMessage="";editingProfile=true},modifier=Modifier.fillMaxWidth().height(44.dp),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("EDIT PROFILE NAME",color=Color.White,fontWeight=FontWeight.Bold)}
+    if(profileMessage.isNotBlank())Text(profileMessage,color=if(profileMessage.contains("success",true))Color(0xFF27834A) else Color(0xFFB23A32),fontSize=11.sp)
+    Text("Mobile number and email remain read-only until verification workflows are connected.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
    }
    "documents"->{
     header("My Documents")
