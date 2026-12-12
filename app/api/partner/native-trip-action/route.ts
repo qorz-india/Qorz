@@ -78,13 +78,32 @@ export async function POST(request: NextRequest) {
       } else if (serviceName === "cab") {
         const ac = String(d.ac_preference || "").toLowerCase() === "ac";
         const when = new Date(booking.scheduled_at || booking.created_at);
-        const night = Number.isFinite(when.getTime()) && (vehicle.includes("auto") ? (when.getHours() >= 22 || when.getHours() < 5) : (when.getHours() >= 23 || when.getHours() < 5));
-        if (vehicle.includes("auto")) { rate = night ? 27 : 18; baseFare = Math.round(Number(booking.estimated_fare || 0) - estimatedKm * rate); }
-        else {
-          const table: Record<string, { day: number; ac: number }> = { hatchback: { day: 18, ac: 22 }, sedan: { day: 20, ac: 24 }, ertiga: { day: 22, ac: 25 }, mpv: { day: 22, ac: 25 }, crysta: { day: 26, ac: 28 }, suv: { day: 26, ac: 28 } };
-          const item = Object.entries(table).find(([k]) => vehicle.includes(k))?.[1] || { day: 20, ac: 24 };
-          rate = ac ? item.ac : item.day; baseFare = Math.round(Number(booking.estimated_fare || 0) - estimatedKm * rate);
+        const hour = Number.isFinite(when.getTime())
+          ? Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23" }).format(when))
+          : 12;
+        const night = vehicle.includes("auto") ? (hour >= 22 || hour < 5) : (hour >= 23 || hour < 5);
+        if (vehicle.includes("auto")) {
+          // Auto has its separately approved first-2-km minimum fare.
+          rate = night ? 27 : 18;
+          baseFare = 36;
+          billableKm = Math.max(0, actualKm - 2);
+        } else {
+          const table: Record<string, { min: number; day: number; ac: number }> = {
+            hatchback: { min: 105, day: 18, ac: 22 },
+            sedan: { min: 119, day: 20, ac: 24 },
+            ertiga: { min: 159, day: 22, ac: 25 },
+            mpv: { min: 159, day: 22, ac: 25 },
+            crysta: { min: 179, day: 26, ac: 28 },
+            suv: { min: 179, day: 26, ac: 28 }
+          };
+          const item = Object.entries(table).find(([k]) => vehicle.includes(k))?.[1] || { min: 119, day: 20, ac: 24 };
+          rate = ac ? item.ac : item.day;
+          // Category minimum covers the first 4 km. Only distance beyond 4 km is extra.
+          baseFare = item.min;
+          billableKm = Math.max(0, actualKm - 4);
         }
+        // Apply the approved city-cab night charge separately from distance billing.
+        if (night && !vehicle.includes("auto")) baseFare += 50;
       } else if (serviceName === "driver" && area.includes("outstation") && String(d.trip_type || "").toLowerCase() === "one-way") {
         rate = 2; baseFare = 1000 - estimatedKm * rate;
       } else if (serviceName === "rental" && area.includes("outstation")) {
