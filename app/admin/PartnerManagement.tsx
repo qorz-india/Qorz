@@ -174,7 +174,7 @@ export default function PartnerManagement() {
       if (!response.ok) throw new Error(result.error || "Could not load KYC documents.");
       const p = result.profile || {};
       const docs = result.documents || {};
-      const labels: Record<string,string> = { profilePhoto:"Profile photo", licenseFront:"DL front", licenseBack:"DL back", rcDocument:"RC / mParivahan", bankProof:"Bank proof", policeVerification:"Police verification (optional)", medicalFitness:"Medical fitness (optional)" };
+      const labels: Record<string,string> = { profilePhoto:"Profile selfie", aadhaarFront:"Aadhaar front", aadhaarBack:"Aadhaar back", panCard:"PAN card", licenseFront:"Driving licence front", licenseBack:"Driving licence back", rcDocument:"Registration Certificate (RC)", vehicleInsurance:"Vehicle insurance", fitnessCertificate:"Fitness Certificate (FC)", roadTax:"Road tax", vehiclePermit:"Vehicle permit", bankProof:"Bank proof", policeVerification:"Police verification (optional)", medicalFitness:"Medical fitness (optional)" };
       const htmlEscapes: Record<string, string> = { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" };
       const escapeHtml = (value: unknown) => String(value ?? "—").replace(/[&<>"']/g, char => htmlEscapes[char] || char);
       const details = [
