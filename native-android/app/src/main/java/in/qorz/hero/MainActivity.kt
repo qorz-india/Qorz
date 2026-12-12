@@ -1986,8 +1986,8 @@ private fun PartnerTripsContent(data: JSONObject?, loading: Boolean, error: Stri
         val baseFare = details.optDouble("base_fare", 0.0)
         val distanceFare = details.optDouble("km_fare", 0.0)
         val waitingCharge = details.optDouble("waiting_charge", 0.0)
-        val deduction = details.optDouble("commission_deduction", details.optDouble("wallet_deduction", 0.0))
-        val promotion = details.optDouble("company_promotion_credit", details.optDouble("promotion_wallet_credit", 0.0))
+        val deduction = trip.optDouble("commissionDeductions", details.optDouble("commission_deduction", details.optDouble("wallet_deduction", 0.0)))
+        val promotion = trip.optDouble("companyPromotionCredit", details.optDouble("company_promotion_credit", details.optDouble("promotion_wallet_credit", 0.0)))
         val paid = trip.optDouble("customer_paid_amount", trip.optDouble("payment_amount", fare))
         val startAt = details.optString("trip_started_at")
         val endAt = details.optString("trip_finished_at").ifBlank { trip.optString("completedAt") }
