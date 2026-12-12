@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 
     const [completedResult, activeResult, walletTransactionsResult] = await Promise.all([
       admin.from("bookings")
-        .select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,payment_amount,status,created_at,booking_details")
+        .select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,payment_amount,payment_method,payment_status,status,created_at,booking_details")
         .eq("assigned_driver_id", user.id)
         .eq("status", "completed")
         .order("created_at", { ascending: false })
