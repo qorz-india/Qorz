@@ -20,7 +20,7 @@ const DOCS: Record<string, { bucket: string; column?: string; label: string }> =
 
 export async function POST(request: NextRequest) {
   try {
-    const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+    const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
     if (!token) return NextResponse.json({ error: "Hero sign-in required." }, { status: 401 });
     const body = await request.json();
     const docType = String(body.doc_type || "");
