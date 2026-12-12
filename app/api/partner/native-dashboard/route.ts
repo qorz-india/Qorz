@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: dashboardFetch } });
     const [profileResult, applicationResult, walletResult, activeBookingResult, completedResult] = await Promise.all([
       admin.from("driver_profiles")
-        .select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active")
+        .select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active,profile_photo_path,profile_details,document_review,license_front_path,license_back_path,rc_document_path")
         .eq("user_id", user.id).maybeSingle(),
       admin.from("partner_applications")
         .select("full_name,phone,email,partner_type,application_status,approval_status")
@@ -102,6 +102,12 @@ export async function GET(request: NextRequest) {
         vehicleNumber: profile?.vehicle_number || "",
         gearType: profile?.gear_type || "",
         licenseNumber: profile?.license_number || "",
+        profilePhotoPath: profile?.profile_photo_path || "",
+        profileDetails: profile?.profile_details || {},
+        documentReview: profile?.document_review || {},
+        licenseFrontPath: profile?.license_front_path || "",
+        licenseBackPath: profile?.license_back_path || "",
+        rcDocumentPath: profile?.rc_document_path || "",
         isOnline: profile?.is_online === true,
         isActive: profile?.is_active !== false,
         isBlocked: profile?.is_blocked === true,
