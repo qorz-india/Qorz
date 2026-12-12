@@ -89,6 +89,13 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Partner profile was not found. Please contact QORZ support." }, { status: 404 });
     }
 
+    let profilePhotoUrl = "";
+    if (profile?.profile_photo_path) {
+      const { data: photo } = await admin.storage.from("partner-photos")
+        .createSignedUrl(profile.profile_photo_path, 60 * 60 * 24 * 365);
+      profilePhotoUrl = photo?.signedUrl || "";
+    }
+
     return NextResponse.json({
       partner: {
         userId: user.id,
@@ -103,6 +110,7 @@ export async function GET(request: NextRequest) {
         gearType: profile?.gear_type || "",
         licenseNumber: profile?.license_number || "",
         profilePhotoPath: profile?.profile_photo_path || "",
+        profilePhotoUrl,
         profileDetails: profile?.profile_details || {},
         documentReview: profile?.document_review || {},
         licenseFrontPath: profile?.license_front_path || "",
