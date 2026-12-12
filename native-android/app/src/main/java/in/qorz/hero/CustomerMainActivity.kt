@@ -75,9 +75,9 @@ class CustomerMainActivity : ComponentActivity() {
         securePrefs().edit().putString("access_token", access).putString("refresh_token", refresh).putString("user_id", userId).commit()
     } catch (e: Exception) { Log.e("QORZ_CUSTOMER_AUTH", "Unable to save secure session", e); false }
     suspend fun sendCustomerWhatsAppOtp(phone: String): CustomerApiResult =
-        customerPost("/api/auth/whatsapp-otp/send", JSONObject().put("phone", phone))
-    suspend fun verifyCustomerWhatsAppOtp(phone: String, otp: String, reqId: String): CustomerApiResult =
-        customerPost("/api/auth/whatsapp-otp/verify", JSONObject().put("phone", phone).put("otp", otp).put("reqId", reqId))
+        customerPost("/api/auth/whatsapp-verification/send", JSONObject().put("phone", phone))
+    suspend fun verifyCustomerWhatsAppOtp(phone: String, otp: String): CustomerApiResult =
+        customerPost("/api/auth/whatsapp-verification/verify", JSONObject().put("phone", phone).put("otp", otp))
     private suspend fun customerPost(path: String, payload: JSONObject): CustomerApiResult = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder().url("$CUSTOMER_API$path")
@@ -283,7 +283,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
                         else Text(if (otpVisible) "VERIFY & CONTINUE" else "SEND WHATSAPP OTP", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp)
                     }
                     if (message.isNotBlank()) Text(message, color = if (message.contains("sent", true)) Color(0xFF287A43) else Color(0xFFB23A32), fontSize = 12.sp, textAlign = TextAlign.Center)
-                    if (otpVisible) TextButton(onClick = { if (!busy) { otpVisible = false; otp = ""; reqId = ""; message = "" } }) { Text("Change mobile number", color = QorzOrange, fontWeight = FontWeight.Bold) }
+                    if (otpVisible) TextButton(onClick = { if (!busy) { otpVisible = false; otp = "";; message = "" } }) { Text("Change mobile number", color = QorzOrange, fontWeight = FontWeight.Bold) }
                     if (!otpVisible) {
                         Text(
                             "You will receive a one-time password on your mobile number.",
