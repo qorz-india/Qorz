@@ -89,10 +89,21 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Partner profile was not found. Please contact QORZ support." }, { status: 404 });
     }
 
+    const profileDetails = (profile?.profile_details && typeof profile.profile_details === "object")
+      ? profile.profile_details as Record<string, unknown>
+      : {};
+    const documentPaths = (profileDetails.document_paths && typeof profileDetails.document_paths === "object")
+      ? profileDetails.document_paths as Record<string, unknown>
+      : {};
+    // Support both the dedicated profile_photo_path column and older selfie uploads
+    // that were saved only inside profile_details.document_paths.selfie.
+    const profilePhotoPath = profile?.profile_photo_path ||
+      (typeof documentPaths.selfie === "string" ? documentPaths.selfie : "");
     let profilePhotoUrl = "";
-    if (profile?.profile_photo_path) {
-      const { data: photo } = await admin.storage.from("partner-photos")
-        .createSignedUrl(profile.profile_photo_path, 60 * 60 * 24 * 365);
+    if (profilePhotoPath) {
+      const { data: photo, error: photoError } = await admin.storage.from("partner-photos")
+        .createSignedUrl(profilePhotoPath, 60 * 60);
+      if (photoError) console.error("QORZ profile photo signed URL failed", photoError.message);
       profilePhotoUrl = photo?.signedUrl || "";
     }
 
@@ -109,7 +120,7 @@ export async function GET(request: NextRequest) {
         vehicleNumber: profile?.vehicle_number || "",
         gearType: profile?.gear_type || "",
         licenseNumber: profile?.license_number || "",
-        profilePhotoPath: profile?.profile_photo_path || "",
+        profilePhotoPath,
         profilePhotoUrl,
         profileDetails: profile?.profile_details || {},
         documentReview: profile?.document_review || {},
