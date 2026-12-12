@@ -938,12 +938,10 @@ private fun ActiveTripScreen(
         }
         while (true) {
             try {
-                val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                val latest = if (fine || coarse) activeLocationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                    ?: activeLocationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) else null
+                // Use the continuously updated GPS fix from the active LocationListener,
+                // not a stale last-known fix. The MapLibre compass camera follows this same fix.
+                val latest = heroLocation
                 if (latest != null) {
-                    heroLocation = latest
                     val route = qorzFetchDrivingRoute(latest.latitude, latest.longitude, lat, lng)
                     if (route != null) {
                         val legs = route.optJSONArray("legs")
@@ -1039,6 +1037,16 @@ private fun ActiveTripScreen(
                                     org.maplibre.android.style.layers.PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
                                     org.maplibre.android.style.layers.PropertyFactory.textMaxWidth(9f)))
                             mapReady = true
+                            // Set the initial camera near Hero before enabling tracking. Never
+                            // center the camera on the far-away destination during live navigation.
+                            val initialHeroPoint = heroLocation
+                            val initialTarget = initialHeroPoint?.let {
+                                org.maplibre.android.geometry.LatLng(it.latitude, it.longitude)
+                            } ?: if (lat.isFinite() && lng.isFinite()) {
+                                org.maplibre.android.geometry.LatLng(lat, lng)
+                            } else org.maplibre.android.geometry.LatLng(12.9716, 77.5946)
+                            map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+                                .target(initialTarget).zoom(17.2).tilt(45.0).build()
                             if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                                 try {
@@ -1060,9 +1068,6 @@ private fun ActiveTripScreen(
                                         (12 * context.resources.displayMetrics.density).toInt(), 0)
                                 } catch (e: Exception) { Log.w("QORZ_TRIP_NAV", "Trip compass setup failed", e) }
                             }
-                            if (lat.isFinite() && lng.isFinite()) {
-                                map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                                    .target(org.maplibre.android.geometry.LatLng(lat, lng)).zoom(15.5).build()
                                 try {
                                     val sourceId = "qorz-active-trip-point"
                                     if (style.getSource(sourceId) == null) style.addSource(org.maplibre.android.style.sources.GeoJsonSource(sourceId,
@@ -1095,13 +1100,20 @@ private fun ActiveTripScreen(
                 onClick = {
                     val point = heroLocation
                     if (point != null) mapView.getMapAsync { map ->
-                        map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
-                            org.maplibre.android.geometry.LatLng(point.latitude, point.longitude), 15.5), 450)
+                        try {
+                            map.locationComponent.cameraMode = org.maplibre.android.location.modes.CameraMode.TRACKING_COMPASS
+                            map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(
+                                org.maplibre.android.camera.CameraPosition.Builder()
+                                    .target(org.maplibre.android.geometry.LatLng(point.latitude, point.longitude))
+                                    .zoom(17.2).tilt(45.0).build()), 450)
+                        } catch (e: Exception) {
+                            Log.w("QORZ_TRIP_NAV", "Could not restore compass follow mode", e)
+                        }
                     } else Toast.makeText(context, "Waiting for GPS location.", Toast.LENGTH_SHORT).show()
                 },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(9.dp).height(38.dp),
                 shape = RoundedCornerShape(20.dp), color = Orange
-            ) { Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text("CENTER ON MY LOCATION", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) } }
+            ) { Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text("FOLLOW MY DIRECTION", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) } }
         }
         Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.24f else 0.23f).padding(horizontal = 16.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
