@@ -363,13 +363,24 @@ class MainActivity : ComponentActivity() {
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
     )
 
-    fun savePartnerSession(accessToken: String, refreshToken: String, userId: String) {
-        securePrefs().edit().putString("access_token", accessToken)
-            .putString("refresh_token", refreshToken).putString("user_id", userId).apply()
-        registerNativePushToken()
+    fun savePartnerSession(accessToken: String, refreshToken: String, userId: String): Boolean {
+        return try {
+            securePrefs().edit().putString("access_token", accessToken)
+                .putString("refresh_token", refreshToken).putString("user_id", userId).commit().also { saved ->
+                    if (saved) registerNativePushToken()
+                }
+        } catch (error: Exception) {
+            Log.e("QORZ_AUTH", "Could not persist encrypted Hero session", error)
+            false
+        }
     }
 
-    fun partnerAccessToken(): String = securePrefs().getString("access_token", "").orEmpty()
+    fun partnerAccessToken(): String = try {
+        securePrefs().getString("access_token", "").orEmpty()
+    } catch (error: Exception) {
+        Log.e("QORZ_AUTH", "Could not read encrypted Hero session", error)
+        ""
+    }
 
     suspend fun refreshPartnerSession(): Boolean = sessionRefreshMutex.withLock {
         val prefs = securePrefs()
@@ -435,21 +446,25 @@ class MainActivity : ComponentActivity() {
         authenticatedPost("/api/partner/native-profile", JSONObject().put("full_name", fullName))
 
     private fun registerNativePushToken() {
-        val access = partnerAccessToken()
-        if (access.isBlank()) return
-        FirebaseMessaging.getInstance().token.addOnSuccessListener { fcmToken ->
-            if (fcmToken.isBlank()) return@addOnSuccessListener
-            lifecycleScope.launch {
-                try {
-                    postQorz("/api/partner/native-push", JSONObject().put("action", "register").put("fcm_token", fcmToken), access)
-                } catch (e: Exception) {
-                    Log.e("QORZ-FCM", "Could not register Hero push token", e)
+        try {
+            val access = partnerAccessToken()
+            if (access.isBlank()) return
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { fcmToken ->
+                if (fcmToken.isBlank()) return@addOnSuccessListener
+                lifecycleScope.launch {
+                    try {
+                        postQorz("/api/partner/native-push", JSONObject().put("action", "register").put("fcm_token", fcmToken), access)
+                    } catch (e: Exception) {
+                        Log.e("QORZ-FCM", "Could not register Hero push token", e)
+                    }
                 }
-            }
-        }.addOnFailureListener { Log.e("QORZ-FCM", "Could not obtain Firebase token", it) }
+            }.addOnFailureListener { Log.e("QORZ-FCM", "Could not obtain Firebase token", it) }
+        } catch (error: Exception) {
+            Log.e("QORZ-FCM", "Firebase push setup failed without blocking app startup", error)
+        }
     }
 
-    fun clearPartnerSession() { securePrefs().edit().clear().apply() }
+    fun clearPartnerSession() { try { securePrefs().edit().clear().commit() } catch (error: Exception) { Log.e("QORZ_AUTH", "Could not clear encrypted Hero session", error) } }
 }
 
 data class ApiResult(val ok: Boolean, val body: JSONObject, val message: String)
@@ -1635,11 +1650,12 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 listener = LocationListener { currentLocation = it }
                 locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2500L, 2f, listener!!, Looper.getMainLooper())
                 locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 5f, listener!!, Looper.getMainLooper())
-            } catch (_: SecurityException) {
+            } catch (error: Exception) {
+                Log.w("QORZ_HOME", "Could not start GPS updates; dashboard remains available", error)
                 hasLocationPermission = false
             }
         }
-        onDispose { listener?.let { locationManager.removeUpdates(it) } }
+        onDispose { listener?.let { runCatching { locationManager.removeUpdates(it) } } }
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -2486,7 +2502,10 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
             if (access.isBlank() || refresh.isBlank() || userId.isBlank()) {
                 error = "Verification succeeded but the Hero session was incomplete."
             } else {
-                activity.savePartnerSession(access, refresh, userId)
+                if (!activity.savePartnerSession(access, refresh, userId)) {
+                    error = "Could not securely save your session. Please try again."
+                    return@request
+                }
                 otp = ""; otpSent = false
                 error = ""
                 onLoginSuccess()
