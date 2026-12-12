@@ -1003,7 +1003,7 @@ private fun ActiveTripScreen(
                 factory = { mapView.apply {
                     onCreate(null)
                     getMapAsync { map ->
-                        map.setStyle(org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/positron-gl-style/style.json")) { style ->
+                        map.setStyle(org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json")) { style ->
                             mapReady = true
                             if (lat.isFinite() && lng.isFinite()) {
                                 map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
@@ -1564,7 +1564,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         mapError = ""
         mapView.getMapAsync { map ->
             map.setStyle(
-                org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/positron-gl-style/style.json")
+                org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json")
             ) { style ->
                 mapStyle = style
                 installPoiLayer(style)
@@ -1655,7 +1655,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                         }
                         getMapAsync { map ->
                             map.setStyle(
-                                org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/positron-gl-style/style.json")
+                                org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json")
                             ) { style ->
                                 mapStyle = style
                                 installPoiLayer(style)
@@ -1709,12 +1709,12 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             }        }
 
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-            listOf("Petrol", "Food", "Hospital", "ATM").forEach { category ->                val active = selectedPoi == category
-                Surface(onClick = { searchNearbyPoi(category) }, modifier = Modifier.weight(1f).height(32.dp).physicalButtonFeedback(),
-                    shape = RoundedCornerShape(16.dp), color = if (active) Orange else Color.White,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (active) Orange else Line)) {
+            listOf("Petrol", "Food", "Hospital", "ATM").forEach { category ->
+                Surface(modifier = Modifier.weight(1f).height(32.dp),
+                    shape = RoundedCornerShape(16.dp), color = Color.White,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(category, Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = if (active) Color.White else Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(category, Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             }
