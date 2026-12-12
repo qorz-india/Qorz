@@ -1178,7 +1178,7 @@ private fun ActiveTripScreen(
                 Surface(onClick = {
                     if (phone.isNotBlank()) try { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))) } catch (_: Exception) {}
                     else Toast.makeText(context, "Customer phone number is unavailable.", Toast.LENGTH_SHORT).show()
-                }, modifier = Modifier.size(38.dp), shape = CircleShape, color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+                }, modifier = Modifier.size(38.dp), shape = androidx.compose.foundation.shape.CircleShape, color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
                     Box(contentAlignment = Alignment.Center) { Text("☎", color = Orange, fontSize = 18.sp) }
                 }
                 Spacer(Modifier.width(6.dp))
@@ -1186,7 +1186,7 @@ private fun ActiveTripScreen(
                     val text = "QORZ booking " + booking.optString("booking_code") + " - " + destinationName
                     if (phone.isNotBlank()) try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + phone.filter(Char::isDigit) + "?text=" + Uri.encode(text)))) } catch (_: Exception) {}
                     else Toast.makeText(context, "Customer chat contact is unavailable.", Toast.LENGTH_SHORT).show()
-                }, modifier = Modifier.size(38.dp), shape = CircleShape, color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+                }, modifier = Modifier.size(38.dp), shape = androidx.compose.foundation.shape.CircleShape, color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
                     Box(contentAlignment = Alignment.Center) { Text("✉", color = Orange, fontSize = 18.sp) }
                 }
             }
