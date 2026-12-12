@@ -1174,6 +1174,71 @@ private fun SwipeTripAction(label: String, busy: Boolean, onComplete: () -> Unit
     }
 }
 
+
+private suspend fun qorzFetchDrivingRoute(
+    startLatitude: Double,
+    startLongitude: Double,
+    endLatitude: Double,
+    endLongitude: Double
+): JSONObject? = withContext(Dispatchers.IO) {
+    try {
+        val url = java.net.URL(
+            "https://router.project-osrm.org/route/v1/driving/" +
+                "${startLongitude},${startLatitude};${endLongitude},${endLatitude}" +
+                "?overview=full&geometries=geojson&steps=true"
+        )
+        val connection = (url.openConnection() as java.net.HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 8000
+            readTimeout = 10000
+            setRequestProperty("User-Agent", "QORZ-Hero-Android")
+        }
+        try {
+            if (connection.responseCode !in 200..299) return@withContext null
+            val response = connection.inputStream.bufferedReader().use { it.readText() }
+            val root = JSONObject(response)
+            if (root.optString("code") != "Ok") return@withContext null
+            root.optJSONArray("routes")?.optJSONObject(0)
+        } finally {
+            connection.disconnect()
+        }
+    } catch (e: Exception) {
+        Log.w("QORZ_NAV", "Driving route request failed", e)
+        null
+    }
+}
+
+private fun qorzApplyNavigationRoute(
+    map: org.maplibre.android.maps.MapLibreMap,
+    route: JSONObject
+) {
+    try {
+        val geometry = route.optJSONObject("geometry") ?: return
+        val feature = org.maplibre.geojson.Feature.fromJson(
+            JSONObject().put("type", "Feature").put("properties", JSONObject()).put("geometry", geometry).toString()
+        )
+        val style = map.style ?: return
+        val sourceId = "qorz-navigation-route-source"
+        val source = style.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(sourceId)
+        if (source != null) source.setGeoJson(feature)
+        else {
+            style.addSource(org.maplibre.android.style.sources.GeoJsonSource(sourceId, feature))
+            style.addLayer(
+                org.maplibre.android.style.layers.LineLayer("qorz-navigation-route-line", sourceId)
+                    .withProperties(
+                        org.maplibre.android.style.layers.PropertyFactory.lineColor("#E76523"),
+                        org.maplibre.android.style.layers.PropertyFactory.lineWidth(6f),
+                        org.maplibre.android.style.layers.PropertyFactory.lineOpacity(0.95f),
+                        org.maplibre.android.style.layers.PropertyFactory.lineCap("round"),
+                        org.maplibre.android.style.layers.PropertyFactory.lineJoin("round")
+                    )
+            )
+        }
+    } catch (e: Exception) {
+        Log.w("QORZ_NAV", "Could not draw navigation route", e)
+    }
+}
+
 @Composable
 private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainActivity, onToggleOnline: () -> Unit, activeBooking: JSONObject?, tripOtp: String, onOtpChange: (String) -> Unit, tripActionBusy: Boolean, onTripAction: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -1195,6 +1260,8 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
     var selectedPoi by remember { mutableStateOf<String?>(null) }
     var poiLoading by remember { mutableStateOf(false) }
     var mapStyle by remember { mutableStateOf<org.maplibre.android.maps.Style?>(null) }
+    var navigationSummary by remember { mutableStateOf("") }
+
 
     val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -1424,6 +1491,55 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         }
     }
 
+
+    LaunchedEffect(activeBooking?.optString("id"), activeBooking?.optString("status"), mapReady) {
+        val trip = activeBooking
+        val status = trip?.optString("status").orEmpty()
+        val details = trip?.optJSONObject("booking_details") ?: JSONObject()
+        val navigating = status == "accepted" || status == "in_progress"
+        if (trip == null || !navigating || !mapReady) {
+            navigationSummary = ""
+            mapView.getMapAsync { map ->
+                map.style?.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>("qorz-navigation-route-source")
+                    ?.setGeoJson(org.maplibre.geojson.FeatureCollection.fromFeatures(emptyArray()))
+            }
+            return@LaunchedEffect
+        }
+        val targetLat = if (status == "accepted") details.optDouble("pickup_lat", Double.NaN)
+            else details.optDouble("drop_lat", details.optDouble("dropoff_lat", Double.NaN))
+        val targetLng = if (status == "accepted") details.optDouble("pickup_lng", Double.NaN)
+            else details.optDouble("drop_lng", details.optDouble("dropoff_lng", Double.NaN))
+        if (!targetLat.isFinite() || !targetLng.isFinite()) {
+            navigationSummary = "Add pickup/drop GPS coordinates to enable in-app navigation."
+            return@LaunchedEffect
+        }
+        val destinationLabel = if (status == "accepted") "PICKUP" else "DROP"
+        while (true) {
+            val point = activity.lastKnownLocationForPresence()
+            if (point != null) {
+                val route = qorzFetchDrivingRoute(point.latitude, point.longitude, targetLat, targetLng)
+                if (route != null) {
+                    mapView.getMapAsync { map ->
+                        qorzApplyNavigationRoute(map, route)
+                        map.animateCamera(
+                            org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
+                                org.maplibre.android.geometry.LatLng(point.latitude, point.longitude), 16.5
+                            ), 500
+                        )
+                    }
+                    val distanceKm = route.optDouble("distance", 0.0) / 1000.0
+                    val minutes = kotlin.math.ceil(route.optDouble("duration", 0.0) / 60.0).toInt()
+                    navigationSummary = "TO $destinationLabel · %.1f km · %d min".format(java.util.Locale.US, distanceKm, minutes)
+                } else {
+                    navigationSummary = "Route unavailable. Check GPS and network."
+                }
+            } else {
+                navigationSummary = "Waiting for GPS to start navigation…"
+            }
+            kotlinx.coroutines.delay(15_000)
+        }
+    }
+
     fun loadMapStyle() {
         mapReady = false
         mapError = ""
@@ -1433,6 +1549,16 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             ) { style ->
                 mapStyle = style
                 installPoiLayer(style)
+                style.addSource(org.maplibre.android.style.sources.GeoJsonSource("qorz-navigation-route-source", org.maplibre.geojson.FeatureCollection.fromFeatures(emptyArray())))
+                style.addLayer(org.maplibre.android.style.layers.LineLayer("qorz-navigation-route-line", "qorz-navigation-route-source")
+                    .withProperties(
+                        org.maplibre.android.style.layers.PropertyFactory.lineColor("#E76523"),
+                        org.maplibre.android.style.layers.PropertyFactory.lineWidth(6f),
+                        org.maplibre.android.style.layers.PropertyFactory.lineOpacity(0.95f),
+                        org.maplibre.android.style.layers.PropertyFactory.lineCap("round"),
+                        org.maplibre.android.style.layers.PropertyFactory.lineJoin("round")
+                    )
+                )
                 configureMapCompass(map)
                 map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
                     .target(currentLocation?.let { org.maplibre.android.geometry.LatLng(it.latitude, it.longitude) }
@@ -1533,6 +1659,11 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 }
                 Surface(onClick = { recenterMap() }, shape = RoundedCornerShape(21.dp), color = Color.White, shadowElevation = 2.dp, modifier = Modifier.size(42.dp).physicalButtonFeedback()) {
                     Box(contentAlignment = Alignment.Center) { Text("◎", color = Color.Black, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                }
+            }
+            if (activeBooking != null && navigationSummary.isNotBlank()) {
+                Surface(Modifier.align(Alignment.TopStart).padding(12.dp), shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = 0.96f), shadowElevation = 3.dp) {
+                    Text(navigationSummary, Modifier.padding(horizontal = 12.dp, vertical = 9.dp), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
             if (!mapReady) {
