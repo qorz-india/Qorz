@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
     }
 
     const widgetId = (process.env.MSG91_WIDGET_ID || process.env.NEXT_PUBLIC_MSG91_WIDGET_ID)?.trim();
-    const tokenAuth = (process.env.MSG91_OTP_WIDGET_TOKEN || process.env.MSG91_TOKEN_AUTH || process.env.NEXT_PUBLIC_MSG91_TOKEN_AUTH)?.trim();
+    const tokenAuth = (process.env.MSG91_OTP_WIDGET_TOKEN || process.env.MSG91_TOKEN_AUTH)?.trim();
     if (!widgetId || !tokenAuth) {
       return NextResponse.json({
         error: "MSG91 WhatsApp OTP is not configured. Add MSG91_WIDGET_ID and MSG91_OTP_WIDGET_TOKEN in Vercel."
