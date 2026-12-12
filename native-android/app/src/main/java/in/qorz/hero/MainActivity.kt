@@ -980,6 +980,41 @@ private fun ActiveTripScreen(
     val phone = booking.optString("customer_phone").ifBlank { details.optString("customer_phone") }.ifBlank { details.optString("phone") }
     val mapView = remember { org.maplibre.android.MapLibre.getInstance(context); MapView(context) }
     var mapReady by remember { mutableStateOf(false) }
+    var activeRouteSummary by remember { mutableStateOf("Getting live route…") }
+    val activeLocationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
+    var heroLocation by remember { mutableStateOf<Location?>(null) }
+    LaunchedEffect(status, lat, lng) {
+        if (!lat.isFinite() || !lng.isFinite()) {
+            activeRouteSummary = "Destination GPS coordinates are unavailable."
+            return@LaunchedEffect
+        }
+        while (true) {
+            try {
+                val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val latest = if (fine || coarse) activeLocationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                    ?: activeLocationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) else null
+                if (latest != null) {
+                    heroLocation = latest
+                    val route = qorzFetchDrivingRoute(latest.latitude, latest.longitude, lat, lng)
+                    if (route != null) {
+                        activeRouteSummary = "TO ${if (isStarted) "DROP" else "PICKUP"} · %.1f km · %d min".format(
+                            java.util.Locale.US, route.optDouble("distance", 0.0) / 1000.0,
+                            kotlin.math.ceil(route.optDouble("duration", 0.0) / 60.0).toInt())
+                        mapView.getMapAsync { map ->
+                            qorzApplyNavigationRoute(map, route)
+                            map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
+                                org.maplibre.android.geometry.LatLng(latest.latitude, latest.longitude), 15.5), 450)
+                        }
+                    } else activeRouteSummary = "Route unavailable. Checking again…"
+                } else activeRouteSummary = "Waiting for Hero GPS location…"
+            } catch (e: Exception) {
+                Log.w("QORZ_TRIP_NAV", "Live route refresh failed", e)
+                activeRouteSummary = "Waiting for GPS/network…"
+            }
+            kotlinx.coroutines.delay(10000)
+        }
+    }
     DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {
@@ -996,6 +1031,19 @@ private fun ActiveTripScreen(
             try { mapView.onPause(); mapView.onStop(); mapView.onDestroy() } catch (_: Exception) {}
         }
     }
+    LaunchedEffect(mapReady, lat, lng) {
+        if (!mapReady || !lat.isFinite() || !lng.isFinite()) return@LaunchedEffect
+        while (true) {
+            val point = heroLocation
+            if (point != null) {
+                val places = qorzFetchNearbyPlaces(point.latitude, point.longitude, 3500)
+                if (places != null) mapView.getMapAsync { map ->
+                    map.style?.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>("qorz-trip-poi-source")?.setGeoJson(places)
+                }
+            }
+            kotlinx.coroutines.delay(5 * 60 * 1000L)
+        }
+    }
     Column(Modifier.fillMaxSize().background(Color.White)) {
         Box(Modifier.fillMaxWidth().weight(if (compactScreen) 0.26f else 0.34f).padding(horizontal = 12.dp, vertical = if (compactScreen) 4.dp else 8.dp).clip(RoundedCornerShape(18.dp))) {
             AndroidView(
@@ -1004,6 +1052,30 @@ private fun ActiveTripScreen(
                     onCreate(null)
                     getMapAsync { map ->
                         map.setStyle(org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json")) { style ->
+                            style.addSource(org.maplibre.android.style.sources.GeoJsonSource("qorz-navigation-route-source", org.maplibre.geojson.FeatureCollection.fromFeatures(emptyArray())))
+                            style.addLayer(org.maplibre.android.style.layers.LineLayer("qorz-navigation-route-line", "qorz-navigation-route-source")
+                                .withProperties(
+                                    org.maplibre.android.style.layers.PropertyFactory.lineColor("#E76523"),
+                                    org.maplibre.android.style.layers.PropertyFactory.lineWidth(6f),
+                                    org.maplibre.android.style.layers.PropertyFactory.lineOpacity(0.95f),
+                                    org.maplibre.android.style.layers.PropertyFactory.lineCap("round"),
+                                    org.maplibre.android.style.layers.PropertyFactory.lineJoin("round")))
+                            style.addSource(org.maplibre.android.style.sources.GeoJsonSource("qorz-trip-poi-source", org.maplibre.geojson.FeatureCollection.fromFeatures(emptyArray())))
+                            style.addLayer(org.maplibre.android.style.layers.CircleLayer("qorz-trip-poi-dots", "qorz-trip-poi-source")
+                                .withProperties(
+                                    org.maplibre.android.style.layers.PropertyFactory.circleColor("#D84335"),
+                                    org.maplibre.android.style.layers.PropertyFactory.circleRadius(4f),
+                                    org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor("#FFFFFF"),
+                                    org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth(1.5f)))
+                            style.addLayer(org.maplibre.android.style.layers.SymbolLayer("qorz-trip-poi-labels", "qorz-trip-poi-source")
+                                .withProperties(
+                                    org.maplibre.android.style.layers.PropertyFactory.textField("{name}"),
+                                    org.maplibre.android.style.layers.PropertyFactory.textSize(9f),
+                                    org.maplibre.android.style.layers.PropertyFactory.textColor("#30343A"),
+                                    org.maplibre.android.style.layers.PropertyFactory.textHaloColor("#FFFFFF"),
+                                    org.maplibre.android.style.layers.PropertyFactory.textHaloWidth(1.6f),
+                                    org.maplibre.android.style.layers.PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
+                                    org.maplibre.android.style.layers.PropertyFactory.textMaxWidth(9f)))
                             mapReady = true
                             if (lat.isFinite() && lng.isFinite()) {
                                 map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
@@ -1027,17 +1099,22 @@ private fun ActiveTripScreen(
                     }
                 } }
             )
-            Surface(Modifier.align(Alignment.TopStart).padding(9.dp), color = Color.White.copy(alpha = .95f), shape = RoundedCornerShape(10.dp)) {
-                Text(if (isStarted) "DROP LOCATION" else "PICKUP LOCATION", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+            Column(Modifier.align(Alignment.TopStart).padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Surface(color = Color.White.copy(alpha = .96f), shape = RoundedCornerShape(10.dp)) {
+                    Text(if (isStarted) "DROP LOCATION" else "PICKUP LOCATION", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                Surface(color = Color.White.copy(alpha = .96f), shape = RoundedCornerShape(10.dp)) {
+                    Text(activeRouteSummary, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = Ink, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
             }
             if (!mapReady) CircularProgressIndicator(Modifier.align(Alignment.Center).size(24.dp), color = Orange, strokeWidth = 2.dp)
             Surface(
                 onClick = {
-                    if (lat.isFinite() && lng.isFinite()) {
-                        val uri = Uri.parse("google.navigation:q=$lat,$lng")
-                        try { context.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.maps")) }
-                        catch (_: Exception) { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng"))) }
-                    } else Toast.makeText(context, "Location coordinates are not available for navigation.", Toast.LENGTH_LONG).show()
+                    val point = heroLocation
+                    if (point != null) mapView.getMapAsync { map ->
+                        map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
+                            org.maplibre.android.geometry.LatLng(point.latitude, point.longitude), 15.5), 450)
+                    } else Toast.makeText(context, "Waiting for GPS location.", Toast.LENGTH_SHORT).show()
                 },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(9.dp).height(38.dp),
                 shape = RoundedCornerShape(20.dp), color = Orange
@@ -1208,6 +1285,51 @@ private suspend fun qorzFetchDrivingRoute(
     }
 }
 
+
+private suspend fun qorzFetchNearbyPlaces(latitude: Double, longitude: Double, radiusMeters: Int = 5000): org.maplibre.geojson.FeatureCollection? = withContext(Dispatchers.IO) {
+    try {
+        val lat = String.format(java.util.Locale.US, "%.6f", latitude)
+        val lon = String.format(java.util.Locale.US, "%.6f", longitude)
+        val query = "[out:json][timeout:18];(" +
+            "node(around:$radiusMeters,$lat,$lon)[\"name\"][\"amenity\"];way(around:$radiusMeters,$lat,$lon)[\"name\"][\"amenity\"];" +
+            "node(around:$radiusMeters,$lat,$lon)[\"name\"][\"shop\"];way(around:$radiusMeters,$lat,$lon)[\"name\"][\"shop\"];" +
+            "node(around:$radiusMeters,$lat,$lon)[\"name\"][\"tourism\"];way(around:$radiusMeters,$lat,$lon)[\"name\"][\"tourism\"];" +
+            "node(around:$radiusMeters,$lat,$lon)[\"name\"][\"leisure\"];way(around:$radiusMeters,$lat,$lon)[\"name\"][\"leisure\"];" +
+            ");out center tags;"
+        val connection = (URL("https://overpass-api.de/api/interpreter").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; connectTimeout = 10000; readTimeout = 22000; doOutput = true
+            setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+            setRequestProperty("User-Agent", "QORZ-Hero-Android")
+        }
+        try {
+            connection.outputStream.use { it.write(("data=" + URLEncoder.encode(query, "UTF-8")).toByteArray(Charsets.UTF_8)) }
+            val elements = JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).optJSONArray("elements") ?: org.json.JSONArray()
+            val features = ArrayList<org.maplibre.geojson.Feature>()
+            val seen = HashSet<String>()
+            for (i in 0 until elements.length()) {
+                val item = elements.optJSONObject(i) ?: continue
+                val tags = item.optJSONObject("tags") ?: continue
+                val name = tags.optString("name").trim()
+                if (name.isBlank()) continue
+                val center = item.optJSONObject("center")
+                val latValue = if (item.has("lat")) item.optDouble("lat", Double.NaN) else center?.optDouble("lat", Double.NaN) ?: Double.NaN
+                val lonValue = if (item.has("lon")) item.optDouble("lon", Double.NaN) else center?.optDouble("lon", Double.NaN) ?: Double.NaN
+                if (!latValue.isFinite() || !lonValue.isFinite()) continue
+                val key = "$name|\${String.format(java.util.Locale.US, "%.5f", latValue)}|\${String.format(java.util.Locale.US, "%.5f", lonValue)}"
+                if (!seen.add(key)) continue
+                val feature = org.maplibre.geojson.Feature.fromGeometry(org.maplibre.geojson.Point.fromLngLat(lonValue, latValue))
+                feature.addStringProperty("name", name)
+                val kind = tags.optString("amenity").ifBlank { tags.optString("shop") }.ifBlank { tags.optString("tourism") }.ifBlank { tags.optString("leisure") }
+                feature.addStringProperty("kind", kind)
+                features.add(feature)
+            }
+            org.maplibre.geojson.FeatureCollection.fromFeatures(features)
+        } finally { connection.disconnect() }
+    } catch (e: Exception) {
+        Log.w("QORZ_MAP", "Nearby landmark lookup failed", e)
+        null
+    }
+}
 private fun qorzApplyNavigationRoute(
     map: org.maplibre.android.maps.MapLibreMap,
     route: JSONObject
@@ -1349,15 +1471,23 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 ))
             }
             if (style.getLayer("qorz-poi-layer") == null) {
-                style.addLayer(
-                    org.maplibre.android.style.layers.CircleLayer("qorz-poi-layer", "qorz-poi-source")
-                        .withProperties(
-                            org.maplibre.android.style.layers.PropertyFactory.circleColor("#E53935"),
-                            org.maplibre.android.style.layers.PropertyFactory.circleRadius(8f),
-                            org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor("#FFFFFF"),
-                            org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth(2.5f)
-                        )
-                )
+                style.addLayer(org.maplibre.android.style.layers.CircleLayer("qorz-poi-layer", "qorz-poi-source")
+                    .withProperties(
+                        org.maplibre.android.style.layers.PropertyFactory.circleColor("#D84335"),
+                        org.maplibre.android.style.layers.PropertyFactory.circleRadius(5f),
+                        org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor("#FFFFFF"),
+                        org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth(2f)))
+            }
+            if (style.getLayer("qorz-poi-labels") == null) {
+                style.addLayer(org.maplibre.android.style.layers.SymbolLayer("qorz-poi-labels", "qorz-poi-source")
+                    .withProperties(
+                        org.maplibre.android.style.layers.PropertyFactory.textField("{name}"),
+                        org.maplibre.android.style.layers.PropertyFactory.textSize(10f),
+                        org.maplibre.android.style.layers.PropertyFactory.textColor("#30343A"),
+                        org.maplibre.android.style.layers.PropertyFactory.textHaloColor("#FFFFFF"),
+                        org.maplibre.android.style.layers.PropertyFactory.textHaloWidth(1.8f),
+                        org.maplibre.android.style.layers.PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
+                        org.maplibre.android.style.layers.PropertyFactory.textMaxWidth(9f)))
             }
         } catch (e: Exception) {
             Log.e("QORZ_MAP", "Could not install POI marker layer", e)
@@ -1556,6 +1686,20 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 navigationSummary = "Waiting for GPS to start navigation…"
             }
             kotlinx.coroutines.delay(15_000)
+        }
+    }
+
+    LaunchedEffect(mapReady) {
+        if (!mapReady) return@LaunchedEffect
+        while (true) {
+            val point = currentLocation
+            if (point != null) {
+                val places = qorzFetchNearbyPlaces(point.latitude, point.longitude, 5000)
+                if (places != null) mapView.getMapAsync { map ->
+                    map.style?.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>("qorz-poi-source")?.setGeoJson(places)
+                }
+            }
+            kotlinx.coroutines.delay(5 * 60 * 1000L)
         }
     }
 
