@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid partner account." }, { status: 400 });
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: profile, error } = await admin.from("driver_profiles")
-      .select("user_id,full_name,phone,driver_type,date_of_birth,license_name,license_number,license_classes,present_address,address_pincode,family_contacts,vehicle_type,vehicle_number,gear_type,rc_expiry_date,profile_photo_path,license_front_path,license_back_path,rc_document_path,bank_proof_path,police_verification_path,medical_fitness_path,document_review")
+      .select("user_id,full_name,phone,driver_type,date_of_birth,license_name,license_number,license_classes,present_address,address_pincode,family_contacts,vehicle_type,vehicle_number,gear_type,rc_expiry_date,profile_photo_path,license_front_path,license_back_path,rc_document_path,bank_proof_path,police_verification_path,medical_fitness_path,document_review,profile_details")
       .eq("user_id", userId).maybeSingle();
     if (error) throw error;
     if (!profile) return NextResponse.json({ error: "Partner profile not found." }, { status: 404 });
@@ -35,10 +35,20 @@ export async function POST(request: NextRequest) {
       policeVerification: profile.police_verification_path,
       medicalFitness: profile.medical_fitness_path
     };
+    const profileDetails = (profile.profile_details && typeof profile.profile_details === "object" ? profile.profile_details : {}) as Record<string, any>;
+    const uploadedPaths = (profileDetails.document_paths && typeof profileDetails.document_paths === "object" ? profileDetails.document_paths : {}) as Record<string, string>;
+    paths.aadhaarFront = uploadedPaths.aadhaar_front || null;
+    paths.aadhaarBack = uploadedPaths.aadhaar_back || null;
+    paths.panCard = uploadedPaths.pan_card || null;
+    paths.vehicleInsurance = uploadedPaths.insurance || null;
+    paths.fitnessCertificate = uploadedPaths.fc || null;
+    paths.roadTax = uploadedPaths.road_tax || null;
+    paths.vehiclePermit = uploadedPaths.permit || null;
     const documents: Record<string, string | null> = {};
     for (const [key, path] of Object.entries(paths)) {
       if (!path) { documents[key] = null; continue; }
-      const { data, error: signError } = await admin.storage.from("partner-documents").createSignedUrl(path, 300);
+      const bucket = key === "profilePhoto" ? "partner-photos" : "partner-documents";
+      const { data, error: signError } = await admin.storage.from(bucket).createSignedUrl(path, 300);
       if (signError) { documents[key] = null; continue; }
       documents[key] = data.signedUrl;
     }
