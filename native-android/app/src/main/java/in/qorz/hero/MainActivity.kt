@@ -2094,6 +2094,14 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var editingProfile by remember { mutableStateOf(false) }
  var savingProfile by remember { mutableStateOf(false) }
  var profileMessage by remember { mutableStateOf("") }
+ val activity = context as MainActivity
+ var phoneDraft by remember { mutableStateOf(p.optString("phone").replace("+91","").filter(Char::isDigit).takeLast(10)) }
+ var emailDraft by remember { mutableStateOf(p.optString("email")) }
+ var otpReqId by remember { mutableStateOf("") }
+ var otpDraft by remember { mutableStateOf("") }
+ var otpSent by remember { mutableStateOf(false) }
+ var contactBusy by remember { mutableStateOf(false) }
+ var contactMessage by remember { mutableStateOf("") }
  val scope = rememberCoroutineScope()
  val status=p.optString("approvalStatus","pending")
  val approved=status.equals("approved",true)||status.equals("verified",true)
@@ -2119,6 +2127,19 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     }
     Text("Profile name can only be changed by QORZ Admin. Contact support if a correction is needed.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
     Text("Mobile number changes require WhatsApp OTP verification. Email is optional.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
+    OutlinedTextField(value=phoneDraft,onValueChange={phoneDraft=it.filter(Char::isDigit).take(10);contactMessage=""},modifier=Modifier.fillMaxWidth(),label={Text("New mobile number")},leadingIcon={Text("+91")},singleLine=true,enabled=!contactBusy)
+    if(!otpSent){
+     Button(onClick={scope.launch{contactBusy=true;try{val result=activity.authenticatedPost("/api/partner/phone-change/send",JSONObject().put("phone",phoneDraft));if(!result.ok)throw IllegalStateException(result.message);otpReqId=result.body.optString("reqId");otpSent=true;contactMessage="WhatsApp OTP sent. Enter the 6-digit code."}catch(e:Exception){contactMessage=e.message ?: "Could not send OTP."}finally{contactBusy=false}}},modifier=Modifier.fillMaxWidth(),enabled=!contactBusy&&phoneDraft.length==10,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(contactBusy)"SENDING OTP…" else "VERIFY NEW MOBILE WITH WHATSAPP OTP",color=Color.White)}
+    }else{
+     OutlinedTextField(value=otpDraft,onValueChange={otpDraft=it.filter(Char::isDigit).take(6)},modifier=Modifier.fillMaxWidth(),label={Text("6-digit WhatsApp OTP")},singleLine=true,enabled=!contactBusy)
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+      OutlinedButton(onClick={otpSent=false;otpDraft="";otpReqId=""},modifier=Modifier.weight(1f),enabled=!contactBusy){Text("CHANGE NUMBER")}
+      Button(onClick={scope.launch{contactBusy=true;try{val result=activity.authenticatedPost("/api/partner/phone-change/verify",JSONObject().put("phone",phoneDraft).put("otp",otpDraft).put("reqId",otpReqId));if(!result.ok)throw IllegalStateException(result.message);contactMessage=result.body.optString("message","Mobile verified.");otpSent=false;otpDraft=""}catch(e:Exception){contactMessage=e.message ?: "OTP verification failed."}finally{contactBusy=false}}},modifier=Modifier.weight(1f),enabled=!contactBusy&&otpDraft.length==6,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(contactBusy)"VERIFYING…" else "VERIFY OTP",color=Color.White)}
+     }
+    }
+    OutlinedTextField(value=emailDraft,onValueChange={emailDraft=it;contactMessage=""},modifier=Modifier.fillMaxWidth(),label={Text("Email address (optional)")},singleLine=true,enabled=!contactBusy)
+    OutlinedButton(onClick={scope.launch{contactBusy=true;try{val result=activity.authenticatedPost("/api/partner/native-profile/email",JSONObject().put("email",emailDraft.trim()));if(!result.ok)throw IllegalStateException(result.message);contactMessage="Email saved."}catch(e:Exception){contactMessage=e.message ?: "Could not save email."}finally{contactBusy=false}}},modifier=Modifier.fillMaxWidth(),enabled=!contactBusy,colors=ButtonDefaults.outlinedButtonColors(contentColor=Orange)){Text("SAVE EMAIL")}
+    if(contactMessage.isNotBlank())Text(contactMessage,color=if(contactMessage.contains("saved",true)||contactMessage.contains("verified",true)||contactMessage.contains("sent",true))Color(0xFF27834A) else Color(0xFFB23A32),fontSize=11.sp)
     QorzDocumentUploadButton("selfie","Selfie photo",p.optString("profilePhotoPath"),documentFields.optString("profilePhoto"))
    }
    "documents"->{
