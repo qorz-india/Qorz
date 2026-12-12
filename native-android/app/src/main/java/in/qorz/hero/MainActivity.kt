@@ -1033,8 +1033,8 @@ private fun ActiveTripScreen(
                             kotlin.math.ceil(route.optDouble("duration", 0.0) / 60.0).toInt(), turn, stepText)
                         mapView.getMapAsync { map ->
                             qorzApplyNavigationRoute(map, route)
-                            map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
-                                org.maplibre.android.geometry.LatLng(latest.latitude, latest.longitude), 15.5), 450)
+                            // The MapLibre tracking-compass camera follows live GPS and bearing.
+                            // Do not reset the camera to north on every route refresh.
                         }
                     } else activeRouteSummary = "Route unavailable. Checking again…"
                 } else activeRouteSummary = "Waiting for Hero GPS location…"
