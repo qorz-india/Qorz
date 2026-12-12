@@ -1,6 +1,7 @@
 package `in`.qorz.hero
 
 import android.os.Bundle
+import android.graphics.BitmapFactory
 import com.google.firebase.messaging.FirebaseMessaging
 import androidx.lifecycle.lifecycleScope
 import android.util.Log
@@ -74,6 +75,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -927,7 +929,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                             PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet() } })
                             PartnerTab.REWARDS -> PartnerRewardsContent(tripsData?.optInt("completedTrips", 0) ?: 0, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
                             PartnerTab.TRIPS -> PartnerTripsContent(tripsData, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
-                            PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout) { name -> activity.updateHeroProfile(name) }
+                            PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout, { name -> activity.updateHeroProfile(name) }, { scope.launch { refresh(showLoader = false) } })
                         }
                     }
                     }
@@ -964,12 +966,12 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                                     color = if (selected == tab) Color(0xFFFFF1E8) else Color.Transparent
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = icon,
-                                            contentDescription = tab.label,
-                                            tint = if (selected == tab) Orange else Color(0xFF858B92),
-                                            modifier = Modifier.size(23.dp)
-                                        )
+                                        if (tab == PartnerTab.ACCOUNT) {
+                                            val avatarInitials = p?.optString("name").orEmpty().trim().split(Regex("\\s+")).filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }.ifBlank { "Q" }
+                                            HeroProfileAvatar(p?.optString("profilePhotoUrl").orEmpty(), avatarInitials, Modifier.size(26.dp), if (selected == tab) Orange else Color(0xFF858B92))
+                                        } else {
+                                            Icon(imageVector = icon, contentDescription = tab.label, tint = if (selected == tab) Orange else Color(0xFF858B92), modifier = Modifier.size(23.dp))
+                                        }
                                     }
                                 }
                             }
@@ -2277,7 +2279,23 @@ private fun tripDetailRow(label: String, value: String, highlight: Boolean = fal
 
 
 @Composable
-private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:suspend (String)->ApiResult){
+private fun HeroProfileAvatar(photoUrl: String, initials: String, modifier: Modifier = Modifier, tint: Color = Orange) {
+    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, photoUrl) {
+        value = if (photoUrl.isBlank()) null else withContext(Dispatchers.IO) {
+            runCatching {
+                val connection = URL(photoUrl).openConnection().apply { connectTimeout = 8000; readTimeout = 8000 }
+                connection.getInputStream().use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        }
+    }
+    Box(modifier.clip(RoundedCornerShape(50)).background(Color.White), contentAlignment = Alignment.Center) {
+        if (bitmap != null) Image(bitmap!!.asImageBitmap(), contentDescription = "Hero profile photo", modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(50)))
+        else Text(initials, color = tint, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+@Composable
+private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:suspend (String)->ApiResult,onProfilePhotoUploaded:()->Unit){
  val context=androidx.compose.ui.platform.LocalContext.current
  val prefs=context.getSharedPreferences("qorz_partner_preferences",Context.MODE_PRIVATE)
  var name by remember(p.optString("name")) { mutableStateOf(p.optString("name").ifBlank{"QORZ Hero"}) }
@@ -2314,7 +2332,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
    "profile"->{
     header("Profile Details")
     card {
-     Row(verticalAlignment=Alignment.CenterVertically){Surface(Modifier.size(58.dp),shape=RoundedCornerShape(50),color=Color.White,border=androidx.compose.foundation.BorderStroke(3.dp,Orange)){Box(contentAlignment=Alignment.Center){Text(initials,color=Orange,fontSize=20.sp,fontWeight=FontWeight.ExtraBold)}};Spacer(Modifier.width(12.dp));Column{Text(name,color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold);Text(if(approved)QorzI18n.t("Verified Partner") else QorzI18n.t("Verification:")+ " " + QorzI18n.t(status.uppercase()),color=Muted,fontSize=12.sp)}}
+     Row(verticalAlignment=Alignment.CenterVertically){Surface(Modifier.size(58.dp),shape=RoundedCornerShape(50),color=Color.White,border=androidx.compose.foundation.BorderStroke(3.dp,Orange)){HeroProfileAvatar(p.optString("profilePhotoUrl"),initials,Modifier.fillMaxSize())};Spacer(Modifier.width(12.dp));Column{Text(name,color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold);Text(if(approved)QorzI18n.t("Verified Partner") else QorzI18n.t("Verification:")+ " " + QorzI18n.t(status.uppercase()),color=Muted,fontSize=12.sp)}}
      Spacer(Modifier.height(12.dp));detail("Full name",name);detail("Mobile number","+91 "+p.optString("phone"));detail("Email address",p.optString("email"));detail("Partner type",p.optString("partnerType"));detail("Account status",status.uppercase())
     }
     Text(QorzI18n.t("Profile name can only be changed by QORZ Admin. Contact support if a correction is needed."),color=Muted,fontSize=11.sp,lineHeight=16.sp)
@@ -2332,7 +2350,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     OutlinedTextField(value=emailDraft,onValueChange={emailDraft=it;contactMessage=""},modifier=Modifier.fillMaxWidth(),label={Text(QorzI18n.t("Email address (optional)"))},singleLine=true,enabled=!contactBusy)
     OutlinedButton(onClick={scope.launch{contactBusy=true;try{val result=activity.authenticatedPost("/api/partner/native-profile/email",JSONObject().put("email",emailDraft.trim()));if(!result.ok)throw IllegalStateException(result.message);contactMessage="Email saved."}catch(e:Exception){contactMessage=e.message ?: "Could not save email."}finally{contactBusy=false}}},modifier=Modifier.fillMaxWidth(),enabled=!contactBusy,colors=ButtonDefaults.outlinedButtonColors(contentColor=Orange)){Text(QorzI18n.t("SAVE EMAIL"))}
     if(contactMessage.isNotBlank())Text(QorzI18n.t(contactMessage),color=if(contactMessage.contains("saved",true)||contactMessage.contains("verified",true)||contactMessage.contains("sent",true))Color(0xFF27834A) else Color(0xFFB23A32),fontSize=11.sp)
-    QorzDocumentUploadButton("selfie","Selfie photo",p.optString("profilePhotoPath"),documentFields.optString("profilePhoto"))
+    QorzDocumentUploadButton("selfie","Selfie photo",p.optString("profilePhotoPath"),documentFields.optString("profilePhoto"),onProfilePhotoUploaded)
    }
    "documents"->{
     header("My Documents")
@@ -2382,7 +2400,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     Text(QorzI18n.t("Account"),color=Ink,fontSize=26.sp,fontWeight=FontWeight.Bold)
     Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(19.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){
      Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-      Surface(Modifier.size(66.dp),shape=RoundedCornerShape(50),color=Color.White,border=androidx.compose.foundation.BorderStroke(4.dp,Orange)){Box(contentAlignment=Alignment.Center){Text(initials,color=Orange,fontSize=22.sp,fontWeight=FontWeight.ExtraBold)}}
+      Surface(Modifier.size(66.dp),shape=RoundedCornerShape(50),color=Color.White,border=androidx.compose.foundation.BorderStroke(4.dp,Orange)){HeroProfileAvatar(p.optString("profilePhotoUrl"),initials,Modifier.fillMaxSize())}
       Spacer(Modifier.width(13.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(name,color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold);Text(p.optString("phone"),color=Muted,fontSize=12.sp);Surface(shape=RoundedCornerShape(7.dp),color=if(approved)Color(0xFFE7F5EC) else Color(0xFFF0F1F2)){Text(if(approved)QorzI18n.t("APPROVED") else QorzI18n.t(status.uppercase()),Modifier.padding(horizontal=9.dp,vertical=5.dp),color=if(approved)Color(0xFF25815B) else Muted,fontSize=9.sp,fontWeight=FontWeight.ExtraBold)}}
      }
     }
