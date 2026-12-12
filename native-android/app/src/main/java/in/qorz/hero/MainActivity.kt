@@ -983,6 +983,21 @@ private fun ActiveTripScreen(
     var activeRouteSummary by remember { mutableStateOf("Getting live route…") }
     val activeLocationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
     var heroLocation by remember { mutableStateOf<Location?>(null) }
+    DisposableEffect(isStarted) {
+        var listener: LocationListener? = null
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (fine || coarse) {
+            try {
+                listener = LocationListener { heroLocation = it }
+                activeLocationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { heroLocation = it }
+                activeLocationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)?.let { if (heroLocation == null) heroLocation = it }
+                activeLocationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 3000L, 3f, listener!!, Looper.getMainLooper())
+                activeLocationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 5f, listener!!, Looper.getMainLooper())
+            } catch (e: Exception) { Log.w("QORZ_TRIP_NAV", "Could not start active-trip GPS updates", e) }
+        }
+        onDispose { listener?.let { activeLocationManager.removeUpdates(it) } }
+    }
     LaunchedEffect(status, lat, lng) {
         if (!lat.isFinite() || !lng.isFinite()) {
             activeRouteSummary = "Destination GPS coordinates are unavailable."
@@ -1031,17 +1046,16 @@ private fun ActiveTripScreen(
             try { mapView.onPause(); mapView.onStop(); mapView.onDestroy() } catch (_: Exception) {}
         }
     }
-    LaunchedEffect(mapReady, lat, lng) {
+    var lastTripPoiRefresh by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(mapReady, heroLocation) {
+        val point = heroLocation ?: return@LaunchedEffect
         if (!mapReady || !lat.isFinite() || !lng.isFinite()) return@LaunchedEffect
-        while (true) {
-            val point = heroLocation
-            if (point != null) {
-                val places = qorzFetchNearbyPlaces(point.latitude, point.longitude, 3500)
-                if (places != null) mapView.getMapAsync { map ->
-                    map.style?.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>("qorz-trip-poi-source")?.setGeoJson(places)
-                }
-            }
-            kotlinx.coroutines.delay(5 * 60 * 1000L)
+        val now = System.currentTimeMillis()
+        if (now - lastTripPoiRefresh < 5 * 60 * 1000L) return@LaunchedEffect
+        lastTripPoiRefresh = now
+        val places = qorzFetchNearbyPlaces(point.latitude, point.longitude, 3500)
+        if (places != null) mapView.getMapAsync { map ->
+            map.style?.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>("qorz-trip-poi-source")?.setGeoJson(places)
         }
     }
     Column(Modifier.fillMaxSize().background(Color.White)) {
