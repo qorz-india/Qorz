@@ -7,6 +7,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -163,6 +164,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
     var reqId by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var autoVerifyAttempted by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
@@ -182,7 +184,8 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
         }
     }
     fun verifyOtp() {
-        if (busy || otp.length != 6 || reqId.isBlank()) return
+        if (busy || otp.length != 6 || reqId.isBlank() || autoVerifyAttempted) return
+        autoVerifyAttempted = true
         scope.launch {
             busy = true; message = ""
             val result = activity.verifyCustomerWhatsAppOtp(phone, otp, reqId)
@@ -198,7 +201,10 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
             } else message = result.message.ifBlank { "OTP verification failed. Please try again." }
         }
     }
-    LaunchedEffect(otp, otpVisible, busy) { if (otpVisible && otp.length == 6 && !busy) verifyOtp() }
+    LaunchedEffect(otp, otpVisible, busy) {
+        if (otp.length < 6) autoVerifyAttempted = false
+        if (otpVisible && otp.length == 6 && !busy && !autoVerifyAttempted) verifyOtp()
+    }
 
     Box(
         Modifier.fillMaxSize().background(QorzCream).statusBarsPadding().imePadding().padding(horizontal = 22.dp),
@@ -250,7 +256,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
                             Text("Enter the 6-digit OTP", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                             OutlinedTextField(
                                 value = otp,
-                                onValueChange = { otp = it.filter(Char::isDigit).take(6) },
+                                onValueChange = { otp = it.filter(Char::isDigit).take(6); if (it.filter(Char::isDigit).length < 6) autoVerifyAttempted = false },
                                 modifier = Modifier.fillMaxWidth().height(66.dp).focusRequester(focusRequester),
                                 singleLine = true,
                                 placeholder = { Text("•  •  •  •  •  •", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
