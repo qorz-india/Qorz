@@ -64,11 +64,11 @@ fun QorzDocumentUploadButton(
         else -> if (uploadedPath.isNotBlank()) "Verification Pending" else "Not uploaded"
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
-        Text(label.uppercase(), color = QorzUploadMuted, fontSize = 9.sp)
+        Text(QorzI18n.t(label.uppercase()), color = QorzUploadMuted, fontSize = 9.sp)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(statusText, Modifier.weight(1f), color = if (reviewStatus == "verified") Color(0xFF27834A) else Color(0xFF303438), fontSize = 13.sp)
+            Text(QorzI18n.t(statusText), Modifier.weight(1f), color = if (reviewStatus == "verified") Color(0xFF27834A) else Color(0xFF303438), fontSize = 13.sp)
             OutlinedButton(onClick = { picker.launch("image/*") }, enabled = !busy) {
-                Text(if (uploadedPath.isNotBlank()) "REPLACE" else "UPLOAD", color = QorzUploadOrange, fontSize = 10.sp)
+                Text(QorzI18n.t(if (uploadedPath.isNotBlank()) "REPLACE" else "UPLOAD"), color = QorzUploadOrange, fontSize = 10.sp)
             }
         }
         if (message.isNotBlank()) Text(message, color = QorzUploadMuted, fontSize = 10.sp)
@@ -81,12 +81,12 @@ fun QorzDocumentUploadButton(
         }
         AlertDialog(
             onDismissRequest = { if (!busy) previewBytes = null },
-            title = { Text("Review image before upload") },
+            title = { Text(QorzI18n.t("Review image before upload")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (bitmap != null) Image(bitmap, null, Modifier.fillMaxWidth().heightIn(max = 280.dp))
                     Text(label + " · " + (bytes.size / 1024) + " KB", fontSize = 12.sp)
-                    Text("Check that the text and document details are clear. Admin verification is required after upload.", fontSize = 11.sp)
+                    Text(QorzI18n.t("Check that the text and document details are clear. Admin verification is required after upload."), fontSize = 11.sp)
                 }
             },
             confirmButton = {
@@ -114,7 +114,7 @@ fun QorzDocumentUploadButton(
                 }) { Text(if (busy) "UPLOADING…" else "UPLOAD", color = QorzUploadOrange) }
             },
             dismissButton = {
-                TextButton(enabled = !busy, onClick = { previewBytes = null }) { Text("CANCEL") }
+                TextButton(enabled = !busy, onClick = { previewBytes = null }) { Text(QorzI18n.t("CANCEL")) }
             },
             containerColor = Color.White
         )
