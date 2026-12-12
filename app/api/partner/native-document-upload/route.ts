@@ -1,0 +1,79 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+export const runtime = "nodejs";
+export const preferredRegion = "bom1";
+
+const DOCS: Record<string, { bucket: string; column?: string; label: string }> = {
+  selfie: { bucket: "partner-photos", column: "profile_photo_path", label: "Profile selfie" },
+  aadhaar_front: { bucket: "partner-documents", label: "Aadhaar front" },
+  aadhaar_back: { bucket: "partner-documents", label: "Aadhaar back" },
+  pan_card: { bucket: "partner-documents", label: "PAN card" },
+  license_front: { bucket: "partner-documents", column: "license_front_path", label: "Driving licence front" },
+  license_back: { bucket: "partner-documents", column: "license_back_path", label: "Driving licence back" },
+  rc: { bucket: "partner-documents", column: "rc_document_path", label: "Vehicle RC" },
+  insurance: { bucket: "partner-documents", label: "Vehicle insurance" },
+  fc: { bucket: "partner-documents", label: "Fitness certificate" },
+  road_tax: { bucket: "partner-documents", label: "Road tax" },
+  permit: { bucket: "partner-documents", label: "Vehicle permit" }
+};
+
+export async function POST(request: NextRequest) {
+  try {
+    const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+    if (!token) return NextResponse.json({ error: "Hero sign-in required." }, { status: 401 });
+    const body = await request.json();
+    const docType = String(body.doc_type || "");
+    const spec = DOCS[docType];
+    if (!spec) return NextResponse.json({ error: "Unsupported document type." }, { status: 400 });
+    const encoded = String(body.image_base64 || "");
+    if (!encoded || encoded.length > 12_000_000) return NextResponse.json({ error: "Image is missing or too large. Please choose a smaller photo." }, { status: 413 });
+    const mime = String(body.mime_type || "image/jpeg");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) return NextResponse.json({ error: "Only JPG, PNG or WebP images are accepted." }, { status: 400 });
+    const bytes = Buffer.from(encoded, "base64");
+    if (bytes.length < 100 || bytes.length > 8 * 1024 * 1024) return NextResponse.json({ error: "Image size must be under 8 MB after compression." }, { status: 413 });
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !anonKey || !serviceKey) return NextResponse.json({ error: "Hero document service is not configured." }, { status: 503 });
+    const auth = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const { data: authData, error: authError } = await auth.auth.getUser(token);
+    const user = authData?.user;
+    if (authError || !user) return NextResponse.json({ error: "Session expired. Please log in again." }, { status: 401 });
+    if (user.app_metadata?.account_type !== "partner" && user.user_metadata?.account_type !== "partner")
+      return NextResponse.json({ error: "This account is not a QORZ Hero account." }, { status: 403 });
+    const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const { data: profile, error: profileError } = await admin.from("driver_profiles")
+      .select("user_id,profile_details,document_review").eq("user_id", user.id).maybeSingle();
+    if (profileError) throw profileError;
+    if (!profile) return NextResponse.json({ error: "Hero profile was not found." }, { status: 404 });
+
+    const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+    const path = `${user.id}/${docType}/${Date.now()}.${ext}`;
+    const { error: uploadError } = await admin.storage.from(spec.bucket).upload(path, bytes, {
+      contentType: mime, upsert: true, cacheControl: "private, no-store"
+    });
+    if (uploadError) throw uploadError;
+
+    const details = (profile.profile_details && typeof profile.profile_details === "object" ? profile.profile_details : {}) as Record<string, unknown>;
+    const docPaths = (details.document_paths && typeof details.document_paths === "object" ? details.document_paths : {}) as Record<string, string>;
+    docPaths[docType] = path;
+    const review = (profile.document_review && typeof profile.document_review === "object" ? profile.document_review : {}) as Record<string, unknown>;
+    const fields = (review.fields && typeof review.fields === "object" ? review.fields : {}) as Record<string, string>;
+    fields[docType === "selfie" ? "profilePhoto" : docType] = "pending";
+    const patch: Record<string, unknown> = {
+      profile_details: { ...details, document_paths: docPaths },
+      document_review: { ...review, fields, updated_at: new Date().toISOString() }
+    };
+    if (spec.column) patch[spec.column] = path;
+    const { error: updateError } = await admin.from("driver_profiles").update(patch).eq("user_id", user.id);
+    if (updateError) {
+      await admin.storage.from(spec.bucket).remove([path]);
+      throw updateError;
+    }
+    return NextResponse.json({ ok: true, doc_type: docType, status: "pending", message: `${spec.label} uploaded. Admin verification pending.` });
+  } catch (error) {
+    console.error("QORZ Hero document upload failed", error instanceof Error ? error.message : "Unknown error");
+    return NextResponse.json({ error: "Could not upload this image. Please try again." }, { status: 500 });
+  }
+}
