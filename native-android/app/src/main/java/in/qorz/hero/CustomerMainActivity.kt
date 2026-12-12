@@ -3,25 +3,39 @@ package `in`.qorz.hero
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 private val QorzOrange = Color(0xFFFF8A00)
 private val QorzInk = Color(0xFF252525)
-private val QorzCanvas = Color(0xFFF7F7F7)
+private val QorzCream = Color(0xFFFFF8EF)
+private val QorzMuted = Color(0xFF8B8178)
+private val QorzLine = Color(0xFFE9E1D8)
 
 class CustomerMainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,71 +46,209 @@ class CustomerMainActivity : ComponentActivity() {
 
 @Composable
 private fun CustomerApp() {
+    var showSplash by remember { mutableStateOf(true) }
+    var authenticated by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        delay(2400)
+        showSplash = false
+    }
+
+    MaterialTheme(colorScheme = lightColorScheme(
+        primary = QorzOrange,
+        onPrimary = Color.White,
+        background = QorzCream,
+        surface = Color.White,
+        onSurface = QorzInk
+    )) {
+        Box(Modifier.fillMaxSize().background(QorzCream)) {
+            when {
+                showSplash -> CustomerSplashScreen()
+                !authenticated -> CustomerLoginScreen(onContinue = { /* Customer OTP/auth API integration is the next step. */ })
+                else -> CustomerMainContent()
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomerBrandLogo(modifier: Modifier = Modifier) {
+    Image(
+        painter = painterResource(id = R.drawable.qorz_main_logo_vertical_new),
+        contentDescription = "QORZ Customer",
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun CustomerSplashScreen() {
+    val logoScale = remember { Animatable(0.78f) }
+    LaunchedEffect(Unit) { logoScale.animateTo(1f, animationSpec = tween(560)) }
+    Box(
+        modifier = Modifier.fillMaxSize().background(QorzCream).statusBarsPadding(),
+        contentAlignment = Alignment.Center
+    ) {
+        CustomerBrandLogo(Modifier.width(190.dp).height(150.dp).scale(logoScale.value))
+        Column(
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 42.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(23.dp), color = QorzOrange, strokeWidth = 2.2.dp)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "GETTING THINGS READY",
+                color = QorzMuted,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.4.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun CustomerLoginScreen(onContinue: () -> Unit) {
+    var phone by remember { mutableStateOf("") }
+    var otpVisible by remember { mutableStateOf(false) }
+    var otp by remember { mutableStateOf("") }
+
+    Box(
+        Modifier.fillMaxSize().background(QorzCream).statusBarsPadding().imePadding().padding(horizontal = 22.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            CustomerBrandLogo(Modifier.width(76.dp).height(76.dp))
+            Spacer(Modifier.height(4.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, QorzLine),
+                elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("Customer Login", fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, color = QorzInk)
+                    Text("Book your ride with QORZ", fontSize = 13.sp, color = QorzMuted, textAlign = TextAlign.Center)
+                    Text("Mobile number", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
+                    Row(
+                        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFFEFC)),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("+91", Modifier.padding(start = 14.dp, end = 10.dp), color = QorzInk, fontWeight = FontWeight.SemiBold)
+                        Box(Modifier.width(1.dp).height(24.dp).background(QorzLine))
+                        BasicTextField(
+                            value = phone,
+                            onValueChange = { phone = it.filter(Char::isDigit).take(10) },
+                            modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            textStyle = androidx.compose.ui.text.TextStyle(color = QorzInk, fontSize = 15.sp),
+                            decorationBox = { inner ->
+                                if (phone.isEmpty()) Text("10-digit mobile number", color = QorzMuted, fontSize = 14.sp)
+                                inner()
+                            }
+                        )
+                    }
+                    AnimatedVisibility(otpVisible) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Enter the 6-digit OTP", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
+                            OutlinedTextField(
+                                value = otp,
+                                onValueChange = { otp = it.filter(Char::isDigit).take(6) },
+                                modifier = Modifier.fillMaxWidth().height(66.dp),
+                                singleLine = true,
+                                placeholder = { Text("•  •  •  •  •  •", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                textStyle = androidx.compose.ui.text.TextStyle(
+                                    color = QorzInk, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                                    letterSpacing = 7.sp, textAlign = TextAlign.Center
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = QorzOrange, unfocusedBorderColor = QorzLine, cursorColor = QorzOrange
+                                )
+                            )
+                        }
+                    }
+                    Button(
+                        onClick = {
+                            if (!otpVisible) otpVisible = true else onContinue()
+                        },
+                        enabled = if (otpVisible) otp.length == 6 else phone.length == 10,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(46.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = QorzOrange)
+                    ) {
+                        Text(if (otpVisible) "VERIFY & CONTINUE" else "CONTINUE", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp)
+                    }
+                    if (!otpVisible) {
+                        Text(
+                            "You will receive a one-time password on your mobile number.",
+                            color = QorzMuted, fontSize = 11.sp, textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomerMainContent() {
     var page by remember { mutableStateOf("Home") }
     var pickup by remember { mutableStateOf("") }
     var drop by remember { mutableStateOf("") }
     var selectedVehicle by remember { mutableStateOf("Hatchback") }
 
-    MaterialTheme(colorScheme = lightColorScheme(
-        primary = QorzOrange,
-        onPrimary = Color.White,
-        background = QorzCanvas,
-        surface = Color.White,
-        onSurface = QorzInk
-    )) {
-        Scaffold(
-            containerColor = QorzCanvas,
-            topBar = {
-                Surface(color = Color.White, shadowElevation = 2.dp) {
-                    Row(
-                        Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("QORZ", fontSize = 25.sp, fontWeight = FontWeight.Black, color = QorzInk)
-                        Text("Your ride, your way", fontSize = 12.sp, color = Color.DarkGray)
-                        IconButton(onClick = { page = "Notifications" }) {
-                            Icon(Icons.Default.NotificationsNone, contentDescription = "Notifications")
-                        }
+    Scaffold(
+        containerColor = Color(0xFFF7F7F7),
+        topBar = {
+            Surface(color = Color.White, shadowElevation = 2.dp) {
+                Row(
+                    Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("QORZ", fontSize = 25.sp, fontWeight = FontWeight.Black, color = QorzInk)
+                    Text("Your ride, your way", fontSize = 12.sp, color = Color.DarkGray)
+                    IconButton(onClick = { page = "Notifications" }) {
+                        Text("♧", fontSize = 22.sp, color = QorzInk)
                     }
                 }
-            },
-            bottomBar = {
-                NavigationBar(containerColor = Color.White) {
-                    listOf("Home", "My Trips", "Profile").forEach { item ->
-                        NavigationBarItem(
-                            selected = page == item,
-                            onClick = { page = item },
-                            icon = {
-                                Icon(when (item) {
-                                    "My Trips" -> Icons.Default.History
-                                    "Profile" -> Icons.Default.Person
-                                    else -> Icons.Default.Home
-                                }, contentDescription = item)
-                            },
-                            label = { Text(item) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = QorzOrange,
-                                selectedTextColor = QorzOrange,
-                                indicatorColor = Color(0xFFFFF0DD)
-                            )
+            }
+        },
+        bottomBar = {
+            NavigationBar(containerColor = Color.White) {
+                listOf("Home", "My Trips", "Profile").forEach { item ->
+                    NavigationBarItem(
+                        selected = page == item,
+                        onClick = { page = item },
+                        icon = { Text(when (item) { "My Trips" -> "◷"; "Profile" -> "●"; else -> "⌂" }, fontSize = 22.sp) },
+                        label = { Text(item) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = QorzOrange,
+                            selectedTextColor = QorzOrange,
+                            indicatorColor = Color(0xFFFFF0DD)
                         )
-                    }
+                    )
                 }
             }
-        ) { padding ->
-            when (page) {
-                "Home" -> CustomerHome(
-                    Modifier.padding(padding),
-                    pickup, { pickup = it }, drop, { drop = it },
-                    selectedVehicle, { selectedVehicle = it },
-                    onBook = { page = "Booking" }
-                )
-                "My Trips" -> EmptyCustomerPage(Modifier.padding(padding), "My Trips", "Your rides will appear here.")
-                "Profile" -> EmptyCustomerPage(Modifier.padding(padding), "Profile", "Manage your account and preferences.")
-                "Notifications" -> EmptyCustomerPage(Modifier.padding(padding), "Notifications", "You are all caught up.")
-                else -> EmptyCustomerPage(Modifier.padding(padding), "Confirm your ride", "Booking connection will be enabled in the next integration step.")
-            }
+        }
+    ) { padding ->
+        when (page) {
+            "Home" -> CustomerHome(Modifier.padding(padding), pickup, { pickup = it }, drop, { drop = it }, selectedVehicle, { selectedVehicle = it }, { page = "Booking" })
+            "My Trips" -> EmptyCustomerPage(Modifier.padding(padding), "My Trips", "Your rides will appear here.")
+            "Profile" -> EmptyCustomerPage(Modifier.padding(padding), "Profile", "Manage your account and preferences.")
+            "Notifications" -> EmptyCustomerPage(Modifier.padding(padding), "Notifications", "You are all caught up.")
+            else -> EmptyCustomerPage(Modifier.padding(padding), "Confirm your ride", "Booking connection will be enabled in the next integration step.")
         }
     }
 }
@@ -107,7 +259,7 @@ private fun CustomerHome(
     drop: String, onDrop: (String) -> Unit, vehicle: String,
     onVehicle: (String) -> Unit, onBook: () -> Unit
 ) {
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    androidx.compose.foundation.lazy.LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Column {
                 Text("Good day!", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = QorzInk)
@@ -117,9 +269,9 @@ private fun CustomerHome(
         item {
             Surface(shape = RoundedCornerShape(20.dp), color = Color.White, shadowElevation = 1.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    LocationField("Pickup location", pickup, onPickup, Icons.Default.MyLocation)
+                    CustomerLocationField("Pickup location", pickup, onPickup, "◎")
                     HorizontalDivider(color = Color(0xFFEEEEEE))
-                    LocationField("Drop location", drop, onDrop, Icons.Default.LocationOn)
+                    CustomerLocationField("Drop location", drop, onDrop, "●")
                 }
             }
         }
@@ -127,7 +279,7 @@ private fun CustomerHome(
             Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFFECEBE7)) {
                 Box(Modifier.fillMaxWidth().height(190.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.Map, contentDescription = null, tint = Color(0xFF777777), modifier = Modifier.size(38.dp))
+                        Text("◫", fontSize = 38.sp, color = Color(0xFF777777))
                         Text("Live map and location search", fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
                         Text("MapLibre integration", fontSize = 12.sp, color = Color.Gray)
                     }
@@ -141,11 +293,11 @@ private fun CustomerHome(
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = if (vehicle == type) Color(0xFFFFF2E1) else Color.White,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (vehicle == type) QorzOrange else Color(0xFFEAEAEA)),
-                        modifier = Modifier.fillMaxWidth().clickable { onVehicle(type) }
+                        border = BorderStroke(1.dp, if (vehicle == type) QorzOrange else Color(0xFFEAEAEA)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = QorzOrange)
+                            Text("🚕", fontSize = 20.sp)
                             Spacer(Modifier.width(12.dp))
                             Text(type, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                             RadioButton(selected = vehicle == type, onClick = { onVehicle(type) }, colors = RadioButtonDefaults.colors(selectedColor = QorzOrange))
@@ -155,30 +307,23 @@ private fun CustomerHome(
             }
         }
         item {
-            Button(
-                onClick = onBook,
-                enabled = pickup.isNotBlank() && drop.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = QorzOrange)
-            ) { Text("Continue", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            Button(onClick = onBook, enabled = pickup.isNotBlank() && drop.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = QorzOrange)) {
+                Text("Continue", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
 
 @Composable
-private fun LocationField(label: String, value: String, onValue: (String) -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+private fun CustomerLocationField(label: String, value: String, onValue: (String) -> Unit, marker: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = QorzOrange)
+        Text(marker, color = QorzOrange, fontSize = 22.sp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(label, fontSize = 11.sp, color = Color.Gray)
             OutlinedTextField(
-                value = value, onValueChange = onValue,
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Enter $label", fontSize = 13.sp) },
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp)
+                value = value, onValueChange = onValue, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Enter $label", fontSize = 13.sp) }, singleLine = true, shape = RoundedCornerShape(10.dp)
             )
         }
     }
