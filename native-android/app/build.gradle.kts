@@ -22,7 +22,6 @@ android {
     }
 
     // Build one universal APK for simple installation and testing on supported Android devices.
-
     buildTypes {
         getByName("release") {
             isMinifyEnabled = true
@@ -39,6 +38,22 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+
+// Use the Customer icon uploaded in the repository's public folder.
+// Generate the Android resource during the build so the original PNG remains unchanged.
+val generateCustomerLauncherIcon by tasks.registering(Copy::class) {
+    from(rootProject.file("../public/qorz_customer_native.png"))
+    into(layout.buildDirectory.dir("generated/res/customerIcon/mipmap-nodpi"))
+    rename { "qorz_customer_native.png" }
+}
+
+android.sourceSets.getByName("main").res.srcDir(
+    layout.buildDirectory.dir("generated/res/customerIcon")
+)
+
+tasks.named("preBuild").configure {
+    dependsOn(generateCustomerLauncherIcon)
 }
 
 dependencies {
