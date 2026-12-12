@@ -101,7 +101,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private object QorzI18n {
+object QorzI18n {
     val language = androidx.compose.runtime.mutableStateOf("English")
     private val dictionary: Map<String, List<String>> = mapOf(
         "Notifications" to listOf("ಅಧಿಸೂಚನೆಗಳು", "सूचनाएँ", "அறிவிப்புகள்", "నోటిఫికేషన్లు"),
@@ -156,6 +156,18 @@ private object QorzI18n {
         "HELP & SUPPORT" to listOf("ಸಹಾಯ ಮತ್ತು ಬೆಂಬಲ", "सहायता और समर्थन", "உதவி மற்றும் ஆதரவு", "సహాయం మరియు మద్దతు"),
         "Medical Emergency" to listOf("ವೈದ್ಯಕೀಯ ತುರ್ತುಸೇವೆ", "चिकित्सा आपातकाल", "மருத்துவ அவசரம்", "వైద్య అత్యవసరం"),
         "Police Emergency" to listOf("ಪೊಲೀಸ್ ತುರ್ತುಸೇವೆ", "पुलिस आपातकाल", "காவல் அவசரம்", "పోలీస్ అత్యవసరం"),
+        "My Documents" to listOf("ನನ್ನ ದಾಖಲೆಗಳು", "मेरे दस्तावेज़", "எனது ஆவணங்கள்", "నా పత్రాలు"),
+        "Vehicle Details" to listOf("ವಾಹನ ವಿವರಗಳು", "वाहन विवरण", "வாகன விவரங்கள்", "వాహన వివరాలు"),
+        "Language" to listOf("ಭಾಷೆ", "भाषा", "மொழி", "భాష"),
+        "APPROVED" to listOf("ಅನುಮೋದಿಸಲಾಗಿದೆ", "स्वीकृत", "அங்கீகரிக்கப்பட்டது", "ఆమోదించబడింది"),
+        "Verification Pending" to listOf("ಪರಿಶೀಲನೆ ಬಾಕಿ", "सत्यापन लंबित", "சரிபார்ப்பு நிலுவையில்", "ధృవీకరణ పెండింగ్‌లో ఉంది"),
+        "Not uploaded" to listOf("ಅಪ್‌ಲೋಡ್ ಆಗಿಲ್ಲ", "अपलोड नहीं हुआ", "பதிவேற்றப்படவில்லை", "అప్‌లోడ్ కాలేదు"),
+        "UPLOAD" to listOf("ಅಪ್‌ಲೋಡ್", "अपलोड", "பதிவேற்று", "అప్‌లోడ్"),
+        "REPLACE" to listOf("ಬದಲಾಯಿಸಿ", "बदलें", "மாற்று", "మార్చు"),
+        "Review image before upload" to listOf("ಅಪ್‌ಲೋಡ್ ಮೊದಲು ಚಿತ್ರ ಪರಿಶೀಲಿಸಿ", "अपलोड से पहले छवि जांचें", "பதிவேற்றும் முன் படத்தைச் சரிபார்க்கவும்", "అప్‌లోడ్‌కు ముందు చిత్రాన్ని పరిశీలించండి"),
+        "UPLOADING…" to listOf("ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ…", "अपलोड हो रहा है…", "பதிவேற்றப்படுகிறது…", "అప్‌లోడ్ అవుతోంది…"),
+        "SAVE EMAIL" to listOf("ಇಮೇಲ್ ಉಳಿಸಿ", "ईमेल सहेजें", "மின்னஞ்சலைச் சேமி", "ఇమెయిల్ సేవ్ చేయి"),
+        "VERIFY OTP" to listOf("OTP ಪರಿಶೀಲಿಸಿ", "OTP सत्यापित करें", "OTP சரிபார்க்கவும்", "OTP ధృవీకరించండి"),
     )
     fun t(source: String): String {
         val index = when (language.value) { "ಕನ್ನಡ" -> 0; "हिन्दी" -> 1; "தமிழ்" -> 2; "తెలుగు" -> 3; else -> -1 }
@@ -184,6 +196,7 @@ object QorzBookingEvents {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        QorzI18n.language.value = getSharedPreferences("qorz_partner_preferences", MODE_PRIVATE).getString("language", "English") ?: "English"
         window.statusBarColor = android.graphics.Color.WHITE
         window.navigationBarColor = android.graphics.Color.WHITE
         window.decorView.systemUiVisibility =
