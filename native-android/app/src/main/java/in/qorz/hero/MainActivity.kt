@@ -914,6 +914,7 @@ private fun ActiveTripScreen(
     val mapView = remember { org.maplibre.android.MapLibre.getInstance(context); MapView(context) }
     var mapReady by remember { mutableStateOf(false) }
     var activeRouteSummary by remember { mutableStateOf("Getting live route…") }
+    var manualRouteRefresh by remember { mutableIntStateOf(0) }
     val activeLocationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
     var heroLocation by remember { mutableStateOf<Location?>(null) }
     DisposableEffect(isStarted) {
@@ -931,7 +932,7 @@ private fun ActiveTripScreen(
         }
         onDispose { listener?.let { activeLocationManager.removeUpdates(it) } }
     }
-    LaunchedEffect(status, lat, lng) {
+    LaunchedEffect(status, lat, lng, manualRouteRefresh) {
         if (!lat.isFinite() || !lng.isFinite()) {
             activeRouteSummary = "Destination GPS coordinates are unavailable."
             return@LaunchedEffect
@@ -1095,24 +1096,50 @@ private fun ActiveTripScreen(
                 }
             }
             if (!mapReady) CircularProgressIndicator(Modifier.align(Alignment.Center).size(24.dp), color = Orange, strokeWidth = 2.dp)
-            Surface(
-                onClick = {
-                    val point = heroLocation
-                    if (point != null) mapView.getMapAsync { map ->
-                        try {
-                            map.locationComponent.cameraMode = org.maplibre.android.location.modes.CameraMode.TRACKING_COMPASS
-                            map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(
-                                org.maplibre.android.camera.CameraPosition.Builder()
-                                    .target(org.maplibre.android.geometry.LatLng(point.latitude, point.longitude))
-                                    .zoom(17.2).tilt(45.0).build()), 450)
-                        } catch (e: Exception) {
-                            Log.w("QORZ_TRIP_NAV", "Could not restore compass follow mode", e)
+            Column(
+                modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Surface(
+                    onClick = {
+                        manualRouteRefresh++
+                        mapView.getMapAsync { map ->
+                            mapView.invalidate()
+                            map.style?.let { style ->
+                                style.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>("qorz-navigation-route-source")
+                                    ?.setGeoJson(org.maplibre.geojson.FeatureCollection.fromFeatures(emptyArray()))
+                            }
                         }
-                    } else Toast.makeText(context, "Waiting for GPS location.", Toast.LENGTH_SHORT).show()
-                },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(9.dp).height(38.dp),
-                shape = RoundedCornerShape(20.dp), color = Orange
-            ) { Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text("FOLLOW MY DIRECTION", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) } }
+                    },
+                    modifier = Modifier.size(42.dp),
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = Color.White,
+                    shadowElevation = 3.dp
+                ) { Box(contentAlignment = Alignment.Center) { Text("⟳", color = Color(0xFF20252B), fontSize = 23.sp, fontWeight = FontWeight.Bold) } }
+                Surface(
+                    onClick = {
+                        val point = heroLocation
+                        if (point != null) mapView.getMapAsync { map ->
+                            try {
+                                map.locationComponent.isLocationComponentEnabled = true
+                                map.locationComponent.cameraMode = org.maplibre.android.location.modes.CameraMode.TRACKING_COMPASS
+                                val currentBearing = map.cameraPosition.bearing
+                                map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(
+                                    org.maplibre.android.camera.CameraPosition.Builder()
+                                        .target(org.maplibre.android.geometry.LatLng(point.latitude, point.longitude))
+                                        .zoom(17.2).tilt(45.0).bearing(currentBearing).build()), 500)
+                            } catch (e: Exception) {
+                                Log.w("QORZ_TRIP_NAV", "Could not restore compass follow mode", e)
+                            }
+                        } else Toast.makeText(context, "Waiting for GPS location.", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.size(42.dp),
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = Color.White,
+                    shadowElevation = 3.dp
+                ) { Box(contentAlignment = Alignment.Center) { Text("◎", color = Color(0xFF20252B), fontSize = 23.sp, fontWeight = FontWeight.Bold) } }
+            }
         }
         Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.24f else 0.23f).padding(horizontal = 16.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1786,28 +1813,15 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     Text("Pickup: " + activeBooking.optString("pickup", "—"), color = Ink, fontSize = 12.sp)
                     Text("Drop: " + activeBooking.optString("dropoff", "—"), color = Ink, fontSize = 12.sp)
                     Text("₹" + qorzRoundedFare(activeBooking.optDouble("estimated_fare", 0.0)), color = Orange, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                    if (status == "accepted" || status == "driver_arrived") {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = {
-                                val destination = if (status == "accepted" && pickupLat.isFinite() && pickupLng.isFinite()) "$pickupLat,$pickupLng" else activeBooking.optString(if (status == "accepted") "pickup" else "dropoff")
-                                val uri = if (destination.contains(",")) Uri.parse("google.navigation:q=" + Uri.encode(destination)) else Uri.parse("google.navigation:q=" + Uri.encode(destination))
-                                try { context.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.maps")) }
-                                catch (_: Exception) { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + Uri.encode(destination)))) }
-                            }, modifier = Modifier.weight(1f)) { Text(if (status == "accepted") "NAVIGATE TO PICKUP" else "NAVIGATE TO DROP") }
-                            Button(onClick = { onTripAction("arrived") }, enabled = !tripActionBusy && status == "accepted", modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("ARRIVED") }
-                        }
+                    if (status == "accepted") {
+                        Button(onClick = { onTripAction("arrived") }, enabled = !tripActionBusy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("ARRIVED") }
                     }
                     if (status == "driver_arrived") {
                         OutlinedTextField(value = tripOtp, onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) onOtpChange(it) }, label = { Text("Customer 6-digit OTP") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                         Button(onClick = { onTripAction("start") }, enabled = !tripActionBusy && tripOtp.length == 6, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168A50))) { Text("VERIFY OTP & START TRIP") }
                     }
                     if (status == "in_progress") {
-                        Text("Trip GPS is being recorded automatically. Navigate to the customer's drop location.", color = Muted, fontSize = 12.sp)
-                        Button(onClick = {
-                            val destination = if (dropLat.isFinite() && dropLng.isFinite()) "$dropLat,$dropLng" else activeBooking.optString("dropoff")
-                            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(destination))).setPackage("com.google.android.apps.maps")) }
-                            catch (_: Exception) { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + Uri.encode(destination)))) }
-                        }, modifier = Modifier.fillMaxWidth()) { Text("NAVIGATE TO DROP") }
+                        Text("In-app navigation is active. Follow the orange route and turn guidance above.", color = Muted, fontSize = 12.sp)
                         Button(onClick = { onTripAction("complete") }, enabled = !tripActionBusy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168A50))) { Text(if (tripActionBusy) "CALCULATING FARE…" else "COMPLETE TRIP & GENERATE BILL") }
                     }
                     if (status in listOf("accepted", "driver_arrived", "in_progress")) {
