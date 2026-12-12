@@ -1020,7 +1020,6 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
             Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(QorzI18n.t("RECHARGE WALLET"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text(QorzI18n.t("₹") + String.format("%,.2f", rechargeBalance), color = Ink, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                Text(QorzI18n.t("Use this balance to pay QORZ commission and wallet deductions."), color = Muted, fontSize = 11.sp)
                 HorizontalDivider(color = Line)
                 Text(QorzI18n.t("RECHARGE AMOUNT"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1046,8 +1045,6 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
             Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(QorzI18n.t("WITHDRAWAL WALLET"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text(QorzI18n.t("₹") + String.format("%,.2f", withdrawableBalance), color = Color(0xFF25815B), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                Text(QorzI18n.t("Company-funded promotions and offers credited to Hero. This balance is separate from recharge money."), color = Muted, fontSize = 11.sp)
-                Text(QorzI18n.t("Withdrawal availability depends on the company payout process."), color = Muted, fontSize = 10.sp)
             }
         }
         Button(onClick = { showHistory = true }, modifier = Modifier.fillMaxWidth().height(48.dp).physicalButtonFeedback(),
