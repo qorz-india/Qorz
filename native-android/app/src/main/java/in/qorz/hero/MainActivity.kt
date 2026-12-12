@@ -1441,7 +1441,8 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
     }
 
     fun enableDriverCompass(style: org.maplibre.android.maps.Style) {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
         try {
             val options = org.maplibre.android.location.LocationComponentOptions.builder(context)
                 .accuracyColor(android.graphics.Color.rgb(66, 165, 245))
@@ -1573,6 +1574,17 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             } finally {
                 poiLoading = false
             }
+        }
+    }
+
+    LaunchedEffect(mapReady, currentLocation) {
+        val point = currentLocation ?: return@LaunchedEffect
+        if (!mapReady) return@LaunchedEffect
+        val feature = org.maplibre.geojson.Feature.fromGeometry(
+            org.maplibre.geojson.Point.fromLngLat(point.longitude, point.latitude))
+        mapView.getMapAsync { map ->
+            map.style?.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>("qorz-hero-current-location-source")
+                ?.setGeoJson(feature)
         }
     }
 
@@ -1717,6 +1729,21 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             ) { style ->
                 mapStyle = style
                 installPoiLayer(style)
+                // Explicit Hero GPS marker, independent of MapLibre's optional location component.
+                style.addSource(org.maplibre.android.style.sources.GeoJsonSource("qorz-hero-current-location-source",
+                    org.maplibre.geojson.FeatureCollection.fromFeatures(emptyArray())))
+                style.addLayer(org.maplibre.android.style.layers.CircleLayer("qorz-hero-location-accuracy", "qorz-hero-current-location-source")
+                    .withProperties(
+                        org.maplibre.android.style.layers.PropertyFactory.circleColor("#4285F4"),
+                        org.maplibre.android.style.layers.PropertyFactory.circleRadius(17f),
+                        org.maplibre.android.style.layers.PropertyFactory.circleOpacity(0.20f),
+                        org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth(0f)))
+                style.addLayer(org.maplibre.android.style.layers.CircleLayer("qorz-hero-location-dot", "qorz-hero-current-location-source")
+                    .withProperties(
+                        org.maplibre.android.style.layers.PropertyFactory.circleColor("#1A73E8"),
+                        org.maplibre.android.style.layers.PropertyFactory.circleRadius(8f),
+                        org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor("#FFFFFF"),
+                        org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth(3f)))
                 style.addSource(org.maplibre.android.style.sources.GeoJsonSource("qorz-navigation-route-source", org.maplibre.geojson.FeatureCollection.fromFeatures(emptyArray())))
                 style.addLayer(org.maplibre.android.style.layers.LineLayer("qorz-navigation-route-line", "qorz-navigation-route-source")
                     .withProperties(
