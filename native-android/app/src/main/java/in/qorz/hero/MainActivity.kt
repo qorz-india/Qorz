@@ -1344,7 +1344,7 @@ private suspend fun qorzFetchNearbyPlaces(latitude: Double, longitude: Double, r
                 val latValue = if (item.has("lat")) item.optDouble("lat", Double.NaN) else center?.optDouble("lat", Double.NaN) ?: Double.NaN
                 val lonValue = if (item.has("lon")) item.optDouble("lon", Double.NaN) else center?.optDouble("lon", Double.NaN) ?: Double.NaN
                 if (!latValue.isFinite() || !lonValue.isFinite()) continue
-                val key = "$name|\${String.format(java.util.Locale.US, "%.5f", latValue)}|\${String.format(java.util.Locale.US, "%.5f", lonValue)}"
+                val key = "$name|${String.format(java.util.Locale.US, "%.5f", latValue)}|${String.format(java.util.Locale.US, "%.5f", lonValue)}"
                 if (!seen.add(key)) continue
                 val feature = org.maplibre.geojson.Feature.fromGeometry(org.maplibre.geojson.Point.fromLngLat(lonValue, latValue))
                 feature.addStringProperty("name", name)
