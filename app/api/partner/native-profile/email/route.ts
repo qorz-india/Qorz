@@ -22,9 +22,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Valid Hero session required." }, { status: 401 });
     const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
     const { error: authUpdateError } = await admin.auth.admin.updateUserById(user.id, {
-      email: email || undefined, user_metadata: { ...user.user_metadata, contact_email: email }
+      user_metadata: { ...user.user_metadata, contact_email: email }
     });
-    if (authUpdateError && email) throw authUpdateError;
+    if (authUpdateError) throw authUpdateError;
     const { error: appError } = await admin.from("partner_applications").update({ email: email || null }).eq("user_id", user.id);
     if (appError) throw appError;
     return NextResponse.json({ ok: true, email, message: "Email saved." });
