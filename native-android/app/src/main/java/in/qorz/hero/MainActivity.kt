@@ -2097,6 +2097,9 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  val scope = rememberCoroutineScope()
  val status=p.optString("approvalStatus","pending")
  val approved=status.equals("approved",true)||status.equals("verified",true)
+ val profileDetails=p.optJSONObject("profileDetails") ?: JSONObject()
+ val documentPaths=profileDetails.optJSONObject("document_paths") ?: JSONObject()
+ val documentFields=(p.optJSONObject("documentReview") ?: JSONObject()).optJSONObject("fields") ?: JSONObject()
  val languages=listOf("English","ಕನ್ನಡ","हिन्दी","தமிழ்","తెలుగు")
  var language by remember { mutableStateOf(prefs.getString("language","English") ?: "English") }
  var page by remember { mutableStateOf("home") }
@@ -2114,25 +2117,21 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
      Row(verticalAlignment=Alignment.CenterVertically){Surface(Modifier.size(58.dp),shape=RoundedCornerShape(50),color=Color.White,border=androidx.compose.foundation.BorderStroke(3.dp,Orange)){Box(contentAlignment=Alignment.Center){Text(initials,color=Orange,fontSize=20.sp,fontWeight=FontWeight.ExtraBold)}};Spacer(Modifier.width(12.dp));Column{Text(name,color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold);Text(if(approved)"Verified Partner" else "Verification: "+status.uppercase(),color=Muted,fontSize=11.sp)}}
      Spacer(Modifier.height(12.dp));detail("Full name",name);detail("Mobile number","+91 "+p.optString("phone"));detail("Email address",p.optString("email"));detail("Partner type",p.optString("partnerType"));detail("Account status",status.uppercase())
     }
-    if(editingProfile){
-     OutlinedTextField(value=nameDraft,onValueChange={nameDraft=it;profileMessage=""},modifier=Modifier.fillMaxWidth(),label={Text("Full name")},singleLine=true,enabled=!savingProfile)
-     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-      OutlinedButton(onClick={editingProfile=false;nameDraft=name},modifier=Modifier.weight(1f).height(44.dp),enabled=!savingProfile){Text("CANCEL")}
-      Button(onClick={scope.launch{val value=nameDraft.trim();if(value.length<2||value.length>80){profileMessage="Enter a name between 2 and 80 characters."}else{savingProfile=true;val result=onProfileSave(value);if(result.ok){name=value;nameDraft=value;editingProfile=false;profileMessage="Profile updated successfully."}else{profileMessage=result.message};savingProfile=false}}},modifier=Modifier.weight(1f).height(44.dp),enabled=!savingProfile&&nameDraft.trim().length>=2,colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(savingProfile)"SAVING…" else "SAVE",color=Color.White,fontWeight=FontWeight.Bold)}
-     }
-    }else Button(onClick={nameDraft=name;profileMessage="";editingProfile=true},modifier=Modifier.fillMaxWidth().height(44.dp),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("EDIT PROFILE NAME",color=Color.White,fontWeight=FontWeight.Bold)}
-    if(profileMessage.isNotBlank())Text(profileMessage,color=if(profileMessage.contains("success",true))Color(0xFF27834A) else Color(0xFFB23A32),fontSize=11.sp)
-    Text("Mobile number and email remain read-only until verification workflows are connected.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
+    Text("Profile name can only be changed by QORZ Admin. Contact support if a correction is needed.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
+    Text("Mobile number changes require WhatsApp OTP verification. Email is optional.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
+    QorzDocumentUploadButton("selfie","Selfie photo",p.optString("profilePhotoPath"),documentFields.optString("profilePhoto"))
    }
    "documents"->{
     header("My Documents")
     Text("IDENTITY DOCUMENTS",color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
     card {
-     detail("Aadhaar Card","Upload status · Not uploaded")
-     detail("PAN Card","Upload status · Not uploaded")
-     detail("Driving Licence",if(p.optString("licenseNumber").isNotBlank())"Licence number · "+p.optString("licenseNumber")+" · Document upload pending" else "Upload status · Not uploaded")
+     QorzDocumentUploadButton("aadhaar_front","Aadhaar card · Front",documentPaths.optString("aadhaar_front"),documentFields.optString("aadhaar_front"))
+     QorzDocumentUploadButton("aadhaar_back","Aadhaar card · Back",documentPaths.optString("aadhaar_back"),documentFields.optString("aadhaar_back"))
+     QorzDocumentUploadButton("pan_card","PAN card",documentPaths.optString("pan_card"),documentFields.optString("pan_card"))
+     QorzDocumentUploadButton("license_front","Driving licence · Front",p.optString("licenseFrontPath"),documentFields.optString("license_front"))
+     QorzDocumentUploadButton("license_back","Driving licence · Back",p.optString("licenseBackPath"),documentFields.optString("license_back"))
     }
-    Text("Document upload and verification need a secure QORZ storage/API connection. No document is uploaded or stored by this screen yet.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
+    Text("Uploaded images remain private and show Verification Pending until Admin review.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
    }
    "vehicle"->{
     header("Vehicle Details")
@@ -2144,13 +2143,13 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     }
     Text("VEHICLE DOCUMENTS",color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
     card {
-     detail("Registration Certificate (RC)","Upload status · Not uploaded")
-     detail("Vehicle Insurance","Upload status · Not uploaded")
-     detail("Fitness Certificate (FC)","Upload status · Not uploaded")
-     detail("Road Tax","Upload status · Not uploaded")
-     detail("Permit","Upload status · Not uploaded")
+     QorzDocumentUploadButton("rc","Registration Certificate (RC)",p.optString("rcDocumentPath"),documentFields.optString("rc"))
+     QorzDocumentUploadButton("insurance","Vehicle Insurance",documentPaths.optString("insurance"),documentFields.optString("insurance"))
+     QorzDocumentUploadButton("fc","Fitness Certificate (FC)",documentPaths.optString("fc"),documentFields.optString("fc"))
+     QorzDocumentUploadButton("road_tax","Road Tax",documentPaths.optString("road_tax"),documentFields.optString("road_tax"))
+     QorzDocumentUploadButton("permit","Permit",documentPaths.optString("permit"),documentFields.optString("permit"))
     }
-    Text("Vehicle document upload, expiry reminders and verification require the secure document service. These are not marked as completed.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
+    Text("Each vehicle document remains Verification Pending until Admin review.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
    }
    "language"->{
     header("Language")
@@ -2164,7 +2163,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
       if(item!=languages.last())HorizontalDivider(color=Line)
      }
     }
-    Text("Your language choice is saved on this device. Full translation of every app screen is a separate localization task.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
+    Text("Your language choice is saved on this device. Full translation of app and trip screens is still in progress.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
    }
    else->{
     Text("Account",color=Ink,fontSize=26.sp,fontWeight=FontWeight.Bold)
