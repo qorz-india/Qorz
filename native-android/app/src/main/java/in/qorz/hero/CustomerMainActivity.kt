@@ -75,9 +75,9 @@ class CustomerMainActivity : ComponentActivity() {
         securePrefs().edit().putString("access_token", access).putString("refresh_token", refresh).putString("user_id", userId).commit()
     } catch (e: Exception) { Log.e("QORZ_CUSTOMER_AUTH", "Unable to save secure session", e); false }
     suspend fun sendCustomerWhatsAppOtp(phone: String): CustomerApiResult =
-        customerPost("/api/auth/whatsapp-verification/send", JSONObject().put("phone", phone))
+        customerPost("/api/auth/whatsapp-otp/send", JSONObject().put("phone", phone))
     suspend fun verifyCustomerWhatsAppOtp(phone: String, otp: String, reqId: String): CustomerApiResult =
-        customerPost("/api/auth/whatsapp-verification/verify", JSONObject().put("phone", phone).put("otp", otp).put("reqId", reqId))
+        customerPost("/api/auth/whatsapp-otp/verify", JSONObject().put("phone", phone).put("otp", otp).put("reqId", reqId))
     private suspend fun customerPost(path: String, payload: JSONObject): CustomerApiResult = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder().url("$CUSTOMER_API$path")
