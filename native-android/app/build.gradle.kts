@@ -40,6 +40,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
+// Customer-only launcher icon; Hero launcher resources are not used by the Customer manifest.
 // Use the Customer icon uploaded in the repository's public folder.
 // Generate the Android resource during the build so the original PNG remains unchanged.
 val generateCustomerLauncherIcon by tasks.registering(Copy::class) {
