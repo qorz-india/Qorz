@@ -29,7 +29,8 @@ fun QorzDocumentUploadButton(
     docType: String,
     label: String,
     uploadedPath: String,
-    reviewStatus: String
+    reviewStatus: String,
+    onUploaded: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val activity = context as MainActivity
@@ -105,6 +106,7 @@ fun QorzDocumentUploadButton(
                             if (!result.ok) throw IllegalStateException(result.message)
                             message = result.body.optString("message", "Uploaded. Verification Pending.")
                             previewBytes = null
+                            onUploaded?.invoke()
                         } catch (e: Exception) {
                             message = e.message ?: "Upload failed. Please try again."
                         } finally {
