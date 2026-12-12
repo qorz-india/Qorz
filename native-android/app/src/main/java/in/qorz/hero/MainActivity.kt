@@ -1082,7 +1082,6 @@ private fun ActiveTripScreen(
                                             )
                                     )
                                 } catch (e: Exception) { Log.w("QORZ_TRIP_MAP", "Could not add trip marker", e) }
-                            }
                         }
                     }
                 } }
