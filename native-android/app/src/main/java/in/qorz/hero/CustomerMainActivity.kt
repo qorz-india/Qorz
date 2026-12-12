@@ -1,7 +1,18 @@
 package `in`.qorz.hero
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -37,17 +48,55 @@ private val QorzCream = Color(0xFFFFF8EF)
 private val QorzMuted = Color(0xFF8B8178)
 private val QorzLine = Color(0xFFE9E1D8)
 
+private const val CUSTOMER_API = "https://qorz.in"
+private val customerHttp = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build()
+private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+data class CustomerApiResult(val ok: Boolean, val body: JSONObject, val message: String)
+
 class CustomerMainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(255, 248, 239)
+        window.navigationBarColor = android.graphics.Color.rgb(255, 248, 239)
+        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         setContent { CustomerApp() }
+    }
+    private fun securePrefs() = EncryptedSharedPreferences.create(
+        this, "qorz_customer_secure_session",
+        MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+    )
+    fun hasCustomerSession(): Boolean = try { securePrefs().getString("access_token", "").orEmpty().isNotBlank() }
+        catch (e: Exception) { Log.e("QORZ_CUSTOMER_AUTH", "Unable to read secure session", e); false }
+    fun saveCustomerSession(access: String, refresh: String, userId: String): Boolean = try {
+        securePrefs().edit().putString("access_token", access).putString("refresh_token", refresh).putString("user_id", userId).commit()
+    } catch (e: Exception) { Log.e("QORZ_CUSTOMER_AUTH", "Unable to save secure session", e); false }
+    suspend fun sendCustomerWhatsAppOtp(phone: String): CustomerApiResult =
+        customerPost("/api/auth/whatsapp-otp/send", JSONObject().put("phone", phone))
+    suspend fun verifyCustomerWhatsAppOtp(phone: String, otp: String, reqId: String): CustomerApiResult =
+        customerPost("/api/auth/whatsapp-otp/verify", JSONObject().put("phone", phone).put("otp", otp).put("reqId", reqId))
+    private suspend fun customerPost(path: String, payload: JSONObject): CustomerApiResult = withContext(Dispatchers.IO) {
+        try {
+            val request = Request.Builder().url("$CUSTOMER_API$path")
+                .post(payload.toString().toRequestBody(jsonMediaType)).header("Accept", "application/json").build()
+            customerHttp.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                val body = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+                CustomerApiResult(response.isSuccessful, body, body.optString("error").ifBlank { body.optString("message") })
+            }
+        } catch (e: Exception) {
+            Log.e("QORZ_CUSTOMER_AUTH", "Customer auth request failed: $path", e)
+            CustomerApiResult(false, JSONObject(), e.message ?: "Network error. Please try again.")
+        }
     }
 }
 
 @Composable
 private fun CustomerApp() {
     var showSplash by remember { mutableStateOf(true) }
-    var authenticated by remember { mutableStateOf(false) }
+    val activity = LocalContext.current as CustomerMainActivity
+    var authenticated by remember { mutableStateOf(activity.hasCustomerSession()) }
 
     LaunchedEffect(Unit) {
         delay(2400)
@@ -64,7 +113,7 @@ private fun CustomerApp() {
         Box(Modifier.fillMaxSize().background(QorzCream)) {
             when {
                 showSplash -> CustomerSplashScreen()
-                !authenticated -> CustomerLoginScreen(onContinue = { /* Customer OTP/auth API integration is the next step. */ })
+                !authenticated -> CustomerLoginScreen(activity, onLoginSuccess = { authenticated = true })
                 else -> CustomerMainContent()
             }
         }
@@ -107,10 +156,49 @@ private fun CustomerSplashScreen() {
 }
 
 @Composable
-private fun CustomerLoginScreen(onContinue: () -> Unit) {
+private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: () -> Unit) {
     var phone by remember { mutableStateOf("") }
     var otpVisible by remember { mutableStateOf(false) }
     var otp by remember { mutableStateOf("") }
+    var reqId by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(otpVisible) { if (otpVisible) { delay(180); focusRequester.requestFocus(); keyboard?.show() } }
+
+    fun sendOtp() {
+        if (busy || phone.length != 10) return
+        scope.launch {
+            busy = true; message = ""
+            val result = activity.sendCustomerWhatsAppOtp(phone)
+            busy = false
+            if (result.ok && result.body.optString("reqId").isNotBlank()) {
+                reqId = result.body.optString("reqId"); otp = ""; otpVisible = true
+                message = "WhatsApp OTP sent. Enter the 6-digit code."
+            } else message = result.message.ifBlank { "Could not send WhatsApp OTP. Please try again." }
+        }
+    }
+    fun verifyOtp() {
+        if (busy || otp.length != 6 || reqId.isBlank()) return
+        scope.launch {
+            busy = true; message = ""
+            val result = activity.verifyCustomerWhatsAppOtp(phone, otp, reqId)
+            busy = false
+            if (result.ok) {
+                val session = result.body.optJSONObject("session")
+                val access = session?.optString("access_token").orEmpty()
+                val refresh = session?.optString("refresh_token").orEmpty()
+                val userId = result.body.optString("userId")
+                if (access.isBlank() || refresh.isBlank() || userId.isBlank()) message = "Verified, but customer session was incomplete. Please retry."
+                else if (activity.saveCustomerSession(access, refresh, userId)) { keyboard?.hide(); onLoginSuccess() }
+                else message = "Could not securely save your session. Please try again."
+            } else message = result.message.ifBlank { "OTP verification failed. Please try again." }
+        }
+    }
+    LaunchedEffect(otp, otpVisible, busy) { if (otpVisible && otp.length == 6 && !busy) verifyOtp() }
 
     Box(
         Modifier.fillMaxSize().background(QorzCream).statusBarsPadding().imePadding().padding(horizontal = 22.dp),
@@ -146,7 +234,7 @@ private fun CustomerLoginScreen(onContinue: () -> Unit) {
                         Box(Modifier.width(1.dp).height(24.dp).background(QorzLine))
                         BasicTextField(
                             value = phone,
-                            onValueChange = { phone = it.filter(Char::isDigit).take(10) },
+                            onValueChange = { phone = it.filter(Char::isDigit).take(10); otpVisible = false; otp = ""; reqId = ""; message = "" },
                             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -163,7 +251,7 @@ private fun CustomerLoginScreen(onContinue: () -> Unit) {
                             OutlinedTextField(
                                 value = otp,
                                 onValueChange = { otp = it.filter(Char::isDigit).take(6) },
-                                modifier = Modifier.fillMaxWidth().height(66.dp),
+                                modifier = Modifier.fillMaxWidth().height(66.dp).focusRequester(focusRequester),
                                 singleLine = true,
                                 placeholder = { Text("•  •  •  •  •  •", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -179,16 +267,17 @@ private fun CustomerLoginScreen(onContinue: () -> Unit) {
                         }
                     }
                     Button(
-                        onClick = {
-                            if (!otpVisible) otpVisible = true else onContinue()
-                        },
-                        enabled = if (otpVisible) otp.length == 6 else phone.length == 10,
+                        onClick = { if (!otpVisible) sendOtp() else verifyOtp() },
+                        enabled = !busy && if (otpVisible) otp.length == 6 else phone.length == 10,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(46.dp),
                         shape = RoundedCornerShape(22.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = QorzOrange)
                     ) {
-                        Text(if (otpVisible) "VERIFY & CONTINUE" else "CONTINUE", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp)
+                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                        else Text(if (otpVisible) "VERIFY & CONTINUE" else "SEND WHATSAPP OTP", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp)
                     }
+                    if (message.isNotBlank()) Text(message, color = if (message.contains("sent", true)) Color(0xFF287A43) else Color(0xFFB23A32), fontSize = 12.sp, textAlign = TextAlign.Center)
+                    if (otpVisible) TextButton(onClick = { if (!busy) { otpVisible = false; otp = ""; reqId = ""; message = "" } }) { Text("Change mobile number", color = QorzOrange, fontWeight = FontWeight.Bold) }
                     if (!otpVisible) {
                         Text(
                             "You will receive a one-time password on your mobile number.",
