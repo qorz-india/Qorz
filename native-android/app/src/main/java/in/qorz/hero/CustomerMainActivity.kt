@@ -162,7 +162,6 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
     var phone by remember { mutableStateOf("") }
     var otpVisible by remember { mutableStateOf(false) }
     var otp by remember { mutableStateOf("") }
-    var reqId by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var autoVerifyAttempted by remember { mutableStateOf(false) }
@@ -178,18 +177,18 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
             busy = true; message = ""
             val result = activity.sendCustomerWhatsAppOtp(phone)
             busy = false
-            if (result.ok && result.body.optString("reqId").isNotBlank()) {
-                reqId = result.body.optString("reqId"); otp = ""; otpVisible = true
-                message = "WhatsApp OTP sent. Enter the 6-digit code."
+            if (result.ok) {
+                otp = ""; otpVisible = true
+                message = "WhatsApp OTP sent. Check your WhatsApp and enter the 6-digit code."
             } else message = result.message.ifBlank { "Could not send WhatsApp OTP. Please try again." }
         }
     }
     fun verifyOtp() {
-        if (busy || otp.length != 6 || reqId.isBlank() || autoVerifyAttempted) return
+        if (busy || otp.length != 6 || autoVerifyAttempted) return
         autoVerifyAttempted = true
         scope.launch {
             busy = true; message = ""
-            val result = activity.verifyCustomerWhatsAppOtp(phone, otp, reqId)
+            val result = activity.verifyCustomerWhatsAppOtp(phone, otp)
             busy = false
             if (result.ok) {
                 val session = result.body.optJSONObject("session")
@@ -241,7 +240,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
                         Box(Modifier.width(1.dp).height(24.dp).background(QorzLine))
                         BasicTextField(
                             value = phone,
-                            onValueChange = { phone = it.filter(Char::isDigit).take(10); otpVisible = false; otp = ""; reqId = ""; message = "" },
+                            onValueChange = { phone = it.filter(Char::isDigit).take(10); otpVisible = false; otp = ""; message = "" },
                             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
