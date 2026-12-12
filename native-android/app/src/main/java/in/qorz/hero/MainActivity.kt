@@ -900,7 +900,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         if (showNotifications) {
             PartnerNotificationsContent(onBack = { showNotifications = false })
         } else {
-            Column(Modifier.fillMaxSize().background(QorzSoftBackground)) {
+            Column(Modifier.fillMaxSize().background(Color.White)) {
                 Row(Modifier.fillMaxWidth().height(64.dp).background(Color.White).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Image(painterResource(R.drawable.qorz_main_logo_vertical_new), "QORZ", Modifier.width(76.dp).height(54.dp))
                     Spacer(Modifier.weight(1f))
