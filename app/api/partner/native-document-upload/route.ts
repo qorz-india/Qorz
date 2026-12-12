@@ -60,7 +60,8 @@ export async function POST(request: NextRequest) {
     docPaths[docType] = path;
     const review = (profile.document_review && typeof profile.document_review === "object" ? profile.document_review : {}) as Record<string, unknown>;
     const fields = (review.fields && typeof review.fields === "object" ? review.fields : {}) as Record<string, string>;
-    fields[docType === "selfie" ? "profilePhoto" : docType] = "pending";
+    const reviewKey: Record<string, string> = { selfie: "profilePhoto", aadhaar_front: "aadhaarFront", aadhaar_back: "aadhaarBack", pan_card: "panCard", license_front: "licenseFront", license_back: "licenseBack", rc: "rcDocument", insurance: "vehicleInsurance", fc: "fitnessCertificate", road_tax: "roadTax", permit: "vehiclePermit" };
+    fields[reviewKey[docType] || docType] = "pending";
     const patch: Record<string, unknown> = {
       profile_details: { ...details, document_paths: docPaths },
       document_review: { ...review, fields, updated_at: new Date().toISOString() }
