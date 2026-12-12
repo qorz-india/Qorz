@@ -1,3 +1,4 @@
+package `in`.qorz.hero
 
 private object QorzI18n {
     val language = androidx.compose.runtime.mutableStateOf("English")
@@ -60,7 +61,6 @@ private object QorzI18n {
         return if (index < 0) source else dictionary[source]?.getOrNull(index) ?: source
     }
 }
-package `in`.qorz.hero
 
 import android.os.Bundle
 import com.google.firebase.messaging.FirebaseMessaging
