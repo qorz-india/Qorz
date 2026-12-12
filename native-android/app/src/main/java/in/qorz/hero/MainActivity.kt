@@ -231,6 +231,9 @@ class MainActivity : ComponentActivity() {
         return authenticatedPost("/api/partner/native-trip-action", body)
     }
 
+    suspend fun updateHeroProfile(fullName: String): ApiResult =
+        authenticatedPost("/api/partner/native-profile", JSONObject().put("full_name", fullName))
+
     private fun registerNativePushToken() {
         val access = partnerAccessToken()
         if (access.isBlank()) return
