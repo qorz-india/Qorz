@@ -97,14 +97,28 @@ export async function GET(request: NextRequest) {
       : {};
     // Support both the dedicated profile_photo_path column and older selfie uploads
     // that were saved only inside profile_details.document_paths.selfie.
-    const profilePhotoPath = profile?.profile_photo_path ||
-      (typeof documentPaths.selfie === "string" ? documentPaths.selfie : "");
+    const photoCandidates = [
+      profile?.profile_photo_path,
+      documentPaths.selfie,
+      documentPaths.profilePhoto,
+      profileDetails.profilePhotoPath,
+      profileDetails.profile_photo_path
+    ].filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+    const profilePhotoPath = photoCandidates[0] || "";
     let profilePhotoUrl = "";
-    if (profilePhotoPath) {
+    let profilePhotoResolvedPath = "";
+    for (const candidate of [...new Set(photoCandidates)]) {
+      const normalizedPath = candidate.startsWith("http")
+        ? (candidate.split("/storage/v1/object/sign/partner-photos/")[1]?.split("?")[0] || candidate)
+        : candidate;
       const { data: photo, error: photoError } = await admin.storage.from("partner-photos")
-        .createSignedUrl(profilePhotoPath, 60 * 60);
-      if (photoError) console.error("QORZ profile photo signed URL failed", photoError.message);
-      profilePhotoUrl = photo?.signedUrl || "";
+        .createSignedUrl(decodeURIComponent(normalizedPath), 60 * 60);
+      if (!photoError && photo?.signedUrl) {
+        profilePhotoUrl = photo.signedUrl;
+        profilePhotoResolvedPath = normalizedPath;
+        break;
+      }
+      if (photoError) console.error("QORZ profile photo candidate unavailable", photoError.message);
     }
 
     return NextResponse.json({
@@ -120,7 +134,7 @@ export async function GET(request: NextRequest) {
         vehicleNumber: profile?.vehicle_number || "",
         gearType: profile?.gear_type || "",
         licenseNumber: profile?.license_number || "",
-        profilePhotoPath,
+        profilePhotoPath: profilePhotoResolvedPath || profilePhotoPath,
         profilePhotoUrl,
         profileDetails: profile?.profile_details || {},
         documentReview: profile?.document_review || {},
