@@ -1013,9 +1013,24 @@ private fun ActiveTripScreen(
                     heroLocation = latest
                     val route = qorzFetchDrivingRoute(latest.latitude, latest.longitude, lat, lng)
                     if (route != null) {
-                        activeRouteSummary = "TO ${if (isStarted) "DROP" else "PICKUP"} · %.1f km · %d min".format(
+                        val legs = route.optJSONArray("legs")
+                        val steps = legs?.optJSONObject(0)?.optJSONArray("steps")
+                        val nextStep = steps?.optJSONObject(0)
+                        val road = nextStep?.optString("name").orEmpty().ifBlank { "the road ahead" }
+                        val modifier = nextStep?.optJSONObject("maneuver")?.optString("modifier").orEmpty()
+                        val turn = when (modifier) {
+                            "left" -> "Turn left onto $road"
+                            "right" -> "Turn right onto $road"
+                            "slight left" -> "Keep left onto $road"
+                            "slight right" -> "Keep right onto $road"
+                            "uturn" -> "Make a U-turn"
+                            else -> "Continue on $road"
+                        }
+                        val stepMeters = nextStep?.optDouble("distance", 0.0) ?: 0.0
+                        val stepText = if (stepMeters >= 1000) "%.1f km".format(java.util.Locale.US, stepMeters / 1000.0) else "${stepMeters.toInt()} m"
+                        activeRouteSummary = "TO ${if (isStarted) "DROP" else "PICKUP"} · %.1f km · %d min\n%s · %s".format(
                             java.util.Locale.US, route.optDouble("distance", 0.0) / 1000.0,
-                            kotlin.math.ceil(route.optDouble("duration", 0.0) / 60.0).toInt())
+                            kotlin.math.ceil(route.optDouble("duration", 0.0) / 60.0).toInt(), turn, stepText)
                         mapView.getMapAsync { map ->
                             qorzApplyNavigationRoute(map, route)
                             map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
@@ -1132,7 +1147,7 @@ private fun ActiveTripScreen(
                 },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(9.dp).height(38.dp),
                 shape = RoundedCornerShape(20.dp), color = Orange
-            ) { Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text(if (isStarted) "NAVIGATE TO DROP" else "NAVIGATE TO PICKUP", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) } }
+            ) { Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text("CENTER ON MY LOCATION", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) } }
         }
         Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.27f else 0.25f).padding(horizontal = 18.dp, vertical = if (compactScreen) 2.dp else 4.dp), verticalArrangement = Arrangement.spacedBy(if (compactScreen) 3.dp else 5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
