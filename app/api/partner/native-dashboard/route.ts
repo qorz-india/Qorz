@@ -94,7 +94,7 @@ export async function GET(request: NextRequest) {
         userId: user.id,
         name: profile?.full_name || application?.full_name || user.user_metadata?.full_name || "QORZ Partner",
         phone: profile?.phone || application?.phone || user.phone || "",
-        email: application?.email || user.email || "",
+        email: application ? (application.email || "") : (user.user_metadata?.contact_email || user.email || ""),
         partnerType: profile?.driver_type || application?.partner_type || "cab_driver",
         approvalStatus: profile?.approval_status || application?.approval_status || "pending",
         applicationStatus: application?.application_status || "profile_pending",
