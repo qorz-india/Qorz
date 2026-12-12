@@ -1003,7 +1003,7 @@ private fun ActiveTripScreen(
                 factory = { mapView.apply {
                     onCreate(null)
                     getMapAsync { map ->
-                        map.setStyle(org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json")) { style ->
+                        map.setStyle(org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/positron-gl-style/style.json")) { style ->
                             mapReady = true
                             if (lat.isFinite() && lng.isFinite()) {
                                 map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
@@ -1529,7 +1529,26 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     }
                     val distanceKm = route.optDouble("distance", 0.0) / 1000.0
                     val minutes = kotlin.math.ceil(route.optDouble("duration", 0.0) / 60.0).toInt()
-                    navigationSummary = "TO $destinationLabel · %.1f km · %d min".format(java.util.Locale.US, distanceKm, minutes)
+                    val legs = route.optJSONArray("legs")
+                    val steps = legs?.optJSONObject(0)?.optJSONArray("steps")
+                    val nextStep = steps?.optJSONObject(0)
+                    val road = nextStep?.optString("name").orEmpty().ifBlank { "the road ahead" }
+                    val maneuver = nextStep?.optJSONObject("maneuver")
+                    val modifier = maneuver?.optString("modifier").orEmpty()
+                    val instruction = when (modifier) {
+                        "left" -> "Turn left onto $road"
+                        "right" -> "Turn right onto $road"
+                        "slight left" -> "Keep left onto $road"
+                        "slight right" -> "Keep right onto $road"
+                        "uturn" -> "Make a U-turn"
+                        else -> "Continue on $road"
+                    }
+                    val stepDistance = nextStep?.optDouble("distance", 0.0) ?: 0.0
+                    navigationSummary = "TO $destinationLabel · %.1f km · %d min\\n%s · %s".format(
+                        java.util.Locale.US, distanceKm, minutes, instruction,
+                        if (stepDistance >= 1000) "%.1f km".format(java.util.Locale.US, stepDistance / 1000.0)
+                        else "%d m".format(stepDistance.toInt())
+                    )
                 } else {
                     navigationSummary = "Route unavailable. Check GPS and network."
                 }
@@ -1545,7 +1564,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         mapError = ""
         mapView.getMapAsync { map ->
             map.setStyle(
-                org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json")
+                org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/positron-gl-style/style.json")
             ) { style ->
                 mapStyle = style
                 installPoiLayer(style)
@@ -1636,7 +1655,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                         }
                         getMapAsync { map ->
                             map.setStyle(
-                                org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json")
+                                org.maplibre.android.maps.Style.Builder().fromUri("https://basemaps.cartocdn.com/gl/positron-gl-style/style.json")
                             ) { style ->
                                 mapStyle = style
                                 installPoiLayer(style)
