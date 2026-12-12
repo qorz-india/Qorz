@@ -6,18 +6,11 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/**
- * Compresses camera/gallery images before private QORZ document upload.
- *
- * Selfies: 150–300 KB target, max 1600 px.
- * Identity/vehicle documents: 300–700 KB target, max 2200 px.
- * JPEG quality is reduced gradually; if the target cannot be reached without
- * going below the readability floor, the larger, clearer image is returned.
- */
 enum class QorzImageKind(val targetBytes: Int, val maxDimension: Int, val minQuality: Int) {
     SELFIE(300 * 1024, 1600, 78),
     DOCUMENT(700 * 1024, 2200, 82)
@@ -33,18 +26,19 @@ data class QorzCompressedImage(
 )
 
 object QorzImageCompressor {
-    fun compress(
-        resolver: ContentResolver,
-        uri: Uri,
-        kind: QorzImageKind
-    ): QorzCompressedImage {
-        val originalBytes = resolver.openInputStream(uri)?.use { it.available().toLong() } ?: 0L
+    fun compress(resolver: ContentResolver, uri: Uri, kind: QorzImageKind): QorzCompressedImage {
+        // Read the provider URI exactly once. Some Android Photo Picker and cloud
+        // document providers return a one-shot stream or reject repeated opens.
+        val source = resolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: error("Could not open the selected photo. Choose it again from Gallery.")
+        require(source.isNotEmpty()) { "The selected photo is empty. Choose another image." }
+        require(source.size <= 40 * 1024 * 1024) { "Selected image is too large. Choose an image under 40 MB." }
 
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            ?: error("Unable to read selected image.")
-
-        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Selected file is not a supported image." }
+        BitmapFactory.decodeByteArray(source, 0, source.size, bounds)
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) {
+            "This file is not a supported image. Choose a JPG, PNG or WebP photo."
+        }
 
         var sample = 1
         while (max(bounds.outWidth, bounds.outHeight) / sample > kind.maxDimension * 2) sample *= 2
@@ -52,19 +46,19 @@ object QorzImageCompressor {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        var bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-            ?: error("Unable to decode selected image.")
+        var bitmap = BitmapFactory.decodeByteArray(source, 0, source.size, options)
+            ?: error("Could not decode the selected photo. Please choose it again.")
 
         val rotation = try {
-            resolver.openInputStream(uri)?.use { ExifInterface(it).getAttributeInt(
+            ExifInterface(ByteArrayInputStream(source)).getAttributeInt(
                 ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
-            ) } ?: ExifInterface.ORIENTATION_NORMAL
+            )
         } catch (_: Exception) { ExifInterface.ORIENTATION_NORMAL }
 
         val degrees = when (rotation) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            ExifInterface.ORIENTATION_ROTATE_90, ExifInterface.ORIENTATION_TRANSPOSE -> 90f
+            ExifInterface.ORIENTATION_ROTATE_180, ExifInterface.ORIENTATION_FLIP_VERTICAL -> 180f
+            ExifInterface.ORIENTATION_ROTATE_270, ExifInterface.ORIENTATION_TRANSVERSE -> 270f
             else -> 0f
         }
         if (degrees != 0f) {
@@ -86,24 +80,21 @@ object QorzImageCompressor {
             bitmap = resized
         }
 
-        val target = kind.targetBytes
         var quality = 92
         var encoded: ByteArray
         do {
             val output = ByteArrayOutputStream()
             bitmap.compress(Bitmap.CompressFormat.JPEG, quality, output)
             encoded = output.toByteArray()
-            if (encoded.size <= target || quality <= kind.minQuality) break
+            if (encoded.size <= kind.targetBytes || quality <= kind.minQuality) break
             quality -= 4
         } while (quality >= kind.minQuality)
 
-        // Prioritise legibility: do not repeatedly downscale a document just to
-        // satisfy a hard byte limit. Storage accepts larger clear images.
         val result = QorzCompressedImage(
             bytes = encoded,
             width = bitmap.width,
             height = bitmap.height,
-            originalBytes = originalBytes,
+            originalBytes = source.size.toLong(),
             compressedBytes = encoded.size
         )
         bitmap.recycle()
