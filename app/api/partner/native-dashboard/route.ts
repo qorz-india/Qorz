@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
     }
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: dashboardFetch } });
-    const [profileResult, applicationResult, walletResult, activeBookingResult] = await Promise.all([
+    const [profileResult, applicationResult, walletResult, activeBookingResult, completedResult] = await Promise.all([
       admin.from("driver_profiles")
         .select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active")
         .eq("user_id", user.id).maybeSingle(),
@@ -43,13 +43,45 @@ export async function GET(request: NextRequest) {
         .in("status", ["accepted", "driver_arrived", "in_progress"])
         .order("created_at", { ascending: false })
         .limit(1)
-        .maybeSingle()
+        .maybeSingle(),
+      admin.from("bookings")
+        .select("id,payment_amount,estimated_fare,created_at,booking_details")
+        .eq("assigned_driver_id", user.id)
+        .eq("status", "completed")
+        .order("created_at", { ascending: false })
+        .limit(1000)
     ]);
 
     if (profileResult.error) throw profileResult.error;
     if (applicationResult.error) throw applicationResult.error;
     if (walletResult.error) throw walletResult.error;
     if (activeBookingResult.error) throw activeBookingResult.error;
+    if (completedResult.error) throw completedResult.error;
+
+    const indiaDateKey = (value: string | Date) => {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit"
+      }).formatToParts(new Date(value));
+      const part = (type: string) => parts.find((item) => item.type === type)?.value || "";
+      return `${part("year")}-${part("month")}-${part("day")}`;
+    };
+    const todayKey = indiaDateKey(new Date());
+    const todayBookings = (completedResult.data || []).filter((booking) => {
+      const details = booking.booking_details && typeof booking.booking_details === "object"
+        ? booking.booking_details as Record<string, unknown>
+        : {};
+      const completedAt = typeof details.trip_finished_at === "string" && details.trip_finished_at
+        ? details.trip_finished_at
+        : booking.created_at;
+      return indiaDateKey(completedAt) === todayKey;
+    });
+    const todayEarnings = todayBookings.reduce((sum, booking) => {
+      const details = booking.booking_details && typeof booking.booking_details === "object"
+        ? booking.booking_details as Record<string, unknown>
+        : {};
+      const fare = Number(details.total_fare ?? booking.payment_amount ?? booking.estimated_fare ?? 0);
+      return sum + (Number.isFinite(fare) ? fare : 0);
+    }, 0);
 
     const profile = profileResult.data;
     const application = applicationResult.data;
@@ -75,7 +107,9 @@ export async function GET(request: NextRequest) {
         isBlocked: profile?.is_blocked === true,
         walletBalance: Number(walletResult.data?.balance || 0),
         walletCurrency: walletResult.data?.currency || "INR",
-        walletOnlineBlocked: walletResult.data?.is_online_blocked === true
+        walletOnlineBlocked: walletResult.data?.is_online_blocked === true,
+        todayTrips: todayBookings.length,
+        todayEarnings
       },
       activeBooking: activeBookingResult.data || null
     });
