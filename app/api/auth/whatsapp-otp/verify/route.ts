@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     }
 
     const widgetId = (process.env.MSG91_WIDGET_ID || process.env.NEXT_PUBLIC_MSG91_WIDGET_ID)?.trim();
-    const tokenAuth = (process.env.MSG91_OTP_WIDGET_TOKEN || process.env.MSG91_TOKEN_AUTH || process.env.NEXT_PUBLIC_MSG91_TOKEN_AUTH)?.trim();
+    const tokenAuth = (process.env.MSG91_OTP_WIDGET_TOKEN || process.env.MSG91_TOKEN_AUTH)?.trim();
     const authkey = (process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY)?.trim();
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
