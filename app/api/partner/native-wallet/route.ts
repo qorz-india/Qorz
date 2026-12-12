@@ -29,8 +29,8 @@ export async function GET(request: NextRequest) {
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: timedFetch } });
     const [walletResult, transactionsResult, bookingsResult, profileResult] = await Promise.all([
-      admin.from("driver_wallets").select("balance,currency,is_online_blocked,updated_at").eq("driver_user_id", user.id).maybeSingle(),
-      admin.from("wallet_transactions").select("id,transaction_type,amount,balance_after,description,payment_status,created_at,reference_id,reference_type").eq("driver_user_id", user.id).order("created_at", { ascending: false }).limit(100),
+      admin.from("driver_wallets").select("balance,withdrawable_balance,currency,is_online_blocked,updated_at").eq("driver_user_id", user.id).maybeSingle(),
+      admin.from("wallet_transactions").select("id,transaction_type,wallet_type,amount,balance_after,description,payment_status,created_at,reference_id,reference_type").eq("driver_user_id", user.id).order("created_at", { ascending: false }).limit(100),
       admin.from("bookings").select("id,booking_code,user_id,created_at,payment_amount,payment_method,payment_status,booking_details,pickup,dropoff").eq("assigned_driver_id", user.id).eq("status", "completed").order("created_at", { ascending: false }).limit(500),
       admin.from("driver_profiles").select("is_online,is_active,is_blocked,approval_status").eq("user_id", user.id).maybeSingle()
     ]);
@@ -87,6 +87,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       wallet: {
         balance: Number(walletResult.data?.balance || 0),
+        withdrawableBalance: Number(walletResult.data?.withdrawable_balance || 0),
         currency: walletResult.data?.currency || "INR",
         isOnlineBlocked: walletResult.data?.is_online_blocked === true || Number(walletResult.data?.balance || 0) < -200,
         updatedAt: walletResult.data?.updated_at || null
