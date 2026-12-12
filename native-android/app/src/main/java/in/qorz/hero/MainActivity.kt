@@ -232,6 +232,37 @@ object QorzI18n {
         "PERMIT" to listOf("ಪರವಾನಗಿ", "परमिट", "அனுமதி", "పర్మిట్"),
         "SELFIE PHOTO" to listOf("ಸೆಲ್ಫಿ ಫೋಟೋ", "सेल्फी फोटो", "செல்ஃபி புகைப்படம்", "సెల్ఫీ ఫోటో"),
         "REVIEW IMAGE BEFORE UPLOAD" to listOf("ಅಪ್‌ಲೋಡ್ ಮೊದಲು ಚಿತ್ರ ಪರಿಶೀಲಿಸಿ", "अपलोड से पहले छवि जांचें", "பதிவேற்றும் முன் படத்தைச் சரிபார்க்கவும்", "అప్‌లోడ్‌కు ముందు చిత్రాన్ని పరిశీలించండి"),
+        "Turn on GPS and wait for your location before going online." to listOf("ಆನ್‌ಲೈನ್‌ಗೆ ಹೋಗುವ ಮೊದಲು GPS ಆನ್ ಮಾಡಿ ಮತ್ತು ನಿಮ್ಮ ಸ್ಥಳಕ್ಕಾಗಿ ಕಾಯಿರಿ.", "ऑनलाइन होने से पहले GPS चालू करें और अपनी लोकेशन की प्रतीक्षा करें।", "ஆன்லைனுக்குச் செல்லும் முன் GPS-ஐ இயக்கி உங்கள் இருப்பிடத்திற்காக காத்திருக்கவும்.", "ఆన్‌లైన్‌కి వెళ్లే ముందు GPS ఆన్ చేసి మీ లొకేషన్ కోసం వేచి ఉండండి."),
+        "Overlay permission is needed for the online booking reminder bubble." to listOf("ಆನ್‌ಲೈನ್ ಬುಕ್ಕಿಂಗ್ ರಿಮೈಂಡರ್ ಬಬಲ್‌ಗೆ ಇತರ ಆಪ್‌ಗಳ ಮೇಲೆ ತೋರಿಸುವ ಅನುಮತಿ ಅಗತ್ಯ.", "ऑनलाइन बुकिंग रिमाइंडर बबल के लिए अन्य ऐप्स पर दिखाने की अनुमति आवश्यक है।", "ஆன்லைன் முன்பதிவு நினைவூட்டல் பபிளுக்கு பிற செயலிகளின் மேல் காட்டும் அனுமதி தேவை.", "ఆన్‌లైన్ బుకింగ్ రిమైండర్ బబుల్‌కు ఇతర యాప్‌లపై చూపించే అనుమతి అవసరం."),
+        "Recharge payment gateway is not connected yet." to listOf("ವಾಲೆಟ್ ರೀಚಾರ್ಜ್ ಪಾವತಿ ಗೇಟ್‌ವೇ ಇನ್ನೂ ಸಂಪರ್ಕಗೊಂಡಿಲ್ಲ.", "वॉलेट रिचार्ज भुगतान गेटवे अभी कनेक्ट नहीं है।", "வாலெட் ரீசார்ஜ் கட்டண நுழைவாயில் இன்னும் இணைக்கப்படவில்லை.", "వాలెట్ రీఛార్జ్ పేమెంట్ గేట్‌వే ఇంకా కనెక్ట్ కాలేదు."),
+        "Waiting for GPS location." to listOf("GPS ಸ್ಥಳಕ್ಕಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ.", "GPS लोकेशन की प्रतीक्षा है।", "GPS இருப்பிடத்திற்காக காத்திருக்கிறது.", "GPS లొకేషన్ కోసం వేచి ఉంది."),
+        "Customer phone number is unavailable." to listOf("ಗ್ರಾಹಕರ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಲಭ್ಯವಿಲ್ಲ.", "ग्राहक का मोबाइल नंबर उपलब्ध नहीं है।", "வாடிக்கையாளரின் மொபைல் எண் கிடைக்கவில்லை.", "కస్టమర్ మొబైల్ నంబర్ అందుబాటులో లేదు."),
+        "Customer chat contact is unavailable." to listOf("ಗ್ರಾಹಕರ ಚಾಟ್ ಸಂಪರ್ಕ ಲಭ್ಯವಿಲ್ಲ.", "ग्राहक का चैट संपर्क उपलब्ध नहीं है।", "வாடிக்கையாளர் அரட்டை தொடர்பு கிடைக்கவில்லை.", "కస్టమర్ చాట్ కాంటాక్ట్ అందుబాటులో లేదు."),
+        "Waiting for your current location." to listOf("ನಿಮ್ಮ ಪ್ರಸ್ತುತ ಸ್ಥಳಕ್ಕಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ.", "आपकी वर्तमान लोकेशन की प्रतीक्षा है।", "உங்கள் தற்போதைய இருப்பிடத்திற்காக காத்திருக்கிறது.", "మీ ప్రస్తుత లొకేషన్ కోసం వేచి ఉంది."),
+        "No nearby $category locations found." to listOf("ಹತ್ತಿರದಲ್ಲಿ $category ಸ್ಥಳಗಳು ಕಂಡುಬಂದಿಲ್ಲ.", "पास में $category स्थान नहीं मिले।", "அருகில் $category இடங்கள் எதுவும் இல்லை.", "సమీపంలో $category లొకేషన్‌లు కనబడలేదు."),
+        "Could not load nearby places. Try again." to listOf("ಹತ್ತಿರದ ಸ್ಥಳಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "पास के स्थान लोड नहीं हो सके। फिर से प्रयास करें।", "அருகிலுள்ள இடங்களை ஏற்ற முடியவில்லை. மீண்டும் முயற்சிக்கவும்.", "సమీప ప్రదేశాలను లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి."),
+        "Waiting for your location." to listOf("ನಿಮ್ಮ ಸ್ಥಳಕ್ಕಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ.", "आपकी लोकेशन की प्रतीक्षा है।", "உங்கள் இருப்பிடத்திற்காக காத்திருக்கிறது.", "మీ లొకేషన్ కోసం వేచి ఉంది."),
+        "Unable to open phone app." to listOf("ಫೋನ್ ಆಪ್ ತೆರೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.", "फ़ोन ऐप नहीं खुल सका।", "தொலைபேசி செயலியைத் திறக்க முடியவில்லை.", "ఫోన్ యాప్‌ను తెరవలేకపోయాం."),
+        "Name, mobile number, email and account status" to listOf("ಹೆಸರು, ಮೊಬೈಲ್ ಸಂಖ್ಯೆ, ಇಮೇಲ್ ಮತ್ತು ಖಾತೆ ಸ್ಥಿತಿ", "नाम, मोबाइल नंबर, ईमेल और खाता स्थिति", "பெயர், மொபைல் எண், மின்னஞ்சல் மற்றும் கணக்கு நிலை", "పేరు, మొబైల్ నంబర్, ఇమెయిల్ మరియు ఖాతా స్థితి"),
+        "Aadhaar · PAN · Driving Licence" to listOf("ಆಧಾರ್ · PAN · ಚಾಲನಾ ಪರವಾನಗಿ", "आधार · PAN · ड्राइविंग लाइसेंस", "ஆதார் · PAN · ஓட்டுநர் உரிமம்", "ఆధార్ · PAN · డ్రైవింగ్ లైసెన్స్"),
+        "RC · Insurance · FC · Road Tax · Permit" to listOf("RC · ವಿಮೆ · FC · ರಸ್ತೆ ತೆರಿಗೆ · ಪರವಾನಗಿ", "RC · बीमा · FC · रोड टैक्स · परमिट", "RC · காப்பீடு · FC · சாலை வரி · அனுமதி", "RC · బీమా · FC · రోడ్ ట్యాక్స్ · పర్మిట్"),
+        "Share & Rate Us" to listOf("ಹಂಚಿಕೊಳ್ಳಿ ಮತ್ತು ರೇಟಿಂಗ್ ನೀಡಿ", "शेयर करें और रेटिंग दें", "பகிர்ந்து மதிப்பிடுங்கள்", "షేర్ చేసి రేటింగ్ ఇవ్వండి"),
+        "Coming later" to listOf("ಶೀಘ್ರದಲ್ಲೇ ಲಭ್ಯ", "जल्द उपलब्ध होगा", "விரைவில் கிடைக்கும்", "త్వరలో అందుబాటులోకి వస్తుంది"),
+        "Ambulance · 108" to listOf("ಆಂಬ್ಯುಲೆನ್ಸ್ · 108", "एम्बुलेंस · 108", "ஆம்புலன்ஸ் · 108", "అంబులెన్స్ · 108"),
+        "Emergency services · 112" to listOf("ತುರ್ತು ಸೇವೆಗಳು · 112", "आपातकालीन सेवाएं · 112", "அவசர சேவைகள் · 112", "అత్యవసర సేవలు · 112"),
+        "cab_driver" to listOf("ಕ್ಯಾಬ್ ಚಾಲಕ", "कैब चालक", "கேப் ஓட்டுநர்", "క్యాబ్ డ్రైవర్"),
+        "approved" to listOf("ಅನುಮೋದಿಸಲಾಗಿದೆ", "स्वीकृत", "அங்கீகரிக்கப்பட்டது", "ఆమోదించబడింది"),
+        "pending" to listOf("ಬಾಕಿ", "लंबित", "நிலுவை", "పెండింగ్"),
+        "suspended" to listOf("ಅಮಾನತುಗೊಳಿಸಲಾಗಿದೆ", "निलंबित", "இடைநீக்கம் செய்யப்பட்டது", "సస్పెండ్ చేయబడింది"),
+        "rejected" to listOf("ತಿರಸ್ಕರಿಸಲಾಗಿದೆ", "अस्वीकृत", "நிராகரிக்கப்பட்டது", "తిరస్కరించబడింది"),
+        "WhatsApp OTP sent. Enter the 6-digit code." to listOf("WhatsApp OTP ಕಳುಹಿಸಲಾಗಿದೆ. 6 ಅಂಕಿಯ ಕೋಡ್ ನಮೂದಿಸಿ.", "WhatsApp OTP भेजा गया। 6 अंकों का कोड दर्ज करें।", "WhatsApp OTP அனுப்பப்பட்டது. 6 இலக்கக் குறியீட்டை உள்ளிடவும்.", "WhatsApp OTP పంపబడింది. 6 అంకెల కోడ్ నమోదు చేయండి."),
+        "Mobile number updated and verified." to listOf("ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಬದಲಿಸಿ ಪರಿಶೀಲಿಸಲಾಗಿದೆ.", "मोबाइल नंबर अपडेट और सत्यापित किया गया।", "மொபைல் எண் புதுப்பிக்கப்பட்டு சரிபார்க்கப்பட்டது.", "మొబైల్ నంబర్ అప్‌డేట్ చేసి ధృవీకరించబడింది."),
+        "Email saved." to listOf("ಇಮೇಲ್ ಉಳಿಸಲಾಗಿದೆ.", "ईमेल सहेजा गया।", "மின்னஞ்சல் சேமிக்கப்பட்டது.", "ఇమెయిల్ సేవ్ చేయబడింది."),
+        "Could not send WhatsApp OTP. Please retry." to listOf("WhatsApp OTP ಕಳುಹಿಸಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "WhatsApp OTP नहीं भेजा जा सका। फिर से प्रयास करें।", "WhatsApp OTP அனுப்ப முடியவில்லை. மீண்டும் முயற்சிக்கவும்.", "WhatsApp OTP పంపలేకపోయాం. మళ్లీ ప్రయత్నించండి."),
+        "OTP is invalid or expired." to listOf("OTP ತಪ್ಪಾಗಿದೆ ಅಥವಾ ಅವಧಿ ಮುಗಿದಿದೆ.", "OTP अमान्य है या इसकी अवधि समाप्त हो गई है।", "OTP தவறானது அல்லது காலாவதியானது.", "OTP చెల్లదు లేదా గడువు ముగిసింది."),
+        "This mobile number is already linked to another QORZ account." to listOf("ಈ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಈಗಾಗಲೇ ಮತ್ತೊಂದು QORZ ಖಾತೆಗೆ ಸಂಪರ್ಕಿಸಲಾಗಿದೆ.", "यह मोबाइल नंबर पहले से किसी अन्य QORZ खाते से जुड़ा है।", "இந்த மொபைல் எண் ஏற்கனவே மற்றொரு QORZ கணக்குடன் இணைக்கப்பட்டுள்ளது.", "ఈ మొబైల్ నంబర్ ఇప్పటికే మరో QORZ ఖాతాకు లింక్ అయింది."),
+        "Could not update mobile number. Please try again." to listOf("ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಬದಲಾಯಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "मोबाइल नंबर अपडेट नहीं हो सका। फिर से प्रयास करें।", "மொபைல் எண்ணைப் புதுப்பிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.", "మొబైల్ నంబర్ అప్‌డేట్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి."),
+        "Could not update mobile number. Please try again." to listOf("ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಬದಲಾಯಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "मोबाइल नंबर अपडेट नहीं हो सका। फिर से प्रयास करें।", "மொபைல் எண்ணைப் புதுப்பிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.", "మొబైల్ నంబర్ అప్‌డేట్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి."),
     )
     fun t(source: String): String {
         val normalized = source.trim()
@@ -631,7 +662,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     suspend fun activateNativePresence() {
         val location = activity.lastKnownLocationForPresence()
         if (location == null) {
-            Toast.makeText(activity, "Turn on GPS and wait for your location before going online.", Toast.LENGTH_LONG).show()
+            Toast.makeText(activity, QorzI18n.t("Turn on GPS and wait for your location before going online."), Toast.LENGTH_LONG).show()
             return
         }
         val result = activity.syncPartnerPresence(true, location.latitude, location.longitude)
@@ -642,7 +673,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     }
     val overlayPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (Settings.canDrawOverlays(activity)) scope.launch { activateNativePresence() }
-        else Toast.makeText(activity, "Overlay permission is needed for the online booking reminder bubble.", Toast.LENGTH_LONG).show()
+        else Toast.makeText(activity, QorzI18n.t("Overlay permission is needed for the online booking reminder bubble."), Toast.LENGTH_LONG).show()
     }
     BackHandler(enabled = true) {
         when {
@@ -975,7 +1006,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                         }
                     }
                 }
-                Button(onClick = { Toast.makeText(context, "Recharge payment gateway is not connected yet.", Toast.LENGTH_LONG).show() },
+                Button(onClick = { Toast.makeText(context, QorzI18n.t("Recharge payment gateway is not connected yet."), Toast.LENGTH_LONG).show() },
                     modifier = Modifier.fillMaxWidth().height(46.dp).physicalButtonFeedback(),
                     shape = RoundedCornerShape(23.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
                     Text(QorzI18n.t("RECHARGE WALLET"), color = Color.White, fontWeight = FontWeight.ExtraBold)
@@ -2254,7 +2285,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  LaunchedEffect(language) { QorzI18n.language.value = language }
  var page by remember { mutableStateOf("home") }
  val initials=name.trim().split(Regex("\\s+")).filter{it.isNotBlank()}.take(2).joinToString(""){it.take(1).uppercase()}.ifBlank{"Q"}
- fun dial(n:String){try{context.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:$n")))}catch(_:Exception){Toast.makeText(context,"Unable to open phone app.",Toast.LENGTH_SHORT).show()}}
+ fun dial(n:String){try{context.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:$n")))}catch(_:Exception){Toast.makeText(context,QorzI18n.t("Unable to open phone app."),Toast.LENGTH_SHORT).show()}}
  @Composable fun header(title:String){Row(Modifier.fillMaxWidth().height(54.dp),verticalAlignment=Alignment.CenterVertically){Text(QorzI18n.t("‹"),Modifier.padding(end=14.dp).clickable{page="home"},color=Orange,fontSize=30.sp);Text(QorzI18n.t(title),color=Ink,fontSize=21.sp,fontWeight=FontWeight.Bold)}}
  @Composable fun detail(label:String,value:String){Column(Modifier.fillMaxWidth().padding(vertical=10.dp)){Text(QorzI18n.t(label).uppercase(),color=Muted,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=.6.sp);Spacer(Modifier.height(4.dp));Text(QorzI18n.t(value.ifBlank{"Not provided"}),color=Ink,fontSize=15.sp,fontWeight=FontWeight.Medium)};HorizontalDivider(color=Line)}
  @Composable fun option(title:String,detail:String="",action:()->Unit,enabled:Boolean=true){Surface(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth(),color=Color.White){Row(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(QorzI18n.t(title),color=if(enabled)Ink else Muted,fontSize=13.sp,fontWeight=FontWeight.SemiBold);if(detail.isNotBlank())Text(QorzI18n.t(detail),color=Muted,fontSize=11.sp)};Text(if(enabled)"›" else QorzI18n.t("PENDING"),color=if(enabled)Orange else Muted,fontSize=if(enabled)22.sp else 9.sp,fontWeight=FontWeight.Bold)}};HorizontalDivider(color=Line)}
