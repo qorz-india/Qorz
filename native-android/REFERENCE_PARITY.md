@@ -1,126 +1,61 @@
-# QORZ Hero Native Android — Website Parity Reference
+# QORZ Customer Native Android — Product and Backend Parity
 
-Source of truth (branch: `native-android-partner`):
-- `app/partner/page.tsx` (Partner web app logic and screen composition)
-- `app/partner/partner.css` (visual system; final override sections take precedence)
-- `app/partner/layout.tsx`
-- `app/partner/manifest.ts`
-- `public/partner-map.html`
-- `public/qorz_main_logo.png`
-- `public/sounds/qorz_booking_tone.mp3`
+This document is the Customer app scope for branch `native-android-customer`. The Partner website is not the Customer UI source of truth. Use the QORZ Customer web booking experience and verified Customer API contracts as read-only references.
 
-This document records source-verified scope. It is not a claim that the native implementation is complete.
+## Product boundary
+- This app is for customers booking rides/services.
+- It must not show Hero duty status, Hero earnings, Hero rewards, driver wallet controls, booking accept/reject controls, or the Hero floating bubble.
+- It must not implement a WebView wrapper for core booking screens.
+- Customer changes stay on `native-android-customer`; do not change `main` or `native-android-partner`.
+- Keep the existing Supabase schema and booking dispatch behavior intact unless a separate, explicitly approved backend change is required.
 
-## Visual parity baseline
+## Customer journey
+1. Splash and customer sign-in.
+2. WhatsApp OTP send and verification.
+3. Customer Home with live location and map.
+4. Pickup and destination selection, including map pin and place search.
+5. Available service/vehicle selection.
+6. Server-provided fare estimate and booking details.
+7. Booking confirmation and actual booking creation.
+8. Waiting/matching state driven by real backend dispatch.
+9. Hero assignment, driver/vehicle details and live tracking.
+10. Trip lifecycle, cancellation rules and trip completion.
+11. Fare/payment state, receipt and transaction history.
+12. My Trips, Profile, Notifications, Help and Settings.
 
-The final CSS overrides are authoritative, not the earlier legacy declarations:
-- App canvas: `#f5f6f8`; primary text: `#202833`.
-- Auth canvas: `#fff8f1`.
-- Header: white, 58px on compact phone layout, with 1px pale grey bottom border.
-- Header brand uses the QORZ main logo; the final header is the logo + online/offline duty switch + notification bell.
-- Compact phone content shell: 12px horizontal padding, scrollable content area.
-- Bottom navigation: white, five equal tabs, minimum 62px plus Android safe-area inset.
-- Main panels: white, thin pale-grey border, rounded corners; compact phone padding 14px.
-- Accent orange used in final screen styling: `#e76523` and related gradient accents `#ff8a32`, `#e94d17`.
-- Typeface: DM Sans (web source imports Google Fonts). Native must bundle a metrically compatible font or verify the closest supported equivalent; default system font is not parity.
-- Final viewport is a fixed full-screen app shell with internal vertical scrolling. Native must respect status/navigation bars and safe areas rather than add a browser-like extra footer.
+## Verified authentication contract
+- Send: POST `/api/auth/whatsapp-verification/send` with `{ phone }`.
+- Send response includes `reqId`; preserve it until verification.
+- Verify: POST `/api/auth/whatsapp-verification/verify` with `{ phone, otp, reqId }`.
+- Verify response contains a Supabase `session` and `userId`.
+- Customer session is stored using encrypted Android preferences.
+- Do not call Partner OTP endpoints from the Customer app.
 
-## Screen inventory from source
+## Current code baseline (not production complete)
+- `CustomerMainActivity.kt` contains the splash/login and a basic Home scaffold.
+- Home pickup/drop values are currently free-text fields; there is no verified geocoding or customer map interaction yet.
+- Vehicle options are currently hard-coded UI values, not loaded from a service catalogue.
+- Continue currently navigates to a placeholder confirmation page and does not create a booking.
+- My Trips, Profile and Notifications are empty-state placeholders.
+- No customer wallet/payment or live trip tracking integration is verified.
+- The inherited project still contains Hero-named source files, package namespace and resources. Remove/isolate these carefully in Customer branch without touching the Hero branch.
 
-### Entry and account gates
-1. Auth loading state.
-2. Native permission setup gate (location always, notifications, unrestricted battery, overlay, full-screen intent; includes Samsung Never Sleeping Apps guidance).
-3. Partner sign-in: +91 mobile number, WhatsApp OTP send/resend and verify, link to create account.
-4. New-account OTP verification state.
-5. Partner KYC/profile completion form.
-6. Approval-pending state with refresh and sign-out.
-7. Completed-trip bill detail state.
+## Integration rules
+- Use existing QORZ backend routes/RPCs and Supabase auth session. Inspect actual contracts before calling them; do not invent table names, RPC names, request bodies, status values, or payment success.
+- Booking creation must produce a real record visible to the existing Hero dispatch flow.
+- Booking status and Hero assignment must reflect backend truth, not local timers or mock state.
+- Fare must come from the existing server-side pricing rules.
+- Payment must be confirmed by the backend/payment provider before marking paid.
+- Request location permission contextually; do not add Hero-style background location, overlay or floating-bubble permissions to the Customer app.
+- Customer push token registration must be customer-scoped and must not use Partner push endpoints or Partner token tables.
+- Never log access tokens, OTPs, payment credentials or other secrets.
 
-### Main shell
-Persistent header:
-- QORZ main logo.
-- Online/offline duty switch.
-- Notification bell with unread count.
-
-Five bottom tabs:
-- Home
-- Earnings
-- Rewards
-- My Trips
-- Account
-
-### Home
-- Greeting with partner first name and avatar initial.
-- Live driver map using `/partner-map.html`, recenter control.
-- Wallet warning when balance is negative.
-- Three quick stats: today's completed trips, current-month estimate, active trips.
-- Active/incoming booking surfaces and trip state.
-- Incoming booking overlay: booking code, service, matched partner, requested vehicle/service, pickup/drop, optional area/trip type/AC/transmission/hours/days/rental package/included distance/extra charges/note, fare, distance, Reject and Accept; alert auto-stops after 30 seconds.
-
-### Earnings and invoices
-- Earnings hero with completed-trip estimate and month estimate.
-- Wallet balance and online-blocked/negative-limit status.
-- Recharge entry currently disabled pending payment gateway connection; minimum recharge shown as ₹100.
-- Negative wallet limit: down to -₹200; below -₹200 online access is blocked.
-- Wallet transaction history.
-- Invoices tab filters subscription/lead-fee/commission transactions and supports invoice download.
-
-### Rewards
-- Completed trip count and milestones at 1, 10 and 50 completed trips.
-- Rewards/incentives are informational until enabled by Admin.
-
-### Trips
-- Filters: Active, History (completed/cancelled), All.
-- Trip cards include booking code/status, pickup/drop, partner vehicle/driver type, requested service/vehicle, fare, scheduled time.
-- Action buttons depend on booking status.
-
-### Account
-Menu items:
-- Personal profile
-- Vehicle & work details
-- Documents & verification
-- Notifications
-- Help & support
-- Settings
-- Sign out
-
-Detail screens show profile contact information, vehicle/gear details, licence and approval state, notification empty state, help topics, and booking-alert preferences.
-
-Settings:
-- QORZ Kalimba Booking Tone (default) or choose custom phone audio.
-- Vibration on/off.
-- Tone volume slider.
-- Do Not Disturb access.
-- Play Tone Preview.
-- Location requirement, OpenStreetMap provider, English language.
-
-## Verified business logic that native must preserve
-
-- Authentication uses existing endpoints:
-  - POST `/api/auth/phone-lookup` with `{ phone, accountType: "partner" }`
-  - POST `/api/partner/whatsapp-otp/send` with `{ phone }`
-  - POST `/api/partner/whatsapp-otp/verify` with `{ phone, otp }`
-  - Verification returns a Supabase session; website installs it with Supabase Auth `setSession`.
-- Supabase profile table: `driver_profiles`; booking table: `bookings`; wallet tables: `driver_wallets`, `wallet_transactions`.
-- Open jobs RPC: `qorz_partner_open_bookings`.
-- Booking accept RPC: `qorz_partner_accept_booking`.
-- Booking decline RPC: `qorz_partner_decline_booking`.
-- Driver online/offline state, GPS, trip GPS points, booking state changes, wallet state and push token registration must remain consistent with the website.
-- Trip completion uses actual GPS points, calculates fare from service/area/vehicle rules, updates booking to completed, and generates a trip bill PDF. Route deviation greater than 20% is reported to Admin through `qorz_report_route_deviation`.
-- Active trip statuses include `accepted`, `driver_arrived`, `in_progress`.
-- Booking alert uses the exact source asset `/sounds/qorz_booking_tone.mp3`; keep this audio unchanged. It loops with vibration and must stop on accept/reject/timeout/cancel/expiry.
-- Push tokens are stored in `partner_push_tokens`.
-- Map source is `public/partner-map.html`; routing/ETA source uses OSRM.
-
-## Native acceptance criteria
-
-- Recreate each screen in Jetpack Compose; do not embed the website in a WebView.
-- Use actual QORZ image assets, not text approximations of the logo.
-- Match screen dimensions, spacing, type metrics, border widths, radii, colors, icon shapes and interaction states against screenshots captured from the live Partner website at the same viewport size.
-- Implement every source screen and action; do not ship placeholder buttons or simulated success.
-- Verify backend auth, KYC upload, approval, presence, booking alerts, accept/reject, trip lifecycle, GPS, wallet, invoice, settings, notifications and sign-out.
-- Build and install a debug APK, run the screen-by-screen parity checklist, then produce the final APK only after all required tests pass.
-
-## Current implementation status (honest baseline)
-
-The existing `MainActivity.kt` is only an initial scaffold: a text-only splash and a placeholder phone/OTP form. Login is not connected to the endpoints. No other website screen or native background feature has been implemented or parity-tested yet.
+## Acceptance checks
+- Release and debug builds compile.
+- Fresh install, OTP send, OTP verification, secure session persistence and sign-out work.
+- Pickup/drop search and location permission behave correctly.
+- Fare quote and booking creation are confirmed by backend responses.
+- Hero dispatch receives the booking and Customer sees actual assignment/status changes.
+- Cancellation, completed trips, receipts and payment states match backend records.
+- No Hero-only screens, services, permissions, branding or endpoints remain in the Customer runtime.
+- Test on physical Android devices before claiming release readiness.
