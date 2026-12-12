@@ -48,7 +48,7 @@ fun QorzDocumentUploadButton(
                     QorzImageCompressor.compress(context.contentResolver, uri, kind)
                 }
                 previewBytes = image.bytes
-                message = "Image prepared · " + (image.compressedBytes / 1024) + " KB"
+                message = QorzI18n.t("Image prepared · ") + (image.compressedBytes / 1024) + " KB"
             } catch (e: Exception) {
                 message = e.message ?: "Could not prepare image."
             } finally {
