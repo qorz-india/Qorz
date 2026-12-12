@@ -961,7 +961,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 }
                 if (activeBooking == null) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 28.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
