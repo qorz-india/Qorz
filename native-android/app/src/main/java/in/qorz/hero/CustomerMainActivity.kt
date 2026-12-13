@@ -74,6 +74,35 @@ class CustomerMainActivity : ComponentActivity() {
     fun saveCustomerSession(access: String, refresh: String, userId: String): Boolean = try {
         securePrefs().edit().putString("access_token", access).putString("refresh_token", refresh).putString("user_id", userId).commit()
     } catch (e: Exception) { Log.e("QORZ_CUSTOMER_AUTH", "Unable to save secure session", e); false }
+    fun customerAccessToken(): String = try { securePrefs().getString("access_token", "").orEmpty() } catch (_: Exception) { "" }
+    fun customerUserId(): String = try { securePrefs().getString("user_id", "").orEmpty() } catch (_: Exception) { "" }
+    fun clearCustomerSession() { try { securePrefs().edit().clear().commit() } catch (_: Exception) {} }
+    suspend fun customerGet(path: String): CustomerApiResult = customerRequest(path, null, "GET")
+    suspend fun customerPost(path: String, payload: JSONObject): CustomerApiResult = customerRequest(path, payload, "POST")
+    suspend fun customerPatch(path: String, payload: JSONObject): CustomerApiResult = customerRequest(path, payload, "PATCH")
+    private suspend fun customerRequest(path: String, payload: JSONObject?, method: String): CustomerApiResult = withContext(Dispatchers.IO) {
+        try {
+            val configReq = Request.Builder().url("$CUSTOMER_API/api/mobile/supabase-config").get().build()
+            val config = customerHttp.newCall(configReq).execute().use { JSONObject(it.body?.string().orEmpty()) }
+            val base = config.optString("supabaseUrl").trimEnd("/")
+            val anon = config.optString("anonKey")
+            if (base.isBlank() || anon.isBlank()) return@withContext CustomerApiResult(false, JSONObject(), "Customer data configuration unavailable.")
+            val builder = Request.Builder().url(base + path).header("apikey", anon).header("Authorization", "Bearer " + customerAccessToken()).header("Accept", "application/json").header("Prefer", "return=representation")
+            when (method) {
+                "POST" -> builder.post((payload ?: JSONObject()).toString().toRequestBody(jsonMediaType))
+                "PATCH" -> builder.patch((payload ?: JSONObject()).toString().toRequestBody(jsonMediaType))
+                else -> builder.get()
+            }
+            customerHttp.newCall(builder.build()).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                val body = try { if (raw.startsWith("[")) JSONObject().put("rows", org.json.JSONArray(raw)) else JSONObject(raw) } catch (_: Exception) { JSONObject().put("raw", raw) }
+                CustomerApiResult(response.isSuccessful, body, body.optString("message").ifBlank { body.optString("error").ifBlank { body.optString("details") } })
+            }
+        } catch (e: Exception) {
+            Log.e("QORZ_CUSTOMER_DATA", "Supabase request failed: $path", e)
+            CustomerApiResult(false, JSONObject(), e.message ?: "Unable to connect to QORZ data.")
+        }
+    }
     suspend fun sendCustomerWhatsAppOtp(phone: String): CustomerApiResult =
         customerPost("/api/auth/whatsapp-verification/send", JSONObject().put("phone", phone))
     suspend fun verifyCustomerWhatsAppOtp(phone: String, otp: String): CustomerApiResult =
