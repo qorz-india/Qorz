@@ -290,7 +290,17 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
                             textAlign = TextAlign.Center
                         )
                     }
-                    if (otpVisible) TextButton(onClick = { if (!busy) { otpVisible = false; otp = ""; otpRequestId = ""; message = "" } }) { Text("Change mobile number", color = QorzOrange, fontWeight = FontWeight.Bold) }
+                    if (otpVisible) {
+                        TextButton(onClick = {
+                            if (!busy) {
+                                otpVisible = false
+                                otp = ""
+                                message = ""
+                            }
+                        }) {
+                            Text("Change mobile number", color = QorzOrange, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     if (!otpVisible) {
                         Text(
                             "You will receive a one-time password on your mobile number.",
