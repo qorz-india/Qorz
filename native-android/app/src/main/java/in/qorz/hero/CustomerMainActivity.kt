@@ -75,9 +75,9 @@ class CustomerMainActivity : ComponentActivity() {
         securePrefs().edit().putString("access_token", access).putString("refresh_token", refresh).putString("user_id", userId).commit()
     } catch (e: Exception) { Log.e("QORZ_CUSTOMER_AUTH", "Unable to save secure session", e); false }
     suspend fun sendCustomerWhatsAppOtp(phone: String): CustomerApiResult =
-        customerPost("/api/auth/whatsapp-otp/send", JSONObject().put("phone", phone))
-    suspend fun verifyCustomerWhatsAppOtp(phone: String, otp: String, reqId: String): CustomerApiResult =
-        customerPost("/api/auth/whatsapp-otp/verify", JSONObject().put("phone", phone).put("otp", otp).put("reqId", reqId))
+        customerPost("/api/auth/whatsapp-verification/send", JSONObject().put("phone", phone))
+    suspend fun verifyCustomerWhatsAppOtp(phone: String, otp: String): CustomerApiResult =
+        customerPost("/api/auth/whatsapp-verification/verify", JSONObject().put("phone", phone).put("otp", otp))
     private suspend fun customerPost(path: String, payload: JSONObject): CustomerApiResult = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder().url("$CUSTOMER_API$path")
@@ -162,7 +162,6 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
     var phone by remember { mutableStateOf("") }
     var otpVisible by remember { mutableStateOf(false) }
     var otp by remember { mutableStateOf("") }
-    var otpRequestId by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var autoVerifyAttempted by remember { mutableStateOf(false) }
@@ -179,8 +178,8 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
             val result = activity.sendCustomerWhatsAppOtp(phone)
             busy = false
             if (result.ok) {
-                otp = ""; otpRequestId = result.body.optString("reqId"); otpVisible = otpRequestId.isNotBlank()
-                message = if (otpVisible) "WhatsApp OTP sent. Check your WhatsApp and enter the 6-digit code." else "OTP service did not return a request ID. Please try again."
+                otp = ""; otpVisible = true
+                message = "WhatsApp OTP sent. Check your WhatsApp and enter the 6-digit code."
             } else message = result.message.ifBlank { "Could not send WhatsApp OTP. Please try again." }
         }
     }
@@ -189,7 +188,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
         autoVerifyAttempted = true
         scope.launch {
             busy = true; message = ""
-            val result = activity.verifyCustomerWhatsAppOtp(phone, otp, otpRequestId)
+            val result = activity.verifyCustomerWhatsAppOtp(phone, otp)
             busy = false
             if (result.ok) {
                 val session = result.body.optJSONObject("session")
@@ -241,7 +240,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
                         Box(Modifier.width(1.dp).height(24.dp).background(QorzLine))
                         BasicTextField(
                             value = phone,
-                            onValueChange = { phone = it.filter(Char::isDigit).take(10); otpVisible = false; otp = ""; otpRequestId = ""; message = "" },
+                            onValueChange = { phone = it.filter(Char::isDigit).take(10); otpVisible = false; otp = ""; message = "" },
                             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -283,7 +282,14 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
                         if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                         else Text(if (otpVisible) "VERIFY & CONTINUE" else "SEND WHATSAPP OTP", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp)
                     }
-                    if (message.isNotBlank()) Text(message, color = if (message.contains("sent", true)) Color(0xFF287A43) else Color(0xFFB23A32), fontSize = 12.sp, textAlign = TextAlign.Center)
+                    if (message.isNotBlank()) {
+                        Text(
+                            text = message,
+                            color = if (message.contains("sent", ignoreCase = true)) Color(0xFF287A43) else Color(0xFFB23A32),
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                     if (otpVisible) TextButton(onClick = { if (!busy) { otpVisible = false; otp = ""; otpRequestId = ""; message = "" } }) { Text("Change mobile number", color = QorzOrange, fontWeight = FontWeight.Bold) }
                     if (!otpVisible) {
                         Text(
