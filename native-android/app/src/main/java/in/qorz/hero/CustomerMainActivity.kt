@@ -1,6 +1,8 @@
 package `in`.qorz.hero
 
 import android.os.Bundle
+import android.location.Geocoder
+import java.util.Locale
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
@@ -529,7 +531,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             pickupSearching = true
             pickupSuggestions = emptyList()
             delay(220)
-            pickupSuggestions = customerPhotonSearch(pickup, searchCenterLat, searchCenterLng, true)
+            pickupSuggestions = customerPhotonSearch(pickup, searchCenterLat, searchCenterLng, true, activity)
             pickupSearching = false
         } else {
             pickupSearching = false
@@ -541,7 +543,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             dropSearching = true
             dropSuggestions = emptyList()
             delay(350)
-            dropSuggestions = customerPhotonSearch(drop, searchCenterLat, searchCenterLng, false)
+            dropSuggestions = customerPhotonSearch(drop, searchCenterLat, searchCenterLng, false, activity)
             dropSearching = false
         } else {
             dropSearching = false
@@ -562,7 +564,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     LaunchedEffect(pinLabel, pinDialogOpen) {
         if (pinDialogOpen && pinLabel.trim().length >= 2) {
             delay(250)
-            pinSuggestions = customerPhotonSearch(pinLabel)
+            pinSuggestions = customerPhotonSearch(pinLabel, context = activity)
         } else pinSuggestions = emptyList()
     }
 
@@ -660,11 +662,11 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                             if(activity.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED || activity.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED){try{val lm=activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager;val loc=lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER);if(loc!=null){pickup="Current Location";pickupLat=loc.latitude;pickupLng=loc.longitude;searchCenterLat=loc.latitude;searchCenterLng=loc.longitude;activeLocationField="drop";scope.launch{customerPhotonReverseGeocode(loc.latitude,loc.longitude)?.let{p->pickup=p.label;pickupCity=p.city;pickupState=p.state}}}else message="Turn on device location and try again."}catch(_:Exception){message="Current location is unavailable."}}else locationPermissionLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION))
                                         }){Icon(Icons.Filled.MyLocation,contentDescription="Current location",tint=QorzOrange)}},colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=QorzOrange,unfocusedBorderColor=QorzLine))
                                         if(activeLocationField=="pickup" && pickup.trim().length>=2 && pickupLat==null) Surface(Modifier.fillMaxWidth(),color=Color(0xFFFFFCF7),shape=RoundedCornerShape(12.dp),border=BorderStroke(1.dp,QorzLine)){Column(Modifier.fillMaxWidth().heightIn(max=240.dp).verticalScroll(rememberScrollState()).padding(vertical=4.dp)){when{pickupSearching->Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){CircularProgressIndicator(Modifier.size(16.dp),color=QorzOrange,strokeWidth=2.dp);Text("Searching locations…",color=QorzMuted,fontSize=12.sp)};pickupSuggestions.isNotEmpty()->pickupSuggestions.take(8).forEach{p->TextButton(onClick={pickup=p.label;pickupLat=p.lat;pickupLng=p.lon;pickupCity=p.city;pickupState=p.state;pickupSuggestions=emptyList();activeLocationField="drop"},modifier=Modifier.fillMaxWidth()){Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Start)}};else->Text("No matching locations found. Try a nearby area or landmark.",Modifier.padding(12.dp),color=QorzMuted,fontSize=12.sp)}}}
-                                        if(pickup.trim().length<3 && activeLocationField=="pickup") Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("Airport","Railway Station","Bus Stand").forEach{place->TextButton(onClick={pickup=place;pickupLat=null;pickupLng=null;pickupCity="";pickupState="";scope.launch{pickupSuggestions=customerPhotonSearch(place,searchCenterLat,searchCenterLng,true)}}){Text(place,color=QorzOrange,fontSize=11.sp)}}}
+                                        if(pickup.trim().length<3 && activeLocationField=="pickup") Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("Airport","Railway Station","Bus Stand").forEach{place->TextButton(onClick={pickup=place;pickupLat=null;pickupLng=null;pickupCity="";pickupState="";scope.launch{pickupSuggestions=customerPhotonSearch(place,searchCenterLat,searchCenterLng,true,activity)}}){Text(place,color=QorzOrange,fontSize=11.sp)}}}
                                     } else {
                                         OutlinedTextField(value=drop,onValueChange={drop=it;dropLat=null;dropLng=null;dropCity="";dropState="";activeLocationField="drop"},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Enter destination")},leadingIcon={Icon(Icons.Filled.LocationOn,contentDescription=null,tint=QorzOrange)},trailingIcon={IconButton(onClick={val p=pickup;pickup=drop;drop=p;val la=pickupLat;pickupLat=dropLat;dropLat=la;val lo=pickupLng;pickupLng=dropLng;dropLng=lo;activeLocationField="pickup"}){Icon(Icons.Filled.SwapVert,contentDescription="Swap locations",tint=QorzOrange)}},colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=QorzOrange,unfocusedBorderColor=QorzLine))
                                         if(activeLocationField=="drop" && drop.trim().length>=2 && dropLat==null) Surface(Modifier.fillMaxWidth(),color=Color(0xFFFFFCF7),shape=RoundedCornerShape(12.dp),border=BorderStroke(1.dp,QorzLine)){Column(Modifier.fillMaxWidth().heightIn(max=240.dp).verticalScroll(rememberScrollState()).padding(vertical=4.dp)){when{dropSearching->Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){CircularProgressIndicator(Modifier.size(16.dp),color=QorzOrange,strokeWidth=2.dp);Text("Searching locations…",color=QorzMuted,fontSize=12.sp)};dropSuggestions.isNotEmpty()->dropSuggestions.take(8).forEach{p->TextButton(onClick={drop=p.label;dropLat=p.lat;dropLng=p.lon;dropCity=p.city;dropState=p.state;dropSuggestions=emptyList();activeLocationField=""},modifier=Modifier.fillMaxWidth()){Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Start)}};else->Text("No matching locations found. Try a nearby area or landmark.",Modifier.padding(12.dp),color=QorzMuted,fontSize=12.sp)}}}
-                                        if(drop.trim().length<3 && activeLocationField=="drop") Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("Airport","Railway Station","Bus Stand").forEach{place->TextButton(onClick={drop=place;dropLat=null;dropLng=null;dropCity="";dropState="";scope.launch{dropSuggestions=customerPhotonSearch(place,searchCenterLat,searchCenterLng,false)}}){Text(place,color=QorzOrange,fontSize=11.sp)}}}
+                                        if(drop.trim().length<3 && activeLocationField=="drop") Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("Airport","Railway Station","Bus Stand").forEach{place->TextButton(onClick={drop=place;dropLat=null;dropLng=null;dropCity="";dropState="";scope.launch{dropSuggestions=customerPhotonSearch(place,searchCenterLat,searchCenterLng,false,activity)}}){Text(place,color=QorzOrange,fontSize=11.sp)}}}
                                     }
                                 }
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
@@ -928,7 +930,7 @@ private suspend fun customerExecuteSearch(request: Request): okhttp3.Response = 
     })
 }
 
-private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null, nearLng: Double? = null, sortPickupNear: Boolean = false): List<CustomerPlace> = withContext(Dispatchers.IO) {
+private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null, nearLng: Double? = null, sortPickupNear: Boolean = false, context: android.content.Context? = null): List<CustomerPlace> = withContext(Dispatchers.IO) {
     val cleanQuery = query.trim()
     if (cleanQuery.length < 2) return@withContext emptyList()
     try {
@@ -995,38 +997,70 @@ private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null,
             currentCoroutineContext().ensureActive()
         }
 
-        // Nominatim is a fallback only; cancellable and limited to India.
+        // Nominatim fallback: try the exact typed text and an India-qualified
+        // variant. Some place names resolve only when the country is explicit.
         if (collected.isEmpty()) {
-            val encoded = java.net.URLEncoder.encode(cleanQuery, "UTF-8")
-            val url = "https://nominatim.openstreetmap.org/search?q=$encoded&format=jsonv2&addressdetails=1&countrycodes=in&limit=20"
-            val request = Request.Builder().url(url).header("Accept", "application/json")
-                .header("User-Agent", "QORZ-Customer-Android/1.0 (https://qorz.in)").get().build()
-            customerExecuteSearch(request).use { response ->
-                if (response.isSuccessful) {
-                    val rows = org.json.JSONArray(response.body?.string().orEmpty())
-                    for (i in 0 until rows.length()) {
-                        val row = rows.optJSONObject(i) ?: continue
-                        val lat = row.optString("lat").toDoubleOrNull() ?: continue
-                        val lon = row.optString("lon").toDoubleOrNull() ?: continue
-                        if (lat !in 6.0..38.5 || lon !in 68.0..97.5) continue
-                        val address = row.optJSONObject("address") ?: JSONObject()
-                        val city = address.optString("city").ifBlank {
-                            address.optString("town").ifBlank {
-                                address.optString("village").ifBlank {
-                                    address.optString("municipality").ifBlank {
-                                        address.optString("suburb").ifBlank { address.optString("county") }
+            for (searchText in listOf(cleanQuery, "$cleanQuery, India").distinct()) {
+                val encoded = java.net.URLEncoder.encode(searchText, "UTF-8")
+                val url = "https://nominatim.openstreetmap.org/search?q=$encoded&format=jsonv2&addressdetails=1&countrycodes=in&limit=20"
+                val request = Request.Builder().url(url).header("Accept", "application/json")
+                    .header("User-Agent", "QORZ-Customer-Android/1.0 (https://qorz.in)").get().build()
+                customerExecuteSearch(request).use { response ->
+                    if (response.isSuccessful) {
+                        val rows = org.json.JSONArray(response.body?.string().orEmpty())
+                        Log.i("QORZ_PLACE_SEARCH", "Nominatim query=$searchText results=${rows.length()}")
+                        for (i in 0 until rows.length()) {
+                            val row = rows.optJSONObject(i) ?: continue
+                            val lat = row.optString("lat").toDoubleOrNull() ?: continue
+                            val lon = row.optString("lon").toDoubleOrNull() ?: continue
+                            if (lat !in 6.0..38.5 || lon !in 68.0..97.5) continue
+                            val address = row.optJSONObject("address") ?: JSONObject()
+                            val city = address.optString("city").ifBlank {
+                                address.optString("town").ifBlank {
+                                    address.optString("village").ifBlank {
+                                        address.optString("municipality").ifBlank {
+                                            address.optString("suburb").ifBlank { address.optString("county") }
+                                        }
                                     }
                                 }
                             }
+                            val state = address.optString("state")
+                            val name = row.optString("name").ifBlank {
+                                address.optString("road").ifBlank { row.optString("display_name").substringBefore(",") }
+                            }
+                            val label = listOf(name, city, state).filter { it.isNotBlank() }.distinct().joinToString(", ")
+                            if (label.isNotBlank()) collected.putIfAbsent(label.trim().lowercase(), CustomerPlace(label, lat, lon, city, state))
                         }
-                        val state = address.optString("state")
-                        val name = row.optString("name").ifBlank {
-                            address.optString("road").ifBlank { row.optString("display_name").substringBefore(",") }
-                        }
+                    } else Log.w("QORZ_PLACE_SEARCH", "Nominatim HTTP ${response.code} for query=$searchText")
+                }
+                currentCoroutineContext().ensureActive()
+                if (collected.isNotEmpty()) break
+            }
+        }
+
+        // Android platform geocoder is a final independent provider. This avoids
+        // depending on Photon/Nominatim availability for common Indian place names.
+        if (collected.isEmpty() && context != null && Geocoder.isPresent()) {
+            for (searchText in listOf("$cleanQuery, India", cleanQuery).distinct()) {
+                currentCoroutineContext().ensureActive()
+                try {
+                    @Suppress("DEPRECATION")
+                    val addresses = Geocoder(context, Locale.ENGLISH).getFromLocationName(searchText, 12).orEmpty()
+                    Log.i("QORZ_PLACE_SEARCH", "Android Geocoder query=$searchText results=${addresses.size}")
+                    for (address in addresses) {
+                        val lat = address.latitude
+                        val lon = address.longitude
+                        if (lat !in 6.0..38.5 || lon !in 68.0..97.5) continue
+                        val city = address.locality ?: address.subAdminArea ?: address.subLocality ?: ""
+                        val state = address.adminArea ?: ""
+                        val name = address.featureName ?: address.thoroughfare ?: city.ifBlank { "Location" }
                         val label = listOf(name, city, state).filter { it.isNotBlank() }.distinct().joinToString(", ")
                         if (label.isNotBlank()) collected.putIfAbsent(label.trim().lowercase(), CustomerPlace(label, lat, lon, city, state))
                     }
-                } else Log.w("QORZ_PLACE_SEARCH", "Nominatim HTTP ${response.code} for query=$cleanQuery")
+                } catch (e: Exception) {
+                    Log.w("QORZ_PLACE_SEARCH", "Android Geocoder failed for query=$searchText", e)
+                }
+                if (collected.isNotEmpty()) break
             }
         }
 
