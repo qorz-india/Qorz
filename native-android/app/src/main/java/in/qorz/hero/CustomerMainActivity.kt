@@ -125,16 +125,10 @@ class CustomerMainActivity : ComponentActivity() {
     suspend fun customerPatch(path: String, payload: JSONObject): CustomerApiResult = customerRequest(path, payload, "PATCH")
     private suspend fun customerRequest(path: String, payload: JSONObject?, method: String): CustomerApiResult = withContext(Dispatchers.IO) {
         try {
-            val configReq = Request.Builder().url("$CUSTOMER_API/api/mobile/supabase-config").header("Accept", "application/json").get().build()
-            val config = customerHttp.newCall(configReq).execute().use { response ->
-                val rawConfig = response.body?.string().orEmpty()
-                try { JSONObject(rawConfig) } catch (_: Exception) {
-                    Log.e("QORZ_CUSTOMER_DATA", "Supabase config endpoint returned non-JSON (HTTP " + response.code + ")")
-                    return@withContext CustomerApiResult(false, JSONObject(), "QORZ server configuration is temporarily unavailable. Please try again.")
-                }
-            }
-            val base = config.optString("supabaseUrl").trimEnd('/')
-            val anon = config.optString("anonKey")
+            // Supabase URL and publishable key are public client configuration.
+            // User data access remains protected by the signed-in Supabase session and RLS.
+            val base = BuildConfig.SUPABASE_URL.trimEnd('/')
+            val anon = BuildConfig.SUPABASE_PUBLISHABLE_KEY
             if (base.isBlank() || anon.isBlank()) return@withContext CustomerApiResult(false, JSONObject(), "Customer data configuration unavailable.")
             val builder = Request.Builder().url(base + path).header("apikey", anon).header("Authorization", "Bearer " + customerAccessToken()).header("Accept", "application/json").header("Prefer", "return=representation")
             when (method) {
