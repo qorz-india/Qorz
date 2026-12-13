@@ -86,7 +86,7 @@ private val QorzInk = Color(0xFF252525)
 private val QorzCream = Color(0xFFFFF8F0)
 private val QorzMuted = Color(0xFF5A5A5A)
 private val QorzLine = Color(0xFFF1E2D5)
-private val QorzScreenGradient = Brush.verticalGradient(listOf(Color(0xFFFFF9D9), Color(0xFFFFF0DF), Color(0xFFFFE4E5)))
+private val QorzScreenGradient = Brush.verticalGradient(listOf(Color(0xFFFFF8F0), Color(0xFFFFF5EC), Color(0xFFFFF8F0)))
 
 private const val CUSTOMER_API = "https://qorz.in"
 private val customerHttp = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build()
@@ -563,18 +563,15 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
         topBar = {
-            Surface(color = Color.White.copy(alpha = .88f), shadowElevation = 1.dp) {
-                Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CustomerBrandLogo(Modifier.width(126.dp).height(54.dp))
-                    Surface(Modifier.weight(1f).padding(horizontal = 8.dp), color = Color(0xFFFFF8EF), shape = RoundedCornerShape(26.dp)) {
-                        Row(Modifier.clickable { message = "Choose your pickup location below." }.padding(horizontal = 9.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.LocationOn, contentDescription = null, tint = QorzOrange, modifier = Modifier.size(19.dp))
-                            Text("Current Location", Modifier.weight(1f).padding(start = 6.dp), fontSize = 12.sp, color = QorzInk, maxLines = 1)
-                            Icon(Icons.Filled.ExpandMore, contentDescription = null, tint = QorzMuted)
-                        }
+            Surface(color = Color(0xFF4A4A4A), shadowElevation = 1.dp) {
+                Row(Modifier.fillMaxWidth().height(88.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = QorzOrange, modifier = Modifier.size(28.dp)) }
+                    CustomerBrandLogo(Modifier.width(82.dp).height(52.dp))
+                    Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(customer?.optString("full_name").orEmpty().ifBlank { "QORZ Customer" }, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(customer?.optString("customer_code").orEmpty().ifBlank { "Customer account" }, color = Color.White.copy(alpha=.88f), fontSize = 12.sp, maxLines = 1)
                     }
-                    IconButton(onClick = { page = "Notifications" }) { Icon(Icons.Filled.Notifications, contentDescription = "Notifications", tint = QorzOrange, modifier = Modifier.size(27.dp)) }
-                    IconButton(onClick = { page = "Profile" }) { Icon(Icons.Filled.Person, contentDescription = "Profile", tint = QorzInk, modifier = Modifier.size(27.dp)) }
+                    IconButton(onClick = { page = "Notifications" }) { Icon(Icons.Filled.Notifications, contentDescription = "Notifications", tint = QorzOrange, modifier = Modifier.size(30.dp)) }
                 }
             }
         },
@@ -595,12 +592,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     contentPadding=PaddingValues(start=16.dp,end=16.dp,top=16.dp,bottom=16.dp),
                     verticalArrangement=Arrangement.spacedBy(12.dp)
                 ) {
-                    item {
-                        Column(verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                            Text("Where would you like to go?",fontSize=29.sp,lineHeight=34.sp,fontWeight=FontWeight.ExtraBold,color=QorzInk)
-                            Text("Choose a QORZ service and plan your journey.",fontSize=16.sp,color=QorzMuted)
-                        }
-                    }
+                    item { Spacer(Modifier.height(30.dp)) }
                     item {
                         Surface(Modifier.fillMaxWidth(),color=Color.White,shape=RoundedCornerShape(24.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=2.dp) {
                             Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
