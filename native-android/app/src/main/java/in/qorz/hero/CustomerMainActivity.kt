@@ -429,6 +429,8 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var pinDialogOpen by remember { mutableStateOf(false) }
     var pinTarget by remember { mutableStateOf("pickup") }
     var pinLabel by remember { mutableStateOf("") }
+    var pinLat by remember { mutableDoubleStateOf(12.9716) }
+    var pinLng by remember { mutableDoubleStateOf(77.5946) }
     var pinSuggestions by remember { mutableStateOf(listOf<CustomerPlace>()) }
     var routeKm by remember { mutableStateOf<Double?>(null) }
     var routeEta by remember { mutableStateOf<Int?>(null) }
@@ -578,7 +580,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                 OutlinedTextField(value=drop,onValueChange={drop=it;dropLat=null;dropLng=null;activeLocationField="drop"},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Destination / Drop location")},trailingIcon={IconButton(onClick={val p=pickup;pickup=drop;drop=p;val la=pickupLat;pickupLat=dropLat;dropLat=la;val lo=pickupLng;pickupLng=dropLng;dropLng=lo}){Icon(Icons.Filled.SwapVert,contentDescription="Swap locations",tint=QorzOrange)}},colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=QorzOrange,unfocusedBorderColor=QorzLine))
                                 if(activeLocationField=="drop"&&dropSuggestions.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFFCF7))){dropSuggestions.take(5).forEach{p->TextButton(onClick={drop=p.label;dropLat=p.lat;dropLng=p.lon;dropSuggestions= emptyList();activeLocationField=""}){Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth())}}}
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                                    TextButton(onClick={pinTarget=if(activeLocationField=="drop")"drop" else "pickup";pinLabel="";pinDialogOpen=true}){Text("📍 Pin location",color=QorzOrange,fontWeight=FontWeight.Bold)}
+                                    TextButton(onClick={pinTarget=if(activeLocationField=="drop")"drop" else "pickup";pinLabel="";pinLat=if(activeLocationField=="drop")dropLat?:12.9716 else pickupLat?:12.9716;pinLng=if(activeLocationField=="drop")dropLng?:77.5946 else pickupLng?:77.5946;pinDialogOpen=true}){Text("📍 Pin location",color=QorzOrange,fontWeight=FontWeight.Bold)}
                                     Box{TextButton(onClick={savedMenuOpen=true}){Text("Saved Locations",color=QorzMuted,fontWeight=FontWeight.Bold)};DropdownMenu(expanded=savedMenuOpen,onDismissRequest={savedMenuOpen=false}){if(savedPlaces.isEmpty())DropdownMenuItem(text={Text("No saved locations")},onClick={savedMenuOpen=false},enabled=false);savedPlaces.forEach{p->DropdownMenuItem(text={Text(p.label,maxLines=1)},onClick={if(activeLocationField=="drop"){drop=p.label;dropLat=p.lat;dropLng=p.lon}else{pickup=p.label;pickupLat=p.lat;pickupLng=p.lon};savedMenuOpen=false})}}}
                                     TextButton(onClick={mapDemoVisible=!mapDemoVisible}){Text(if(mapDemoVisible)"Hide map demo" else "Show map demo",color=QorzOrange)}
                                 }
@@ -704,10 +706,20 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                             Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth())
                         }
                     }
-                    Text("Choose a suggested place to set its map pin.",fontSize=11.sp,color=QorzMuted)
+                    CustomerMapView(Modifier.fillMaxWidth().height(210.dp),Triple(pinLat,pinLng,13.0),null,null){ lat,lon -> pinLat=lat;pinLng=lon }
+                    Text("Tap the map to move the pin, or choose a search suggestion.",fontSize=11.sp,color=QorzMuted)
                 }
             },
-            confirmButton={TextButton(onClick={pinDialogOpen=false}){Text("Close",color=QorzOrange)}}
+            confirmButton={
+                Row {
+                    TextButton(onClick={pinDialogOpen=false}){Text("Cancel",color=QorzMuted)}
+                    TextButton(onClick={
+                        val label=pinLabel.trim().ifBlank{"Pinned location"}
+                        if(pinTarget=="drop"){drop=label;dropLat=pinLat;dropLng=pinLng}else{pickup=label;pickupLat=pinLat;pickupLng=pinLng}
+                        activeLocationField="";mapDemoVisible=true;pinDialogOpen=false
+                    }){Text("Use this pin",color=QorzOrange,fontWeight=FontWeight.Bold)}
+                }
+            }
         )
     }
     selectedBooking?.let { b ->
@@ -998,7 +1010,7 @@ private fun CustomerLocationInput(label: String, value: String, onValue: (String
 }
 
 @Composable
-private fun CustomerMapView(modifier: Modifier = Modifier, center: Triple<Double,Double,Double>, pickup: CustomerPlace?, drop: CustomerPlace?) {
+private fun CustomerMapView(modifier: Modifier = Modifier, center: Triple<Double,Double,Double>, pickup: CustomerPlace?, drop: CustomerPlace?, onMapTap: ((Double, Double) -> Unit)? = null) {
     val context=LocalContext.current
     val mapView=remember {
         org.maplibre.android.MapLibre.getInstance(context)
@@ -1012,6 +1024,7 @@ private fun CustomerMapView(modifier: Modifier = Modifier, center: Triple<Double
                     .target(org.maplibre.android.geometry.LatLng(center.first,center.second)).zoom(center.third).build()
                 pickup?.let { map.addMarker(org.maplibre.android.annotations.MarkerOptions().position(org.maplibre.android.geometry.LatLng(it.lat,it.lon)).title("Pickup")) }
                 drop?.let { map.addMarker(org.maplibre.android.annotations.MarkerOptions().position(org.maplibre.android.geometry.LatLng(it.lat,it.lon)).title("Destination")) }
+                map.addOnMapClickListener { point -> onMapTap?.invoke(point.latitude, point.longitude); true }
                 if(pickup!=null && drop!=null) map.addPolyline(org.maplibre.android.annotations.PolylineOptions()
                     .add(org.maplibre.android.geometry.LatLng(pickup.lat,pickup.lon))
                     .add(org.maplibre.android.geometry.LatLng(drop.lat,drop.lon))
