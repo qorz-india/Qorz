@@ -366,6 +366,7 @@ export default function Home() {
   const [dropPoint, setDropPoint] = useState<Place | null>(null);
   const [pickupOptions, setPickupOptions] = useState<Place[]>([]);
   const [dropOptions, setDropOptions] = useState<Place[]>([]);
+  const [placeSearchLoading, setPlaceSearchLoading] = useState<{ pickup: boolean; drop: boolean }>({ pickup: false, drop: false });
   const [activeSearch, setActiveSearch] = useState<
     "pickup" | "drop" | null
   >(null);
@@ -1460,42 +1461,52 @@ export default function Home() {
     placeSearchAbortRef.current[kind]?.abort();
     placeSearchAbortRef.current[kind] = null;
 
-    if (query.length < 2) {
-      if (kind === "pickup") setPickupOptions([]);
-      else setDropOptions([]);
+    const setOptions = kind === "pickup" ? setPickupOptions : setDropOptions;
+    if (query.length < 3) {
+      setOptions([]);
+      setPlaceSearchLoading(previous => ({ ...previous, [kind]: false }));
       return;
     }
 
     const controller = new AbortController();
     placeSearchAbortRef.current[kind] = controller;
+    setPlaceSearchLoading(previous => ({ ...previous, [kind]: true }));
     try {
-      const near = searchCenter ? `&lat=${searchCenter.lat}&lon=${searchCenter.lon}` : "";
-      const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=8&lang=en${near}`;
-      const timeout = window.setTimeout(() => controller.abort(), 6500);
+      // No Mapbox token is configured in this project. Use India's OSM
+      // Nominatim search endpoint for both Pickup and Destination.
+      const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=in&limit=12&q=" + encodeURIComponent(query);
+      const timeout = window.setTimeout(() => controller.abort(), 10000);
       let res: Response;
       try {
         res = await fetch(url, { signal: controller.signal, headers: { Accept: "application/json" } });
       } finally {
         window.clearTimeout(timeout);
       }
-      if (!res.ok) throw new Error(`Place search failed (${res.status})`);
-      const json = await res.json();
+      if (!res.ok) throw new Error(`Location search failed (${res.status})`);
+      const rows = await res.json();
       if (controller.signal.aborted || requestId !== placeSearchRequestRef.current[kind]) return;
 
-      const options: Place[] = (json.features || [])
-        .map((f: any) => {
-          const p = f.properties || {};
-          const city = p.city || p.town || p.village || p.municipality || p.locality || "";
-          const state = p.state || "";
-          const name = p.name || p.street || p.postcode || city || "Location";
+      const options: Place[] = (Array.isArray(rows) ? rows : [])
+        .map((row: any) => {
+          const address = row.address || {};
+          const city = address.city || address.town || address.village || address.municipality ||
+            address.city_district || address.county || address.state_district || "";
+          const area = address.suburb || address.neighbourhood || address.quarter ||
+            address.residential || address.hamlet || address.locality || address.road || "";
+          const state = address.state || "";
+          const name = row.name || area || address.road || address.building ||
+            String(row.display_name || "").split(",")[0] || city || "Location";
+          const labelParts = [name, area, city, state].filter(Boolean)
+            .filter((part, index, all) => all.findIndex(item => item.toLowerCase() === String(part).toLowerCase()) === index);
+          const lat = Number(row.lat), lon = Number(row.lon);
           return {
-            name, city, state, country: p.country,
-            label: [name, city, state].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", "),
-            lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0],
-          };
+            name: String(name), city: String(city), state: String(state), country: "India",
+            label: labelParts.join(", "), lat, lon,
+          } as Place;
         })
-        .filter((p: Place) => isIndia(p.lat, p.lon))
-        .filter((p: Place, index: number, all: Place[]) => all.findIndex(item => item.label.trim().toLowerCase() === p.label.trim().toLowerCase()) === index);
+        .filter((place: Place) => Number.isFinite(place.lat) && Number.isFinite(place.lon) && isIndia(place.lat, place.lon))
+        .filter((place: Place, index: number, all: Place[]) =>
+          all.findIndex(item => item.label.trim().toLowerCase() === place.label.trim().toLowerCase()) === index);
 
       const origin = currentPosition || searchCenter;
       if (kind === "pickup" && origin) {
@@ -1508,13 +1519,15 @@ export default function Home() {
         options.sort((a, b) => distanceKm(a) - distanceKm(b));
       }
       if (requestId !== placeSearchRequestRef.current[kind]) return;
-      if (kind === "pickup") setPickupOptions(options);
-      else setDropOptions(options);
+      setOptions(options);
     } catch (error) {
       if ((error as Error)?.name === "AbortError" || requestId !== placeSearchRequestRef.current[kind]) return;
-      if (kind === "pickup") setPickupOptions([]);
-      else setDropOptions([]);
+      setOptions([]);
       setNotice("Location search is temporarily unavailable. Please try again.");
+    } finally {
+      if (requestId === placeSearchRequestRef.current[kind]) {
+        setPlaceSearchLoading(previous => ({ ...previous, [kind]: false }));
+      }
     }
   }
 
@@ -1523,7 +1536,7 @@ export default function Home() {
       if (activeSearch === "pickup") {
         void searchPlaces(pickup, "pickup");
       }
-    }, 220);
+    }, 300);
 
     return () => clearTimeout(t);
   }, [pickup, activeSearch, searchCenter]);
@@ -1533,7 +1546,7 @@ export default function Home() {
       if (activeSearch === "drop") {
         void searchPlaces(drop, "drop");
       }
-    }, 350);
+    }, 300);
 
     return () => clearTimeout(t);
   }, [drop, activeSearch, searchCenter]);
@@ -2955,7 +2968,9 @@ export default function Home() {
                   <button type="button" className="pin-location-link saved-location-link" onClick={()=>setSavedLocationTarget(savedOpen?null:target)}>Saved Locations</button>
                 </div>
                 {savedOpen && <div className="field-saved-locations">{savedLocations.length?savedLocations.map((place,index)=><button type="button" key={place.label+index} onClick={()=>{useSavedLocation(place,target);setSavedLocationTarget(null);}}><MapPin size={14}/>{place.label}</button>):<small>No saved locations yet.</small>}</div>}
-                {activeSearch===target && options.length>0 && <div className="suggestions">{options.map((place,index)=><button type="button" key={place.label+index} onMouseDown={e=>e.preventDefault()} onClick={()=>choosePlace(place,target)}><MapPin size={15}/><span>{place.label}</span></button>)}</div>}
+                {activeSearch===target && placeSearchLoading[target] && <div className="suggestions" role="status"><span>Searching locations...</span></div>}
+                {activeSearch===target && !placeSearchLoading[target] && value.trim().length>=3 && options.length===0 && <div className="suggestions" role="status"><span>No matching locations found. Try a nearby area or landmark.</span></div>}
+                {activeSearch===target && options.length>0 && <div className="suggestions">{options.map((place,index)=><button type="button" key={place.label+index} onMouseDown={e=>e.preventDefault()} onClick={()=>{choosePlace(place,target);(document.activeElement as HTMLElement | null)?.blur?.();}}><MapPin size={15}/><span>{place.label}</span></button>)}</div>}
                 {activeSearch===target && value.trim().length<3 && <div className="quick-searches"><b>Popular Places</b>{["Airport","Railway Station","Bus Stand"].map(place=><button type="button" key={place} onMouseDown={e=>e.preventDefault()} onClick={()=>void searchPlaces(place,target)}><MapPin size={14}/>{place}</button>)}</div>}
               </div>;
             })()}
