@@ -469,22 +469,6 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         }
                     }
                     item {
-                        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(listOf("City Local", "Outstation", "Airport", "Seat Sharing", "Cab Rentals", "Spare Driver").size) { index ->
-                                val option = listOf("City Local", "Outstation", "Airport", "Seat Sharing", "Cab Rentals", "Spare Driver")[index]
-                                FilterChip(selected = service == option, onClick = { service = option }, label = { Text(option) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFFFFE8D1), selectedLabelColor = QorzInk))
-                            }
-                        }
-                    }
-                    item {
-                        Box(Modifier.fillMaxWidth().height(260.dp)) {
-                            CustomerMapView(Modifier.fillMaxSize())
-                            Surface(Modifier.align(Alignment.TopStart).padding(12.dp), color = Color.White, shape = RoundedCornerShape(12.dp), shadowElevation = 3.dp) {
-                                Text("OpenStreetMap · MapLibre", Modifier.padding(horizontal = 10.dp, vertical = 7.dp), fontSize = 10.sp, color = QorzInk)
-                            }
-                        }
-                    }
-                    item {
                         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (pickupExpanded || pickup.isBlank()) {
                                 CustomerLocationInput("Pickup", pickup, { pickup = it; pickupLat = null; pickupLng = null }, trailing = {
@@ -518,6 +502,22 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                         drop = oldPickup; dropLat = oldLat; dropLng = oldLng
                                     }) { Icon(Icons.Filled.SwapVert, contentDescription = "Swap locations", tint = QorzOrange) }
                                 })
+                            }
+                        }
+                    }
+                    item {
+                        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(listOf("City Local", "Outstation", "Airport", "Seat Sharing", "Cab Rentals", "Spare Driver").size) { index ->
+                                val option = listOf("City Local", "Outstation", "Airport", "Seat Sharing", "Cab Rentals", "Spare Driver")[index]
+                                FilterChip(selected = service == option, onClick = { service = option }, label = { Text(option) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFFFFE8D1), selectedLabelColor = QorzInk))
+                            }
+                        }
+                    }
+                    item {
+                        Box(Modifier.fillMaxWidth().height(260.dp)) {
+                            CustomerMapView(Modifier.fillMaxSize())
+                            Surface(Modifier.align(Alignment.TopStart).padding(12.dp), color = Color.White, shape = RoundedCornerShape(12.dp), shadowElevation = 3.dp) {
+                                Text("OpenStreetMap · MapLibre", Modifier.padding(horizontal = 10.dp, vertical = 7.dp), fontSize = 10.sp, color = QorzInk)
                             }
                         }
                     }
@@ -579,7 +579,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                                     message = "Booking request sent. Booking ID: ${row.optString("booking_code")}"
                                                     pickup = ""; drop = ""; pickupLat = null; pickupLng = null; dropLat = null; dropLng = null
                                                     refreshCustomerData()
-                                                    page = "My Trips"
+                                                    page = "Booking History"
                                                 } else message = "Booking saved, but response was incomplete. Refresh My Trips."
                                             } else message = created.message.ifBlank { "Booking failed. Please try again." }
                                         }
