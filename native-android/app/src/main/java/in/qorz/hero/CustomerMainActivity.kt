@@ -547,6 +547,12 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                         "Cab Rentals" -> Icons.Filled.CarRental
                                         else -> Icons.Filled.Badge
                                     }
+                                    val pngIcon = when(option) {
+                                        "City Local" -> R.drawable.bookacab_icon_new
+                                        "Cab Rentals" -> R.drawable.cabrentals_new_icon
+                                        "Spare Driver" -> R.drawable.bookadriver_icon_new
+                                        else -> 0
+                                    }
                                     Column(
                                         Modifier.width(82.dp).clickable { service = option }.padding(vertical = 2.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -558,7 +564,10 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                                 .then(if (service == option) Modifier.border(1.6.dp, Color(0xFF36A56A), RoundedCornerShape(17.dp)) else Modifier)
                                                 .padding(10.dp),
                                             contentAlignment = Alignment.Center
-                                        ) { Icon(icon, contentDescription = option, tint = QorzOrange, modifier = Modifier.size(32.dp)) }
+                                        ) {
+                                            if (pngIcon != 0) Image(painter = painterResource(pngIcon), contentDescription = option, modifier = Modifier.fillMaxSize())
+                                            else Icon(icon, contentDescription = option, tint = QorzOrange, modifier = Modifier.size(32.dp))
+                                        }
                                         Text(option, color = QorzInk, fontSize = 10.sp, fontWeight = if (service == option) FontWeight.Bold else FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 12.sp)
                                     }
                                 }
