@@ -17,13 +17,13 @@ This branch contains the independent QORZ Customer booking app. It is built with
 
 ## Authentication
 The native app calls the existing QORZ WhatsApp verification routes:
-- POST `/api/auth/whatsapp-verification/send` with `{ phone }`; response includes `reqId`.
+- POST `/api/auth/whatsapp-verification/send` with `{ phone }`; response confirms delivery and expiry (no widget request ID).
 - POST `/api/auth/whatsapp-verification/verify` with `{ phone, otp, reqId }`; response includes a Supabase `session` and `userId`.
 The app must preserve the returned request ID between OTP send and verify. Session tokens are stored in encrypted Android preferences.
 
 ## Current verified implementation status
 - Customer splash screen and login UI exist.
-- WhatsApp OTP send/verify integration exists; request-ID handling and a Kotlin syntax error were corrected in the current development pass.
+- WhatsApp OTP send/verify uses the approved `yrel_otp_auth` template (`en_US`) and the existing Supabase OTP-token/session flow. The native client does not use the MSG91 Widget API.
 - The post-login Home is still an early scaffold: pickup/drop are text fields, the map is a placeholder, vehicle selection is local UI state, and the Continue action does not create a real booking.
 - My Trips, Profile, and Notifications are placeholders.
 - No production booking, dispatch tracking, live map routing, wallet/payment, or receipt flow is claimed complete yet.
