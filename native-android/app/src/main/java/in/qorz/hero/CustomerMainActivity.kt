@@ -96,6 +96,13 @@ private val QorzScreenGradient = Brush.verticalGradient(listOf(Color(0xFFFFF8F0)
 
 private const val CUSTOMER_API = "https://qorz.in"
 private val customerHttp = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build()
+// Keep OTP auth requests separate: the website fetch has no 25-second read deadline,
+// and the verify route may need longer while it resolves/creates the Supabase user.
+private val customerAuthHttp = OkHttpClient.Builder()
+    .connectTimeout(20, TimeUnit.SECONDS)
+    .readTimeout(90, TimeUnit.SECONDS)
+    .callTimeout(100, TimeUnit.SECONDS)
+    .build()
 private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 data class CustomerApiResult(val ok: Boolean, val body: JSONObject, val message: String)
 
@@ -188,9 +195,9 @@ class CustomerMainActivity : ComponentActivity() {
         try {
             val request = Request.Builder().url("$CUSTOMER_API$path")
                 .post(payload.toString().toRequestBody(jsonMediaType)).header("Accept", "application/json").build()
-            customerHttp.newCall(request).execute().use { response ->
+            customerAuthHttp.newCall(request).execute().use { response ->
                 val raw = response.body?.string().orEmpty()
-                val body = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+                val body = try { JSONObject(raw) } catch (_: Exception) { JSONObject().put("error", "QORZ server returned an invalid response (HTTP " + response.code + ").") }
                 CustomerApiResult(response.isSuccessful, body, body.optString("error").ifBlank { body.optString("message") })
             }
         } catch (e: Exception) {
