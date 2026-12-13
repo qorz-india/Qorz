@@ -797,28 +797,6 @@ private fun HomeChoiceGroup(
         }
     }
 }
-
-@Composable
-private fun TrustFeature(image: Int, title: String, subtitle: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Image(
-            painter = painterResource(image),
-            contentDescription = null,
-            modifier = Modifier.size(88.dp).clip(RoundedCornerShape(15.dp)),
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, color = QorzInk, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = QorzMuted, fontSize = 12.sp)
-        }
-    }
-}
-
-@Composable
 private fun HomeServiceImageTile(label: String, image: Int, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
         modifier = modifier.height(190.dp).clickable(onClick = onClick),
