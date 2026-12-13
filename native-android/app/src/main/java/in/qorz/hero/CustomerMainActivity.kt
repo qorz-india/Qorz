@@ -931,8 +931,9 @@ private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null,
         val near = if (nearLat != null && nearLng != null) "&lat=$nearLat&lon=$nearLng" else ""
         val collected = linkedMapOf<String, CustomerPlace>()
 
-        suspend fun fetchPhoton(searchText: String, limit: Int) {
-            val url = "https://photon.komoot.io/api/?q=${java.net.URLEncoder.encode(searchText, "UTF-8")}&limit=$limit&lang=en$near"
+        suspend fun fetchPhoton(searchText: String, limit: Int, useLocationBias: Boolean) {
+            val requestNear = if (useLocationBias) near else ""
+            val url = "https://photon.komoot.io/api/?q=${java.net.URLEncoder.encode(searchText, "UTF-8")}&limit=$limit&lang=en$requestNear"
             val request = Request.Builder().url(url).header("Accept", "application/json")
                 .header("User-Agent", "QORZ-Customer-Android/1.0 (https://qorz.in)").get().build()
             customerExecuteSearch(request).use { response ->
@@ -970,11 +971,20 @@ private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null,
             }
         }
 
-        fetchPhoton(cleanQuery, 8)
+        // First try the same nearby-biased request used by the website.
+        fetchPhoton(cleanQuery, 8, true)
         currentCoroutineContext().ensureActive()
 
+        // A GPS bias must never hide a valid place elsewhere in India.
+        // Retry the exact typed phrase without any location bias.
         if (collected.isEmpty()) {
-            fetchPhoton("$cleanQuery, India", 100)
+            fetchPhoton(cleanQuery, 50, false)
+            currentCoroutineContext().ensureActive()
+        }
+
+        // Last Photon retry explicitly scopes the phrase to India, also unbiased.
+        if (collected.isEmpty()) {
+            fetchPhoton("$cleanQuery, India", 100, false)
             currentCoroutineContext().ensureActive()
         }
 
