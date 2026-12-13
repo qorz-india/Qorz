@@ -17,6 +17,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -442,6 +444,16 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var bookingBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val userId = activity.customerUserId()
+    val locationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
+        if (permissions.values.any { it }) {
+            try {
+                val lm=activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+                val loc=lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
+                if(loc!=null){pickup="Current Location";pickupLat=loc.latitude;pickupLng=loc.longitude;activeLocationField="pickup"}
+                else message="Turn on device location and try again."
+            } catch (_: Exception) { message="Current location is unavailable. Please try again." }
+        } else message="Location permission is required to use current location."
+    }
     val isRental = homeService == "Cab Rentals"
     val isDriver = homeService == "Book a Driver"
     val cityTrip = if (pickupLat != null && dropLat != null) {
@@ -451,14 +463,15 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     val vehicleOptions = when { isDriver -> listOf("Hatchback","Sedan","SUV"); isRental -> listOf("Hatchback","Sedan","Ertiga","Crysta"); else -> if(cityTrip) listOf("Auto","Hatchback","Sedan","Ertiga","Crysta") else listOf("Hatchback","Sedan","Ertiga","Crysta") }
     val fareEstimate = run {
         val km=routeKm ?: 0.0
+        val hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         when {
             isDriver && cityTrip -> (if(driverTripType=="Round trip")299.0 else 399.0)+(driverHours-2).coerceAtLeast(0)*150.0
             isDriver && !cityTrip && driverTripType=="One way" -> if(routeKm!=null)1000.0+(km-250).coerceAtLeast(0.0)*2.0 else 0.0
             isDriver && !cityTrip -> if(bookingDays==1)1300.0 else 1499.0*bookingDays
             isRental && cityTrip -> (when(vehicle){"Hatchback"->listOf(1150,2150,3150);"Sedan"->listOf(1300,2400,3500);"Ertiga"->listOf(1650,3050,4450);else->listOf(1900,3500,5100)})[selectedPackage]
             isRental && !cityTrip -> { val r=when(vehicle){"Hatchback"->12.0;"Sedan"->13.0;"Ertiga"->16.0;else->20.0}; val b=when(vehicle){"Hatchback"->300.0;"Sedan"->350.0;"Ertiga"->400.0;else->500.0}; maxOf(km*2,bookingDays*300.0)*r+b*bookingDays }
-            !isDriver && !isRental && cityTrip && vehicle=="Auto" -> if(routeKm!=null)maxOf(36.0,36.0+(km-2).coerceAtLeast(0.0)*18.0) else 0.0
-            !isDriver && !isRental && cityTrip -> { val min=when(vehicle){"Hatchback"->105.0;"Sedan"->119.0;"Ertiga"->159.0;else->179.0}; val rate=when(vehicle){"Hatchback"->if(homeAc=="AC")22.0 else 18.0;"Sedan"->if(homeAc=="AC")24.0 else 20.0;"Ertiga"->if(homeAc=="AC")25.0 else 22.0;else->if(homeAc=="AC")28.0 else 26.0}; if(routeKm!=null)maxOf(min,min+(km-4).coerceAtLeast(0.0)*rate) else 0.0 }
+            !isDriver && !isRental && cityTrip && vehicle=="Auto" -> if(routeKm!=null){val base=maxOf(36.0,36.0+(km-2).coerceAtLeast(0.0)*18.0);if(hour>=22||hour<5)base*1.5 else base}else 0.0
+            !isDriver && !isRental && cityTrip -> { val min=when(vehicle){"Hatchback"->105.0;"Sedan"->119.0;"Ertiga"->159.0;else->179.0}; val rate=when(vehicle){"Hatchback"->if(homeAc=="AC")22.0 else 18.0;"Sedan"->if(homeAc=="AC")24.0 else 20.0;"Ertiga"->if(homeAc=="AC")25.0 else 22.0;else->if(homeAc=="AC")28.0 else 26.0}; if(routeKm!=null){val base=maxOf(min,min+(km-4).coerceAtLeast(0.0)*rate);base+if(hour>=23||hour<5)50.0 else 0.0}else 0.0 }
             !isDriver && !isRental && !cityTrip -> { val r=when(vehicle){"Hatchback"->15.0;"Sedan"->16.0;"Ertiga"->18.0;else->25.0}; val b=when(vehicle){"Hatchback"->300.0;"Sedan"->350.0;"Ertiga"->400.0;else->500.0}; if(routeKm!=null)km*r+b else 0.0 }
             else -> 0.0
         }
@@ -574,7 +587,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         Surface(Modifier.fillMaxWidth(),color=Color.White,shape=RoundedCornerShape(24.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=2.dp) {
                             Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
                                 OutlinedTextField(value=pickup,onValueChange={pickup=it;pickupLat=null;pickupLng=null;activeLocationField="pickup"},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Pickup location")},trailingIcon={IconButton(onClick={
-                                    try { val lm=activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager; val loc=lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER); if(loc!=null){pickup="Current Location";pickupLat=loc.latitude;pickupLng=loc.longitude}else message="Enable device location and allow QORZ location access." } catch(_:Exception){message="Allow QORZ location permission to use current location."}
+                                    if(activity.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED || activity.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED){try{val lm=activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager;val loc=lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER);if(loc!=null){pickup="Current Location";pickupLat=loc.latitude;pickupLng=loc.longitude;activeLocationField="pickup"}else message="Turn on device location and try again."}catch(_:Exception){message="Current location is unavailable."}}else locationPermissionLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION))
                                 }){Icon(Icons.Filled.MyLocation,contentDescription="Current location",tint=QorzOrange)}},colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=QorzOrange,unfocusedBorderColor=QorzLine))
                                 if(activeLocationField=="pickup"&&pickupSuggestions.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFFCF7))){pickupSuggestions.take(5).forEach{p->TextButton(onClick={pickup=p.label;pickupLat=p.lat;pickupLng=p.lon;pickupSuggestions= emptyList();activeLocationField="drop"}){Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth())}}}
                                 OutlinedTextField(value=drop,onValueChange={drop=it;dropLat=null;dropLng=null;activeLocationField="drop"},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Destination / Drop location")},trailingIcon={IconButton(onClick={val p=pickup;pickup=drop;drop=p;val la=pickupLat;pickupLat=dropLat;dropLat=la;val lo=pickupLng;pickupLng=dropLng;dropLng=lo}){Icon(Icons.Filled.SwapVert,contentDescription="Swap locations",tint=QorzOrange)}},colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=QorzOrange,unfocusedBorderColor=QorzLine))
@@ -626,7 +639,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                             if(userId.isBlank()){message="Please sign in again to book.";return@Button}
                                             if(pickup.isBlank()||drop.isBlank()||pickupLat==null||dropLat==null){message="Choose pickup and destination from location suggestions.";return@Button}
                                             if(homeSchedule=="Advance"&&(date.isBlank()||time.isBlank())){message="Select advance booking date and time.";return@Button}
-                                            if(fareEstimate<=0){message="Fare cannot be calculated until road distance is available.";return@Button}
+                                            if(routeKm==null){message="Please wait for the road distance calculation.";return@Button};if(fareEstimate<=0){message="Fare cannot be calculated for this route.";return@Button};if(bookings.any{val st=it.optString("status").lowercase();val active=st !in listOf("completed","cancelled","rejected","expired");active && it.optString("service_type").startsWith(if(homeService=="Book a Driver")"driver_" else if(homeService=="Cab Rentals")"rental_" else "cab_")}){message="You already have an active booking for this service.";return@Button}
                                             if(bookingBusy)return@Button
                                             scope.launch{
                                                 bookingBusy=true;message=""
@@ -645,7 +658,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                                 }else message=result.message.ifBlank{"Booking could not be created. Please retry."}
                                                 bookingBusy=false
                                             }
-                                        },modifier=Modifier.fillMaxWidth(),enabled=!bookingBusy&&fareEstimate>0,colors=ButtonDefaults.buttonColors(containerColor=QorzOrange),shape=RoundedCornerShape(14.dp)){if(bookingBusy)CircularProgressIndicator(Modifier.size(18.dp),color=Color.White,strokeWidth=2.dp)else Text(if(homeSchedule=="Advance")"Confirm Advance Booking" else "Confirm Booking",fontWeight=FontWeight.Bold)}
+                                        },modifier=Modifier.fillMaxWidth(),enabled=!bookingBusy&&fareEstimate>0&&routeKm!=null,colors=ButtonDefaults.buttonColors(containerColor=QorzOrange),shape=RoundedCornerShape(14.dp)){if(bookingBusy)CircularProgressIndicator(Modifier.size(18.dp),color=Color.White,strokeWidth=2.dp)else Text(if(homeSchedule=="Advance")"Confirm Advance Booking" else "Confirm Booking",fontWeight=FontWeight.Bold)}
                                     }
                                 }
                             }
