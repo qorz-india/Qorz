@@ -594,7 +594,6 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                                     TextButton(onClick={pinTarget=if(activeLocationField=="drop")"drop" else "pickup";pinLabel="";pinLat=if(activeLocationField=="drop")dropLat?:12.9716 else pickupLat?:12.9716;pinLng=if(activeLocationField=="drop")dropLng?:77.5946 else pickupLng?:77.5946;pinDialogOpen=true}){Text("📍 Pin location",color=QorzOrange,fontWeight=FontWeight.Bold)}
                                     Box{TextButton(onClick={savedMenuOpen=true}){Text("Saved Locations",color=QorzMuted,fontWeight=FontWeight.Bold)};DropdownMenu(expanded=savedMenuOpen,onDismissRequest={savedMenuOpen=false}){if(savedPlaces.isEmpty())DropdownMenuItem(text={Text("No saved locations")},onClick={savedMenuOpen=false},enabled=false);savedPlaces.forEach{p->DropdownMenuItem(text={Text(p.label,maxLines=1)},onClick={if(activeLocationField=="drop"){drop=p.label;dropLat=p.lat;dropLng=p.lon}else{pickup=p.label;pickupLat=p.lat;pickupLng=p.lon};savedMenuOpen=false})}}}
-                                    TextButton(onClick={mapDemoVisible=!mapDemoVisible}){Text(if(mapDemoVisible)"Hide map demo" else "Show map demo",color=QorzOrange)}
                                 }
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                     if (pickupLat != null && pickupLng != null) TextButton(onClick={scope.launch { val p=CustomerPlace(pickup,pickupLat!!,pickupLng!!); val body=JSONObject().put("user_id",userId).put("label",p.label).put("place",JSONObject().put("label",p.label).put("lat",p.lat).put("lon",p.lon)); val result=activity.customerPost("/rest/v1/customer_saved_locations",body); if(result.ok){savedPlaces=(savedPlaces+p).distinctBy{it.label};message="Pickup saved."}else message=result.message.ifBlank{"Could not save pickup."} }}) { Text("Save pickup",color=QorzOrange,fontSize=11.sp) }
@@ -733,7 +732,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value=pinLabel,onValueChange={pinLabel=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Search location")})
                     pinSuggestions.take(4).forEach { p ->
-                        TextButton(onClick={pinLabel=p.label; if(pinTarget=="drop"){drop=p.label;dropLat=p.lat;dropLng=p.lon}else{pickup=p.label;pickupLat=p.lat;pickupLng=p.lon};mapDemoVisible=true;pinDialogOpen=false;activeLocationField=""}) {
+                        TextButton(onClick={pinLabel=p.label; if(pinTarget=="drop"){drop=p.label;dropLat=p.lat;dropLng=p.lon}else{pickup=p.label;pickupLat=p.lat;pickupLng=p.lon};pinDialogOpen=false;activeLocationField=""}) {
                             Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth())
                         }
                     }
@@ -747,7 +746,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     TextButton(onClick={
                         val label=pinLabel.trim().ifBlank{"Pinned location"}
                         if(pinTarget=="drop"){drop=label;dropLat=pinLat;dropLng=pinLng}else{pickup=label;pickupLat=pinLat;pickupLng=pinLng}
-                        activeLocationField="";mapDemoVisible=true;pinDialogOpen=false
+                        activeLocationField="";pinDialogOpen=false
                     }){Text("Use this pin",color=QorzOrange,fontWeight=FontWeight.Bold)}
                 }
             }
