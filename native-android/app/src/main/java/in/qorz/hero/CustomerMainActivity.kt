@@ -20,6 +20,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -84,7 +85,7 @@ class CustomerMainActivity : ComponentActivity() {
         try {
             val configReq = Request.Builder().url("$CUSTOMER_API/api/mobile/supabase-config").get().build()
             val config = customerHttp.newCall(configReq).execute().use { JSONObject(it.body?.string().orEmpty()) }
-            val base = config.optString("supabaseUrl").trimEnd("/")
+            val base = config.optString("supabaseUrl").trimEnd('/')
             val anon = config.optString("anonKey")
             if (base.isBlank() || anon.isBlank()) return@withContext CustomerApiResult(false, JSONObject(), "Customer data configuration unavailable.")
             val builder = Request.Builder().url(base + path).header("apikey", anon).header("Authorization", "Bearer " + customerAccessToken()).header("Accept", "application/json").header("Prefer", "return=representation")
