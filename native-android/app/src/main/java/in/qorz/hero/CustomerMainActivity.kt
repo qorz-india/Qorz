@@ -672,8 +672,18 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                                 val row=result.body.optJSONArray("rows")?.optJSONObject(0)
                                                 if(result.ok&&row!=null){
                                                     val id=row.optString("id")
-                                                    if(homeSchedule=="Instant") try{val req=Request.Builder().url("https://hero.qorz.in/ws/dispatch").header("Authorization","Bearer "+activity.customerAccessToken()).header("Content-Type","application/json").post(JSONObject().put("booking_id",id).toString().toRequestBody(jsonMediaType)).build();withContext(Dispatchers.IO){customerHttp.newCall(req).execute().use{it.code}}}catch(_:Exception){}
-                                                    message=if(homeSchedule=="Advance")"Advance booking ${row.optString("booking_code")} created." else "Booking ${row.optString("booking_code")} created. Searching for a Hero."
+                                                    val bookingCode = row.optString("booking_code")
+                                                    if (homeSchedule == "Advance") {
+                                                        message = "Advance booking $bookingCode created."
+                                                    } else {
+                                                        val dispatch = activity.customerPost("/functions/v1/notify-partner-booking", JSONObject().put("booking_id", id))
+                                                        val sent = dispatch.body.optInt("sent", 0)
+                                                        message = when {
+                                                            !dispatch.ok -> "Booking $bookingCode created. Hero search could not start; please refresh My Bookings."
+                                                            sent > 0 -> "Booking $bookingCode created. Searching for a Hero."
+                                                            else -> dispatch.body.optString("message").ifBlank { "Booking $bookingCode created. No eligible Hero is available right now." }
+                                                        }
+                                                    }
                                                     refreshCustomerData()
                                                 }else message=result.message.ifBlank{"Booking could not be created. Please retry."}
                                                 bookingBusy=false
