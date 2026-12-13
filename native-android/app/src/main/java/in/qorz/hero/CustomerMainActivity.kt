@@ -3,6 +3,8 @@ package `in`.qorz.hero
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import kotlinx.coroutines.Dispatchers
@@ -88,9 +90,14 @@ data class CustomerApiResult(val ok: Boolean, val body: JSONObject, val message:
 class CustomerMainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(255, 248, 240)
-        window.navigationBarColor = android.graphics.Color.rgb(255, 248, 240)
-        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        // Draw behind system bars, but keep all interactive app UI inside the safe device area.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
         setContent { CustomerApp() }
     }
     private fun securePrefs() = EncryptedSharedPreferences.create(
@@ -195,7 +202,7 @@ private fun CustomerSplashScreen() {
     val logoScale = remember { Animatable(0.78f) }
     LaunchedEffect(Unit) { logoScale.animateTo(1f, animationSpec = tween(560)) }
     Box(
-        modifier = Modifier.fillMaxSize().background(QorzScreenGradient).statusBarsPadding(),
+        modifier = Modifier.fillMaxSize().background(QorzScreenGradient).windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.Center
     ) {
         CustomerBrandLogo(Modifier.width(190.dp).height(150.dp).scale(logoScale.value))
@@ -266,7 +273,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
     }
 
     Box(
-        Modifier.fillMaxSize().background(QorzCream).statusBarsPadding().imePadding().padding(horizontal = 22.dp),
+        Modifier.fillMaxSize().background(QorzCream).windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(horizontal = 22.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -439,6 +446,8 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     }
 
     Scaffold(
+        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
         topBar = {
             Surface(color = Color.White.copy(alpha = .60f), shadowElevation = 1.dp) {
