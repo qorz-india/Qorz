@@ -939,6 +939,47 @@ private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null,
                 }
             }
         }
+        // Independent India-wide fallback: some Android networks/Photon responses
+        // return no usable features for common locality/landmark queries.
+        if (collected.isEmpty()) {
+            val encodedFallback = java.net.URLEncoder.encode(cleanQuery, "UTF-8")
+            val fallbackUrl = "https://nominatim.openstreetmap.org/search?q=$encodedFallback&format=jsonv2&addressdetails=1&countrycodes=in&limit=12"
+            val fallbackRequest = Request.Builder()
+                .url(fallbackUrl)
+                .header("Accept", "application/json")
+                .header("User-Agent", "QORZ-Customer-Android/1.0 (https://qorz.in)")
+                .get()
+                .build()
+            customerHttp.newCall(fallbackRequest).execute().use { response ->
+                if (response.isSuccessful) {
+                    val rows = org.json.JSONArray(response.body?.string().orEmpty())
+                    for (i in 0 until rows.length()) {
+                        val row = rows.optJSONObject(i) ?: continue
+                        val lat = row.optString("lat").toDoubleOrNull() ?: continue
+                        val lon = row.optString("lon").toDoubleOrNull() ?: continue
+                        if (lat !in 6.0..38.5 || lon !in 68.0..97.5) continue
+                        val address = row.optJSONObject("address") ?: JSONObject()
+                        val city = address.optString("city").ifBlank {
+                            address.optString("town").ifBlank {
+                                address.optString("village").ifBlank {
+                                    address.optString("municipality").ifBlank {
+                                        address.optString("suburb").ifBlank { address.optString("county") }
+                                    }
+                                }
+                            }
+                        }
+                        val state = address.optString("state")
+                        val name = row.optString("name").ifBlank {
+                            address.optString("road").ifBlank { row.optString("display_name").substringBefore(",") }
+                        }
+                        val label = listOf(name, city, state).filter { it.isNotBlank() }.distinct().joinToString(", ")
+                        if (label.isNotBlank()) collected.putIfAbsent(label.trim().lowercase(), CustomerPlace(label, lat, lon, city, state))
+                    }
+                } else {
+                    Log.w("QORZ_PLACE_SEARCH", "Nominatim fallback returned HTTP ${response.code}")
+                }
+            }
+        }
         val places = collected.values.toList()
         if (sortPickupNear && nearLat != null && nearLng != null) {
             fun distance(p: CustomerPlace): Double {
