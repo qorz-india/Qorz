@@ -458,7 +458,8 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     val vehicleOptions = when { isDriver -> listOf("Hatchback","Sedan","SUV"); isRental -> listOf("Hatchback","Sedan","Ertiga","Crysta"); else -> if(cityTrip) listOf("Auto","Hatchback","Sedan","Ertiga","Crysta") else listOf("Hatchback","Sedan","Ertiga","Crysta") }
     val fareEstimate = run {
         val km=routeKm ?: 0.0
-        val hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val currentHour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val hour=if(homeSchedule=="Advance" && time.matches(Regex("\\d{2}:\\d{2}"))) time.substringBefore(':').toIntOrNull() ?: currentHour else currentHour
         when {
             isDriver && cityTrip -> (if(driverTripType=="Round trip")299.0 else 399.0)+(driverHours-2).coerceAtLeast(0)*150.0
             isDriver && !cityTrip && driverTripType=="One way" -> if(routeKm!=null)1000.0+(km-250).coerceAtLeast(0.0)*2.0 else 0.0
