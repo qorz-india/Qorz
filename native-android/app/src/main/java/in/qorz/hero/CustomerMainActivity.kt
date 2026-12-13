@@ -629,6 +629,15 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                     HomeServiceImageTile("Book a Driver",R.drawable.bookadriver_icon_new,homeService=="Book a Driver",Modifier.weight(1f)){homeService="Book a Driver";vehicle="Sedan"}
                                     HomeServiceImageTile("Cab Rentals",R.drawable.cabrentals_new_icon,homeService=="Cab Rentals",Modifier.weight(1f)){homeService="Cab Rentals";vehicle="Hatchback"}
                                 }
+                                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    HomeChoiceGroup(Modifier.weight(1f),listOf("Instant","Advance"),homeSchedule){homeSchedule=it;if(it=="Instant"){date="";time=""}}
+                                    if (isDriver) HomeChoiceGroup(Modifier.weight(1f),listOf("One way","Round trip"),driverTripType){driverTripType=it}
+                                    else HomeChoiceGroup(Modifier.weight(1f),listOf("AC","Non-AC"),homeAc){homeAc=it}
+                                }
+                                if(homeSchedule=="Advance") Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                    OutlinedButton(onClick={val c=java.util.Calendar.getInstance();android.app.DatePickerDialog(activity,{_,y,m,d->date="%04d-%02d-%02d".format(y,m+1,d)},c.get(java.util.Calendar.YEAR),c.get(java.util.Calendar.MONTH),c.get(java.util.Calendar.DAY_OF_MONTH)).show()},modifier=Modifier.weight(1f)){Text(if(date.isBlank())"Select date" else date,color=QorzInk)}
+                                    OutlinedButton(onClick={val c=java.util.Calendar.getInstance();android.app.TimePickerDialog(activity,{_,h,m->time="%02d:%02d".format(h,m)},c.get(java.util.Calendar.HOUR_OF_DAY),c.get(java.util.Calendar.MINUTE),false).show()},modifier=Modifier.weight(1f)){Text(if(time.isBlank())"Select time" else time,color=QorzInk)}
+                                }
                                 if (homeService=="Book a Cab" && pickup.isNotBlank() && drop.isNotBlank() && pickupLat != null && pickupLng != null && dropLat != null && dropLng != null && routeKm != null) {
                                     val midLat = (pickupLat!! + dropLat!!) / 2.0
                                     val midLng = (pickupLng!! + dropLng!!) / 2.0
@@ -650,27 +659,20 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                         }
                                     }
                                 }
-                                if(homeService=="Book a Cab"){
+                                if(homeService=="Book a Cab" && pickupLat!=null && dropLat!=null && routeKm!=null){
                                     Text("Vehicle category",fontWeight=FontWeight.Bold,color=QorzInk)
                                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){vehicleOptions.forEach{v->FilterChip(selected=vehicle==v,onClick={vehicle=v},label={Text(v,fontSize=10.sp)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFFFFE4D0),selectedLabelColor=QorzOrange))}}
-                                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){HomeChoiceGroup(Modifier.weight(1f),listOf("Instant","Advance"),homeSchedule){homeSchedule=it};HomeChoiceGroup(Modifier.weight(1f),listOf("AC","Non-AC"),homeAc){homeAc=it}}
                                 } else if(homeService=="Book a Driver"){
                                     Text("Driver booking options",fontWeight=FontWeight.Bold,color=QorzInk)
                                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("Hatchback","Sedan","SUV").forEach{v->FilterChip(selected=driverVehicle==v,onClick={driverVehicle=v},label={Text(v,fontSize=10.sp)})}}
-                                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){HomeChoiceGroup(Modifier.weight(1f),listOf("Instant","Advance"),homeSchedule){homeSchedule=it};HomeChoiceGroup(Modifier.weight(1f),listOf("One way","Round trip"),driverTripType){driverTripType=it}}
                                     if(driverTripType=="Round trip") Row(verticalAlignment=Alignment.CenterVertically){Text("Hours",Modifier.weight(1f),color=QorzMuted);TextButton(onClick={driverHours=(driverHours-1).coerceAtLeast(2)}){Text("−")};Text("$driverHours");TextButton(onClick={driverHours=(driverHours+1).coerceAtMost(12)}){Text("+")}}
                                     else Row(verticalAlignment=Alignment.CenterVertically){Text("Days",Modifier.weight(1f),color=QorzMuted);TextButton(onClick={bookingDays=(bookingDays-1).coerceAtLeast(1)}){Text("−")};Text("$bookingDays");TextButton(onClick={bookingDays=(bookingDays+1).coerceAtMost(30)}){Text("+")}}
                                 } else {
                                     Text("Rental vehicle category",fontWeight=FontWeight.Bold,color=QorzInk)
                                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("Hatchback","Sedan","Ertiga","Crysta").forEach{v->FilterChip(selected=vehicle==v,onClick={vehicle=v},label={Text(v,fontSize=10.sp)})}}
-                                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){HomeChoiceGroup(Modifier.weight(1f),listOf("Instant","Advance"),homeSchedule){homeSchedule=it};HomeChoiceGroup(Modifier.weight(1f),listOf("AC","Non-AC"),homeAc){homeAc=it}}
                                     Text("Rental package",fontWeight=FontWeight.Bold,color=QorzInk)
                                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("4h / 40km","8h / 80km","12h / 120km").forEachIndexed{i,v->FilterChip(selected=selectedPackage==i,onClick={selectedPackage=i},label={Text(v,fontSize=10.sp)})}}
                                     Row(verticalAlignment=Alignment.CenterVertically){Text("Days",Modifier.weight(1f),color=QorzMuted);TextButton(onClick={bookingDays=(bookingDays-1).coerceAtLeast(1)}){Text("−")};Text("$bookingDays");TextButton(onClick={bookingDays=(bookingDays+1).coerceAtMost(30)}){Text("+")}}
-                                }
-                                if(homeSchedule=="Advance") Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                    OutlinedButton(onClick={val c=java.util.Calendar.getInstance();android.app.DatePickerDialog(activity,{_,y,m,d->date="%04d-%02d-%02d".format(y,m+1,d)},c.get(java.util.Calendar.YEAR),c.get(java.util.Calendar.MONTH),c.get(java.util.Calendar.DAY_OF_MONTH)).show()},modifier=Modifier.weight(1f)){Text(if(date.isBlank())"Select date" else date,color=QorzInk)}
-                                    OutlinedButton(onClick={val c=java.util.Calendar.getInstance();android.app.TimePickerDialog(activity,{_,h,m->time="%02d:%02d".format(h,m)},c.get(java.util.Calendar.HOUR_OF_DAY),c.get(java.util.Calendar.MINUTE),false).show()},modifier=Modifier.weight(1f)){Text(if(time.isBlank())"Select time" else time,color=QorzInk)}
                                 }
                                 if(routeKm!=null) Text("Road distance: %.1f km · ETA %s min".format(routeKm,routeEta?:0),fontSize=11.sp,color=QorzMuted)
                                 Surface(Modifier.fillMaxWidth(),color=Color(0xFFFFFBF5),shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,QorzLine)){
