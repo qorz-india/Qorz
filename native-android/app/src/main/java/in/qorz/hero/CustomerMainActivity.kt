@@ -403,6 +403,8 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var selectedBooking by remember { mutableStateOf<JSONObject?>(null) }
     var date by remember { mutableStateOf("") }
     var time by remember { mutableStateOf("") }
+    var savedPlaces by remember { mutableStateOf(listOf<CustomerPlace>()) }
+    var savedMenuOpen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val userId = activity.customerUserId()
     val activeService = service
@@ -439,6 +441,18 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     }
 
     LaunchedEffect(userId) {
+        val saved = activity.customerGet("/rest/v1/customer_saved_locations?select=id,label,place&user_id=eq.$userId&order=created_at.asc")
+        if (saved.ok) {
+            val rows = saved.body.optJSONArray("rows")
+            savedPlaces = (0 until (rows?.length() ?: 0)).mapNotNull { index ->
+                val row = rows?.optJSONObject(index) ?: return@mapNotNull null
+                val place = row.optJSONObject("place") ?: return@mapNotNull null
+                val label = place.optString("label").ifBlank { row.optString("label") }
+                val lat = place.optDouble("lat", Double.NaN)
+                val lon = place.optDouble("lon", Double.NaN)
+                if (label.isBlank() || !lat.isFinite() || !lon.isFinite()) null else CustomerPlace(label, lat, lon)
+            }
+        }
         loading = true
         refreshCustomerData()
         loading = false
@@ -495,7 +509,12 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (pickupExpanded || pickup.isBlank()) {
                                 CustomerLocationInput("Pickup", pickup, { pickup = it; pickupLat = null; pickupLng = null }, trailing = {
-                                    IconButton(onClick = {
+                                    Box {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            IconButton(onClick = { savedMenuOpen = true }) {
+                                                Icon(Icons.Filled.Bookmark, contentDescription = "Saved locations", tint = QorzOrange)
+                                            }
+                                            IconButton(onClick = {
                                         scope.launch {
                                             try {
                                                 val lm = activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
@@ -506,7 +525,19 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                             catch (_: Exception) { message = "Current location is unavailable. Please enter pickup manually." }
                                         }
                                     }) { Icon(Icons.Filled.MyLocation, contentDescription = "Current location", tint = QorzOrange) }
-                                })
+                                            }
+                                        }
+                                        DropdownMenu(expanded = savedMenuOpen, onDismissRequest = { savedMenuOpen = false }) {
+                                            if (savedPlaces.isEmpty()) {
+                                                DropdownMenuItem(text = { Text("No saved locations") }, onClick = { savedMenuOpen = false }, enabled = false)
+                                            } else savedPlaces.forEach { place ->
+                                                DropdownMenuItem(text = { Text(place.label, maxLines = 1) }, onClick = {
+                                                    pickup = place.label; pickupLat = place.lat; pickupLng = place.lon
+                                                    pickupExpanded = false; dropExpanded = true; savedMenuOpen = false
+                                                })
+                                            }
+                                        }
+                                    })
                             } else {
                                 Surface(Modifier.fillMaxWidth().clickable { pickupExpanded = true }, color = Color.White.copy(alpha = .86f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, QorzLine)) {
                                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
