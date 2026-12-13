@@ -445,6 +445,8 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var homeAc by remember { mutableStateOf("Non-AC") }
     var pickupSuggestions by remember { mutableStateOf(listOf<CustomerPlace>()) }
     var dropSuggestions by remember { mutableStateOf(listOf<CustomerPlace>()) }
+    var pickupSearching by remember { mutableStateOf(false) }
+    var dropSearching by remember { mutableStateOf(false) }
     var activeLocationField by remember { mutableStateOf("pickup") }
     var searchCenterLat by remember { mutableStateOf<Double?>(null) }
     var searchCenterLng by remember { mutableStateOf<Double?>(null) }
@@ -511,15 +513,27 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
 
     LaunchedEffect(pickup, activeLocationField, searchCenterLat, searchCenterLng) {
         if (activeLocationField == "pickup" && pickup.trim().length >= 2 && pickupLat == null) {
+            pickupSearching = true
+            pickupSuggestions = emptyList()
             delay(220)
             pickupSuggestions = customerPhotonSearch(pickup, searchCenterLat, searchCenterLng, true)
-        } else if (activeLocationField != "pickup") pickupSuggestions = emptyList()
+            pickupSearching = false
+        } else {
+            pickupSearching = false
+            pickupSuggestions = emptyList()
+        }
     }
     LaunchedEffect(drop, activeLocationField, searchCenterLat, searchCenterLng) {
         if (activeLocationField == "drop" && drop.trim().length >= 2 && dropLat == null) {
+            dropSearching = true
+            dropSuggestions = emptyList()
             delay(350)
             dropSuggestions = customerPhotonSearch(drop, searchCenterLat, searchCenterLng, false)
-        } else if (activeLocationField != "drop") dropSuggestions = emptyList()
+            dropSearching = false
+        } else {
+            dropSearching = false
+            dropSuggestions = emptyList()
+        }
     }
     LaunchedEffect(pickupLat, pickupLng, dropLat, dropLng) {
         routeKm = null; routeEta = null; routeGeometry = emptyList()
@@ -613,11 +627,11 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                         OutlinedTextField(value=pickup,onValueChange={pickup=it;pickupLat=null;pickupLng=null;pickupCity="";pickupState="";activeLocationField="pickup"},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Enter pickup area")},leadingIcon={Icon(Icons.Filled.LocationOn,contentDescription=null,tint=QorzOrange)},trailingIcon={IconButton(onClick={
                                             if(activity.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED || activity.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED){try{val lm=activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager;val loc=lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER);if(loc!=null){pickup="Current Location";pickupLat=loc.latitude;pickupLng=loc.longitude;searchCenterLat=loc.latitude;searchCenterLng=loc.longitude;activeLocationField="drop";scope.launch{customerPhotonReverseGeocode(loc.latitude,loc.longitude)?.let{p->pickup=p.label;pickupCity=p.city;pickupState=p.state}}}else message="Turn on device location and try again."}catch(_:Exception){message="Current location is unavailable."}}else locationPermissionLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION))
                                         }){Icon(Icons.Filled.MyLocation,contentDescription="Current location",tint=QorzOrange)}},colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=QorzOrange,unfocusedBorderColor=QorzLine))
-                                        if(pickupSuggestions.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFFCF7))){pickupSuggestions.take(8).forEach{p->TextButton(onClick={pickup=p.label;pickupLat=p.lat;pickupLng=p.lon;pickupCity=p.city;pickupState=p.state;pickupSuggestions=emptyList();activeLocationField="drop"}){Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth())}}}
+                                        if(activeLocationField=="pickup" && pickup.trim().length>=2 && pickupLat==null) Surface(Modifier.fillMaxWidth(),color=Color(0xFFFFFCF7),shape=RoundedCornerShape(12.dp),border=BorderStroke(1.dp,QorzLine)){Column(Modifier.fillMaxWidth().heightIn(max=240.dp).verticalScroll(rememberScrollState()).padding(vertical=4.dp)){when{pickupSearching->Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){CircularProgressIndicator(Modifier.size(16.dp),color=QorzOrange,strokeWidth=2.dp);Text("Searching locations…",color=QorzMuted,fontSize=12.sp)};pickupSuggestions.isNotEmpty()->pickupSuggestions.take(8).forEach{p->TextButton(onClick={pickup=p.label;pickupLat=p.lat;pickupLng=p.lon;pickupCity=p.city;pickupState=p.state;pickupSuggestions=emptyList();activeLocationField="drop"},modifier=Modifier.fillMaxWidth()){Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Start)}};else->Text("No matching locations found. Try a nearby area or landmark.",Modifier.padding(12.dp),color=QorzMuted,fontSize=12.sp)}}}
                                         if(pickup.trim().length<3 && activeLocationField=="pickup") Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("Airport","Railway Station","Bus Stand").forEach{place->TextButton(onClick={pickup=place;pickupLat=null;pickupLng=null;pickupCity="";pickupState="";scope.launch{pickupSuggestions=customerPhotonSearch(place,searchCenterLat,searchCenterLng,true)}}){Text(place,color=QorzOrange,fontSize=11.sp)}}}
                                     } else {
                                         OutlinedTextField(value=drop,onValueChange={drop=it;dropLat=null;dropLng=null;dropCity="";dropState="";activeLocationField="drop"},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Enter destination")},leadingIcon={Icon(Icons.Filled.LocationOn,contentDescription=null,tint=QorzOrange)},trailingIcon={IconButton(onClick={val p=pickup;pickup=drop;drop=p;val la=pickupLat;pickupLat=dropLat;dropLat=la;val lo=pickupLng;pickupLng=dropLng;dropLng=lo;activeLocationField="pickup"}){Icon(Icons.Filled.SwapVert,contentDescription="Swap locations",tint=QorzOrange)}},colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=QorzOrange,unfocusedBorderColor=QorzLine))
-                                        if(dropSuggestions.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFFCF7))){dropSuggestions.take(8).forEach{p->TextButton(onClick={drop=p.label;dropLat=p.lat;dropLng=p.lon;dropCity=p.city;dropState=p.state;dropSuggestions=emptyList();activeLocationField=""}){Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth())}}}
+                                        if(activeLocationField=="drop" && drop.trim().length>=2 && dropLat==null) Surface(Modifier.fillMaxWidth(),color=Color(0xFFFFFCF7),shape=RoundedCornerShape(12.dp),border=BorderStroke(1.dp,QorzLine)){Column(Modifier.fillMaxWidth().heightIn(max=240.dp).verticalScroll(rememberScrollState()).padding(vertical=4.dp)){when{dropSearching->Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){CircularProgressIndicator(Modifier.size(16.dp),color=QorzOrange,strokeWidth=2.dp);Text("Searching locations…",color=QorzMuted,fontSize=12.sp)};dropSuggestions.isNotEmpty()->dropSuggestions.take(8).forEach{p->TextButton(onClick={drop=p.label;dropLat=p.lat;dropLng=p.lon;dropCity=p.city;dropState=p.state;dropSuggestions=emptyList();activeLocationField=""},modifier=Modifier.fillMaxWidth()){Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Start)}};else->Text("No matching locations found. Try a nearby area or landmark.",Modifier.padding(12.dp),color=QorzMuted,fontSize=12.sp)}}}
                                         if(drop.trim().length<3 && activeLocationField=="drop") Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("Airport","Railway Station","Bus Stand").forEach{place->TextButton(onClick={drop=place;dropLat=null;dropLng=null;dropCity="";dropState="";scope.launch{dropSuggestions=customerPhotonSearch(place,searchCenterLat,searchCenterLng,false)}}){Text(place,color=QorzOrange,fontSize=11.sp)}}}
                                     }
                                 }
