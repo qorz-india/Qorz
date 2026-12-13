@@ -145,7 +145,7 @@ private fun CustomerApp() {
             when {
                 showSplash -> CustomerSplashScreen()
                 !authenticated -> CustomerLoginScreen(activity, onLoginSuccess = { authenticated = true })
-                else -> CustomerMainContent()
+                else -> CustomerMainContent(activity)
             }
         }
     }
@@ -343,138 +343,293 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
 }
 
 @Composable
-private fun CustomerMainContent() {
+private fun CustomerMainContent(activity: CustomerMainActivity) {
     var page by remember { mutableStateOf("Home") }
+    var service by remember { mutableStateOf("City Local") }
+    var vehicle by remember { mutableStateOf("Sedan") }
     var pickup by remember { mutableStateOf("") }
     var drop by remember { mutableStateOf("") }
-    var selectedVehicle by remember { mutableStateOf("Hatchback") }
+    var pickupLat by remember { mutableStateOf<Double?>(null) }
+    var pickupLng by remember { mutableStateOf<Double?>(null) }
+    var dropLat by remember { mutableStateOf<Double?>(null) }
+    var dropLng by remember { mutableStateOf<Double?>(null) }
+    var bookings by remember { mutableStateOf(listOf<JSONObject>()) }
+    var customer by remember { mutableStateOf<JSONObject?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var selectedBooking by remember { mutableStateOf<JSONObject?>(null) }
+    var date by remember { mutableStateOf("") }
+    var time by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val userId = activity.customerUserId()
+    val activeService = service
+    val isSeatShare = service == "Seat Sharing"
+    val isRental = service == "Cab Rentals"
+    val isDriver = service == "Spare Driver"
+    val area = when (service) { "Outstation" -> "outstation"; "Airport" -> "airport"; else -> "city" }
+    val serviceType = when {
+        isDriver -> "driver_${if (area == "outstation") "outstation" else "city"}"
+        isRental -> "rental_${if (area == "outstation") "outstation" else "city"}"
+        else -> "cab_${if (area == "city") "city" else "outstation"}"
+    }
+    val fare = remember(service, vehicle, pickup, drop) {
+        when {
+            isSeatShare -> 0
+            isRental -> when (vehicle) { "Hatchback" -> 1150; "Sedan" -> 1300; "Innova Crysta" -> 1650; else -> 1300 }
+            isDriver -> 0
+            vehicle == "Auto" -> 36
+            vehicle == "Hatchback" -> 105
+            vehicle == "Sedan" -> 119
+            else -> 179
+        }
+    }
+
+    suspend fun refreshCustomerData() {
+        if (userId.isBlank()) return
+        val profile = activity.customerGet("/rest/v1/customers?select=id,customer_code,full_name,phone,phone_verified,gender,date_of_birth,email&id=eq.$userId")
+        if (profile.ok) customer = profile.body.optJSONArray("rows")?.optJSONObject(0)
+        val result = activity.customerGet("/rest/v1/bookings?select=*&user_id=eq.$userId&order=created_at.desc&limit=50")
+        if (result.ok) {
+            val rows = result.body.optJSONArray("rows")
+            bookings = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+        } else message = result.message.ifBlank { "Could not load bookings from QORZ." }
+    }
+
+    LaunchedEffect(userId) {
+        loading = true
+        refreshCustomerData()
+        loading = false
+        while (true) {
+            delay(5000)
+            refreshCustomerData()
+        }
+    }
 
     Scaffold(
-        containerColor = Color(0xFFF7F7F7),
+        containerColor = QorzCream,
         topBar = {
-            Surface(color = Color.White, shadowElevation = 2.dp) {
-                Row(
-                    Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("QORZ", fontSize = 25.sp, fontWeight = FontWeight.Black, color = QorzInk)
-                    Text("Your ride, your way", fontSize = 12.sp, color = Color.DarkGray)
-                    IconButton(onClick = { page = "Notifications" }) {
-                        Text("♧", fontSize = 22.sp, color = QorzInk)
-                    }
+            Surface(color = Color.White.copy(alpha = .96f), shadowElevation = 2.dp) {
+                Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    CustomerBrandLogo(Modifier.width(76.dp).height(48.dp))
+                    Text("Your ride. Your time.", color = QorzMuted, fontSize = 11.sp)
+                    TextButton(onClick = { page = "Notifications" }) { Text("Alerts", color = QorzOrange, fontWeight = FontWeight.Bold) }
                 }
             }
         },
         bottomBar = {
             NavigationBar(containerColor = Color.White) {
                 listOf("Home", "My Trips", "Profile").forEach { item ->
-                    NavigationBarItem(
-                        selected = page == item,
-                        onClick = { page = item },
-                        icon = { Text(when (item) { "My Trips" -> "◷"; "Profile" -> "●"; else -> "⌂" }, fontSize = 22.sp) },
-                        label = { Text(item) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = QorzOrange,
-                            selectedTextColor = QorzOrange,
-                            indicatorColor = Color(0xFFFFF0DD)
-                        )
-                    )
+                    NavigationBarItem(selected = page == item, onClick = { page = item }, icon = { Text(when(item) { "My Trips" -> "◷"; "Profile" -> "●"; else -> "⌂" }, fontSize = 20.sp) }, label = { Text(item) },
+                        colors = NavigationBarItemDefaults.colors(selectedIconColor = QorzOrange, selectedTextColor = QorzOrange, indicatorColor = Color(0xFFFFF0DD)))
                 }
             }
         }
     ) { padding ->
         when (page) {
-            "Home" -> CustomerHome(Modifier.padding(padding), pickup, { pickup = it }, drop, { drop = it }, selectedVehicle, { selectedVehicle = it }, { page = "Booking" })
-            "My Trips" -> EmptyCustomerPage(Modifier.padding(padding), "My Trips", "Your rides will appear here.")
-            "Profile" -> EmptyCustomerPage(Modifier.padding(padding), "Profile", "Manage your account and preferences.")
-            "Notifications" -> EmptyCustomerPage(Modifier.padding(padding), "Notifications", "You are all caught up.")
-            else -> EmptyCustomerPage(Modifier.padding(padding), "Confirm your ride", "Booking connection will be enabled in the next integration step.")
-        }
-    }
-}
-
-@Composable
-private fun CustomerHome(
-    modifier: Modifier, pickup: String, onPickup: (String) -> Unit,
-    drop: String, onDrop: (String) -> Unit, vehicle: String,
-    onVehicle: (String) -> Unit, onBook: () -> Unit
-) {
-    androidx.compose.foundation.lazy.LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item {
-            Column {
-                Text("Good day!", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = QorzInk)
-                Text("Where would you like to go?", color = Color.Gray, fontSize = 14.sp)
-            }
-        }
-        item {
-            Surface(shape = RoundedCornerShape(20.dp), color = Color.White, shadowElevation = 1.dp) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CustomerLocationField("Pickup location", pickup, onPickup, "◎")
-                    HorizontalDivider(color = Color(0xFFEEEEEE))
-                    CustomerLocationField("Drop location", drop, onDrop, "●")
-                }
-            }
-        }
-        item {
-            Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFFECEBE7)) {
-                Box(Modifier.fillMaxWidth().height(190.dp), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("◫", fontSize = 38.sp, color = Color(0xFF777777))
-                        Text("Live map and location search", fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
-                        Text("MapLibre integration", fontSize = 12.sp, color = Color.Gray)
+            "Home" -> {
+                androidx.compose.foundation.lazy.LazyColumn(
+                    Modifier.fillMaxSize().padding(padding),
+                    contentPadding = PaddingValues(bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                            Text("Where would you like to go?", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = QorzInk)
+                            Text("Choose a QORZ service and plan your journey.", fontSize = 13.sp, color = QorzMuted)
+                        }
                     }
+                    item {
+                        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(listOf("City Local", "Outstation", "Airport", "Seat Sharing", "Cab Rentals", "Spare Driver").size) { index ->
+                                val option = listOf("City Local", "Outstation", "Airport", "Seat Sharing", "Cab Rentals", "Spare Driver")[index]
+                                FilterChip(selected = service == option, onClick = { service = option }, label = { Text(option) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFFFFE8D1), selectedLabelColor = QorzInk))
+                            }
+                        }
+                    }
+                    item {
+                        Box(Modifier.fillMaxWidth().height(260.dp)) {
+                            CustomerMapView(Modifier.fillMaxSize())
+                            Surface(Modifier.align(Alignment.TopStart).padding(12.dp), color = Color.White, shape = RoundedCornerShape(12.dp), shadowElevation = 3.dp) {
+                                Text("OpenStreetMap · MapLibre", Modifier.padding(horizontal = 10.dp, vertical = 7.dp), fontSize = 10.sp, color = QorzInk)
+                            }
+                        }
+                    }
+                    item {
+                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CustomerLocationInput("Pickup", pickup, { pickup = it; pickupLat = null; pickupLng = null })
+                            CustomerLocationInput("Drop", drop, { drop = it; dropLat = null; dropLng = null })
+                            TextButton(onClick = {
+                                scope.launch {
+                                    try {
+                                        val lm = activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+                                        val loc = lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER)
+                                        if (loc != null) { pickup = "Current location"; pickupLat = loc.latitude; pickupLng = loc.longitude }
+                                        else message = "Turn on Location and allow QORZ location access."
+                                    } catch (_: SecurityException) { message = "Allow location permission in Android Settings." }
+                                    catch (_: Exception) { message = "Current location is unavailable. Please enter pickup manually." }
+                                }
+                            }) { Text("Use my current location", color = QorzOrange) }
+                        }
+                    }
+                    item { Text("Choose your vehicle", Modifier.padding(horizontal = 16.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = QorzInk) }
+                    item {
+                        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items((if (isDriver) listOf("Hatchback", "Sedan", "SUV") else listOf("Auto", "Hatchback", "Sedan", "Innova Crysta")).size) { index ->
+                                val options = if (isDriver) listOf("Hatchback", "Sedan", "SUV") else listOf("Auto", "Hatchback", "Sedan", "Innova Crysta")
+                                val name = options[index]
+                                FilterChip(selected = vehicle == name, onClick = { vehicle = name }, label = { Text(name) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFFFFE8D1), selectedLabelColor = QorzInk))
+                            }
+                        }
+                    }
+                    if (isRental) item {
+                        Column(Modifier.padding(horizontal = 16.dp)) {
+                            Text("Rental packages", fontWeight = FontWeight.Bold, color = QorzInk)
+                            Text("4 hours / 40 km · 8 hours / 80 km · 12 hours / 120 km", color = QorzMuted, fontSize = 12.sp)
+                        }
+                    }
+                    if (isSeatShare) item {
+                        Column(Modifier.padding(horizontal = 16.dp)) {
+                            OutlinedTextField(date, { date = it }, label = { Text("Travel date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(time, { time = it }, label = { Text("Preferred time (HH:MM)") }, modifier = Modifier.fillMaxWidth())
+                            Text("Seat Sharing availability is read from published trips in QORZ.", color = QorzMuted, fontSize = 11.sp)
+                        }
+                    }
+                    item {
+                        Surface(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, QorzLine)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text("Fare estimate", color = QorzMuted, fontSize = 12.sp)
+                                Text(if (fare > 0) "From ₹$fare · final fare depends on route and website fare rules" else "Fare shown after route and package selection", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = QorzInk)
+                                Button(
+                                    onClick = {
+                                        scope.launch {
+                                            if (userId.isBlank()) { message = "Please sign in again."; return@launch }
+                                            if (pickup.isBlank() || drop.isBlank()) { message = "Select pickup and drop locations."; return@launch }
+                                            if (isSeatShare) { message = "Seat Sharing trip search requires a published matching trip and date. This screen will not create a fake booking."; return@launch }
+                                            loading = true
+                                            val details = JSONObject()
+                                                .put("service", if (isDriver) "driver" else if (isRental) "rental" else "cab")
+                                                .put("area", area)
+                                                .put("booking_schedule", "now")
+                                                .put("trip_type", "one-way")
+                                                .put("pickup_lat", pickupLat).put("pickup_lng", pickupLng)
+                                                .put("drop_lat", dropLat).put("drop_lng", dropLng)
+                                            val payload = JSONObject()
+                                                .put("user_id", userId)
+                                                .put("service_type", serviceType)
+                                                .put("vehicle_type", if (isDriver) "Driver ($vehicle)" else vehicle)
+                                                .put("pickup", pickup).put("dropoff", drop)
+                                                .put("estimated_fare", fare)
+                                                .put("status", "requested")
+                                                .put("booking_details", details.put("search_started_at", java.time.Instant.now().toString()))
+                                            val created = activity.customerPost("/rest/v1/bookings", payload)
+                                            loading = false
+                                            if (created.ok) {
+                                                val row = created.body.optJSONArray("rows")?.optJSONObject(0)
+                                                if (row != null) {
+                                                    message = "Booking request sent. Booking ID: ${row.optString("booking_code")}"
+                                                    pickup = ""; drop = ""; pickupLat = null; pickupLng = null; dropLat = null; dropLng = null
+                                                    refreshCustomerData()
+                                                    page = "My Trips"
+                                                } else message = "Booking saved, but response was incomplete. Refresh My Trips."
+                                            } else message = created.message.ifBlank { "Booking failed. Please try again." }
+                                        }
+                                    },
+                                    enabled = !loading && pickup.isNotBlank() && drop.isNotBlank(),
+                                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = QorzOrange),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) { Text(if (loading) "Please wait…" else "Confirm Booking", fontWeight = FontWeight.Bold) }
+                            }
+                        }
+                    }
+                    if (message.isNotBlank()) item { Text(message, Modifier.padding(horizontal = 16.dp), color = Color(0xFFB23A32), fontSize = 12.sp) }
                 }
             }
-        }
-        item { Text("Choose your ride", fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Auto", "Hatchback", "Sedan", "Ertiga", "Innova", "Spare Driver").forEach { type ->
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (vehicle == type) Color(0xFFFFF2E1) else Color.White,
-                        border = BorderStroke(1.dp, if (vehicle == type) QorzOrange else Color(0xFFEAEAEA)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("🚕", fontSize = 20.sp)
-                            Spacer(Modifier.width(12.dp))
-                            Text(type, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                            RadioButton(selected = vehicle == type, onClick = { onVehicle(type) }, colors = RadioButtonDefaults.colors(selectedColor = QorzOrange))
+            "My Trips" -> {
+                Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("My Bookings", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = QorzInk)
+                    Text("Synced from your QORZ website account.", color = QorzMuted, fontSize = 12.sp)
+                    if (loading) CircularProgressIndicator(color = QorzOrange)
+                    if (bookings.isEmpty()) Text("No bookings found for this account.", color = QorzMuted)
+                    bookings.forEach { booking ->
+                        Surface(color = Color.White, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, QorzLine), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(booking.optString("booking_code"), fontWeight = FontWeight.Bold, color = QorzOrange)
+                                Text("${booking.optString("pickup")} → ${booking.optString("dropoff")}", color = QorzInk)
+                                Text("${booking.optString("service_type").replace("_", " ")} · ${booking.optString("vehicle_type")}", color = QorzMuted, fontSize = 12.sp)
+                                Text("₹${booking.optString("estimated_fare")} · ${booking.optString("status").replace("_", " ")}", color = QorzInk, fontWeight = FontWeight.SemiBold)
+                                TextButton(onClick = { selectedBooking = booking }) { Text("View trip details", color = QorzOrange) }
+                            }
                         }
                     }
                 }
             }
+            "Profile" -> {
+                Column(Modifier.fillMaxSize().padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("My Profile", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = QorzInk)
+                    Text(customer?.optString("full_name")?.takeIf { it.isNotBlank() } ?: "QORZ Customer", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Customer ID: ${customer?.optString("customer_code") ?: "Loading…"}", color = QorzMuted)
+                    Text("Mobile: ${customer?.optString("phone") ?: "—"}", color = QorzMuted)
+                    Text("Email: ${customer?.optString("email") ?: "—"}", color = QorzMuted)
+                    OutlinedButton(onClick = { scope.launch { loading = true; refreshCustomerData(); loading = false } }) { Text("Refresh profile and bookings", color = QorzOrange) }
+                    TextButton(onClick = { activity.clearCustomerSession(); page = "Signed out"; message = "Please reopen QORZ to sign in again." }) { Text("Sign out", color = Color(0xFFB23A32)) }
+                }
+            }
+            "Notifications" -> Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) { Text("Notifications", fontSize = 23.sp, fontWeight = FontWeight.Bold); Text("Booking updates are reflected in My Trips.", color = QorzMuted) }
+            else -> Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) { Text("QORZ", fontSize = 22.sp, fontWeight = FontWeight.Bold); Text(message) }
         }
-        item {
-            Button(onClick = onBook, enabled = pickup.isNotBlank() && drop.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = QorzOrange)) {
-                Text("Continue", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+    }
+    selectedBooking?.let { b ->
+        AlertDialog(
+            onDismissRequest = { selectedBooking = null },
+            title = { Text("Trip ${b.optString("booking_code")}") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Status: ${b.optString("status")}")
+                Text("Pickup: ${b.optString("pickup")}")
+                Text("Drop: ${b.optString("dropoff")}")
+                Text("Fare: ₹${b.optString("estimated_fare")}")
+                Text("Payment: ${b.optString("payment_status", "pending")}")
+                Text("Booking ID: ${b.optString("id")}", fontSize = 10.sp, color = QorzMuted)
+            } },
+            confirmButton = { TextButton(onClick = { selectedBooking = null }) { Text("Close", color = QorzOrange) } }
+        )
+    }
+}
+
+@Composable
+private fun CustomerLocationInput(label: String, value: String, onValue: (String) -> Unit) {
+    Surface(color = Color.White, shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, QorzLine)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (label == "Pickup") "●" else "◎", color = if (label == "Pickup") Color(0xFF2D9D64) else QorzOrange, fontSize = 18.sp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(label, fontSize = 10.sp, color = QorzMuted)
+                OutlinedTextField(value, onValue, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Enter $label location") }, singleLine = true, shape = RoundedCornerShape(10.dp))
             }
         }
     }
 }
 
 @Composable
-private fun CustomerLocationField(label: String, value: String, onValue: (String) -> Unit, marker: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(marker, color = QorzOrange, fontSize = 22.sp)
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(label, fontSize = 11.sp, color = Color.Gray)
-            OutlinedTextField(
-                value = value, onValueChange = onValue, modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Enter $label", fontSize = 13.sp) }, singleLine = true, shape = RoundedCornerShape(10.dp)
-            )
+private fun CustomerMapView(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val mapView = remember {
+        org.maplibre.android.MapLibre.getInstance(context)
+        org.maplibre.android.maps.MapView(context).apply {
+            onCreate(null)
+            getMapAsync { map ->
+                map.setStyle("https://tiles.openfreemap.org/styles/liberty") {
+                    map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+                        .target(org.maplibre.android.geometry.LatLng(12.9716, 77.5946))
+                        .zoom(11.5)
+                        .build()
+                }
+            }
         }
     }
-}
-
-@Composable
-private fun EmptyCustomerPage(modifier: Modifier, title: String, subtitle: String) {
-    Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text(subtitle, color = Color.Gray)
+    androidx.compose.ui.viewinterop.AndroidView(factory = { mapView }, modifier = modifier)
+    DisposableEffect(mapView) {
+        mapView.onStart()
+        onDispose { mapView.onStop(); mapView.onDestroy() }
     }
 }
