@@ -485,20 +485,40 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         }
                     }
                     item {
-                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            CustomerLocationInput("Pickup", pickup, { pickup = it; pickupLat = null; pickupLng = null })
-                            CustomerLocationInput("Drop", drop, { drop = it; dropLat = null; dropLng = null })
-                            TextButton(onClick = {
-                                scope.launch {
-                                    try {
-                                        val lm = activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
-                                        val loc = lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER)
-                                        if (loc != null) { pickup = "Current location"; pickupLat = loc.latitude; pickupLng = loc.longitude }
-                                        else message = "Turn on Location and allow QORZ location access."
-                                    } catch (_: SecurityException) { message = "Allow location permission in Android Settings." }
-                                    catch (_: Exception) { message = "Current location is unavailable. Please enter pickup manually." }
+                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (pickupExpanded || pickup.isBlank()) {
+                                CustomerLocationInput("Pickup", pickup, { pickup = it; pickupLat = null; pickupLng = null }, trailing = {
+                                    IconButton(onClick = {
+                                        scope.launch {
+                                            try {
+                                                val lm = activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+                                                val loc = lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
+                                                if (loc != null) { pickup = "Current location"; pickupLat = loc.latitude; pickupLng = loc.longitude; pickupExpanded = false; dropExpanded = true }
+                                                else message = "Turn on Location and allow QORZ location access."
+                                            } catch (_: SecurityException) { message = "Allow location permission in Android Settings." }
+                                            catch (_: Exception) { message = "Current location is unavailable. Please enter pickup manually." }
+                                        }
+                                    }) { Icon(Icons.Filled.MyLocation, contentDescription = "Current location", tint = QorzOrange) }
+                                })
+                            } else {
+                                Surface(Modifier.fillMaxWidth().clickable { pickupExpanded = true }, color = Color.White.copy(alpha = .86f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, QorzLine)) {
+                                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Filled.LocationOn, contentDescription = null, tint = Color(0xFF299B61))
+                                        Spacer(Modifier.width(8.dp))
+                                        Column(Modifier.weight(1f)) { Text("PICKUP", fontSize = 9.sp, color = QorzMuted); Text(pickup, color = QorzInk, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                        Text("Edit", color = QorzOrange, fontSize = 11.sp)
+                                    }
                                 }
-                            }) { Text("Use my current location", color = QorzOrange) }
+                            }
+                            if (dropExpanded || drop.isNotBlank()) {
+                                CustomerLocationInput("Drop", drop, { drop = it; dropLat = null; dropLng = null }, trailing = {
+                                    IconButton(onClick = {
+                                        val oldPickup = pickup; val oldLat = pickupLat; val oldLng = pickupLng
+                                        pickup = drop; pickupLat = dropLat; pickupLng = dropLng
+                                        drop = oldPickup; dropLat = oldLat; dropLng = oldLng
+                                    }) { Icon(Icons.Filled.SwapVert, contentDescription = "Swap locations", tint = QorzOrange) }
+                                })
+                            }
                         }
                     }
                     item { Text("Choose your vehicle", Modifier.padding(horizontal = 16.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = QorzInk) }
@@ -628,15 +648,15 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
 }
 
 @Composable
-private fun CustomerLocationInput(label: String, value: String, onValue: (String) -> Unit) {
-    Surface(color = Color.White, shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, QorzLine)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (label == "Pickup") "●" else "◎", color = if (label == "Pickup") Color(0xFF2D9D64) else QorzOrange, fontSize = 18.sp)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(label, fontSize = 10.sp, color = QorzMuted)
-                OutlinedTextField(value, onValue, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Enter $label location") }, singleLine = true, shape = RoundedCornerShape(10.dp))
-            }
+private fun CustomerLocationInput(label: String, value: String, onValue: (String) -> Unit, trailing: @Composable () -> Unit) {
+    Surface(color = Color.White, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, QorzLine)) {
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 5.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.LocationOn, contentDescription = "Pin location", tint = if (label == "Pickup") Color(0xFF299B61) else QorzOrange)
+            Spacer(Modifier.width(8.dp))
+            BasicTextField(value = value, onValueChange = onValue, modifier = Modifier.weight(1f).padding(vertical = 15.dp), singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = QorzInk, fontSize = 14.sp),
+                decorationBox = { inner -> Box { if (value.isEmpty()) Text("Enter $label location", color = QorzMuted, fontSize = 14.sp); inner() } })
+            trailing()
         }
     }
 }
