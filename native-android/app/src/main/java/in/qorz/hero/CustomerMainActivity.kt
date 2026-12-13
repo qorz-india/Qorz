@@ -484,10 +484,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     ) { padding ->
         when (page) {
             "Home" -> {
-                CustomerHomeScreen(
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                    customerVerified = customer?.optBoolean("phone_verified", false) == true
-                )
+                CustomerHomeScreen(activity, userId, Modifier.fillMaxSize().padding(padding), customer?.optBoolean("phone_verified", false) == true)
             }
             "Booking History" -> {
                 Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -543,204 +540,98 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
 }
 
 
+private data class CustomerPlace(val label: String, val lat: Double, val lon: Double)
+
 @Composable
-// Native Compose recreation of the website customer booking landing screen.
-private fun CustomerHomeScreen(
-    modifier: Modifier = Modifier,
-    customerVerified: Boolean
-) {
+private fun CustomerHomeScreen(activity: CustomerMainActivity, userId: String, modifier: Modifier = Modifier, customerVerified: Boolean) {
     var pickup by remember { mutableStateOf("") }
+    var drop by remember { mutableStateOf("") }
+    var pickupPlace by remember { mutableStateOf<CustomerPlace?>(null) }
+    var dropPlace by remember { mutableStateOf<CustomerPlace?>(null) }
+    var savedPlaces by remember { mutableStateOf(listOf<CustomerPlace>()) }
     var service by remember { mutableStateOf("cab") }
     var schedule by remember { mutableStateOf("Instant") }
-    var acMode by remember { mutableStateOf("Non-AC") }
-    var savedLocationsOpen by remember { mutableStateOf(false) }
-    var pinMessage by remember { mutableStateOf("") }
+    var ac by remember { mutableStateOf("Non-AC") }
+    var message by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var mapCenter by remember { mutableStateOf(Triple(12.9716,77.5946,11.5)) }
+    val scope = rememberCoroutineScope()
 
-    Column(
-        modifier = modifier
-            .background(QorzScreenGradient)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
-        Text(
-            "Where would you like to go?",
-            color = QorzInk,
-            fontSize = 25.sp,
-            lineHeight = 31.sp,
-            fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.padding(top = 3.dp)
-        )
-        Text(
-            "Choose a QORZ service and plan your journey.",
-            color = QorzMuted,
-            fontSize = 14.sp
-        )
+    suspend fun loadSaved() {
+        if (userId.isBlank()) return
+        loading = true
+        val result = activity.customerGet("/rest/v1/customer_saved_locations?select=id,label,place&user_id=eq.$userId&order=created_at.asc")
+        if (result.ok) {
+            val rows = result.body.optJSONArray("rows")
+            savedPlaces = (0 until (rows?.length() ?: 0)).mapNotNull { i ->
+                val row=rows?.optJSONObject(i) ?: return@mapNotNull null
+                val p=row.optJSONObject("place") ?: return@mapNotNull null
+                val label=p.optString("label").ifBlank { row.optString("label") }
+                val lat=p.optDouble("lat",Double.NaN); val lon=p.optDouble("lon",Double.NaN)
+                if(label.isBlank() || !lat.isFinite() || !lon.isFinite()) null else CustomerPlace(label,lat,lon)
+            }
+        } else message=result.message.ifBlank { "Could not load saved locations from your QORZ account." }
+        loading=false
+    }
+    suspend fun savePlace(place: CustomerPlace) {
+        if(userId.isBlank()) { message="Please sign in to save locations."; return }
+        val p=JSONObject().put("label",place.label).put("lat",place.lat).put("lon",place.lon)
+        val body=JSONObject().put("user_id",userId).put("label",place.label).put("place",p)
+        val result=activity.customerPost("/rest/v1/customer_saved_locations",body)
+        if(result.ok) { loadSaved(); message="Location saved to your QORZ account." }
+        else message=result.message.ifBlank { "Supabase could not save this location." }
+    }
+    LaunchedEffect(userId) { loadSaved() }
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = Color.White,
-            shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(1.dp, Color(0xFFF3E6D9)),
-            shadowElevation = 2.dp
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 17.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Surface(
-                    color = Color.White,
-                    shape = RoundedCornerShape(17.dp),
-                    border = BorderStroke(1.5.dp, Color(0xFFF2DCC6))
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 13.dp, end = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Filled.LocationOn, contentDescription = "Pickup", tint = QorzOrange, modifier = Modifier.size(23.dp))
-                        BasicTextField(
-                            value = pickup,
-                            onValueChange = { pickup = it },
-                            modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 20.dp),
-                            singleLine = true,
-                            textStyle = androidx.compose.ui.text.TextStyle(color = QorzInk, fontSize = 15.sp),
-                            decorationBox = { inner ->
-                                Box {
-                                    if (pickup.isEmpty()) Text("Enter pickup area", color = Color(0xFF9A958F), fontSize = 15.sp)
-                                    inner()
-                                }
-                            }
-                        )
-                        IconButton(onClick = {
-                            pinMessage = "Allow QORZ location access in Android Settings to use your current location."
-                        }) {
-                            Icon(Icons.Filled.MyLocation, contentDescription = "Use current location", tint = QorzOrange, modifier = Modifier.size(25.dp))
-                        }
-                        IconButton(onClick = { pinMessage = "Choose a pickup and destination before swapping locations." }) {
-                            Icon(Icons.Filled.SwapVert, contentDescription = "Swap pickup and destination", tint = QorzOrange, modifier = Modifier.size(25.dp))
-                        }
+    Column(modifier.background(QorzScreenGradient).verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Text("Where would you like to go?", color=QorzInk, fontSize=23.sp, fontWeight=FontWeight.ExtraBold)
+        Surface(color=Color.White, shape=RoundedCornerShape(20.dp), border=BorderStroke(1.dp,QorzLine)) {
+            Column(Modifier.padding(12.dp), verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                OutlinedTextField(value=pickup,onValueChange={pickup=it;pickupPlace=null},modifier=Modifier.fillMaxWidth(),label={Text("Pickup location")},singleLine=true)
+                OutlinedTextField(value=drop,onValueChange={drop=it;dropPlace=null},modifier=Modifier.fillMaxWidth(),label={Text("Destination")},singleLine=true)
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text("Saved locations",modifier=Modifier.weight(1f),fontWeight=FontWeight.Bold,color=QorzInk)
+                    TextButton(onClick={scope.launch { loadSaved() }}) { Text("Refresh",color=QorzOrange) }
+                }
+                if(loading) CircularProgressIndicator(Modifier.size(18.dp),color=QorzOrange,strokeWidth=2.dp)
+                if(savedPlaces.isEmpty() && !loading) Text("No saved locations in your account.",color=QorzMuted,fontSize=12.sp)
+                savedPlaces.forEach { place ->
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Bookmark,contentDescription=null,tint=QorzOrange)
+                        Text(place.label,modifier=Modifier.weight(1f).padding(start=7.dp),fontSize=12.sp,color=QorzInk)
+                        TextButton(onClick={pickup=place.label;pickupPlace=place;mapCenter=Triple(place.lat,place.lon,14.0)}) { Text("Pickup",color=QorzOrange) }
+                        TextButton(onClick={drop=place.label;dropPlace=place;mapCenter=Triple(place.lat,place.lon,14.0)}) { Text("Drop",color=QorzOrange) }
                     }
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(22.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(onClick = { pinMessage = "Map pin selection will open when the location map is added." }) {
-                        Text("📍  Pin location", color = QorzOrange, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    }
-                    TextButton(onClick = { savedLocationsOpen = !savedLocationsOpen }) {
-                        Text("Saved Locations", color = QorzMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    }
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    pickupPlace?.let { p -> OutlinedButton(onClick={scope.launch { savePlace(p) }},modifier=Modifier.weight(1f)) { Text("Save pickup") } }
+                    dropPlace?.let { p -> OutlinedButton(onClick={scope.launch { savePlace(p) }},modifier=Modifier.weight(1f)) { Text("Save drop") } }
                 }
-                if (savedLocationsOpen) {
-                    Text("No saved locations yet.", color = QorzMuted, fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp))
-                }
-                if (pinMessage.isNotBlank()) {
-                    Text(pinMessage, color = QorzMuted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 8.dp))
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    HomeServiceTile(
-                        label = "Book a Cab",
-                        image = R.drawable.bookacab_icon_new,
-                        selected = service == "cab",
-                        onClick = { service = "cab" },
-                        modifier = Modifier.weight(1f)
-                    )
-                    HomeServiceTile(
-                        label = "Book a Driver",
-                        image = R.drawable.bookadriver_icon_new,
-                        selected = service == "driver",
-                        onClick = { service = "driver" },
-                        modifier = Modifier.weight(1f)
-                    )
-                    HomeServiceTile(
-                        label = "Cab Rentals",
-                        image = R.drawable.cabrentals_new_icon,
-                        selected = service == "rental",
-                        onClick = { service = "rental" },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    HomeChoiceGroup(
-                        modifier = Modifier.weight(1.1f),
-                        options = listOf("Instant", "Advance"),
-                        selected = schedule,
-                        onSelected = { schedule = it }
-                    )
-                    if (service != "driver") {
-                        HomeChoiceGroup(
-                            modifier = Modifier.weight(1f),
-                            options = listOf("AC", "Non-AC"),
-                            selected = acMode,
-                            onSelected = { acMode = it }
-                        )
-                    }
-                }
-                if (customerVerified) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Color(0xFFFFF1E8),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, Color(0xFFEED0B8))
-                    ) {
-                        Text(
-                            "Mobile number verified successfully.",
-                            color = Color(0xFF8A5C43),
-                            fontSize = 13.sp,
-                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 18.dp)
-                        )
-                    }
-                }
+                if(message.isNotBlank()) Text(message,color=QorzMuted,fontSize=11.sp)
             }
         }
-
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = Color.White,
-            shape = RoundedCornerShape(22.dp),
-            border = BorderStroke(1.dp, Color(0xFFF0E3D8))
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
-            ) {
-                TrustFeature(
-                    image = R.drawable.reliable_bookings,
-                    title = "Reliable bookings",
-                    subtitle = "Clear booking updates from QORZ"
-                )
-                TrustFeature(
-                    image = R.drawable.india_wide_locations,
-                    title = "India-wide locations",
-                    subtitle = "Search cities, towns and villages"
-                )
-                TrustFeature(
-                    image = R.drawable.simple_scheduling,
-                    title = "Simple scheduling",
-                    subtitle = "Choose a time that works"
-                )
+        Surface(color=Color.White,shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,QorzLine)) {
+            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                Text("QORZ Map",fontWeight=FontWeight.Bold,color=QorzInk)
+                CustomerMapView(Modifier.fillMaxWidth().height(230.dp),mapCenter,pickupPlace,dropPlace)
+                Text("MapLibre · OpenFreeMap · OpenStreetMap contributors",fontSize=9.sp,color=QorzMuted)
             }
         }
-        Text(
-            "© 2026 QORZ Technologies     Version 1.0",
-            color = QorzMuted,
-            fontSize = 11.sp,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(8.dp))
+        Surface(color=Color.White,shape=RoundedCornerShape(20.dp),border=BorderStroke(1.dp,QorzLine)) {
+            Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                Text("Select a QORZ service",fontWeight=FontWeight.Bold,color=QorzInk)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                    HomeServiceTile("Book a Cab",R.drawable.bookacab_icon_new,service=="cab",{service="cab"},Modifier.weight(1f))
+                    HomeServiceTile("Book a Driver",R.drawable.bookadriver_icon_new,service=="driver",{service="driver"},Modifier.weight(1f))
+                    HomeServiceTile("Cab Rentals",R.drawable.cabrentals_new_icon,service=="rental",{service="rental"},Modifier.weight(1f))
+                }
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    HomeChoiceGroup(Modifier.weight(1f),listOf("Instant","Advance"),schedule){schedule=it}
+                    if(service!="driver") HomeChoiceGroup(Modifier.weight(1f),listOf("AC","Non-AC"),ac){ac=it}
+                }
+                if(customerVerified) Text("Mobile number verified successfully.",color=Color(0xFF287A43),fontSize=12.sp)
+            }
+        }
     }
 }
 
@@ -845,25 +736,26 @@ private fun CustomerLocationInput(label: String, value: String, onValue: (String
 }
 
 @Composable
-private fun CustomerMapView(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val mapView = remember {
+private fun CustomerMapView(modifier: Modifier = Modifier, center: Triple<Double,Double,Double>, pickup: CustomerPlace?, drop: CustomerPlace?) {
+    val context=LocalContext.current
+    val mapView=remember {
         org.maplibre.android.MapLibre.getInstance(context)
-        org.maplibre.android.maps.MapView(context).apply {
-            onCreate(null)
-            getMapAsync { map ->
-                map.setStyle("https://tiles.openfreemap.org/styles/liberty") {
-                    map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                        .target(org.maplibre.android.geometry.LatLng(12.9716, 77.5946))
-                        .zoom(11.5)
-                        .build()
-                }
+        org.maplibre.android.maps.MapView(context).apply { onCreate(null) }
+    }
+    AndroidView(factory={mapView},modifier=modifier,update={ view ->
+        view.getMapAsync { map ->
+            map.setStyle("https://tiles.openfreemap.org/styles/liberty") {
+                map.clear()
+                map.cameraPosition=org.maplibre.android.camera.CameraPosition.Builder()
+                    .target(org.maplibre.android.geometry.LatLng(center.first,center.second)).zoom(center.third).build()
+                pickup?.let { map.addMarker(org.maplibre.android.annotations.MarkerOptions().position(org.maplibre.android.geometry.LatLng(it.lat,it.lon)).title("Pickup")) }
+                drop?.let { map.addMarker(org.maplibre.android.annotations.MarkerOptions().position(org.maplibre.android.geometry.LatLng(it.lat,it.lon)).title("Destination")) }
+                if(pickup!=null && drop!=null) map.addPolyline(org.maplibre.android.annotations.PolylineOptions()
+                    .add(org.maplibre.android.geometry.LatLng(pickup.lat,pickup.lon))
+                    .add(org.maplibre.android.geometry.LatLng(drop.lat,drop.lon))
+                    .color(android.graphics.Color.rgb(255,107,0)).width(4f))
             }
         }
-    }
-    androidx.compose.ui.viewinterop.AndroidView(factory = { mapView }, modifier = modifier)
-    DisposableEffect(mapView) {
-        mapView.onStart()
-        onDispose { mapView.onStop(); mapView.onDestroy() }
-    }
+    })
+    DisposableEffect(mapView) { mapView.onStart(); onDispose { mapView.onStop(); mapView.onDestroy() } }
 }
