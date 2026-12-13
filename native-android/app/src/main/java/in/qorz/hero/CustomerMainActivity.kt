@@ -122,8 +122,14 @@ class CustomerMainActivity : ComponentActivity() {
     suspend fun customerPatch(path: String, payload: JSONObject): CustomerApiResult = customerRequest(path, payload, "PATCH")
     private suspend fun customerRequest(path: String, payload: JSONObject?, method: String): CustomerApiResult = withContext(Dispatchers.IO) {
         try {
-            val configReq = Request.Builder().url("$CUSTOMER_API/api/mobile/supabase-config").get().build()
-            val config = customerHttp.newCall(configReq).execute().use { JSONObject(it.body?.string().orEmpty()) }
+            val configReq = Request.Builder().url("$CUSTOMER_API/api/mobile/supabase-config").header("Accept", "application/json").get().build()
+            val config = customerHttp.newCall(configReq).execute().use { response ->
+                val rawConfig = response.body?.string().orEmpty()
+                try { JSONObject(rawConfig) } catch (_: Exception) {
+                    Log.e("QORZ_CUSTOMER_DATA", "Supabase config endpoint returned non-JSON (HTTP " + response.code + ")")
+                    return@withContext CustomerApiResult(false, JSONObject(), "QORZ server configuration is temporarily unavailable. Please try again.")
+                }
+            }
             val base = config.optString("supabaseUrl").trimEnd('/')
             val anon = config.optString("anonKey")
             if (base.isBlank() || anon.isBlank()) return@withContext CustomerApiResult(false, JSONObject(), "Customer data configuration unavailable.")
@@ -135,7 +141,14 @@ class CustomerMainActivity : ComponentActivity() {
             }
             customerHttp.newCall(builder.build()).execute().use { response ->
                 val raw = response.body?.string().orEmpty()
-                val body = try { if (raw.startsWith("[")) JSONObject().put("rows", org.json.JSONArray(raw)) else JSONObject(raw) } catch (_: Exception) { JSONObject().put("raw", raw) }
+                val body = try {
+                    when {
+                        raw.isBlank() -> JSONObject()
+                        raw.trimStart().startsWith("[") -> JSONObject().put("rows", org.json.JSONArray(raw))
+                        raw.trimStart().startsWith("{") -> JSONObject(raw)
+                        else -> JSONObject().put("message", "QORZ server returned an unexpected response (HTTP " + response.code + ").")
+                    }
+                } catch (_: Exception) { JSONObject().put("message", "Unable to read the QORZ server response.") }
                 CustomerApiResult(response.isSuccessful, body, body.optString("message").ifBlank { body.optString("error").ifBlank { body.optString("details") } })
             }
         } catch (e: Exception) {
@@ -405,6 +418,9 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var time by remember { mutableStateOf("") }
     var savedPlaces by remember { mutableStateOf(listOf<CustomerPlace>()) }
     var savedMenuOpen by remember { mutableStateOf(false) }
+    var homeService by remember { mutableStateOf("Book a Cab") }
+    var homeSchedule by remember { mutableStateOf("Instant") }
+    var homeAc by remember { mutableStateOf("Non-AC") }
     val scope = rememberCoroutineScope()
     val userId = activity.customerUserId()
     val activeService = service
@@ -467,26 +483,26 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
         topBar = {
-            Surface(color = Color.White.copy(alpha = .60f), shadowElevation = 1.dp) {
-                Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box {
-                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = QorzInk) }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            listOf("Home", "Booking History", "Support", "Profile").forEach { destination ->
-                                DropdownMenuItem(text = { Text(destination) }, onClick = { page = destination; menuOpen = false })
-                            }
+            Surface(color = Color.White.copy(alpha = .88f), shadowElevation = 1.dp) {
+                Row(Modifier.fillMaxWidth().height(76.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CustomerBrandLogo(Modifier.width(126.dp).height(54.dp))
+                    Surface(Modifier.weight(1f).padding(horizontal = 8.dp), color = Color(0xFFFFF8EF), shape = RoundedCornerShape(26.dp)) {
+                        Row(Modifier.clickable { message = "Choose your pickup location below." }.padding(horizontal = 9.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.LocationOn, contentDescription = null, tint = QorzOrange, modifier = Modifier.size(19.dp))
+                            Text("Current Location", Modifier.weight(1f).padding(start = 6.dp), fontSize = 12.sp, color = QorzInk, maxLines = 1)
+                            Icon(Icons.Filled.ExpandMore, contentDescription = null, tint = QorzMuted)
                         }
                     }
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { CustomerBrandLogo(Modifier.width(92.dp).height(48.dp)) }
-                    IconButton(onClick = { page = "Notifications" }) { Icon(Icons.Filled.Notifications, contentDescription = "Notifications", tint = QorzOrange) }
+                    IconButton(onClick = { page = "Notifications" }) { Icon(Icons.Filled.Notifications, contentDescription = "Notifications", tint = QorzOrange, modifier = Modifier.size(27.dp)) }
+                    IconButton(onClick = { page = "Profile" }) { Icon(Icons.Filled.Person, contentDescription = "Profile", tint = QorzInk, modifier = Modifier.size(27.dp)) }
                 }
             }
         },
         bottomBar = {
             NavigationBar(containerColor = Color.White.copy(alpha = .60f), tonalElevation = 0.dp) {
-                listOf("Home", "Booking History", "Support", "Profile").forEach { item ->
-                    val navIcon = when(item) { "Booking History" -> Icons.Filled.History; "Support" -> Icons.Filled.SupportAgent; "Profile" -> Icons.Filled.Person; else -> Icons.Filled.Home }
-                    NavigationBarItem(selected = page == item, onClick = { page = item }, icon = { Icon(navIcon, contentDescription = item) }, label = { Text(item, maxLines = 1, fontSize = 10.sp) },
+                listOf("Home", "Booking History", "Wallet", "Support").forEach { item ->
+                    val navIcon = when(item) { "Booking History" -> Icons.Filled.History; "Wallet" -> Icons.Filled.AccountBalanceWallet; "Support" -> Icons.Filled.SupportAgent; else -> Icons.Filled.Home }
+                    NavigationBarItem(selected = page == item, onClick = { page = item }, icon = { Icon(navIcon, contentDescription = item) }, label = { Text(when(item) { "Booking History" -> "Bookings"; "Support" -> "Help"; else -> item }, maxLines = 1, fontSize = 10.sp) },
                         colors = NavigationBarItemDefaults.colors(selectedIconColor = QorzOrange, selectedTextColor = QorzOrange, indicatorColor = Color(0xFFFFE8D1), unselectedIconColor = QorzMuted, unselectedTextColor = QorzMuted))
                 }
             }
@@ -495,158 +511,76 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         when (page) {
                         "Home" -> {
                 androidx.compose.foundation.lazy.LazyColumn(
-                    Modifier.fillMaxSize().padding(padding),
-                    contentPadding = PaddingValues(bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Modifier.fillMaxSize().padding(padding).background(QorzScreenGradient),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
                     item {
-                        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                            Text("Where would you like to go?", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = QorzInk)
-                            Text("Choose a QORZ service and plan your journey.", fontSize = 13.sp, color = QorzMuted)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Where would you like to go?", fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold, color = QorzInk)
+                            Text("Choose a QORZ service and plan your journey.", fontSize = 16.sp, color = QorzMuted)
                         }
                     }
                     item {
-                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (pickupExpanded || pickup.isBlank()) {
-                                CustomerLocationInput("Pickup", pickup, { pickup = it; pickupLat = null; pickupLng = null }, trailing = {
-                                    Box {
+                        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(28.dp), border = BorderStroke(1.dp, QorzLine), shadowElevation = 2.dp) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                                OutlinedTextField(
+                                    value = pickup, onValueChange = { pickup = it; pickupLat = null; pickupLng = null },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    placeholder = { Text("Enter pickup area", color = Color.Gray, fontSize = 16.sp) },
+                                    leadingIcon = { Icon(Icons.Filled.LocationOn, contentDescription = null, tint = QorzOrange) },
+                                    trailingIcon = {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            IconButton(onClick = { savedMenuOpen = true }) {
-                                                Icon(Icons.Filled.Bookmark, contentDescription = "Saved locations", tint = QorzOrange)
-                                            }
                                             IconButton(onClick = {
-                                        scope.launch {
-                                            try {
-                                                val lm = activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
-                                                val loc = lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
-                                                if (loc != null) { pickup = "Current location"; pickupLat = loc.latitude; pickupLng = loc.longitude; pickupExpanded = false; dropExpanded = true }
-                                                else message = "Turn on Location and allow QORZ location access."
-                                            } catch (_: SecurityException) { message = "Allow location permission in Android Settings." }
-                                            catch (_: Exception) { message = "Current location is unavailable. Please enter pickup manually." }
-                                        }
-                                    }) { Icon(Icons.Filled.MyLocation, contentDescription = "Current location", tint = QorzOrange) }
+                                                try {
+                                                    val lm = activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+                                                    val loc = lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
+                                                    if (loc != null) { pickup = "Current Location"; pickupLat = loc.latitude; pickupLng = loc.longitude }
+                                                    else message = "Turn on Location and allow QORZ location access."
+                                                } catch (_: SecurityException) { message = "Allow location permission in Android Settings." }
+                                                catch (_: Exception) { message = "Current location is unavailable." }
+                                            }) { Icon(Icons.Filled.MyLocation, contentDescription = "Current location", tint = QorzOrange, modifier = Modifier.size(27.dp)) }
+                                            IconButton(onClick = { val p=pickup; pickup=drop; drop=p; val lat=pickupLat; pickupLat=dropLat; dropLat=lat; val lng=pickupLng; pickupLng=dropLng; dropLng=lng }) {
+                                                Icon(Icons.Filled.SwapVert, contentDescription = "Swap pickup and drop", tint = QorzOrange, modifier = Modifier.size(25.dp))
                                             }
-                                        }
-                                        DropdownMenu(expanded = savedMenuOpen, onDismissRequest = { savedMenuOpen = false }) {
-                                            if (savedPlaces.isEmpty()) {
-                                                DropdownMenuItem(text = { Text("No saved locations") }, onClick = { savedMenuOpen = false }, enabled = false)
-                                            } else savedPlaces.forEach { place ->
-                                                DropdownMenuItem(text = { Text(place.label, maxLines = 1) }, onClick = {
-                                                    pickup = place.label; pickupLat = place.lat; pickupLng = place.lon
-                                                    pickupExpanded = false; dropExpanded = true; savedMenuOpen = false
-                                                })
-                                            }
-                                        }
-                                    })
-                            } else {
-                                Surface(Modifier.fillMaxWidth().clickable { pickupExpanded = true }, color = Color.White.copy(alpha = .86f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, QorzLine)) {
-                                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Filled.LocationOn, contentDescription = null, tint = Color(0xFF299B61))
-                                        Spacer(Modifier.width(8.dp))
-                                        Column(Modifier.weight(1f)) { Text("PICKUP", fontSize = 9.sp, color = QorzMuted); Text(pickup, color = QorzInk, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                        Text("Edit", color = QorzOrange, fontSize = 11.sp)
-                                    }
-                                }
-                            }
-                            if (dropExpanded || drop.isNotBlank()) {
-                                CustomerLocationInput("Drop", drop, { drop = it; dropLat = null; dropLng = null }, trailing = {
-                                    IconButton(onClick = {
-                                        val oldPickup = pickup; val oldLat = pickupLat; val oldLng = pickupLng
-                                        pickup = drop; pickupLat = dropLat; pickupLng = dropLng
-                                        drop = oldPickup; dropLat = oldLat; dropLng = oldLng
-                                    }) { Icon(Icons.Filled.SwapVert, contentDescription = "Swap locations", tint = QorzOrange) }
-                                })
-                            }
-                        }
-                    }
-                    item {
-                        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(listOf("City Local", "Outstation", "Airport", "Seat Sharing", "Cab Rentals", "Spare Driver").size) { index ->
-                                val option = listOf("City Local", "Outstation", "Airport", "Seat Sharing", "Cab Rentals", "Spare Driver")[index]
-                                FilterChip(selected = service == option, onClick = { service = option }, label = { Text(option) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFFFFE8D1), selectedLabelColor = QorzInk))
-                            }
-                        }
-                    }
-                    item {
-                        Box(Modifier.fillMaxWidth().height(260.dp)) {
-                            CustomerMapView(Modifier.fillMaxSize(), Triple(pickupLat ?: dropLat ?: 12.9716, pickupLng ?: dropLng ?: 77.5946, if (pickupLat != null || dropLat != null) 14.0 else 11.5), if (pickupLat != null && pickupLng != null) CustomerPlace(pickup, pickupLat!!, pickupLng!!) else null, if (dropLat != null && dropLng != null) CustomerPlace(drop, dropLat!!, dropLng!!) else null)
-                            Surface(Modifier.align(Alignment.TopStart).padding(12.dp), color = Color.White, shape = RoundedCornerShape(12.dp), shadowElevation = 3.dp) {
-                                Text("OpenStreetMap · MapLibre", Modifier.padding(horizontal = 10.dp, vertical = 7.dp), fontSize = 10.sp, color = QorzInk)
-                            }
-                        }
-                    }
-                    item { Text("Choose your vehicle", Modifier.padding(horizontal = 16.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = QorzInk) }
-                    item {
-                        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items((if (isDriver) listOf("Hatchback", "Sedan", "SUV") else listOf("Auto", "Hatchback", "Sedan", "Innova Crysta")).size) { index ->
-                                val options = if (isDriver) listOf("Hatchback", "Sedan", "SUV") else listOf("Auto", "Hatchback", "Sedan", "Innova Crysta")
-                                val name = options[index]
-                                FilterChip(selected = vehicle == name, onClick = { vehicle = name }, label = { Text(name) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFFFFE8D1), selectedLabelColor = QorzInk))
-                            }
-                        }
-                    }
-                    if (isRental) item {
-                        Column(Modifier.padding(horizontal = 16.dp)) {
-                            Text("Rental packages", fontWeight = FontWeight.Bold, color = QorzInk)
-                            Text("4 hours / 40 km · 8 hours / 80 km · 12 hours / 120 km", color = QorzMuted, fontSize = 12.sp)
-                        }
-                    }
-                    if (isSeatShare) item {
-                        Column(Modifier.padding(horizontal = 16.dp)) {
-                            OutlinedTextField(date, { date = it }, label = { Text("Travel date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(time, { time = it }, label = { Text("Preferred time (HH:MM)") }, modifier = Modifier.fillMaxWidth())
-                            Text("Seat Sharing availability is read from published trips in QORZ.", color = QorzMuted, fontSize = 11.sp)
-                        }
-                    }
-                    item {
-                        Surface(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, QorzLine)) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text("Fare estimate", color = QorzMuted, fontSize = 12.sp)
-                                Text(if (fare > 0) "From ₹$fare · final fare depends on route and website fare rules" else "Fare shown after route and package selection", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = QorzInk)
-                                Button(
-                                    onClick = {
-                                        scope.launch {
-                                            if (userId.isBlank()) { message = "Please sign in again."; return@launch }
-                                            if (pickup.isBlank() || drop.isBlank()) { message = "Select pickup and drop locations."; return@launch }
-                                            if (isSeatShare) { message = "Seat Sharing trip search requires a published matching trip and date. This screen will not create a fake booking."; return@launch }
-                                            loading = true
-                                            val details = JSONObject()
-                                                .put("service", if (isDriver) "driver" else if (isRental) "rental" else "cab")
-                                                .put("area", area)
-                                                .put("booking_schedule", "now")
-                                                .put("trip_type", "one-way")
-                                                .put("pickup_lat", pickupLat).put("pickup_lng", pickupLng)
-                                                .put("drop_lat", dropLat).put("drop_lng", dropLng)
-                                            val payload = JSONObject()
-                                                .put("user_id", userId)
-                                                .put("service_type", serviceType)
-                                                .put("vehicle_type", if (isDriver) "Driver ($vehicle)" else vehicle)
-                                                .put("pickup", pickup).put("dropoff", drop)
-                                                .put("estimated_fare", fare)
-                                                .put("status", "requested")
-                                                .put("booking_details", details.put("search_started_at", java.time.Instant.now().toString()))
-                                            val created = activity.customerPost("/rest/v1/bookings", payload)
-                                            loading = false
-                                            if (created.ok) {
-                                                val row = created.body.optJSONArray("rows")?.optJSONObject(0)
-                                                if (row != null) {
-                                                    message = "Booking request sent. Booking ID: ${row.optString("booking_code")}"
-                                                    pickup = ""; drop = ""; pickupLat = null; pickupLng = null; dropLat = null; dropLng = null
-                                                    refreshCustomerData()
-                                                    page = "Booking History"
-                                                } else message = "Booking saved, but response was incomplete. Refresh My Trips."
-                                            } else message = created.message.ifBlank { "Booking failed. Please try again." }
                                         }
                                     },
-                                    enabled = !loading && pickup.isNotBlank() && drop.isNotBlank(),
-                                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = QorzOrange),
-                                    shape = RoundedCornerShape(14.dp)
-                                ) { Text(if (loading) "Please wait…" else "Confirm Booking", fontWeight = FontWeight.Bold) }
+                                    singleLine = true, shape = RoundedCornerShape(22.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = QorzLine, unfocusedBorderColor = QorzLine, focusedContainerColor = Color(0xFFFFFCF5), unfocusedContainerColor = Color(0xFFFFFCF5))
+                                )
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                    TextButton(onClick = { pickupExpanded = true }) { Text("📍  Pin location", color = QorzOrange, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                                    Box {
+                                        TextButton(onClick = { savedMenuOpen = true }) { Text("Saved Locations", color = QorzMuted, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                                        DropdownMenu(expanded = savedMenuOpen, onDismissRequest = { savedMenuOpen = false }) {
+                                            if (savedPlaces.isEmpty()) DropdownMenuItem(text = { Text("No saved locations") }, onClick = { savedMenuOpen = false }, enabled = false)
+                                            else savedPlaces.forEach { place -> DropdownMenuItem(text = { Text(place.label, maxLines = 1) }, onClick = { pickup=place.label; pickupLat=place.lat; pickupLng=place.lon; savedMenuOpen=false }) }
+                                        }
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    HomeServiceImageTile("Book a Cab", R.drawable.bookacab_icon_new, homeService == "Book a Cab", Modifier.weight(1f)) { homeService = "Book a Cab" }
+                                    HomeServiceImageTile("Book a Driver", R.drawable.bookadriver_icon_new, homeService == "Book a Driver", Modifier.weight(1f)) { homeService = "Book a Driver" }
+                                    HomeServiceImageTile("Cab Rentals", R.drawable.cabrentals_new_icon, homeService == "Cab Rentals", Modifier.weight(1f)) { homeService = "Cab Rentals" }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    HomeSegment(Modifier.weight(1f), listOf("Instant", "Advance"), homeSchedule) { homeSchedule = it }
+                                    HomeSegment(Modifier.weight(1f), listOf("AC", "Non-AC"), homeAc) { homeAc = it }
+                                }
                             }
                         }
                     }
-                    if (message.isNotBlank()) item { Text(message, Modifier.padding(horizontal = 16.dp), color = Color(0xFFB23A32), fontSize = 12.sp) }
+                    item {
+                        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(26.dp), border = BorderStroke(1.dp, QorzLine)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+                                TrustFeature(R.drawable.reliable_bookings, "Reliable bookings", "Clear booking updates from QORZ")
+                                TrustFeature(R.drawable.india_wide_locations, "India-wide locations", "Search cities, towns and villages")
+                                TrustFeature(R.drawable.simple_scheduling, "Simple scheduling", "Choose a time that works")
+                            }
+                        }
+                    }
+                    item { Text("© 2026 QORZ Technologies     Version 1.0", Modifier.fillMaxWidth().padding(vertical = 8.dp), color = QorzMuted, textAlign = TextAlign.Center, fontSize = 12.sp) }
+                    if (message.isNotBlank()) item { Text(message, color = Color(0xFFB23A32), fontSize = 12.sp) }
                 }
             }
             "Booking History" -> {
