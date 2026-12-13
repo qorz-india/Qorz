@@ -797,6 +797,7 @@ private fun HomeChoiceGroup(
         }
     }
 }
+@Composable
 private fun HomeServiceImageTile(label: String, image: Int, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
         modifier = modifier.height(190.dp).clickable(onClick = onClick),
