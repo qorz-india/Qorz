@@ -34,6 +34,23 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.SupportAgent
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
@@ -50,6 +67,7 @@ private val QorzInk = Color(0xFF252525)
 private val QorzCream = Color(0xFFFFF8F0)
 private val QorzMuted = Color(0xFF5A5A5A)
 private val QorzLine = Color(0xFFF1E2D5)
+private val QorzScreenGradient = Brush.verticalGradient(listOf(Color(0xFFFFF9D9), Color(0xFFFFF0DF), Color(0xFFFFE4E5)))
 
 private const val CUSTOMER_API = "https://qorz.in"
 private val customerHttp = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build()
@@ -142,7 +160,7 @@ private fun CustomerApp() {
         surface = Color.White,
         onSurface = QorzInk
     )) {
-        Box(Modifier.fillMaxSize().background(QorzCream)) {
+        Box(Modifier.fillMaxSize().background(QorzScreenGradient)) {
             when {
                 showSplash -> CustomerSplashScreen()
                 !authenticated -> CustomerLoginScreen(activity, onLoginSuccess = { authenticated = true })
@@ -166,7 +184,7 @@ private fun CustomerSplashScreen() {
     val logoScale = remember { Animatable(0.78f) }
     LaunchedEffect(Unit) { logoScale.animateTo(1f, animationSpec = tween(560)) }
     Box(
-        modifier = Modifier.fillMaxSize().background(QorzCream).statusBarsPadding(),
+        modifier = Modifier.fillMaxSize().background(QorzScreenGradient).statusBarsPadding(),
         contentAlignment = Alignment.Center
     ) {
         CustomerBrandLogo(Modifier.width(190.dp).height(150.dp).scale(logoScale.value))
@@ -349,6 +367,9 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var service by remember { mutableStateOf("City Local") }
     var vehicle by remember { mutableStateOf("Sedan") }
     var pickup by remember { mutableStateOf("") }
+    var pickupExpanded by remember { mutableStateOf(true) }
+    var dropExpanded by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     var drop by remember { mutableStateOf("") }
     var pickupLat by remember { mutableStateOf<Double?>(null) }
     var pickupLng by remember { mutableStateOf<Double?>(null) }
@@ -407,21 +428,29 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     }
 
     Scaffold(
-        containerColor = QorzCream,
+        containerColor = Color.Transparent,
         topBar = {
-            Surface(color = Color.White.copy(alpha = .96f), shadowElevation = 2.dp) {
-                Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    CustomerBrandLogo(Modifier.width(76.dp).height(48.dp))
-                    Text("Your ride. Your time.", color = QorzMuted, fontSize = 11.sp)
-                    TextButton(onClick = { page = "Notifications" }) { Text("Alerts", color = QorzOrange, fontWeight = FontWeight.Bold) }
+            Surface(color = Color.White.copy(alpha = .60f), shadowElevation = 1.dp) {
+                Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = QorzInk) }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            listOf("Home", "Booking History", "Support", "Profile").forEach { destination ->
+                                DropdownMenuItem(text = { Text(destination) }, onClick = { page = destination; menuOpen = false })
+                            }
+                        }
+                    }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { CustomerBrandLogo(Modifier.width(92.dp).height(48.dp)) }
+                    IconButton(onClick = { page = "Notifications" }) { Icon(Icons.Filled.Notifications, contentDescription = "Notifications", tint = QorzOrange) }
                 }
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = Color.White) {
-                listOf("Home", "My Trips", "Profile").forEach { item ->
-                    NavigationBarItem(selected = page == item, onClick = { page = item }, icon = { Text(when(item) { "My Trips" -> "◷"; "Profile" -> "●"; else -> "⌂" }, fontSize = 20.sp) }, label = { Text(item) },
-                        colors = NavigationBarItemDefaults.colors(selectedIconColor = QorzOrange, selectedTextColor = QorzOrange, indicatorColor = Color(0xFFFFF0DD)))
+            NavigationBar(containerColor = Color.White.copy(alpha = .60f), tonalElevation = 0.dp) {
+                listOf("Home", "Booking History", "Support", "Profile").forEach { item ->
+                    val navIcon = when(item) { "Booking History" -> Icons.Filled.History; "Support" -> Icons.Filled.SupportAgent; "Profile" -> Icons.Filled.Person; else -> Icons.Filled.Home }
+                    NavigationBarItem(selected = page == item, onClick = { page = item }, icon = { Icon(navIcon, contentDescription = item) }, label = { Text(item, maxLines = 1, fontSize = 10.sp) },
+                        colors = NavigationBarItemDefaults.colors(selectedIconColor = QorzOrange, selectedTextColor = QorzOrange, indicatorColor = Color(0xFFFFE8D1), unselectedIconColor = QorzMuted, unselectedTextColor = QorzMuted))
                 }
             }
         }
@@ -546,7 +575,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     if (message.isNotBlank()) item { Text(message, Modifier.padding(horizontal = 16.dp), color = Color(0xFFB23A32), fontSize = 12.sp) }
                 }
             }
-            "My Trips" -> {
+            "Booking History" -> {
                 Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("My Bookings", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = QorzInk)
                     Text("Synced from your QORZ website account.", color = QorzMuted, fontSize = 12.sp)
@@ -576,7 +605,8 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     TextButton(onClick = { activity.clearCustomerSession(); page = "Signed out"; message = "Please reopen QORZ to sign in again." }) { Text("Sign out", color = Color(0xFFB23A32)) }
                 }
             }
-            "Notifications" -> Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) { Text("Notifications", fontSize = 23.sp, fontWeight = FontWeight.Bold); Text("Booking updates are reflected in My Trips.", color = QorzMuted) }
+            "Support" -> Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) { Text("QORZ Support", fontSize = 23.sp, fontWeight = FontWeight.Bold); Text("Contact QORZ support for booking assistance.", color = QorzMuted) }
+            "Notifications" -> Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) { Text("Notifications", fontSize = 23.sp, fontWeight = FontWeight.Bold); Text("Booking updates are reflected in Booking History.", color = QorzMuted) }
             else -> Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) { Text("QORZ", fontSize = 22.sp, fontWeight = FontWeight.Bold); Text(message) }
         }
     }
