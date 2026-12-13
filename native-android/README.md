@@ -19,7 +19,7 @@ This branch contains the independent QORZ Customer booking app. It is built with
 The native app calls the existing QORZ WhatsApp verification routes:
 - POST `/api/auth/whatsapp-verification/send` with `{ phone }`; response confirms delivery and expiry (no widget request ID).
 - POST `/api/auth/whatsapp-verification/verify` with `{ phone, otp, reqId }`; response includes a Supabase `session` and `userId`.
-The app must preserve the returned request ID between OTP send and verify. Session tokens are stored in encrypted Android preferences.
+No request ID is used in this custom-template flow. Session tokens are stored in encrypted Android preferences.
 
 ## Current verified implementation status
 - Customer splash screen and login UI exist.
