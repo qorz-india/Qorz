@@ -973,18 +973,18 @@ private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null,
             }
         }
 
-        fetchPhoton(cleanQuery, 20)
+        fetchPhoton(cleanQuery, 100)
         currentCoroutineContext().ensureActive()
 
         if (collected.isEmpty()) {
-            fetchPhoton("$cleanQuery, India", 20)
+            fetchPhoton("$cleanQuery, India", 100)
             currentCoroutineContext().ensureActive()
         }
 
         // Nominatim is a fallback only; cancellable and limited to India.
         if (collected.isEmpty()) {
             val encoded = java.net.URLEncoder.encode(cleanQuery, "UTF-8")
-            val url = "https://nominatim.openstreetmap.org/search?q=$encoded&format=jsonv2&addressdetails=1&countrycodes=in&limit=10"
+            val url = "https://nominatim.openstreetmap.org/search?q=$encoded&format=jsonv2&addressdetails=1&countrycodes=in&limit=20"
             val request = Request.Builder().url(url).header("Accept", "application/json")
                 .header("User-Agent", "QORZ-Customer-Android/1.0 (https://qorz.in)").get().build()
             customerExecuteSearch(request).use { response ->
