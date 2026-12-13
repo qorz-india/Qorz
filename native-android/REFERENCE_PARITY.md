@@ -25,8 +25,8 @@ This document is the Customer app scope for branch `native-android-customer`. Th
 
 ## Verified authentication contract
 - Send: POST `/api/auth/whatsapp-verification/send` with `{ phone }`.
-- Send response includes `reqId`; preserve it until verification.
-- Verify: POST `/api/auth/whatsapp-verification/verify` with `{ phone, otp, reqId }`.
+- Send response confirms delivery and expiry; this custom-template flow does not return a MSG91 Widget `reqId`.
+- Verify: POST `/api/auth/whatsapp-verification/verify` with `{ phone, otp }`.
 - Verify response contains a Supabase `session` and `userId`.
 - Customer session is stored using encrypted Android preferences.
 - Do not call Partner OTP endpoints from the Customer app.
