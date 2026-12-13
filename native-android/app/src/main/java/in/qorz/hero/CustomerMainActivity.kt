@@ -45,11 +45,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-private val QorzOrange = Color(0xFFFF8A00)
+private val QorzOrange = Color(0xFFFF6B00)
 private val QorzInk = Color(0xFF252525)
-private val QorzCream = Color(0xFFFFF8EF)
-private val QorzMuted = Color(0xFF8B8178)
-private val QorzLine = Color(0xFFE9E1D8)
+private val QorzCream = Color(0xFFFFF8F0)
+private val QorzMuted = Color(0xFF5A5A5A)
+private val QorzLine = Color(0xFFF1E2D5)
 
 private const val CUSTOMER_API = "https://qorz.in"
 private val customerHttp = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build()
@@ -59,8 +59,8 @@ data class CustomerApiResult(val ok: Boolean, val body: JSONObject, val message:
 class CustomerMainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(255, 248, 239)
-        window.navigationBarColor = android.graphics.Color.rgb(255, 248, 239)
+        window.statusBarColor = android.graphics.Color.rgb(255, 248, 240)
+        window.navigationBarColor = android.graphics.Color.rgb(255, 248, 240)
         window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         setContent { CustomerApp() }
     }
