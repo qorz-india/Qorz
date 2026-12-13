@@ -509,16 +509,16 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         } else message = result.message.ifBlank { "Could not load bookings from QORZ." }
     }
 
-    LaunchedEffect(pickup, activeLocationField, pickupLat, pickupLng) {
+    LaunchedEffect(pickup, activeLocationField, searchCenterLat, searchCenterLng) {
         if (activeLocationField == "pickup" && pickup.trim().length >= 2 && pickupLat == null) {
             delay(220)
-            pickupSuggestions = customerPhotonSearch(pickup, pickupLat, pickupLng, true)
+            pickupSuggestions = customerPhotonSearch(pickup, searchCenterLat, searchCenterLng, true)
         } else if (activeLocationField != "pickup") pickupSuggestions = emptyList()
     }
-    LaunchedEffect(drop, activeLocationField, pickupLat, pickupLng) {
+    LaunchedEffect(drop, activeLocationField, searchCenterLat, searchCenterLng) {
         if (activeLocationField == "drop" && drop.trim().length >= 2 && dropLat == null) {
             delay(350)
-            dropSuggestions = customerPhotonSearch(drop, pickupLat, pickupLng, false)
+            dropSuggestions = customerPhotonSearch(drop, searchCenterLat, searchCenterLng, false)
         } else if (activeLocationField != "drop") dropSuggestions = emptyList()
     }
     LaunchedEffect(pickupLat, pickupLng, dropLat, dropLng) {
