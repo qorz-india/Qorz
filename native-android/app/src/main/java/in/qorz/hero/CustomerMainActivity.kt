@@ -900,6 +900,21 @@ private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null,
     } catch (_: Exception) { emptyList() }
 }
 
+private suspend fun customerPhotonReverseGeocode(lat: Double, lon: Double): CustomerPlace? = withContext(Dispatchers.IO) {
+    try {
+        val request = Request.Builder().url("https://photon.komoot.io/reverse?lat=$lat&lon=$lon&lang=en").header("Accept", "application/json").get().build()
+        customerHttp.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@withContext null
+            val feature = JSONObject(response.body?.string().orEmpty()).optJSONArray("features")?.optJSONObject(0) ?: return@withContext null
+            val props = feature.optJSONObject("properties") ?: JSONObject()
+            val city = props.optString("city").ifBlank { props.optString("town").ifBlank { props.optString("village").ifBlank { props.optString("municipality").ifBlank { props.optString("locality").ifBlank { props.optString("district") } } } } }
+            val state = props.optString("state")
+            val name = props.optString("name").ifBlank { props.optString("street").ifBlank { props.optString("suburb").ifBlank { "Current location" } } }
+            CustomerPlace(listOf(name, city, state).filter { it.isNotBlank() }.distinct().joinToString(", "), lat, lon, city, state)
+        }
+    } catch (_: Exception) { null }
+}
+
 private data class CustomerRoadRoute(val distanceKm: Double, val etaMinutes: Int, val coordinates: List<Pair<Double, Double>>)
 
 private suspend fun customerRoadRoute(pickupLat: Double, pickupLng: Double, dropLat: Double, dropLng: Double): CustomerRoadRoute? = withContext(Dispatchers.IO) {
