@@ -123,6 +123,27 @@ class CustomerMainActivity : ComponentActivity() {
     suspend fun customerGet(path: String): CustomerApiResult = customerRequest(path, null, "GET")
     suspend fun customerPost(path: String, payload: JSONObject): CustomerApiResult = customerRequest(path, payload, "POST")
     suspend fun customerPatch(path: String, payload: JSONObject): CustomerApiResult = customerRequest(path, payload, "PATCH")
+    suspend fun dispatchCustomerBooking(bookingId: String): CustomerApiResult = withContext(Dispatchers.IO) {
+        try {
+            val token = customerAccessToken()
+            if (token.isBlank()) return@withContext CustomerApiResult(false, JSONObject(), "Please sign in again before starting a booking search.")
+            val request = Request.Builder()
+                .url("https://hero.qorz.in/ws/dispatch")
+                .header("Authorization", "Bearer $token")
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .post(JSONObject().put("booking_id", bookingId).toString().toRequestBody(jsonMediaType))
+                .build()
+            customerHttp.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                val body = try { if (raw.trimStart().startsWith("{")) JSONObject(raw) else JSONObject() } catch (_: Exception) { JSONObject() }
+                CustomerApiResult(response.isSuccessful, body, body.optString("error").ifBlank { body.optString("message") })
+            }
+        } catch (e: Exception) {
+            Log.e("QORZ_CUSTOMER_DISPATCH", "Live Hero dispatch failed", e)
+            CustomerApiResult(false, JSONObject(), e.message ?: "Live Hero connection could not be reached.")
+        }
+    }
     private suspend fun customerRequest(path: String, payload: JSONObject?, method: String): CustomerApiResult = withContext(Dispatchers.IO) {
         try {
             // Supabase URL and publishable key are public client configuration.
@@ -662,26 +683,52 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                                 val scheduled=if(homeSchedule=="Advance") "${date}T${time}:00+05:30" else null
                                                 val serviceLabel=when(homeService){"Book a Driver"->if(cityTrip)"driver_city" else "driver_outstation";"Cab Rentals"->if(cityTrip)"rental_city" else "rental_outstation";else->if(cityTrip)"cab_city" else "cab_outstation"}
                                                 val vehicleLabel=if(homeService=="Book a Driver")"Driver ($driverVehicle)" else vehicle
-                                                val details=JSONObject().put("service",when(homeService){"Book a Driver"->"driver";"Cab Rentals"->"rental";else->"cab"}).put("booking_schedule",if(homeSchedule=="Advance")"later" else "now").put("ac_preference",homeAc).put("distance_km",routeKm).put("eta_minutes",routeEta).put("area",if(cityTrip)"city" else "outstation").put("trip_type",driverTripType.lowercase()).put("driver_trip_type",driverTripType).put("driver_hours",driverHours).put("days",bookingDays).put("rental_package",listOf("4 hours / 40 km","8 hours / 80 km","12 hours / 120 km")[selectedPackage]).put("pickup_lat",pickupLat).put("pickup_lng",pickupLng).put("drop_lat",dropLat).put("drop_lng",dropLng).put("rental_included_hours",listOf(4,8,12)[selectedPackage]).put("rental_included_km",listOf(40,80,120)[selectedPackage])
-                                                val payload=JSONObject().put("user_id",userId).put("service_type",serviceLabel).put("vehicle_type",vehicleLabel).put("pickup",pickup).put("dropoff",drop).put("scheduled_at",scheduled).put("estimated_fare",fareEstimate).put("status","requested").put("booking_details",details)
+                                                val bookingService=when(homeService){"Book a Driver"->"driver";"Cab Rentals"->"rental";else->"cab"}
+                                                val tripType=if(bookingService=="cab")"one-way" else if(driverTripType=="One way")"one-way" else "round-trip"
+                                                val rentalCity=bookingService=="rental" && cityTrip
+                                                val rentalVehicleKey=when(vehicle){"Ertiga"->"MPV";"Crysta"->"SUV";else->vehicle}
+                                                val rentalExtraHour=when(rentalVehicleKey){"Hatchback"->250;"Sedan"->275;"MPV"->350;else->400}
+                                                val rentalExtraKm=when(rentalVehicleKey){"Hatchback"->18;"Sedan"->20;"MPV"->22;else->26}
+                                                val details=JSONObject()
+                                                    .put("service",bookingService)
+                                                    .put("area",if(cityTrip)"city" else "outstation")
+                                                    .put("booking_schedule",if(homeSchedule=="Advance")"later" else "now")
+                                                    .put("trip_type",tripType)
+                                                    .put("ac_preference",if(bookingService=="driver")JSONObject.NULL else homeAc)
+                                                    .put("distance_km",routeKm ?: JSONObject.NULL)
+                                                    .put("eta_minutes",routeEta ?: JSONObject.NULL)
+                                                    .put("hours",if(bookingService=="driver" && cityTrip)driverHours else JSONObject.NULL)
+                                                    .put("days",if((bookingService=="driver" && !cityTrip) || (bookingService=="rental" && !cityTrip))bookingDays else JSONObject.NULL)
+                                                    .put("rental_package",if(rentalCity)listOf("4 hours / 40 km","8 hours / 80 km","12 hours / 120 km")[selectedPackage] else JSONObject.NULL)
+                                                    .put("rental_included_hours",if(rentalCity)listOf(4,8,12)[selectedPackage] else JSONObject.NULL)
+                                                    .put("rental_included_km",if(rentalCity)listOf(40,80,120)[selectedPackage] else JSONObject.NULL)
+                                                    .put("rental_extra_hour_charge",if(rentalCity)rentalExtraHour else JSONObject.NULL)
+                                                    .put("rental_extra_km_charge",if(rentalCity)rentalExtraKm else JSONObject.NULL)
+                                                    .put("gear",JSONObject.NULL)
+                                                    .put("customer_vehicle_class",if(bookingService=="driver")driverVehicle else JSONObject.NULL)
+                                                    .put("note",if(bookingService=="rental" && homeAc=="AC")"AC/Non-AC is a preference only; same fare. Subject to availability." else JSONObject.NULL)
+                                                    .put("toll_parking","Actual charges, if applicable, are extra.")
+                                                    .put("pickup_lat",pickupLat).put("pickup_lng",pickupLng)
+                                                    .put("drop_lat",dropLat).put("drop_lng",dropLng)
+                                                if(homeSchedule=="Instant") details.put("search_started_at",java.time.Instant.now().toString())
+                                                val payload=JSONObject().put("user_id",userId).put("service_type",serviceLabel).put("vehicle_type",vehicleLabel).put("pickup",pickup).put("dropoff",drop).put("scheduled_at",scheduled ?: JSONObject.NULL).put("estimated_fare",fareEstimate).put("status","requested").put("booking_details",details)
                                                 val result=activity.customerPost("/rest/v1/bookings",payload)
                                                 val row=result.body.optJSONArray("rows")?.optJSONObject(0)
                                                 if(result.ok&&row!=null){
                                                     val id=row.optString("id")
-                                                    val bookingCode = row.optString("booking_code")
-                                                    if (homeSchedule == "Advance") {
-                                                        message = "Advance booking $bookingCode created."
+                                                    val bookingCode=row.optString("booking_code")
+                                                    if(homeSchedule=="Advance") {
+                                                        message="Advance booking $bookingCode created."
                                                     } else {
-                                                        val dispatch = activity.customerPost("/functions/v1/notify-partner-booking", JSONObject().put("booking_id", id))
-                                                        val sent = dispatch.body.optInt("sent", 0)
-                                                        message = when {
-                                                            !dispatch.ok -> "Booking $bookingCode created. Hero search could not start; please refresh My Bookings."
-                                                            sent > 0 -> "Booking $bookingCode created. Searching for a Hero."
-                                                            else -> dispatch.body.optString("message").ifBlank { "Booking $bookingCode created. No eligible Hero is available right now." }
+                                                        val dispatch=activity.dispatchCustomerBooking(id)
+                                                        message=if(dispatch.ok) {
+                                                            "Booking $bookingCode created. Hero search has been started."
+                                                        } else {
+                                                            "Booking $bookingCode saved, but live Hero search could not start: ${dispatch.message.ifBlank{"Please retry from My Bookings."}}"
                                                         }
                                                     }
                                                     refreshCustomerData()
-                                                }else message=result.message.ifBlank{"Booking could not be created. Please retry."}
+                                                } else message=result.message.ifBlank{"Booking could not be created. Please retry."}
                                                 bookingBusy=false
                                             }
                                         },modifier=Modifier.fillMaxWidth(),enabled=!bookingBusy&&fareEstimate>0&&(!(homeService=="Book a Cab" || (homeService=="Cab Rentals" && !cityTrip) || (homeService=="Book a Driver" && !cityTrip && driverTripType=="One way")) || routeKm!=null),colors=ButtonDefaults.buttonColors(containerColor=QorzOrange),shape=RoundedCornerShape(14.dp)){if(bookingBusy)CircularProgressIndicator(Modifier.size(18.dp),color=Color.White,strokeWidth=2.dp)else Text(if(homeSchedule=="Advance")"Confirm Advance Booking" else "Confirm Booking",fontWeight=FontWeight.Bold)}
