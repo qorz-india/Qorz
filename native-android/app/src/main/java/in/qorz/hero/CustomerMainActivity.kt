@@ -484,8 +484,10 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     ) { padding ->
         when (page) {
             "Home" -> {
-                // Intentionally keep the Customer home canvas clear until the next screen elements are specified.
-                Box(Modifier.fillMaxSize().padding(padding).background(QorzScreenGradient))
+                CustomerHomeScreen(
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    customerVerified = customer?.optBoolean("phone_verified", false) == true
+                )
             }
             "Booking History" -> {
                 Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -537,6 +539,293 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             } },
             confirmButton = { TextButton(onClick = { selectedBooking = null }) { Text("Close", color = QorzOrange) } }
         )
+    }
+}
+
+
+@Composable
+private fun CustomerHomeScreen(
+    modifier: Modifier = Modifier,
+    customerVerified: Boolean
+) {
+    var pickup by remember { mutableStateOf("") }
+    var service by remember { mutableStateOf("cab") }
+    var schedule by remember { mutableStateOf("Instant") }
+    var acMode by remember { mutableStateOf("Non-AC") }
+    var savedLocationsOpen by remember { mutableStateOf(false) }
+    var pinMessage by remember { mutableStateOf("") }
+
+    Column(
+        modifier = modifier
+            .background(QorzScreenGradient)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Text(
+            "Where would you like to go?",
+            color = QorzInk,
+            fontSize = 25.sp,
+            lineHeight = 31.sp,
+            fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.padding(top = 3.dp)
+        )
+        Text(
+            "Choose a QORZ service and plan your journey.",
+            color = QorzMuted,
+            fontSize = 14.sp
+        )
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color.White,
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, Color(0xFFF3E6D9)),
+            shadowElevation = 2.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 17.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Surface(
+                    color = Color.White,
+                    shape = RoundedCornerShape(17.dp),
+                    border = BorderStroke(1.5.dp, Color(0xFFF2DCC6))
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 13.dp, end = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.LocationOn, contentDescription = "Pickup", tint = QorzOrange, modifier = Modifier.size(23.dp))
+                        BasicTextField(
+                            value = pickup,
+                            onValueChange = { pickup = it },
+                            modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 20.dp),
+                            singleLine = true,
+                            textStyle = androidx.compose.ui.text.TextStyle(color = QorzInk, fontSize = 15.sp),
+                            decorationBox = { inner ->
+                                Box {
+                                    if (pickup.isEmpty()) Text("Enter pickup area", color = Color(0xFF9A958F), fontSize = 15.sp)
+                                    inner()
+                                }
+                            }
+                        )
+                        IconButton(onClick = {
+                            pinMessage = "Allow QORZ location access in Android Settings to use your current location."
+                        }) {
+                            Icon(Icons.Filled.MyLocation, contentDescription = "Use current location", tint = QorzOrange, modifier = Modifier.size(25.dp))
+                        }
+                        IconButton(onClick = { pinMessage = "Choose a pickup and destination before swapping locations." }) {
+                            Icon(Icons.Filled.SwapVert, contentDescription = "Swap pickup and destination", tint = QorzOrange, modifier = Modifier.size(25.dp))
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(22.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { pinMessage = "Map pin selection will open when the location map is added." }) {
+                        Text("📍  Pin location", color = QorzOrange, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                    TextButton(onClick = { savedLocationsOpen = !savedLocationsOpen }) {
+                        Text("Saved Locations", color = QorzMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (savedLocationsOpen) {
+                    Text("No saved locations yet.", color = QorzMuted, fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp))
+                }
+                if (pinMessage.isNotBlank()) {
+                    Text(pinMessage, color = QorzMuted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 8.dp))
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HomeServiceTile(
+                        label = "Book a Cab",
+                        image = R.drawable.bookacab_icon_new,
+                        selected = service == "cab",
+                        onClick = { service = "cab" },
+                        modifier = Modifier.weight(1f)
+                    )
+                    HomeServiceTile(
+                        label = "Book a Driver",
+                        image = R.drawable.bookadriver_icon_new,
+                        selected = service == "driver",
+                        onClick = { service = "driver" },
+                        modifier = Modifier.weight(1f)
+                    )
+                    HomeServiceTile(
+                        label = "Cab Rentals",
+                        image = R.drawable.cabrentals_new_icon,
+                        selected = service == "rental",
+                        onClick = { service = "rental" },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HomeChoiceGroup(
+                        modifier = Modifier.weight(1.1f),
+                        options = listOf("Instant", "Advance"),
+                        selected = schedule,
+                        onSelected = { schedule = it }
+                    )
+                    if (service != "driver") {
+                        HomeChoiceGroup(
+                            modifier = Modifier.weight(1f),
+                            options = listOf("AC", "Non-AC"),
+                            selected = acMode,
+                            onSelected = { acMode = it }
+                        )
+                    }
+                }
+                if (customerVerified) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Color(0xFFFFF1E8),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, Color(0xFFEED0B8))
+                    ) {
+                        Text(
+                            "Mobile number verified successfully.",
+                            color = Color(0xFF8A5C43),
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 18.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color.White,
+            shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(1.dp, Color(0xFFF0E3D8))
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                TrustFeature(
+                    image = R.drawable.reliable_bookings,
+                    title = "Reliable bookings",
+                    subtitle = "Clear booking updates from QORZ"
+                )
+                TrustFeature(
+                    image = R.drawable.india_wide_locations,
+                    title = "India-wide locations",
+                    subtitle = "Search cities, towns and villages"
+                )
+                TrustFeature(
+                    image = R.drawable.simple_scheduling,
+                    title = "Simple scheduling",
+                    subtitle = "Choose a time that works"
+                )
+            }
+        }
+        Text(
+            "© 2026 QORZ Technologies     Version 1.0",
+            color = QorzMuted,
+            fontSize = 11.sp,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun HomeServiceTile(
+    label: String,
+    image: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) Color(0xFFFFF4E9) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 3.dp, vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Image(
+            painter = painterResource(image),
+            contentDescription = label,
+            modifier = Modifier.fillMaxWidth().height(88.dp),
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+        )
+        Text(label, color = QorzInk, fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
+    }
+}
+
+@Composable
+private fun HomeChoiceGroup(
+    modifier: Modifier = Modifier,
+    options: List<String>,
+    selected: String,
+    onSelected: (String) -> Unit
+) {
+    Surface(
+        modifier = modifier.height(58.dp),
+        color = Color(0xFFFFF9F1),
+        shape = RoundedCornerShape(17.dp),
+        border = BorderStroke(1.dp, Color(0xFFEFE2D6))
+    ) {
+        Row(
+            modifier = Modifier.padding(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            options.forEach { option ->
+                val active = option == selected
+                Surface(
+                    modifier = Modifier.weight(1f).fillMaxHeight().clickable { onSelected(option) },
+                    color = if (active) QorzOrange else Color.Transparent,
+                    shape = RoundedCornerShape(13.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            option,
+                            color = if (active) Color.White else QorzMuted,
+                            fontSize = 12.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrustFeature(image: Int, title: String, subtitle: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Image(
+            painter = painterResource(image),
+            contentDescription = null,
+            modifier = Modifier.size(88.dp).clip(RoundedCornerShape(15.dp)),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = QorzInk, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = QorzMuted, fontSize = 12.sp)
+        }
     }
 }
 
