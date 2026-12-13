@@ -739,7 +739,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                             Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth())
                         }
                     }
-                    CustomerMapView(Modifier.fillMaxWidth().height(210.dp),Triple(pinLat,pinLng,13.0),null,null){ lat,lon -> pinLat=lat;pinLng=lon }
+                    CustomerMapView(Modifier.fillMaxWidth().height(210.dp),Triple(pinLat,pinLng,13.0),null,null,onMapTap = { lat,lon -> pinLat=lat;pinLng=lon })
                     Text("Tap the map to move the pin, or choose a search suggestion.",fontSize=11.sp,color=QorzMuted)
                 }
             },
