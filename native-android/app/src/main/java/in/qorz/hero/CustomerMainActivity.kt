@@ -404,8 +404,12 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var drop by remember { mutableStateOf("") }
     var pickupLat by remember { mutableStateOf<Double?>(null) }
     var pickupLng by remember { mutableStateOf<Double?>(null) }
+    var pickupCity by remember { mutableStateOf("") }
+    var pickupState by remember { mutableStateOf("") }
     var dropLat by remember { mutableStateOf<Double?>(null) }
     var dropLng by remember { mutableStateOf<Double?>(null) }
+    var dropCity by remember { mutableStateOf("") }
+    var dropState by remember { mutableStateOf("") }
     var bookings by remember { mutableStateOf(listOf<JSONObject>()) }
     var customer by remember { mutableStateOf<JSONObject?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -443,17 +447,14 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             try {
                 val lm=activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
                 val loc=lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
-                if(loc!=null){pickup="Current Location";pickupLat=loc.latitude;pickupLng=loc.longitude;activeLocationField="pickup"}
+                if(loc!=null){pickup="Current Location";pickupLat=loc.latitude;pickupLng=loc.longitude;pickupCity="";pickupState="";activeLocationField="pickup"}
                 else message="Turn on device location and try again."
             } catch (_: Exception) { message="Current location is unavailable. Please try again." }
         } else message="Location permission is required to use current location."
     }
     val isRental = homeService == "Cab Rentals"
     val isDriver = homeService == "Book a Driver"
-    val cityTrip = if (pickupLat != null && dropLat != null) {
-        val bengaluru = pickupLat!! in 12.70..13.30 && pickupLng!! in 77.25..77.95 && dropLat!! in 12.70..13.30 && dropLng!! in 77.25..77.95
-        bengaluru || (routeKm != null && routeKm!! <= 35.0)
-    } else true
+    val cityTrip = customerIsCityTrip(pickupLat, pickupLng, pickupCity, pickupState, dropLat, dropLng, dropCity, dropState)
     val vehicleOptions = when { isDriver -> listOf("Hatchback","Sedan","SUV"); isRental -> listOf("Hatchback","Sedan","Ertiga","Crysta"); else -> if(cityTrip) listOf("Auto","Hatchback","Sedan","Ertiga","Crysta") else listOf("Hatchback","Sedan","Ertiga","Crysta") }
     val fareEstimate = run {
         val km=routeKm ?: 0.0
@@ -523,7 +524,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                 val label = place.optString("label").ifBlank { row.optString("label") }
                 val lat = place.optDouble("lat", Double.NaN)
                 val lon = place.optDouble("lon", Double.NaN)
-                if (label.isBlank() || !lat.isFinite() || !lon.isFinite()) null else CustomerPlace(label, lat, lon)
+                if (label.isBlank() || !lat.isFinite() || !lon.isFinite()) null else CustomerPlace(label, lat, lon, place.optString("city"), place.optString("state"))
             }
         }
         loading = true
@@ -581,19 +582,19 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     item {
                         Surface(Modifier.fillMaxWidth(),color=Color.White,shape=RoundedCornerShape(24.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=2.dp) {
                             Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
-                                OutlinedTextField(value=pickup,onValueChange={pickup=it;pickupLat=null;pickupLng=null;activeLocationField="pickup"},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Pickup location")},trailingIcon={IconButton(onClick={
+                                OutlinedTextField(value=pickup,onValueChange={pickup=it;pickupLat=null;pickupLng=null;pickupCity="";pickupState="";activeLocationField="pickup"},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Pickup location")},trailingIcon={IconButton(onClick={
                                     if(activity.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED || activity.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED){try{val lm=activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager;val loc=lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER);if(loc!=null){pickup="Current Location";pickupLat=loc.latitude;pickupLng=loc.longitude;activeLocationField="pickup"}else message="Turn on device location and try again."}catch(_:Exception){message="Current location is unavailable."}}else locationPermissionLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION))
                                 }){Icon(Icons.Filled.MyLocation,contentDescription="Current location",tint=QorzOrange)}},colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=QorzOrange,unfocusedBorderColor=QorzLine))
-                                if(activeLocationField=="pickup"&&pickupSuggestions.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFFCF7))){pickupSuggestions.take(5).forEach{p->TextButton(onClick={pickup=p.label;pickupLat=p.lat;pickupLng=p.lon;pickupSuggestions= emptyList();activeLocationField="drop"}){Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth())}}}
-                                OutlinedTextField(value=drop,onValueChange={drop=it;dropLat=null;dropLng=null;activeLocationField="drop"},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Destination / Drop location")},trailingIcon={IconButton(onClick={val p=pickup;pickup=drop;drop=p;val la=pickupLat;pickupLat=dropLat;dropLat=la;val lo=pickupLng;pickupLng=dropLng;dropLng=lo}){Icon(Icons.Filled.SwapVert,contentDescription="Swap locations",tint=QorzOrange)}},colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=QorzOrange,unfocusedBorderColor=QorzLine))
-                                if(activeLocationField=="drop"&&dropSuggestions.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFFCF7))){dropSuggestions.take(5).forEach{p->TextButton(onClick={drop=p.label;dropLat=p.lat;dropLng=p.lon;dropSuggestions= emptyList();activeLocationField=""}){Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth())}}}
+                                if(activeLocationField=="pickup"&&pickupSuggestions.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFFCF7))){pickupSuggestions.take(5).forEach{p->TextButton(onClick={pickup=p.label;pickupLat=p.lat;pickupLng=p.lon;pickupCity=p.city;pickupState=p.state;pickupSuggestions= emptyList();activeLocationField="drop"}){Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth())}}}
+                                OutlinedTextField(value=drop,onValueChange={drop=it;dropLat=null;dropLng=null;dropCity="";dropState="";activeLocationField="drop"},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Destination / Drop location")},trailingIcon={IconButton(onClick={val p=pickup;pickup=drop;drop=p;val la=pickupLat;pickupLat=dropLat;dropLat=la;val lo=pickupLng;pickupLng=dropLng;dropLng=lo;val c=pickupCity;pickupCity=dropCity;dropCity=c;val st=pickupState;pickupState=dropState;dropState=st}){Icon(Icons.Filled.SwapVert,contentDescription="Swap locations",tint=QorzOrange)}},colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=QorzOrange,unfocusedBorderColor=QorzLine))
+                                if(activeLocationField=="drop"&&dropSuggestions.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFFCF7))){dropSuggestions.take(5).forEach{p->TextButton(onClick={drop=p.label;dropLat=p.lat;dropLng=p.lon;dropCity=p.city;dropState=p.state;dropSuggestions= emptyList();activeLocationField=""}){Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth())}}}
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                                     TextButton(onClick={pinTarget=if(activeLocationField=="drop")"drop" else "pickup";pinLabel="";pinLat=if(activeLocationField=="drop")dropLat?:12.9716 else pickupLat?:12.9716;pinLng=if(activeLocationField=="drop")dropLng?:77.5946 else pickupLng?:77.5946;pinDialogOpen=true}){Text("📍 Pin location",color=QorzOrange,fontWeight=FontWeight.Bold)}
                                     Box{TextButton(onClick={savedMenuOpen=true}){Text("Saved Locations",color=QorzMuted,fontWeight=FontWeight.Bold)};DropdownMenu(expanded=savedMenuOpen,onDismissRequest={savedMenuOpen=false}){if(savedPlaces.isEmpty())DropdownMenuItem(text={Text("No saved locations")},onClick={savedMenuOpen=false},enabled=false);savedPlaces.forEach{p->DropdownMenuItem(text={Text(p.label,maxLines=1)},onClick={if(activeLocationField=="drop"){drop=p.label;dropLat=p.lat;dropLng=p.lon}else{pickup=p.label;pickupLat=p.lat;pickupLng=p.lon};savedMenuOpen=false})}}}
                                 }
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                    if (pickupLat != null && pickupLng != null) TextButton(onClick={scope.launch { val p=CustomerPlace(pickup,pickupLat!!,pickupLng!!); val body=JSONObject().put("user_id",userId).put("label",p.label).put("place",JSONObject().put("label",p.label).put("lat",p.lat).put("lon",p.lon)); val result=activity.customerPost("/rest/v1/customer_saved_locations",body); if(result.ok){savedPlaces=(savedPlaces+p).distinctBy{it.label};message="Pickup saved."}else message=result.message.ifBlank{"Could not save pickup."} }}) { Text("Save pickup",color=QorzOrange,fontSize=11.sp) }
-                                    if (dropLat != null && dropLng != null) TextButton(onClick={scope.launch { val p=CustomerPlace(drop,dropLat!!,dropLng!!); val body=JSONObject().put("user_id",userId).put("label",p.label).put("place",JSONObject().put("label",p.label).put("lat",p.lat).put("lon",p.lon)); val result=activity.customerPost("/rest/v1/customer_saved_locations",body); if(result.ok){savedPlaces=(savedPlaces+p).distinctBy{it.label};message="Drop saved."}else message=result.message.ifBlank{"Could not save drop."} }}) { Text("Save drop",color=QorzOrange,fontSize=11.sp) }
+                                    if (pickupLat != null && pickupLng != null) TextButton(onClick={scope.launch { val p=CustomerPlace(pickup,pickupLat!!,pickupLng!!,pickupCity,pickupState); val body=JSONObject().put("user_id",userId).put("label",p.label).put("place",JSONObject().put("label",p.label).put("lat",p.lat).put("lon",p.lon).put("city",p.city).put("state",p.state)); val result=activity.customerPost("/rest/v1/customer_saved_locations",body); if(result.ok){savedPlaces=(savedPlaces+p).distinctBy{it.label};message="Pickup saved."}else message=result.message.ifBlank{"Could not save pickup."} }}) { Text("Save pickup",color=QorzOrange,fontSize=11.sp) }
+                                    if (dropLat != null && dropLng != null) TextButton(onClick={scope.launch { val p=CustomerPlace(drop,dropLat!!,dropLng!!,dropCity,dropState); val body=JSONObject().put("user_id",userId).put("label",p.label).put("place",JSONObject().put("label",p.label).put("lat",p.lat).put("lon",p.lon)); val result=activity.customerPost("/rest/v1/customer_saved_locations",body); if(result.ok){savedPlaces=(savedPlaces+p).distinctBy{it.label};message="Drop saved."}else message=result.message.ifBlank{"Could not save drop."} }}) { Text("Save drop",color=QorzOrange,fontSize=11.sp) }
                                 }
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                                     HomeServiceImageTile("Book a Cab",R.drawable.bookacab_icon_new,homeService=="Book a Cab",Modifier.weight(1f)){homeService="Book a Cab";vehicle="Sedan"}
@@ -653,7 +654,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                             if(userId.isBlank()){message="Please sign in again to book.";return@Button}
                                             if(pickup.isBlank()||drop.isBlank()||pickupLat==null||dropLat==null){message="Choose pickup and destination from location suggestions.";return@Button}
                                             if(homeSchedule=="Advance"&&(date.isBlank()||time.isBlank())){message="Select advance booking date and time.";return@Button}
-                                            if(routeKm==null){message="Please wait for the road distance calculation.";return@Button};if(fareEstimate<=0){message="Fare cannot be calculated for this route.";return@Button};if(bookings.any{val st=it.optString("status").lowercase();val active=st !in listOf("completed","cancelled","rejected","expired");active && it.optString("service_type").startsWith(if(homeService=="Book a Driver")"driver_" else if(homeService=="Cab Rentals")"rental_" else "cab_")}){message="You already have an active booking for this service.";return@Button}
+                                            val needsRoadDistance = homeService=="Book a Cab" || (homeService=="Cab Rentals" && !cityTrip) || (homeService=="Book a Driver" && !cityTrip && driverTripType=="One way");if(needsRoadDistance && routeKm==null){message="Please wait for the road distance calculation.";return@Button};if(fareEstimate<=0){message="Fare cannot be calculated for this route.";return@Button};if(bookings.any{val st=it.optString("status").lowercase();val active=st !in listOf("completed","cancelled","rejected","expired");active && it.optString("service_type").startsWith(if(homeService=="Book a Driver")"driver_" else if(homeService=="Cab Rentals")"rental_" else "cab_")}){message="You already have an active booking for this service.";return@Button}
                                             if(bookingBusy)return@Button
                                             scope.launch{
                                                 bookingBusy=true;message=""
@@ -682,7 +683,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                                 }else message=result.message.ifBlank{"Booking could not be created. Please retry."}
                                                 bookingBusy=false
                                             }
-                                        },modifier=Modifier.fillMaxWidth(),enabled=!bookingBusy&&fareEstimate>0&&routeKm!=null,colors=ButtonDefaults.buttonColors(containerColor=QorzOrange),shape=RoundedCornerShape(14.dp)){if(bookingBusy)CircularProgressIndicator(Modifier.size(18.dp),color=Color.White,strokeWidth=2.dp)else Text(if(homeSchedule=="Advance")"Confirm Advance Booking" else "Confirm Booking",fontWeight=FontWeight.Bold)}
+                                        },modifier=Modifier.fillMaxWidth(),enabled=!bookingBusy&&fareEstimate>0&&(!(homeService=="Book a Cab" || (homeService=="Cab Rentals" && !cityTrip) || (homeService=="Book a Driver" && !cityTrip && driverTripType=="One way")) || routeKm!=null),colors=ButtonDefaults.buttonColors(containerColor=QorzOrange),shape=RoundedCornerShape(14.dp)){if(bookingBusy)CircularProgressIndicator(Modifier.size(18.dp),color=Color.White,strokeWidth=2.dp)else Text(if(homeSchedule=="Advance")"Confirm Advance Booking" else "Confirm Booking",fontWeight=FontWeight.Bold)}
                                         if(message.isNotBlank() && !message.contains("temporarily unavailable",true) && !message.contains("server configuration",true)) Text(message,color=QorzMuted,fontSize=11.sp)
                                     }
                                 }
@@ -778,6 +779,32 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
 
 
 private data class CustomerPlace(val label: String, val lat: Double, val lon: Double, val city: String = "", val state: String = "")
+
+private fun customerNormalizePlace(value: String): String = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+    .replace(Regex("\\p{M}+"), "").trim().lowercase(java.util.Locale.ROOT)
+    .replace(Regex("[^\\p{L}\\p{N}]+"), " ").replace(Regex("\\s+"), " ")
+
+private fun customerIsCityTrip(
+    pickupLat: Double?, pickupLng: Double?, pickupCity: String, pickupState: String,
+    dropLat: Double?, dropLng: Double?, dropCity: String, dropState: String
+): Boolean {
+    if (pickupLat == null || pickupLng == null || dropLat == null || dropLng == null) return true
+    val pState = customerNormalizePlace(pickupState); val dState = customerNormalizePlace(dropState)
+    if (pState.isNotBlank() && dState.isNotBlank() && pState != dState) return false
+    fun canonical(value: String): String {
+        val city = customerNormalizePlace(value)
+        return if (city in setOf("bengaluru", "bangalore", "bengaluru urban", "bangalore urban")) "bengaluru" else city
+    }
+    val pCity = canonical(pickupCity); val dCity = canonical(dropCity)
+    val bengaluru = pickupLat in 12.70..13.30 && pickupLng in 77.25..77.95 && dropLat in 12.70..13.30 && dropLng in 77.25..77.95
+    if (bengaluru || (pCity == "bengaluru" && dCity == "bengaluru")) return true
+    if (pCity.isNotBlank() && dCity.isNotBlank() && pCity != dCity) return false
+    val lat1 = Math.toRadians(pickupLat); val lat2 = Math.toRadians(dropLat)
+    val dLat = Math.toRadians(dropLat - pickupLat); val dLon = Math.toRadians(dropLng - pickupLng)
+    val a = kotlin.math.sin(dLat / 2).let { it * it } + kotlin.math.cos(lat1) * kotlin.math.cos(lat2) * kotlin.math.sin(dLon / 2).let { it * it }
+    val straightKm = 6371.0 * 2.0 * kotlin.math.atan2(kotlin.math.sqrt(a), kotlin.math.sqrt(1.0 - a))
+    return straightKm <= 35.0
+}
 
 private suspend fun customerPhotonSearch(query: String): List<CustomerPlace> = withContext(Dispatchers.IO) {
     if (query.trim().length < 2) return@withContext emptyList()
