@@ -659,6 +659,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                                 bookingBusy=false
                                             }
                                         },modifier=Modifier.fillMaxWidth(),enabled=!bookingBusy&&fareEstimate>0&&routeKm!=null,colors=ButtonDefaults.buttonColors(containerColor=QorzOrange),shape=RoundedCornerShape(14.dp)){if(bookingBusy)CircularProgressIndicator(Modifier.size(18.dp),color=Color.White,strokeWidth=2.dp)else Text(if(homeSchedule=="Advance")"Confirm Advance Booking" else "Confirm Booking",fontWeight=FontWeight.Bold)}
+                                        if(message.isNotBlank() && !message.contains("temporarily unavailable",true) && !message.contains("server configuration",true)) Text(message,color=QorzMuted,fontSize=11.sp)
                                     }
                                 }
                             }
@@ -668,7 +669,6 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     item { TrustFeatureCard(R.drawable.india_wide_locations,"India-wide locations","Coverage across 200+ cities nationwide") }
                     item { TrustFeatureCard(R.drawable.simple_scheduling,"Simple scheduling","Schedule rides up to 30 days in advance") }
                     item { Text("© 2026 QORZ Technologies     Version 1.0",Modifier.fillMaxWidth(),color=QorzMuted,textAlign=TextAlign.Center,fontSize=12.sp) }
-                    if(message.isNotBlank() && !message.contains("temporarily unavailable",true) && !message.contains("server configuration",true)) item { Text(message,color=QorzMuted,fontSize=11.sp) }
                 }
             }
             "Booking History" -> {
