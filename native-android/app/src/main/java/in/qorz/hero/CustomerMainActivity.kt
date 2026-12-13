@@ -544,6 +544,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
 
 
 @Composable
+// Native Compose recreation of the website customer booking landing screen.
 private fun CustomerHomeScreen(
     modifier: Modifier = Modifier,
     customerVerified: Boolean
