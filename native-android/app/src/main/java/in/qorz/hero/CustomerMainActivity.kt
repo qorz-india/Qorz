@@ -105,10 +105,10 @@ class CustomerMainActivity : ComponentActivity() {
         }
     }
     suspend fun sendCustomerWhatsAppOtp(phone: String): CustomerApiResult =
-        customerPost("/api/auth/whatsapp-verification/send", JSONObject().put("phone", phone))
+        customerAuthPost("/api/auth/whatsapp-verification/send", JSONObject().put("phone", phone))
     suspend fun verifyCustomerWhatsAppOtp(phone: String, otp: String): CustomerApiResult =
-        customerPost("/api/auth/whatsapp-verification/verify", JSONObject().put("phone", phone).put("otp", otp))
-    private suspend fun customerPost(path: String, payload: JSONObject): CustomerApiResult = withContext(Dispatchers.IO) {
+        customerAuthPost("/api/auth/whatsapp-verification/verify", JSONObject().put("phone", phone).put("otp", otp))
+    private suspend fun customerAuthPost(path: String, payload: JSONObject): CustomerApiResult = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder().url("$CUSTOMER_API$path")
                 .post(payload.toString().toRequestBody(jsonMediaType)).header("Accept", "application/json").build()
