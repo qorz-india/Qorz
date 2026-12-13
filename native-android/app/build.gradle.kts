@@ -54,6 +54,10 @@ val generateCustomerServiceIcons by tasks.registering(Copy::class) {
     from(rootProject.file("../public")) {
         include("bookacab_icon_new.png", "bookadriver_icon_new.png", "cabrentals_new_icon.png")
     }
+    from(rootProject.file("../public/images/home")) {
+        include("reliable-bookings.jpg", "india-wide-locations.jpg", "simple-scheduling.jpg")
+        rename { it.replace("-", "_") }
+    }
     into(layout.buildDirectory.dir("generated/res/customerAssets/drawable-nodpi"))
 }
 
