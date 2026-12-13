@@ -889,12 +889,12 @@ private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null,
     try {
         // Photon can rank similarly named places outside India ahead of Indian results.
         // Fetch a wider candidate set, then apply QORZ's India-only coordinate filter.
-        val queries = listOf(cleanQuery, "$cleanQuery, India").distinct()
+        val queries = listOf("$cleanQuery, India", cleanQuery).distinct()
         val collected = linkedMapOf<String, CustomerPlace>()
         for (searchTerm in queries) {
             val encoded = java.net.URLEncoder.encode(searchTerm, "UTF-8")
             val near = if (nearLat != null && nearLng != null) "&lat=$nearLat&lon=$nearLng" else ""
-            val url = "https://photon.komoot.io/api/?q=$encoded&limit=30&lang=en$near"
+            val url = "https://photon.komoot.io/api/?q=$encoded&limit=50&lang=en$near"
             val request = Request.Builder()
                 .url(url)
                 .header("Accept", "application/json")
@@ -938,7 +938,6 @@ private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null,
                     Log.w("QORZ_PLACE_SEARCH", "Photon returned HTTP ${response.code} for query")
                 }
             }
-            if (collected.isNotEmpty()) break
         }
         val places = collected.values.toList()
         if (sortPickupNear && nearLat != null && nearLng != null) {
