@@ -948,10 +948,7 @@ private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null,
                     val lon = coords.optDouble(0, Double.NaN)
                     val lat = coords.optDouble(1, Double.NaN)
                     if (!lat.isFinite() || !lon.isFinite() || lat !in 6.0..38.5 || lon !in 68.0..97.5) continue
-                    val countryCode = props.optString("countrycode").uppercase()
-                    val country = props.optString("country")
-                    if (countryCode.isNotBlank() && countryCode != "IN") continue
-                    if (countryCode.isBlank() && country.isNotBlank() && !country.equals("India", true)) continue
+                    // Match the website: use India coordinate bounds only. Photon country metadata can be absent or inconsistent.
                     val city = props.optString("city").ifBlank {
                         props.optString("town").ifBlank {
                             props.optString("village").ifBlank {
@@ -973,7 +970,7 @@ private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null,
             }
         }
 
-        fetchPhoton(cleanQuery, 100)
+        fetchPhoton(cleanQuery, 8)
         currentCoroutineContext().ensureActive()
 
         if (collected.isEmpty()) {
