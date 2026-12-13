@@ -432,6 +432,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var pinDialogOpen by remember { mutableStateOf(false) }
     var pinTarget by remember { mutableStateOf("pickup") }
     var pinLabel by remember { mutableStateOf("") }
+    var pinSuggestions by remember { mutableStateOf(listOf<CustomerPlace>()) }
     var routeKm by remember { mutableStateOf<Double?>(null) }
     var routeEta by remember { mutableStateOf<Int?>(null) }
     var selectedPackage by remember { mutableIntStateOf(0) }
@@ -474,6 +475,35 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             val rows = result.body.optJSONArray("rows")
             bookings = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
         } else message = result.message.ifBlank { "Could not load bookings from QORZ." }
+    }
+
+    LaunchedEffect(pickup, activeLocationField) {
+        if (activeLocationField == "pickup" && pickup.trim().length >= 2 && pickupLat == null) {
+            delay(300)
+            pickupSuggestions = customerPhotonSearch(pickup)
+        } else if (activeLocationField != "pickup") pickupSuggestions = emptyList()
+    }
+    LaunchedEffect(drop, activeLocationField) {
+        if (activeLocationField == "drop" && drop.trim().length >= 2 && dropLat == null) {
+            delay(300)
+            dropSuggestions = customerPhotonSearch(drop)
+        } else if (activeLocationField != "drop") dropSuggestions = emptyList()
+    }
+    LaunchedEffect(pickupLat, pickupLng, dropLat, dropLng) {
+        routeKm = null; routeEta = null
+        val a = pickupLat; val b = pickupLng; val c = dropLat; val d = dropLng
+        if (a != null && b != null && c != null && d != null) {
+            delay(250)
+            val route = customerRoadDistance(a, b, c, d)
+            routeKm = route?.first
+            routeEta = route?.second
+        }
+    }
+    LaunchedEffect(pinLabel, pinDialogOpen) {
+        if (pinDialogOpen && pinLabel.trim().length >= 2) {
+            delay(250)
+            pinSuggestions = customerPhotonSearch(pinLabel)
+        } else pinSuggestions = emptyList()
     }
 
     LaunchedEffect(userId) {
@@ -551,9 +581,13 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                 OutlinedTextField(value=drop,onValueChange={drop=it;dropLat=null;dropLng=null;activeLocationField="drop"},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Destination / Drop location")},trailingIcon={IconButton(onClick={val p=pickup;pickup=drop;drop=p;val la=pickupLat;pickupLat=dropLat;dropLat=la;val lo=pickupLng;pickupLng=dropLng;dropLng=lo}){Icon(Icons.Filled.SwapVert,contentDescription="Swap locations",tint=QorzOrange)}},colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=QorzOrange,unfocusedBorderColor=QorzLine))
                                 if(activeLocationField=="drop"&&dropSuggestions.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFFCF7))){dropSuggestions.take(5).forEach{p->TextButton(onClick={drop=p.label;dropLat=p.lat;dropLng=p.lon;dropSuggestions= emptyList();activeLocationField=""}){Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth())}}}
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                                    TextButton(onClick={pinTarget="pickup";pinDialogOpen=true}){Text("📍 Pin location",color=QorzOrange,fontWeight=FontWeight.Bold)}
-                                    Box{TextButton(onClick={savedMenuOpen=true}){Text("Saved Locations",color=QorzMuted,fontWeight=FontWeight.Bold)};DropdownMenu(expanded=savedMenuOpen,onDismissRequest={savedMenuOpen=false}){if(savedPlaces.isEmpty())DropdownMenuItem(text={Text("No saved locations")},onClick={savedMenuOpen=false},enabled=false);savedPlaces.forEach{p->DropdownMenuItem(text={Text(p.label,maxLines=1)},onClick={pickup=p.label;pickupLat=p.lat;pickupLng=p.lon;savedMenuOpen=false})}}}
+                                    TextButton(onClick={pinTarget=activeLocationField;pinLabel="";pinDialogOpen=true}){Text("📍 Pin location",color=QorzOrange,fontWeight=FontWeight.Bold)}
+                                    Box{TextButton(onClick={savedMenuOpen=true}){Text("Saved Locations",color=QorzMuted,fontWeight=FontWeight.Bold)};DropdownMenu(expanded=savedMenuOpen,onDismissRequest={savedMenuOpen=false}){if(savedPlaces.isEmpty())DropdownMenuItem(text={Text("No saved locations")},onClick={savedMenuOpen=false},enabled=false);savedPlaces.forEach{p->DropdownMenuItem(text={Text(p.label,maxLines=1)},onClick={if(activeLocationField=="drop"){drop=p.label;dropLat=p.lat;dropLng=p.lon}else{pickup=p.label;pickupLat=p.lat;pickupLng=p.lon};savedMenuOpen=false})}}}
                                     TextButton(onClick={mapDemoVisible=!mapDemoVisible}){Text(if(mapDemoVisible)"Hide map demo" else "Show map demo",color=QorzOrange)}
+                                }
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    if (pickupLat != null && pickupLng != null) TextButton(onClick={scope.launch { val p=CustomerPlace(pickup,pickupLat!!,pickupLng!!); val body=JSONObject().put("user_id",userId).put("label",p.label).put("place",JSONObject().put("label",p.label).put("lat",p.lat).put("lon",p.lon)); val result=activity.customerPost("/rest/v1/customer_saved_locations",body); if(result.ok){savedPlaces=(savedPlaces+p).distinctBy{it.label};message="Pickup saved."}else message=result.message.ifBlank{"Could not save pickup."} }}) { Text("Save pickup",color=QorzOrange,fontSize=11.sp) }
+                                    if (dropLat != null && dropLng != null) TextButton(onClick={scope.launch { val p=CustomerPlace(drop,dropLat!!,dropLng!!); val body=JSONObject().put("user_id",userId).put("label",p.label).put("place",JSONObject().put("label",p.label).put("lat",p.lat).put("lon",p.lon)); val result=activity.customerPost("/rest/v1/customer_saved_locations",body); if(result.ok){savedPlaces=(savedPlaces+p).distinctBy{it.label};message="Drop saved."}else message=result.message.ifBlank{"Could not save drop."} }}) { Text("Save drop",color=QorzOrange,fontSize=11.sp) }
                                 }
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                                     HomeServiceImageTile("Book a Cab",R.drawable.bookacab_icon_new,homeService=="Book a Cab",Modifier.weight(1f)){homeService="Book a Cab";vehicle="Sedan"}
@@ -598,9 +632,9 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                             scope.launch{
                                                 bookingBusy=true;message=""
                                                 val scheduled=if(homeSchedule=="Advance") "${date}T${time}:00+05:30" else null
-                                                val serviceLabel=when(homeService){"Book a Driver"->"driver_city";"Cab Rentals"->"rental_city";else->"cab_city"}
+                                                val serviceLabel=when(homeService){"Book a Driver"->if(cityTrip)"driver_city" else "driver_outstation";"Cab Rentals"->if(cityTrip)"rental_city" else "rental_outstation";else->if(cityTrip)"cab_city" else "cab_outstation"}
                                                 val vehicleLabel=if(homeService=="Book a Driver")"Driver ($driverVehicle)" else vehicle
-                                                val details=JSONObject().put("service",when(homeService){"Book a Driver"->"driver";"Cab Rentals"->"rental";else->"cab"}).put("booking_schedule",if(homeSchedule=="Advance")"later" else "now").put("ac_preference",homeAc).put("distance_km",routeKm).put("eta_minutes",routeEta).put("driver_trip_type",driverTripType).put("driver_hours",driverHours).put("days",bookingDays).put("rental_package",listOf("4 hours / 40 km","8 hours / 80 km","12 hours / 120 km")[selectedPackage]).put("pickup_lat",pickupLat).put("pickup_lng",pickupLng).put("drop_lat",dropLat).put("drop_lng",dropLng)
+                                                val details=JSONObject().put("service",when(homeService){"Book a Driver"->"driver";"Cab Rentals"->"rental";else->"cab"}).put("booking_schedule",if(homeSchedule=="Advance")"later" else "now").put("ac_preference",homeAc).put("distance_km",routeKm).put("eta_minutes",routeEta).put("area",if(cityTrip)"city" else "outstation").put("trip_type",driverTripType.lowercase()).put("driver_trip_type",driverTripType).put("driver_hours",driverHours).put("days",bookingDays).put("rental_package",listOf("4 hours / 40 km","8 hours / 80 km","12 hours / 120 km")[selectedPackage]).put("pickup_lat",pickupLat).put("pickup_lng",pickupLng).put("drop_lat",dropLat).put("drop_lng",dropLng).put("rental_included_hours",listOf(4,8,12)[selectedPackage]).put("rental_included_km",listOf(40,80,120)[selectedPackage])
                                                 val payload=JSONObject().put("user_id",userId).put("service_type",serviceLabel).put("vehicle_type",vehicleLabel).put("pickup",pickup).put("dropoff",drop).put("scheduled_at",scheduled).put("estimated_fare",fareEstimate).put("status","requested").put("booking_details",details)
                                                 val result=activity.customerPost("/rest/v1/bookings",payload)
                                                 val row=result.body.optJSONArray("rows")?.optJSONObject(0)
@@ -661,6 +695,24 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             else -> Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) { Text("QORZ", fontSize = 22.sp, fontWeight = FontWeight.Bold); Text(message) }
         }
     }
+    if (pinDialogOpen) {
+        AlertDialog(
+            onDismissRequest={pinDialogOpen=false},
+            title={Text("Pin a location")},
+            text={
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value=pinLabel,onValueChange={pinLabel=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Search location")})
+                    pinSuggestions.take(4).forEach { p ->
+                        TextButton(onClick={pinLabel=p.label; if(pinTarget=="drop"){drop=p.label;dropLat=p.lat;dropLng=p.lon}else{pickup=p.label;pickupLat=p.lat;pickupLng=p.lon};mapDemoVisible=true;pinDialogOpen=false;activeLocationField=""}) {
+                            Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth())
+                        }
+                    }
+                    Text("Choose a suggested place to set its map pin.",fontSize=11.sp,color=QorzMuted)
+                }
+            },
+            confirmButton={TextButton(onClick={pinDialogOpen=false}){Text("Close",color=QorzOrange)}}
+        )
+    }
     selectedBooking?.let { b ->
         AlertDialog(
             onDismissRequest = { selectedBooking = null },
@@ -679,7 +731,46 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
 }
 
 
-private data class CustomerPlace(val label: String, val lat: Double, val lon: Double)
+private data class CustomerPlace(val label: String, val lat: Double, val lon: Double, val city: String = "", val state: String = "")
+
+private suspend fun customerPhotonSearch(query: String): List<CustomerPlace> = withContext(Dispatchers.IO) {
+    if (query.trim().length < 2) return@withContext emptyList()
+    try {
+        val encoded = java.net.URLEncoder.encode(query.trim(), "UTF-8")
+        val request = Request.Builder().url("https://photon.komoot.io/api/?q=$encoded&limit=8&lang=en").header("Accept", "application/json").get().build()
+        customerHttp.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@withContext emptyList()
+            val json = JSONObject(response.body?.string().orEmpty())
+            val features = json.optJSONArray("features") ?: return@withContext emptyList()
+            (0 until features.length()).mapNotNull { i ->
+                val feature = features.optJSONObject(i) ?: return@mapNotNull null
+                val props = feature.optJSONObject("properties") ?: JSONObject()
+                val coords = feature.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return@mapNotNull null
+                val lon = coords.optDouble(0, Double.NaN); val lat = coords.optDouble(1, Double.NaN)
+                if (!lat.isFinite() || !lon.isFinite() || lat !in 6.0..38.5 || lon !in 68.0..97.5) return@mapNotNull null
+                val city = props.optString("city").ifBlank { props.optString("town").ifBlank { props.optString("village").ifBlank { props.optString("locality") } } }
+                val state = props.optString("state")
+                val name = props.optString("name").ifBlank { props.optString("street").ifBlank { city.ifBlank { "Location" } } }
+                val label = listOf(name, city, state).filter { it.isNotBlank() }.distinct().joinToString(", ")
+                CustomerPlace(label, lat, lon, city, state)
+            }.distinctBy { it.label.lowercase() }.take(8)
+        }
+    } catch (_: Exception) { emptyList() }
+}
+
+private suspend fun customerRoadDistance(pickupLat: Double, pickupLng: Double, dropLat: Double, dropLng: Double): Pair<Double, Int>? = withContext(Dispatchers.IO) {
+    try {
+        val url = "https://router.project-osrm.org/route/v1/driving/$pickupLng,$pickupLat;$dropLng,$dropLat?overview=false"
+        val request = Request.Builder().url(url).header("Accept", "application/json").get().build()
+        customerHttp.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@withContext null
+            val routes = JSONObject(response.body?.string().orEmpty()).optJSONArray("routes") ?: return@withContext null
+            val route = routes.optJSONObject(0) ?: return@withContext null
+            val metres = route.optDouble("distance", 0.0)
+            if (metres <= 0) null else Pair(metres / 1000.0, (route.optDouble("duration", 0.0) / 60.0).toInt())
+        }
+    } catch (_: Exception) { null }
+}
 
 @Composable
 private fun CustomerHomeScreen(activity: CustomerMainActivity, userId: String, modifier: Modifier = Modifier, customerVerified: Boolean) {
