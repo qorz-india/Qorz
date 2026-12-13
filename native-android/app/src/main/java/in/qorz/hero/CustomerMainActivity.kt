@@ -819,6 +819,51 @@ private fun TrustFeature(image: Int, title: String, subtitle: String) {
 }
 
 @Composable
+private fun HomeServiceImageTile(label: String, image: Int, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(
+        modifier = modifier.height(190.dp).clickable(onClick = onClick),
+        color = if (selected) Color(0xFFFFF4E8) else Color.White,
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(if (selected) 1.5.dp else 0.5.dp, if (selected) Color(0xFFFFE0C2) else Color.Transparent)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
+            Image(painter = painterResource(image), contentDescription = label, modifier = Modifier.fillMaxWidth().height(126.dp))
+            Text(label, color = QorzInk, fontWeight = FontWeight.Bold, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2)
+        }
+    }
+}
+
+@Composable
+private fun HomeSegment(modifier: Modifier, options: List<String>, selected: String, onSelect: (String) -> Unit) {
+    Surface(modifier = modifier.height(66.dp), color = Color(0xFFFFFAF0), shape = RoundedCornerShape(22.dp), border = BorderStroke(1.dp, QorzLine)) {
+        Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            options.forEach { option ->
+                Surface(
+                    modifier = Modifier.weight(1f).fillMaxHeight().clickable { onSelect(option) },
+                    color = if (selected == option) QorzOrange else Color.Transparent,
+                    shape = RoundedCornerShape(17.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(option, color = if (selected == option) Color.White else QorzMuted, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrustFeature(image: Int, title: String, description: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Image(painter = painterResource(image), contentDescription = title, modifier = Modifier.size(112.dp).clip(RoundedCornerShape(18.dp)))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, color = QorzInk, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+            Text(description, color = QorzMuted, fontSize = 14.sp, lineHeight = 22.sp)
+        }
+    }
+}
+
+@Composable
 private fun CustomerLocationInput(label: String, value: String, onValue: (String) -> Unit, trailing: @Composable () -> Unit) {
     Surface(color = Color.White, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, QorzLine)) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 5.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
