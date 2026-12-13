@@ -457,6 +457,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var routeGeometry by remember { mutableStateOf<List<Pair<Double, Double>>>(emptyList()) }
     var selectedPackage by remember { mutableIntStateOf(0) }
     var driverVehicle by remember { mutableStateOf("Sedan") }
+    var driverGear by remember { mutableStateOf("Manual") }
     var driverTripType by remember { mutableStateOf("Round trip") }
     var driverHours by remember { mutableIntStateOf(2) }
     var bookingDays by remember { mutableIntStateOf(1) }
@@ -664,10 +665,12 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){vehicleOptions.forEach{v->FilterChip(selected=vehicle==v,onClick={vehicle=v},label={Text(v,fontSize=10.sp)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFFFFE4D0),selectedLabelColor=QorzOrange))}}
                                 } else if(homeService=="Book a Driver"){
                                     Text("Driver booking options",fontWeight=FontWeight.Bold,color=QorzInk)
+                                    Text("Your car details",fontWeight=FontWeight.Bold,color=QorzInk)
+                                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("Manual","Automatic").forEach{v->FilterChip(selected=driverGear==v,onClick={driverGear=v},label={Text(v,fontSize=10.sp)})}}
                                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("Hatchback","Sedan","SUV").forEach{v->FilterChip(selected=driverVehicle==v,onClick={driverVehicle=v},label={Text(v,fontSize=10.sp)})}}
-                                    if(driverTripType=="Round trip") Row(verticalAlignment=Alignment.CenterVertically){Text("Hours",Modifier.weight(1f),color=QorzMuted);TextButton(onClick={driverHours=(driverHours-1).coerceAtLeast(2)}){Text("−")};Text("$driverHours");TextButton(onClick={driverHours=(driverHours+1).coerceAtMost(12)}){Text("+")}}
-                                    else Row(verticalAlignment=Alignment.CenterVertically){Text("Days",Modifier.weight(1f),color=QorzMuted);TextButton(onClick={bookingDays=(bookingDays-1).coerceAtLeast(1)}){Text("−")};Text("$bookingDays");TextButton(onClick={bookingDays=(bookingDays+1).coerceAtMost(30)}){Text("+")}}
-                                } else {
+                                    if(cityTrip && driverTripType=="Round trip") Row(verticalAlignment=Alignment.CenterVertically){Text("Required hours (minimum 2)",Modifier.weight(1f),color=QorzMuted);TextButton(onClick={driverHours=(driverHours-1).coerceAtLeast(2)}){Text("−")};Text("$driverHours");TextButton(onClick={driverHours=(driverHours+1).coerceAtMost(24)}){Text("+")}}
+                                    if(!cityTrip && driverTripType=="Round trip") Row(verticalAlignment=Alignment.CenterVertically){Text("Number of days",Modifier.weight(1f),color=QorzMuted);TextButton(onClick={bookingDays=(bookingDays-1).coerceAtLeast(1)}){Text("−")};Text("$bookingDays");TextButton(onClick={bookingDays=(bookingDays+1).coerceAtMost(30)}){Text("+")}}
+                                } else if(homeService=="Cab Rentals" && pickupLat!=null && dropLat!=null && (cityTrip || routeKm!=null)) {
                                     Text("Rental vehicle category",fontWeight=FontWeight.Bold,color=QorzInk)
                                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("Hatchback","Sedan","Ertiga","Crysta").forEach{v->FilterChip(selected=vehicle==v,onClick={vehicle=v},label={Text(v,fontSize=10.sp)})}}
                                     Text("Rental package",fontWeight=FontWeight.Bold,color=QorzInk)
@@ -675,7 +678,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                     Row(verticalAlignment=Alignment.CenterVertically){Text("Days",Modifier.weight(1f),color=QorzMuted);TextButton(onClick={bookingDays=(bookingDays-1).coerceAtLeast(1)}){Text("−")};Text("$bookingDays");TextButton(onClick={bookingDays=(bookingDays+1).coerceAtMost(30)}){Text("+")}}
                                 }
                                 if(routeKm!=null) Text("Road distance: %.1f km · ETA %s min".format(routeKm,routeEta?:0),fontSize=11.sp,color=QorzMuted)
-                                Surface(Modifier.fillMaxWidth(),color=Color(0xFFFFFBF5),shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,QorzLine)){
+                                if(pickupLat!=null && dropLat!=null && routeKm!=null) Surface(Modifier.fillMaxWidth(),color=Color(0xFFFFFBF5),shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,QorzLine)){
                                     Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                                         Text("Rate card estimate",fontSize=12.sp,color=QorzMuted)
                                         Text(if(fareEstimate>0)"₹"+kotlin.math.round(fareEstimate).toInt() else "Choose pickup and destination to calculate",fontSize=21.sp,fontWeight=FontWeight.ExtraBold,color=QorzInk)
@@ -712,7 +715,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                                     .put("rental_included_km",if(rentalCity)listOf(40,80,120)[selectedPackage] else JSONObject.NULL)
                                                     .put("rental_extra_hour_charge",if(rentalCity)rentalExtraHour else JSONObject.NULL)
                                                     .put("rental_extra_km_charge",if(rentalCity)rentalExtraKm else JSONObject.NULL)
-                                                    .put("gear",JSONObject.NULL)
+                                                    .put("gear",if(bookingService=="driver")driverGear else JSONObject.NULL)
                                                     .put("customer_vehicle_class",if(bookingService=="driver")driverVehicle else JSONObject.NULL)
                                                     .put("note",if(bookingService=="rental" && homeAc=="AC")"AC/Non-AC is a preference only; same fare. Subject to availability." else JSONObject.NULL)
                                                     .put("toll_parking","Actual charges, if applicable, are extra.")
