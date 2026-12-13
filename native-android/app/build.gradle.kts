@@ -58,7 +58,9 @@ val generateCustomerServiceIcons by tasks.registering(Copy::class) {
 }
 
 android.sourceSets.getByName("main").res.srcDir(
-    layout.buildDirectory.dir("generated/res/customerIcon"),
+    layout.buildDirectory.dir("generated/res/customerIcon")
+)
+android.sourceSets.getByName("main").res.srcDir(
     layout.buildDirectory.dir("generated/res/customerAssets")
 )
 
