@@ -422,9 +422,6 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var homeService by remember { mutableStateOf("Book a Cab") }
     var homeSchedule by remember { mutableStateOf("Instant") }
     var homeAc by remember { mutableStateOf("Non-AC") }
-    var drop by remember { mutableStateOf("") }
-    var dropLat by remember { mutableStateOf<Double?>(null) }
-    var dropLng by remember { mutableStateOf<Double?>(null) }
     var pickupSuggestions by remember { mutableStateOf(listOf<CustomerPlace>()) }
     var dropSuggestions by remember { mutableStateOf(listOf<CustomerPlace>()) }
     var activeLocationField by remember { mutableStateOf("pickup") }
@@ -581,7 +578,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                 OutlinedTextField(value=drop,onValueChange={drop=it;dropLat=null;dropLng=null;activeLocationField="drop"},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Destination / Drop location")},trailingIcon={IconButton(onClick={val p=pickup;pickup=drop;drop=p;val la=pickupLat;pickupLat=dropLat;dropLat=la;val lo=pickupLng;pickupLng=dropLng;dropLng=lo}){Icon(Icons.Filled.SwapVert,contentDescription="Swap locations",tint=QorzOrange)}},colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=QorzOrange,unfocusedBorderColor=QorzLine))
                                 if(activeLocationField=="drop"&&dropSuggestions.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFFCF7))){dropSuggestions.take(5).forEach{p->TextButton(onClick={drop=p.label;dropLat=p.lat;dropLng=p.lon;dropSuggestions= emptyList();activeLocationField=""}){Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth())}}}
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                                    TextButton(onClick={pinTarget=activeLocationField;pinLabel="";pinDialogOpen=true}){Text("📍 Pin location",color=QorzOrange,fontWeight=FontWeight.Bold)}
+                                    TextButton(onClick={pinTarget=if(activeLocationField=="drop")"drop" else "pickup";pinLabel="";pinDialogOpen=true}){Text("📍 Pin location",color=QorzOrange,fontWeight=FontWeight.Bold)}
                                     Box{TextButton(onClick={savedMenuOpen=true}){Text("Saved Locations",color=QorzMuted,fontWeight=FontWeight.Bold)};DropdownMenu(expanded=savedMenuOpen,onDismissRequest={savedMenuOpen=false}){if(savedPlaces.isEmpty())DropdownMenuItem(text={Text("No saved locations")},onClick={savedMenuOpen=false},enabled=false);savedPlaces.forEach{p->DropdownMenuItem(text={Text(p.label,maxLines=1)},onClick={if(activeLocationField=="drop"){drop=p.label;dropLat=p.lat;dropLng=p.lon}else{pickup=p.label;pickupLat=p.lat;pickupLng=p.lon};savedMenuOpen=false})}}}
                                     TextButton(onClick={mapDemoVisible=!mapDemoVisible}){Text(if(mapDemoVisible)"Hide map demo" else "Show map demo",color=QorzOrange)}
                                 }
