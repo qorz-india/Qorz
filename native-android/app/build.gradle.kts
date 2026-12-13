@@ -49,12 +49,19 @@ val generateCustomerLauncherIcon by tasks.registering(Copy::class) {
     rename { "qorz_customer_native.png" }
 }
 
+// Copy only Customer booking artwork into this app's generated Android resources.
+val generateCustomerServiceIcons by tasks.registering(Copy::class) {
+    from(rootProject.file("../public")) {
+        include("bookacab_icon_new.png", "bookadriver_icon_new.png", "cabrentals_new_icon.png")
+    }
+    into(layout.buildDirectory.dir("generated/res/customerAssets/drawable-nodpi"))
+}
+
 android.sourceSets.getByName("main").res.srcDir(
-    layout.buildDirectory.dir("generated/res/customerIcon")
-)
+    layout.buildDirectory.dir("generated/res/customerIcon"),\n    layout.buildDirectory.dir("generated/res/customerAssets")\n)
 
 tasks.named("preBuild").configure {
-    dependsOn(generateCustomerLauncherIcon)
+    dependsOn(generateCustomerLauncherIcon, generateCustomerServiceIcons)
 }
 
 dependencies {
