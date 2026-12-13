@@ -11,6 +11,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaType
@@ -905,25 +908,36 @@ private fun customerIsCityTrip(
     return straightKm <= 35.0
 }
 
+private suspend fun customerExecuteSearch(request: Request): okhttp3.Response = suspendCancellableCoroutine { continuation ->
+    val call = customerHttp.newCall(request)
+    continuation.invokeOnCancellation { call.cancel() }
+    call.enqueue(object : okhttp3.Callback {
+        override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
+            if (continuation.isActive) continuation.resumeWithException(e)
+        }
+        override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+            if (continuation.isActive) continuation.resume(response) else response.close()
+        }
+    })
+}
+
 private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null, nearLng: Double? = null, sortPickupNear: Boolean = false): List<CustomerPlace> = withContext(Dispatchers.IO) {
     val cleanQuery = query.trim()
     if (cleanQuery.length < 2) return@withContext emptyList()
     try {
-        // Match the website's primary Photon request: one query, limit 8, optional
-        // current-location bias (never a geographic restriction).
+        // Keep the same Photon query semantics as Website main/app/page.tsx.
+        // Crucially, use cancellable OkHttp calls so each new keystroke aborts
+        // the previous network request just as the website AbortController does.
         val near = if (nearLat != null && nearLng != null) "&lat=$nearLat&lon=$nearLng" else ""
-        val primaryUrl = "https://photon.komoot.io/api/?q=${java.net.URLEncoder.encode(cleanQuery, "UTF-8")}&limit=8&lang=en$near"
         val collected = linkedMapOf<String, CustomerPlace>()
 
-        suspend fun fetchPhoton(url: String) {
-            val request = Request.Builder().url(url)
-                .header("Accept", "application/json")
-                .header("User-Agent", "QORZ-Customer-Android/1.0 (https://qorz.in)")
-                .get().build()
-            customerHttp.newCall(request).execute().use { response ->
-                currentCoroutineContext().ensureActive()
+        suspend fun fetchPhoton(searchText: String, limit: Int) {
+            val url = "https://photon.komoot.io/api/?q=${java.net.URLEncoder.encode(searchText, "UTF-8")}&limit=$limit&lang=en$near"
+            val request = Request.Builder().url(url).header("Accept", "application/json")
+                .header("User-Agent", "QORZ-Customer-Android/1.0 (https://qorz.in)").get().build()
+            customerExecuteSearch(request).use { response ->
                 if (!response.isSuccessful) {
-                    Log.w("QORZ_PLACE_SEARCH", "Photon returned HTTP ${response.code}")
+                    Log.w("QORZ_PLACE_SEARCH", "Photon HTTP ${response.code} for query=$searchText")
                     return
                 }
                 val features = JSONObject(response.body?.string().orEmpty()).optJSONArray("features") ?: org.json.JSONArray()
@@ -934,6 +948,10 @@ private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null,
                     val lon = coords.optDouble(0, Double.NaN)
                     val lat = coords.optDouble(1, Double.NaN)
                     if (!lat.isFinite() || !lon.isFinite() || lat !in 6.0..38.5 || lon !in 68.0..97.5) continue
+                    val countryCode = props.optString("countrycode").uppercase()
+                    val country = props.optString("country")
+                    if (countryCode.isNotBlank() && countryCode != "IN") continue
+                    if (countryCode.isBlank() && country.isNotBlank() && !country.equals("India", true)) continue
                     val city = props.optString("city").ifBlank {
                         props.optString("town").ifBlank {
                             props.optString("village").ifBlank {
@@ -955,27 +973,21 @@ private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null,
             }
         }
 
-        fetchPhoton(primaryUrl)
+        fetchPhoton(cleanQuery, 20)
         currentCoroutineContext().ensureActive()
 
-        // India-qualified retry is only used when the website-equivalent query
-        // produces no India result; avoid sending multiple wide requests per keystroke.
         if (collected.isEmpty()) {
-            val retryUrl = "https://photon.komoot.io/api/?q=${java.net.URLEncoder.encode("$cleanQuery, India", "UTF-8")}&limit=20&lang=en"
-            fetchPhoton(retryUrl)
+            fetchPhoton("$cleanQuery, India", 20)
+            currentCoroutineContext().ensureActive()
         }
-        currentCoroutineContext().ensureActive()
 
-        // Independent India-wide fallback if Photon has no usable result.
+        // Nominatim is a fallback only; cancellable and limited to India.
         if (collected.isEmpty()) {
-            val encodedFallback = java.net.URLEncoder.encode(cleanQuery, "UTF-8")
-            val fallbackUrl = "https://nominatim.openstreetmap.org/search?q=$encodedFallback&format=jsonv2&addressdetails=1&countrycodes=in&limit=12"
-            val fallbackRequest = Request.Builder().url(fallbackUrl)
-                .header("Accept", "application/json")
-                .header("User-Agent", "QORZ-Customer-Android/1.0 (https://qorz.in)")
-                .get().build()
-            customerHttp.newCall(fallbackRequest).execute().use { response ->
-                currentCoroutineContext().ensureActive()
+            val encoded = java.net.URLEncoder.encode(cleanQuery, "UTF-8")
+            val url = "https://nominatim.openstreetmap.org/search?q=$encoded&format=jsonv2&addressdetails=1&countrycodes=in&limit=10"
+            val request = Request.Builder().url(url).header("Accept", "application/json")
+                .header("User-Agent", "QORZ-Customer-Android/1.0 (https://qorz.in)").get().build()
+            customerExecuteSearch(request).use { response ->
                 if (response.isSuccessful) {
                     val rows = org.json.JSONArray(response.body?.string().orEmpty())
                     for (i in 0 until rows.length()) {
@@ -1000,17 +1012,19 @@ private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null,
                         val label = listOf(name, city, state).filter { it.isNotBlank() }.distinct().joinToString(", ")
                         if (label.isNotBlank()) collected.putIfAbsent(label.trim().lowercase(), CustomerPlace(label, lat, lon, city, state))
                     }
-                } else Log.w("QORZ_PLACE_SEARCH", "Nominatim fallback returned HTTP ${response.code}")
+                } else Log.w("QORZ_PLACE_SEARCH", "Nominatim HTTP ${response.code} for query=$cleanQuery")
             }
         }
+
         currentCoroutineContext().ensureActive()
         val places = collected.values.toList()
         if (sortPickupNear && nearLat != null && nearLng != null) {
             fun distance(p: CustomerPlace): Double {
-                val lat1 = Math.toRadians(nearLat); val lat2 = Math.toRadians(p.lat)
-                val dLat = Math.toRadians(p.lat - nearLat); val dLon = Math.toRadians(p.lon - nearLng)
+                val lat1 = Math.toRadians(nearLat)
+                val dLat = Math.toRadians(p.lat - nearLat)
+                val dLon = Math.toRadians(p.lon - nearLng)
                 val a = kotlin.math.sin(dLat / 2).let { it * it } +
-                    kotlin.math.cos(lat1) * kotlin.math.cos(lat2) * kotlin.math.sin(dLon / 2).let { it * it }
+                    kotlin.math.cos(lat1) * kotlin.math.cos(Math.toRadians(p.lat)) * kotlin.math.sin(dLon / 2).let { it * it }
                 return 6371.0 * 2.0 * kotlin.math.atan2(kotlin.math.sqrt(a), kotlin.math.sqrt(1.0 - a))
             }
             places.sortedBy { distance(it) }.take(8)
@@ -1018,7 +1032,7 @@ private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null,
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Log.e("QORZ_PLACE_SEARCH", "Location search failed for query: $cleanQuery", e)
+        Log.e("QORZ_PLACE_SEARCH", "Location search failed for query=$cleanQuery", e)
         emptyList()
     }
 }
