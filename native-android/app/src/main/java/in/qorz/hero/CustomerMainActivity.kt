@@ -435,6 +435,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var pinSuggestions by remember { mutableStateOf(listOf<CustomerPlace>()) }
     var routeKm by remember { mutableStateOf<Double?>(null) }
     var routeEta by remember { mutableStateOf<Int?>(null) }
+    var routeGeometry by remember { mutableStateOf<List<Pair<Double, Double>>>(emptyList()) }
     var selectedPackage by remember { mutableIntStateOf(0) }
     var driverVehicle by remember { mutableStateOf("Sedan") }
     var driverTripType by remember { mutableStateOf("Round trip") }
@@ -501,13 +502,14 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         } else if (activeLocationField != "drop") dropSuggestions = emptyList()
     }
     LaunchedEffect(pickupLat, pickupLng, dropLat, dropLng) {
-        routeKm = null; routeEta = null
+        routeKm = null; routeEta = null; routeGeometry = emptyList()
         val a = pickupLat; val b = pickupLng; val c = dropLat; val d = dropLng
         if (a != null && b != null && c != null && d != null) {
             delay(250)
-            val route = customerRoadDistance(a, b, c, d)
-            routeKm = route?.first
-            routeEta = route?.second
+            val route = customerRoadRoute(a, b, c, d)
+            routeKm = route?.distanceKm
+            routeEta = route?.etaMinutes
+            routeGeometry = route?.coordinates.orEmpty()
         }
     }
     LaunchedEffect(pinLabel, pinDialogOpen) {
@@ -615,7 +617,8 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                                 Modifier.fillMaxWidth().height(190.dp),
                                                 Triple(midLat, midLng, zoom),
                                                 CustomerPlace(pickup, pickupLat!!, pickupLng!!),
-                                                CustomerPlace(drop, dropLat!!, dropLng!!)
+                                                CustomerPlace(drop, dropLat!!, dropLng!!),
+                                                routeGeometry = routeGeometry
                                             )
                                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                                 Text(if (routeKm != null) "Route distance" else "Calculating route…", color = QorzMuted, fontSize = 11.sp)
@@ -797,16 +800,26 @@ private suspend fun customerPhotonSearch(query: String): List<CustomerPlace> = w
     } catch (_: Exception) { emptyList() }
 }
 
-private suspend fun customerRoadDistance(pickupLat: Double, pickupLng: Double, dropLat: Double, dropLng: Double): Pair<Double, Int>? = withContext(Dispatchers.IO) {
+private data class CustomerRoadRoute(val distanceKm: Double, val etaMinutes: Int, val coordinates: List<Pair<Double, Double>>)
+
+private suspend fun customerRoadRoute(pickupLat: Double, pickupLng: Double, dropLat: Double, dropLng: Double): CustomerRoadRoute? = withContext(Dispatchers.IO) {
     try {
-        val url = "https://router.project-osrm.org/route/v1/driving/$pickupLng,$pickupLat;$dropLng,$dropLat?overview=false"
+        val url = "https://router.project-osrm.org/route/v1/driving/$pickupLng,$pickupLat;$dropLng,$dropLat?overview=full&geometries=geojson"
         val request = Request.Builder().url(url).header("Accept", "application/json").get().build()
         customerHttp.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return@withContext null
             val routes = JSONObject(response.body?.string().orEmpty()).optJSONArray("routes") ?: return@withContext null
             val route = routes.optJSONObject(0) ?: return@withContext null
             val metres = route.optDouble("distance", 0.0)
-            if (metres <= 0) null else Pair(metres / 1000.0, (route.optDouble("duration", 0.0) / 60.0).toInt())
+            val points = route.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return@withContext null
+            val coordinates = (0 until points.length()).mapNotNull { index ->
+                val point = points.optJSONArray(index) ?: return@mapNotNull null
+                val lon = point.optDouble(0, Double.NaN)
+                val lat = point.optDouble(1, Double.NaN)
+                if (lat.isFinite() && lon.isFinite()) Pair(lat, lon) else null
+            }
+            if (metres <= 0 || coordinates.size < 2) null
+            else CustomerRoadRoute(metres / 1000.0, (route.optDouble("duration", 0.0) / 60.0).toInt(), coordinates)
         }
     } catch (_: Exception) { null }
 }
@@ -1040,7 +1053,7 @@ private fun CustomerLocationInput(label: String, value: String, onValue: (String
 }
 
 @Composable
-private fun CustomerMapView(modifier: Modifier = Modifier, center: Triple<Double,Double,Double>, pickup: CustomerPlace?, drop: CustomerPlace?, onMapTap: ((Double, Double) -> Unit)? = null) {
+private fun CustomerMapView(modifier: Modifier = Modifier, center: Triple<Double,Double,Double>, pickup: CustomerPlace?, drop: CustomerPlace?, routeGeometry: List<Pair<Double, Double>> = emptyList(), onMapTap: ((Double, Double) -> Unit)? = null) {
     val context=LocalContext.current
     val mapView=remember {
         org.maplibre.android.MapLibre.getInstance(context)
@@ -1055,10 +1068,13 @@ private fun CustomerMapView(modifier: Modifier = Modifier, center: Triple<Double
                 pickup?.let { map.addMarker(org.maplibre.android.annotations.MarkerOptions().position(org.maplibre.android.geometry.LatLng(it.lat,it.lon)).title("Pickup")) }
                 drop?.let { map.addMarker(org.maplibre.android.annotations.MarkerOptions().position(org.maplibre.android.geometry.LatLng(it.lat,it.lon)).title("Destination")) }
                 map.addOnMapClickListener { point -> onMapTap?.invoke(point.latitude, point.longitude); true }
-                if(pickup!=null && drop!=null) map.addPolyline(org.maplibre.android.annotations.PolylineOptions()
-                    .add(org.maplibre.android.geometry.LatLng(pickup.lat,pickup.lon))
-                    .add(org.maplibre.android.geometry.LatLng(drop.lat,drop.lon))
-                    .color(android.graphics.Color.rgb(255,107,0)).width(4f))
+                if (routeGeometry.size > 1) {
+                    val routePoints = org.maplibre.android.annotations.PolylineOptions()
+                    routeGeometry.forEach { (lat, lon) ->
+                        routePoints.add(org.maplibre.android.geometry.LatLng(lat, lon))
+                    }
+                    map.addPolyline(routePoints.color(android.graphics.Color.rgb(255,107,0)).width(4f))
+                }
             }
         }
     })
