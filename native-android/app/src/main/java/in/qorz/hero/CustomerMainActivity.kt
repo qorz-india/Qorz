@@ -614,15 +614,34 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         Surface(Modifier.fillMaxWidth(),color=Color.White,shape=RoundedCornerShape(24.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=2.dp) {
                             Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
                                 if (pickupLat != null && pickupLng != null && dropLat != null && dropLng != null && activeLocationField.isBlank()) {
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                        Text(pickup, Modifier.weight(1f), color=QorzInk, fontSize=11.sp, maxLines=2, overflow=TextOverflow.Ellipsis)
-                                        Text("→", color=QorzOrange, fontWeight=FontWeight.Bold)
-                                        Text(drop, Modifier.weight(1f), color=QorzInk, fontSize=11.sp, maxLines=2, overflow=TextOverflow.Ellipsis)
-                                        TextButton(onClick={activeLocationField="pickup"}) { Text("Edit", color=QorzOrange) }
-                                        IconButton(onClick={val p=pickup;pickup=drop;drop=p;val la=pickupLat;pickupLat=dropLat;dropLat=la;val lo=pickupLng;pickupLng=dropLng;dropLng=lo;val c=pickupCity;pickupCity=dropCity;dropCity=c;val st=pickupState;pickupState=dropState;dropState=st;routeKm=null;routeEta=null;routeGeometry=emptyList()}) { Icon(Icons.Filled.SwapVert, contentDescription="Swap locations", tint=QorzOrange) }
+                                    Column(Modifier.fillMaxWidth(), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text("PICKUP LOCATION", color=QorzMuted, fontSize=9.sp, fontWeight=FontWeight.Bold)
+                                                Text(pickup, color=QorzInk, fontSize=12.sp, maxLines=2, overflow=TextOverflow.Ellipsis)
+                                            }
+                                            TextButton(onClick={activeLocationField="pickup"}) { Text("Edit", color=QorzOrange) }
+                                        }
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text("DROP LOCATION", color=QorzMuted, fontSize=9.sp, fontWeight=FontWeight.Bold)
+                                                Text(drop, color=QorzInk, fontSize=12.sp, maxLines=2, overflow=TextOverflow.Ellipsis)
+                                            }
+                                            TextButton(onClick={activeLocationField="drop"}) { Text("Edit", color=QorzOrange) }
+                                            IconButton(onClick={val p=pickup;pickup=drop;drop=p;val la=pickupLat;pickupLat=dropLat;dropLat=la;val lo=pickupLng;pickupLng=dropLng;dropLng=lo;val c=pickupCity;pickupCity=dropCity;dropCity=c;val st=pickupState;pickupState=dropState;dropState=st;routeKm=null;routeEta=null;routeGeometry=emptyList()}) { Icon(Icons.Filled.SwapVert, contentDescription="Swap locations", tint=QorzOrange) }
+                                        }
                                     }
                                 } else {
                                     val target = if (activeLocationField=="pickup") "pickup" else if (activeLocationField=="drop" || (pickupLat!=null && pickupLng!=null)) "drop" else "pickup"
+                                    if (target=="drop" && pickupLat!=null && pickupLng!=null) {
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text("PICKUP LOCATION SAVED", color=QorzMuted, fontSize=9.sp, fontWeight=FontWeight.Bold)
+                                                Text(pickup, color=QorzInk, fontSize=12.sp, maxLines=2, overflow=TextOverflow.Ellipsis)
+                                            }
+                                            TextButton(onClick={activeLocationField="pickup"}) { Text("Edit pickup", color=QorzOrange) }
+                                        }
+                                    }
                                     if (target=="pickup") {
                                         OutlinedTextField(value=pickup,onValueChange={pickup=it;pickupLat=null;pickupLng=null;pickupCity="";pickupState="";activeLocationField="pickup"},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Enter pickup area")},leadingIcon={Icon(Icons.Filled.LocationOn,contentDescription=null,tint=QorzOrange)},trailingIcon={IconButton(onClick={
                                             if(activity.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED || activity.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED){try{val lm=activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager;val loc=lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER);if(loc!=null){pickup="Current Location";pickupLat=loc.latitude;pickupLng=loc.longitude;searchCenterLat=loc.latitude;searchCenterLng=loc.longitude;activeLocationField="drop";scope.launch{customerPhotonReverseGeocode(loc.latitude,loc.longitude)?.let{p->pickup=p.label;pickupCity=p.city;pickupState=p.state}}}else message="Turn on device location and try again."}catch(_:Exception){message="Current location is unavailable."}}else locationPermissionLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION))
