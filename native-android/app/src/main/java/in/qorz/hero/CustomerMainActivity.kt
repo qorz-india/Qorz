@@ -507,16 +507,16 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         } else message = result.message.ifBlank { "Could not load bookings from QORZ." }
     }
 
-    LaunchedEffect(pickup, activeLocationField) {
+    LaunchedEffect(pickup, activeLocationField, pickupLat, pickupLng) {
         if (activeLocationField == "pickup" && pickup.trim().length >= 2 && pickupLat == null) {
-            delay(300)
-            pickupSuggestions = customerPhotonSearch(pickup)
+            delay(220)
+            pickupSuggestions = customerPhotonSearch(pickup, pickupLat, pickupLng, true)
         } else if (activeLocationField != "pickup") pickupSuggestions = emptyList()
     }
-    LaunchedEffect(drop, activeLocationField) {
+    LaunchedEffect(drop, activeLocationField, pickupLat, pickupLng) {
         if (activeLocationField == "drop" && drop.trim().length >= 2 && dropLat == null) {
-            delay(300)
-            dropSuggestions = customerPhotonSearch(drop)
+            delay(350)
+            dropSuggestions = customerPhotonSearch(drop, pickupLat, pickupLng, false)
         } else if (activeLocationField != "drop") dropSuggestions = emptyList()
     }
     LaunchedEffect(pickupLat, pickupLng, dropLat, dropLng) {
@@ -865,27 +865,35 @@ private fun customerIsCityTrip(
     return straightKm <= 35.0
 }
 
-private suspend fun customerPhotonSearch(query: String): List<CustomerPlace> = withContext(Dispatchers.IO) {
+private suspend fun customerPhotonSearch(query: String, nearLat: Double? = null, nearLng: Double? = null, sortPickupNear: Boolean = false): List<CustomerPlace> = withContext(Dispatchers.IO) {
     if (query.trim().length < 2) return@withContext emptyList()
     try {
         val encoded = java.net.URLEncoder.encode(query.trim(), "UTF-8")
-        val request = Request.Builder().url("https://photon.komoot.io/api/?q=$encoded&limit=8&lang=en").header("Accept", "application/json").get().build()
+        val near = if (nearLat != null && nearLng != null) "&lat=$nearLat&lon=$nearLng" else ""
+        val request = Request.Builder().url("https://photon.komoot.io/api/?q=$encoded&limit=8&lang=en$near").header("Accept", "application/json").get().build()
         customerHttp.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return@withContext emptyList()
-            val json = JSONObject(response.body?.string().orEmpty())
-            val features = json.optJSONArray("features") ?: return@withContext emptyList()
-            (0 until features.length()).mapNotNull { i ->
+            val features = JSONObject(response.body?.string().orEmpty()).optJSONArray("features") ?: return@withContext emptyList()
+            val places = (0 until features.length()).mapNotNull { i ->
                 val feature = features.optJSONObject(i) ?: return@mapNotNull null
                 val props = feature.optJSONObject("properties") ?: JSONObject()
                 val coords = feature.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return@mapNotNull null
                 val lon = coords.optDouble(0, Double.NaN); val lat = coords.optDouble(1, Double.NaN)
                 if (!lat.isFinite() || !lon.isFinite() || lat !in 6.0..38.5 || lon !in 68.0..97.5) return@mapNotNull null
-                val city = props.optString("city").ifBlank { props.optString("town").ifBlank { props.optString("village").ifBlank { props.optString("locality") } } }
+                val city = props.optString("city").ifBlank { props.optString("town").ifBlank { props.optString("village").ifBlank { props.optString("municipality").ifBlank { props.optString("locality") } } } }
                 val state = props.optString("state")
-                val name = props.optString("name").ifBlank { props.optString("street").ifBlank { city.ifBlank { "Location" } } }
-                val label = listOf(name, city, state).filter { it.isNotBlank() }.distinct().joinToString(", ")
-                CustomerPlace(label, lat, lon, city, state)
-            }.distinctBy { it.label.lowercase() }.take(8)
+                val name = props.optString("name").ifBlank { props.optString("street").ifBlank { props.optString("postcode").ifBlank { city.ifBlank { "Location" } } } }
+                CustomerPlace(listOf(name, city, state).filter { it.isNotBlank() }.distinct().joinToString(", "), lat, lon, city, state)
+            }.distinctBy { it.label.trim().lowercase() }
+            if (sortPickupNear && nearLat != null && nearLng != null) {
+                fun distance(p: CustomerPlace): Double {
+                    val lat1 = Math.toRadians(nearLat); val lat2 = Math.toRadians(p.lat)
+                    val dLat = Math.toRadians(p.lat - nearLat); val dLon = Math.toRadians(p.lon - nearLng)
+                    val a = kotlin.math.sin(dLat / 2).let { it * it } + kotlin.math.cos(lat1) * kotlin.math.cos(lat2) * kotlin.math.sin(dLon / 2).let { it * it }
+                    return 6371.0 * 2.0 * kotlin.math.atan2(kotlin.math.sqrt(a), kotlin.math.sqrt(1.0 - a))
+                }
+                places.sortedBy { distance(it) }.take(8)
+            } else places.take(8)
         }
     } catch (_: Exception) { emptyList() }
 }
