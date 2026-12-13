@@ -484,7 +484,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         containerColor = Color.Transparent,
         topBar = {
             Surface(color = Color.White.copy(alpha = .88f), shadowElevation = 1.dp) {
-                Row(Modifier.fillMaxWidth().height(76.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     CustomerBrandLogo(Modifier.width(126.dp).height(54.dp))
                     Surface(Modifier.weight(1f).padding(horizontal = 8.dp), color = Color(0xFFFFF8EF), shape = RoundedCornerShape(26.dp)) {
                         Row(Modifier.clickable { message = "Choose your pickup location below." }.padding(horizontal = 9.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -512,8 +512,8 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         "Home" -> {
                 androidx.compose.foundation.lazy.LazyColumn(
                     Modifier.fillMaxSize().padding(padding).background(QorzScreenGradient),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 22.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -522,65 +522,68 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         }
                     }
                     item {
-                        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(28.dp), border = BorderStroke(1.dp, QorzLine), shadowElevation = 2.dp) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                                OutlinedTextField(
-                                    value = pickup, onValueChange = { pickup = it; pickupLat = null; pickupLng = null },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    placeholder = { Text("Enter pickup area", color = Color.Gray, fontSize = 16.sp) },
-                                    leadingIcon = { Icon(Icons.Filled.LocationOn, contentDescription = null, tint = QorzOrange) },
-                                    trailingIcon = {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            IconButton(onClick = {
-                                                try {
-                                                    val lm = activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
-                                                    val loc = lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
-                                                    if (loc != null) { pickup = "Current Location"; pickupLat = loc.latitude; pickupLng = loc.longitude }
-                                                    else message = "Turn on Location and allow QORZ location access."
-                                                } catch (_: SecurityException) { message = "Allow location permission in Android Settings." }
-                                                catch (_: Exception) { message = "Current location is unavailable." }
-                                            }) { Icon(Icons.Filled.MyLocation, contentDescription = "Current location", tint = QorzOrange, modifier = Modifier.size(27.dp)) }
-                                            IconButton(onClick = { val p=pickup; pickup=drop; drop=p; val lat=pickupLat; pickupLat=dropLat; dropLat=lat; val lng=pickupLng; pickupLng=dropLng; dropLng=lng }) {
-                                                Icon(Icons.Filled.SwapVert, contentDescription = "Swap pickup and drop", tint = QorzOrange, modifier = Modifier.size(25.dp))
-                                            }
-                                        }
-                                    },
-                                    singleLine = true, shape = RoundedCornerShape(22.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = QorzLine, unfocusedBorderColor = QorzLine, focusedContainerColor = Color(0xFFFFFCF5), unfocusedContainerColor = Color(0xFFFFFCF5))
-                                )
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, QorzLine), shadowElevation = 2.dp) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Surface(Modifier.fillMaxWidth().height(60.dp), color = Color(0xFFFFFCF5), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, QorzLine)) {
+                                    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Filled.LocationOn, contentDescription = "Pickup location", tint = QorzOrange, modifier = Modifier.size(24.dp))
+                                        BasicTextField(
+                                            value = pickup,
+                                            onValueChange = { pickup = it; pickupLat = null; pickupLng = null },
+                                            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                                            singleLine = true,
+                                            textStyle = androidx.compose.ui.text.TextStyle(color = QorzInk, fontSize = 15.sp),
+                                            decorationBox = { inner -> Box { if (pickup.isBlank()) Text("Enter pickup area", color = Color.Gray, fontSize = 15.sp, maxLines = 1); inner() } }
+                                        )
+                                        IconButton(onClick = {
+                                            try {
+                                                val lm = activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+                                                val loc = lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
+                                                if (loc != null) { pickup = "Current Location"; pickupLat = loc.latitude; pickupLng = loc.longitude }
+                                                else message = "Turn on Location and allow QORZ location access."
+                                            } catch (_: SecurityException) { message = "Allow location permission in Android Settings." }
+                                            catch (_: Exception) { message = "Current location is unavailable." }
+                                        }) { Icon(Icons.Filled.MyLocation, contentDescription = "Current location", tint = QorzOrange, modifier = Modifier.size(25.dp)) }
+                                        IconButton(onClick = {
+                                            val p = pickup; pickup = drop; drop = p
+                                            val lat = pickupLat; pickupLat = dropLat; dropLat = lat
+                                            val lng = pickupLng; pickupLng = dropLng; dropLng = lng
+                                        }) { Icon(Icons.Filled.SwapVert, contentDescription = "Swap pickup and drop", tint = QorzOrange, modifier = Modifier.size(24.dp)) }
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                     TextButton(onClick = { pickupExpanded = true }) { Text("📍  Pin location", color = QorzOrange, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
                                     Box {
                                         TextButton(onClick = { savedMenuOpen = true }) { Text("Saved Locations", color = QorzMuted, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
                                         DropdownMenu(expanded = savedMenuOpen, onDismissRequest = { savedMenuOpen = false }) {
                                             if (savedPlaces.isEmpty()) DropdownMenuItem(text = { Text("No saved locations") }, onClick = { savedMenuOpen = false }, enabled = false)
-                                            else savedPlaces.forEach { place -> DropdownMenuItem(text = { Text(place.label, maxLines = 1) }, onClick = { pickup=place.label; pickupLat=place.lat; pickupLng=place.lon; savedMenuOpen=false }) }
+                                            else savedPlaces.forEach { place ->
+                                                DropdownMenuItem(text = { Text(place.label, maxLines = 1) }, onClick = {
+                                                    pickup = place.label; pickupLat = place.lat; pickupLng = place.lon; savedMenuOpen = false
+                                                })
+                                            }
                                         }
                                     }
                                 }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     HomeServiceImageTile("Book a Cab", R.drawable.bookacab_icon_new, homeService == "Book a Cab", Modifier.weight(1f)) { homeService = "Book a Cab" }
                                     HomeServiceImageTile("Book a Driver", R.drawable.bookadriver_icon_new, homeService == "Book a Driver", Modifier.weight(1f)) { homeService = "Book a Driver" }
                                     HomeServiceImageTile("Cab Rentals", R.drawable.cabrentals_new_icon, homeService == "Cab Rentals", Modifier.weight(1f)) { homeService = "Cab Rentals" }
                                 }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     HomeSegment(Modifier.weight(1f), listOf("Instant", "Advance"), homeSchedule) { homeSchedule = it }
                                     HomeSegment(Modifier.weight(1f), listOf("AC", "Non-AC"), homeAc) { homeAc = it }
                                 }
                             }
                         }
                     }
+                    item { TrustFeatureCard(R.drawable.reliable_bookings, "Reliable bookings", "Clear booking updates from QORZ") }
+                    item { TrustFeatureCard(R.drawable.india_wide_locations, "India-wide locations", "Coverage across 200+ cities nationwide") }
+                    item { TrustFeatureCard(R.drawable.simple_scheduling, "Simple scheduling", "Schedule rides up to 30 days in advance") }
                     item {
-                        Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(26.dp), border = BorderStroke(1.dp, QorzLine)) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                                TrustFeature(R.drawable.reliable_bookings, "Reliable bookings", "Clear booking updates from QORZ")
-                                TrustFeature(R.drawable.india_wide_locations, "India-wide locations", "Search cities, towns and villages")
-                                TrustFeature(R.drawable.simple_scheduling, "Simple scheduling", "Choose a time that works")
-                            }
-                        }
+                        Text("© 2026 QORZ Technologies     Version 1.0", Modifier.fillMaxWidth(), color = QorzMuted, textAlign = TextAlign.Center, fontSize = 12.sp)
                     }
-                    item { Text("© 2026 QORZ Technologies     Version 1.0", Modifier.fillMaxWidth().padding(vertical = 8.dp), color = QorzMuted, textAlign = TextAlign.Center, fontSize = 12.sp) }
-                    if (message.isNotBlank()) item { Text(message, color = Color(0xFFB23A32), fontSize = 12.sp) }
+                    if (message.isNotBlank()) item { Text(message, color = QorzMuted, fontSize = 11.sp) }
                 }
             }
             "Booking History" -> {
@@ -799,16 +802,25 @@ private fun HomeChoiceGroup(
 }
 @Composable
 private fun HomeServiceImageTile(label: String, image: Int, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(
-        modifier = modifier.height(190.dp).clickable(onClick = onClick),
-        color = if (selected) Color(0xFFFFF4E8) else Color.White,
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(if (selected) 1.5.dp else 0.5.dp, if (selected) Color(0xFFFFE0C2) else Color.Transparent)
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Column(
+        modifier = modifier.height(124.dp).clip(RoundedCornerShape(18.dp))
+            .background(if (selected) Color(0xFFFFD9B8) else Color.White)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 5.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
-            Image(painter = painterResource(image), contentDescription = label, modifier = Modifier.fillMaxWidth().height(126.dp))
-            Text(label, color = QorzInk, fontWeight = FontWeight.Bold, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2)
-        }
+        Image(
+            painter = painterResource(image),
+            contentDescription = label,
+            modifier = Modifier.fillMaxWidth().weight(1f).scale(if (pressed) 0.94f else 1f)
+                .clip(RoundedCornerShape(12.dp))
+                .then(if (pressed) Modifier.border(2.dp, Color(0xFF299B61), RoundedCornerShape(12.dp)) else Modifier),
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+        )
+        Text(label, color = QorzInk, fontWeight = FontWeight.Bold, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -832,12 +844,14 @@ private fun HomeSegment(modifier: Modifier, options: List<String>, selected: Str
 }
 
 @Composable
-private fun TrustFeature(image: Int, title: String, description: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Image(painter = painterResource(image), contentDescription = title, modifier = Modifier.size(112.dp).clip(RoundedCornerShape(18.dp)))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, color = QorzInk, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-            Text(description, color = QorzMuted, fontSize = 14.sp, lineHeight = 22.sp)
+private fun TrustFeatureCard(image: Int, title: String, description: String) {
+    Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, QorzLine), shadowElevation = 1.dp) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(painter = painterResource(image), contentDescription = title, modifier = Modifier.size(80.dp).clip(RoundedCornerShape(16.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(title, color = QorzInk, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                Text(description, color = QorzMuted, fontSize = 13.sp, lineHeight = 19.sp)
+            }
         }
     }
 }
