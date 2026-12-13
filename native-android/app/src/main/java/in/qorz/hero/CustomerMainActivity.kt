@@ -427,7 +427,6 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var pickupSuggestions by remember { mutableStateOf(listOf<CustomerPlace>()) }
     var dropSuggestions by remember { mutableStateOf(listOf<CustomerPlace>()) }
     var activeLocationField by remember { mutableStateOf("pickup") }
-    var mapDemoVisible by remember { mutableStateOf(false) }
     var pinDialogOpen by remember { mutableStateOf(false) }
     var pinTarget by remember { mutableStateOf("pickup") }
     var pinLabel by remember { mutableStateOf("") }
@@ -606,7 +605,26 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                     HomeServiceImageTile("Book a Driver",R.drawable.bookadriver_icon_new,homeService=="Book a Driver",Modifier.weight(1f)){homeService="Book a Driver";vehicle="Sedan"}
                                     HomeServiceImageTile("Cab Rentals",R.drawable.cabrentals_new_icon,homeService=="Cab Rentals",Modifier.weight(1f)){homeService="Cab Rentals";vehicle="Hatchback"}
                                 }
-                                if(mapDemoVisible) Surface(Modifier.fillMaxWidth(),color=Color.White,shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,QorzLine)){Column(Modifier.padding(8.dp)){Text("QORZ Map Demo",fontWeight=FontWeight.Bold,color=QorzInk);CustomerMapView(Modifier.fillMaxWidth().height(190.dp),Triple(pickupLat?:12.9716,pickupLng?:77.5946,12.0),if(pickupLat!=null&&pickupLng!=null)CustomerPlace(pickup,pickupLat!!,pickupLng!!)else null,if(dropLat!=null&&dropLng!=null)CustomerPlace(drop,dropLat!!,dropLng!!)else null);Text("Map preview · OpenStreetMap",fontSize=10.sp,color=QorzMuted)}}
+                                if (pickup.isNotBlank() && drop.isNotBlank() && pickupLat != null && pickupLng != null && dropLat != null && dropLng != null) {
+                                    val midLat = (pickupLat!! + dropLat!!) / 2.0
+                                    val midLng = (pickupLng!! + dropLng!!) / 2.0
+                                    val span = maxOf(kotlin.math.abs(pickupLat!! - dropLat!!), kotlin.math.abs(pickupLng!! - dropLng!!))
+                                    val zoom = when { span < 0.02 -> 13.5; span < 0.08 -> 12.0; span < 0.25 -> 10.5; span < 0.8 -> 9.0; else -> 7.0 }
+                                    Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, QorzLine)) {
+                                        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            CustomerMapView(
+                                                Modifier.fillMaxWidth().height(190.dp),
+                                                Triple(midLat, midLng, zoom),
+                                                CustomerPlace(pickup, pickupLat!!, pickupLng!!),
+                                                CustomerPlace(drop, dropLat!!, dropLng!!)
+                                            )
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                                Text(if (routeKm != null) "Route distance" else "Calculating route…", color = QorzMuted, fontSize = 11.sp)
+                                                Text(if (routeKm != null) "%.1f km · %s min".format(routeKm, routeEta ?: 0) else "Please wait", color = QorzInk, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                            }
+                                        }
+                                    }
+                                }
                                 if(homeService=="Book a Cab"){
                                     Text("Vehicle category",fontWeight=FontWeight.Bold,color=QorzInk)
                                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){vehicleOptions.forEach{v->FilterChip(selected=vehicle==v,onClick={vehicle=v},label={Text(v,fontSize=10.sp)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFFFFE4D0),selectedLabelColor=QorzOrange))}}
