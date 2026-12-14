@@ -760,7 +760,8 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         bottomBar = {
             Column {
                 val tracked = selectedBooking ?: bookings.firstOrNull { it.optString("id")==instantSearchBookingId }
-                if (tracked != null || instantSearchBookingId.isNotBlank()) {
+                val trackedStatus=tracked?.optString("status")?.lowercase().orEmpty()
+                if ((tracked != null && trackedStatus !in listOf("completed","cancelled","rejected","expired")) || instantSearchBookingId.isNotBlank()) {
                     Surface(
                         Modifier.fillMaxWidth().clickable { bookingPopupMinimized=false; if(tracked!=null) selectedBooking=tracked },
                         color=Color(0xFFFFF5E9), shadowElevation=8.dp
@@ -1456,9 +1457,21 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     Text("Vehicle: ${details.optString("driver_vehicle_number").ifBlank{b.optString("vehicle_type")}}")
                     val phone=details.optString("driver_phone").ifBlank{details.optString("hero_phone")}
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        if(phone.isNotBlank() && phone!="null") TextButton(onClick={activity.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL,android.net.Uri.parse("tel:$phone")))}){Text("Call Hero",color=QorzOrange)}
-                        TextButton(onClick={activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://wa.me/"+phone.filter(Char::isDigit)+"?text="+java.net.URLEncoder.encode("Hello, regarding QORZ booking "+b.optString("booking_code"),"UTF-8"))))}){Text("Chat",color=QorzOrange)}
+                        if(phone.isNotBlank() && phone!="null") {
+                            TextButton(onClick={activity.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL,android.net.Uri.parse("tel:$phone")))}){Text("Call Hero",color=QorzOrange)}
+                            val waPhone=phone.filter(Char::isDigit).let{if(it.startsWith("91"))it else "91$it"}
+                            TextButton(onClick={activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://wa.me/$waPhone?text="+java.net.URLEncoder.encode("Hello, regarding QORZ booking "+b.optString("booking_code"),"UTF-8"))))}){Text("Chat",color=QorzOrange)}
+                        }
                     }
+                    val liveLat=details.optDouble("driver_latitude",Double.NaN)
+                    val liveLng=details.optDouble("driver_longitude",Double.NaN)
+                    if(liveLat.isFinite()&&liveLng.isFinite()){
+                        Text("Hero live location",fontWeight=FontWeight.Bold,color=QorzInk)
+                        CustomerMapView(Modifier.fillMaxWidth().height(170.dp),Triple(liveLat,liveLng,14.0),null,null)
+                    }
+                    val eta=details.opt("driver_eta_minutes")?.toString()?.toIntOrNull()
+                    val toPickupKm=details.opt("driver_distance_km")?.toString()?.toDoubleOrNull()
+                    if(eta!=null||toPickupKm!=null) Text(listOfNotNull(eta?.let{"ETA · $it min"},toPickupKm?.let{"To pickup · %.1f km".format(it)}).joinToString("  ·  "),color=QorzMuted,fontSize=12.sp)
                 }
                 if(status=="driver_arrived"){
                     Text("Hero reached pickup. Share this OTP only with your Hero to start the trip.",color=QorzMuted)
