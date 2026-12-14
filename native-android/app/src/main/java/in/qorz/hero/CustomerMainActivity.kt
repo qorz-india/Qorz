@@ -1485,9 +1485,9 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                 Text("Drop: ${b.optString("dropoff")}")
                 Text("Estimated fare: ₹${b.optString("estimated_fare")}")
                 Text("Final amount: ₹${b.optString("payment_amount",b.optString("final_fare","—"))}")
-                val actualKm=listOf("actual_distance_km","trip_distance_km","distance_km").firstNotNullOfOrNull{key->b.opt(key)?.takeUnless{it==JSONObject.NULL}?.toString()?.toDoubleOrNull()}
-                val started=listOf("trip_started_at","started_at","start_time").firstNotNullOfOrNull{key->b.optString(key).takeIf{it.isNotBlank()&&it!="null"}}
-                val ended=listOf("trip_completed_at","completed_at","end_time").firstNotNullOfOrNull{key->b.optString(key).takeIf{it.isNotBlank()&&it!="null"}}
+                val actualKm=listOf("actual_distance_km","trip_distance_km").firstNotNullOfOrNull{key->(details.opt(key)?:b.opt(key))?.takeUnless{it==JSONObject.NULL}?.toString()?.toDoubleOrNull()}
+                val started=listOf("trip_started_at","started_at","start_time").firstNotNullOfOrNull{key->(details.optString(key).takeIf{it.isNotBlank()&&it!="null"}?:b.optString(key).takeIf{it.isNotBlank()&&it!="null"})}
+                val ended=listOf("trip_completed_at","completed_at","end_time").firstNotNullOfOrNull{key->(details.optString(key).takeIf{it.isNotBlank()&&it!="null"}?:b.optString(key).takeIf{it.isNotBlank()&&it!="null"})}
                 if(actualKm!=null) Text("Distance travelled: %.2f km".format(actualKm))
                 if(started!=null&&ended!=null){
                     val duration=runCatching{java.time.Duration.between(java.time.Instant.parse(started),java.time.Instant.parse(ended)).seconds.coerceAtLeast(0)}.getOrNull()
