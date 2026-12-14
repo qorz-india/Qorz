@@ -24,6 +24,17 @@ android {
     }
 
     // Build one universal APK for simple installation and testing on supported Android devices.
+    // Produce architecture-specific APKs instead of bundling every native ABI into one oversized APK.
+    // arm64-v8a is the primary modern Android target; armeabi-v7a preserves older 32-bit phone support.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
+        }
+    }
+
     buildTypes {
         getByName("release") {
             isMinifyEnabled = true
@@ -83,6 +94,9 @@ android.sourceSets.getByName("main").res.srcDir(
 android.sourceSets.getByName("main").res.srcDir(
     layout.buildDirectory.dir("generated/res/customerAssets")
 )
+
+// The Customer app uses native MapLibre directly; the old Hero WebView map asset is not needed.
+android.sourceSets.getByName("main").assets.exclude("partner-map.html")
 
 tasks.named("preBuild").configure {
     dependsOn(generateCustomerLauncherIcon, generateCustomerServiceIcons)
