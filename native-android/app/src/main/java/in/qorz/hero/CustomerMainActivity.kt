@@ -1088,8 +1088,13 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     Text("My Profile",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=QorzInk)
                     Surface(Modifier.fillMaxWidth(),color=Color(0xFFFFF5E9),shape=RoundedCornerShape(22.dp),border=BorderStroke(1.dp,Color(0xFFF4DDC8)),shadowElevation=3.dp) {
                         Row(Modifier.padding(18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                            Surface(color=Color(0xFFFFE4C8),shape=RoundedCornerShape(50.dp),modifier=Modifier.size(66.dp)) {
-                                Box(contentAlignment=Alignment.Center){Text((customer?.optString("full_name")?.firstOrNull()?.uppercaseChar() ?: 'Q').toString(),fontSize=28.sp,fontWeight=FontWeight.ExtraBold,color=QorzOrange)}
+                            val genderForAvatar = customer?.optString("gender")?.trim()?.lowercase().orEmpty()
+                            Surface(color=Color(0xFFFFE4C8),shape=CircleShape,modifier=Modifier.size(66.dp)) {
+                                when (genderForAvatar) {
+                                    "male" -> Image(painterResource(R.drawable.qorz_profile_male),contentDescription="Male profile icon",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
+                                    "female" -> Image(painterResource(R.drawable.qorz_profile_female),contentDescription="Female profile icon",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
+                                    else -> Box(contentAlignment=Alignment.Center) { Text((customer?.optString("full_name")?.firstOrNull()?.uppercaseChar() ?: 'Q').toString(),fontSize=28.sp,fontWeight=FontWeight.ExtraBold,color=QorzOrange) }
+                                }
                             }
                             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                 Text(customer?.optString("full_name")?.takeIf{it.isNotBlank()} ?: "QORZ Customer",fontSize=19.sp,fontWeight=FontWeight.Bold,color=QorzInk)
