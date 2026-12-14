@@ -2344,6 +2344,26 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var language by remember { mutableStateOf(prefs.getString("language","English") ?: "English") }
  LaunchedEffect(language) { QorzI18n.language.value = language }
  var page by remember { mutableStateOf("home") }
+ var ssOrigin by remember { mutableStateOf("") }
+ var ssDestination by remember { mutableStateOf("") }
+ var ssOriginLat by remember { mutableDoubleStateOf(Double.NaN) }
+ var ssOriginLng by remember { mutableDoubleStateOf(Double.NaN) }
+ var ssDestinationLat by remember { mutableDoubleStateOf(Double.NaN) }
+ var ssDestinationLng by remember { mutableDoubleStateOf(Double.NaN) }
+ var ssRouteKind by remember { mutableStateOf("outstation") }
+ var ssDate by remember { mutableStateOf("") }
+ var ssDeparture by remember { mutableStateOf("") }
+ var ssArrival by remember { mutableStateOf("") }
+ var ssFare by remember { mutableStateOf("") }
+ var ssSeats by remember { mutableIntStateOf(1) }
+ var ssRouteOptions by remember { mutableStateOf(listOf<JSONObject>()) }
+ var ssSelectedRoute by remember { mutableIntStateOf(0) }
+ var ssStops by remember { mutableStateOf(listOf<JSONObject>()) }
+ var ssStopDraft by remember { mutableStateOf("") }
+ var ssTrips by remember { mutableStateOf(listOf<JSONObject>()) }
+ var ssBusy by remember { mutableStateOf(false) }
+ var ssMessage by remember { mutableStateOf("") }
+ val vehicleCapacity=when { p.optString("vehicleType").contains("auto",true)->3; p.optString("vehicleType").contains("hatch",true)||p.optString("vehicleType").contains("sedan",true)->4; listOf("ertiga","innova","suv","crysta").any{p.optString("vehicleType").contains(it,true)}->7; else->0 }
  val initials=name.trim().split(Regex("\\s+")).filter{it.isNotBlank()}.take(2).joinToString(""){it.take(1).uppercase()}.ifBlank{"Q"}
  fun dial(n:String){try{context.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:$n")))}catch(_:Exception){Toast.makeText(context,QorzI18n.t("Unable to open phone app."),Toast.LENGTH_SHORT).show()}}
  @Composable fun header(title:String){Row(Modifier.fillMaxWidth().height(54.dp),verticalAlignment=Alignment.CenterVertically){Text(QorzI18n.t("‹"),Modifier.padding(end=14.dp).clickable{page="home"},color=Orange,fontSize=30.sp);Text(QorzI18n.t(title),color=Ink,fontSize=21.sp,fontWeight=FontWeight.Bold)}}
@@ -2352,6 +2372,120 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  @Composable fun card(content:@Composable ColumnScope.()->Unit){Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=12.dp),content=content)}}
  Column(Modifier.fillMaxSize().background(Color(0xFFF6F7F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   when(page){
+   "seat_share"->{
+    header("Publish Seat Sharing")
+    Text("Your registered vehicle: ${p.optString("vehicleType")} · ${p.optString("vehicleNumber")}",color=Muted,fontSize=12.sp)
+    Text("Available passenger seats (driver excluded)",color=Ink,fontWeight=FontWeight.Bold,fontSize=13.sp)
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+     (1..vehicleCapacity.coerceAtLeast(1)).forEach{n->FilterChip(selected=ssSeats==n,onClick={ssSeats=n},label={Text("$n")},enabled=vehicleCapacity>0)}
+    }
+    Text("Suggested middle seat availability keeps passenger pickup comfortable. You can choose any number within your vehicle capacity.",color=Muted,fontSize=11.sp,lineHeight=15.sp)
+    Text("TRIP TYPE",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     listOf("outstation" to "Outstation","city_airport" to "City / Airport").forEach{(v,label)->FilterChip(selected=ssRouteKind==v,onClick={ssRouteKind=v;ssRouteOptions=emptyList();ssStops=emptyList()},label={Text(label)})}
+    }
+    OutlinedTextField(value=ssOrigin,onValueChange={ssOrigin=it;ssRouteOptions=emptyList()},modifier=Modifier.fillMaxWidth(),label={Text("From location")},singleLine=true)
+    OutlinedTextField(value=ssDestination,onValueChange={ssDestination=it;ssRouteOptions=emptyList()},modifier=Modifier.fillMaxWidth(),label={Text("Destination")},singleLine=true)
+    Button(onClick={
+     scope.launch{
+      ssBusy=true;ssMessage="Finding main-road route options…";ssRouteOptions=emptyList()
+      try{
+       val geo=withContext(Dispatchers.IO){
+        fun find(q:String):JSONObject{
+         val url="https://photon.komoot.io/api/?q="+java.net.URLEncoder.encode(q,"UTF-8")+"&limit=1&lang=en"
+         val response=java.net.URL(url).readText()
+         val feature=JSONObject(response).optJSONArray("features")?.optJSONObject(0)?:error("Location not found: $q")
+         val coords=feature.getJSONObject("geometry").getJSONArray("coordinates")
+         JSONObject().put("label",q).put("lng",coords.getDouble(0)).put("lat",coords.getDouble(1))
+        }
+        val a=find(ssOrigin);val b=find(ssDestination)
+        val url="https://router.project-osrm.org/route/v1/driving/${a.getDouble("lng")},${a.getDouble("lat")};${b.getDouble("lng")},${b.getDouble("lat")}?alternatives=3&overview=full&geometries=geojson&steps=false"
+        val root=JSONObject(java.net.URL(url).readText())
+        val routes=root.optJSONArray("routes")?:org.json.JSONArray()
+        val options=(0 until routes.length()).map{idx->
+         val r=routes.getJSONObject(idx)
+         JSONObject().put("distance_km",r.optDouble("distance")/1000.0).put("duration_min",r.optDouble("duration")/60.0).put("geometry",r.getJSONObject("geometry").getJSONArray("coordinates"))
+        }.sortedByDescending{it.optDouble("distance_km")}
+        Triple(a,b,options)
+       }
+       ssOriginLat=geo.first.optDouble("lat");ssOriginLng=geo.first.optDouble("lng");ssDestinationLat=geo.second.optDouble("lat");ssDestinationLng=geo.second.optDouble("lng")
+       ssRouteOptions=geo.third;ssSelectedRoute=0
+       ssMessage=if(ssRouteOptions.isEmpty())"No route option found. Check both locations." else "${ssRouteOptions.size} main-road route option(s) found. Select the route you prefer."
+      }catch(e:Exception){ssMessage=e.message?: "Could not find route options."}
+      ssBusy=false
+     }
+    },enabled=!ssBusy&&ssOrigin.isNotBlank()&&ssDestination.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(ssBusy)"SEARCHING…" else "SHOW MAIN-ROAD ROUTES",color=Color.White)}
+    ssRouteOptions.forEachIndexed{idx,r->
+     Surface(Modifier.fillMaxWidth().clickable{ssSelectedRoute=idx},shape=RoundedCornerShape(14.dp),color=if(ssSelectedRoute==idx)Color(0xFFFFF0E2) else Color.White,border=androidx.compose.foundation.BorderStroke(if(ssSelectedRoute==idx)2.dp else 1.dp,if(ssSelectedRoute==idx)Orange else Line)){
+      Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+       Text("Route ${idx+1}${if(idx==0)" · Main route" else ""}",color=Ink,fontWeight=FontWeight.Bold)
+       Text("${"%.1f".format(r.optDouble("distance_km"))} km · ${r.optInt("duration_min")} min",color=Muted,fontSize=12.sp)
+       if(ssSelectedRoute==idx)Text("SELECTED",color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
+      }
+     }
+    }
+    Text("DEPARTURE AND ARRIVAL",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     OutlinedButton(onClick={val now=java.util.Calendar.getInstance();android.app.DatePickerDialog(context,{_,y,m,d->ssDate="%04d-%02d-%02d".format(y,m+1,d)},now.get(1),now.get(2),now.get(5)).show()},modifier=Modifier.weight(1f)){Text(if(ssDate.isBlank())"Travel date" else ssDate,maxLines=1)}
+     OutlinedButton(onClick={val now=java.util.Calendar.getInstance();android.app.TimePickerDialog(context,{_,h,m->ssDeparture="%02d:%02d".format(h,m)},now.get(11),now.get(12),false).show()},modifier=Modifier.weight(1f)){Text(if(ssDeparture.isBlank())"Departure" else ssDeparture,maxLines=1)}
+    }
+    OutlinedButton(onClick={val now=java.util.Calendar.getInstance();android.app.TimePickerDialog(context,{_,h,m->ssArrival="%02d:%02d".format(h,m)},now.get(11),now.get(12),false).show()},modifier=Modifier.fillMaxWidth()){Text(if(ssArrival.isBlank())"Estimated arrival time" else "Arrival · $ssArrival")}
+    OutlinedTextField(value=ssFare,onValueChange={ssFare=it.filter{ch->ch.isDigit()||ch=='.'}.take(8)},modifier=Modifier.fillMaxWidth(),label={Text("Fare per seat (₹)")},singleLine=true)
+    Text("PLANNED PICKUP STOPS",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
+    OutlinedTextField(value=ssStopDraft,onValueChange={ssStopDraft=it},modifier=Modifier.fillMaxWidth(),label={Text("Enter pickup area / stop name")},singleLine=true)
+    Button(onClick={
+     if(ssStopDraft.trim().isNotBlank()){
+      val label=ssStopDraft.trim()
+      ssStops=ssStops+JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("label",label)
+      ssStopDraft=""
+     }
+    },enabled=ssStopDraft.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("ADD PICKUP STOP")}
+    ssStops.forEachIndexed{idx,stop->
+     Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
+      Text("Stop ${idx+1} · ${stop.optString("label")}",Modifier.weight(1f),color=Ink,fontSize=13.sp)
+      TextButton(onClick={ssStops=ssStops.toMutableList().also{it.removeAt(idx)}}){Text("Remove",color=Color(0xFFB23A32))}
+     }
+    }
+    Button(onClick={
+     val route=ssRouteOptions.getOrNull(ssSelectedRoute)
+     val dateTime=runCatching{java.time.LocalDateTime.parse(ssDate+"T"+ssDeparture).atZone(java.time.ZoneId.systemDefault()).toInstant().toString()}.getOrNull()
+     val arrival=runCatching{java.time.LocalDateTime.parse(ssDate+"T"+ssArrival).atZone(java.time.ZoneId.systemDefault()).toInstant().toString()}.getOrNull()
+     when{
+      vehicleCapacity==0->ssMessage="Your registered vehicle is not eligible for Seat Sharing."
+      route==null->ssMessage="Select a main-road route first."
+      dateTime==null||arrival==null||arrival<=dateTime->ssMessage="Select valid departure and arrival times."
+      ssFare.toDoubleOrNull()==null||ssFare.toDouble()<=0->ssMessage="Enter fare per seat."
+      ssRouteKind=="outstation"&&ssStops.isEmpty()->ssMessage="Add at least one planned pickup area."
+      else->{
+       ssBusy=true
+       scope.launch{
+        try{
+         val sortedStops=ssStops.map{JSONObject(it.toString())}.sortedBy{stop->
+          val geometry=route.optJSONArray("geometry")?:org.json.JSONArray()
+          val label=stop.optString("label").lowercase()
+          val pos=when{label.contains(ssOrigin.substringBefore(',').lowercase())->0;label.contains(ssDestination.substringBefore(',').lowercase())->geometry.length()-1;else->ssStops.indexOfFirst{it.optString("id")==stop.optString("id")}}
+          pos
+         }
+         val options=org.json.JSONArray().put(JSONObject().put("distance_km",route.optDouble("distance_km")).put("duration_min",route.optDouble("duration_min")))
+         val payload=JSONObject().put("pickup",ssOrigin).put("dropoff",ssDestination).put("route_kind",ssRouteKind).put("departure_at",dateTime).put("arrival_at",arrival).put("total_seats",ssSeats).put("fare_per_seat",ssFare.toDouble()).put("origin_lat",ssOriginLat).put("origin_lng",ssOriginLng).put("destination_lat",ssDestinationLat).put("destination_lng",ssDestinationLng).put("route_geometry",route.optJSONArray("geometry")).put("route_options",options).put("pickup_stops",org.json.JSONArray(sortedStops)).put("route_city",ssOrigin.substringAfterLast(",").trim())
+         val confirm=androidx.appcompat.app.AlertDialog.Builder(context).setTitle("Confirm Seat Sharing").setMessage("Publish ${ssOrigin} → ${ssDestination}?\n${ssSeats} passenger seats · ₹${ssFare} per seat\nDeparture $ssDeparture · Arrival $ssArrival\n${ssStops.size} pickup stop(s)").setNegativeButton("Review",null).setPositiveButton("Confirm & Publish"){_,_->scope.launch{val result=activity.authenticatedPost("/api/partner/native-seat-share",payload);if(result.ok){ssMessage="Trip published successfully.";val list=activity.authenticatedGet("/api/partner/native-seat-share");val rows=list.body.optJSONArray("trips");ssTrips=(0 until (rows?.length()?:0)).mapNotNull{rows?.optJSONObject(it)}}else ssMessage=result.message;ssBusy=false}}.create()
+         confirm.show()
+        }catch(e:Exception){ssMessage=e.message?:"Could not prepare trip.";ssBusy=false}
+       }
+      }
+     }
+    },enabled=!ssBusy&&vehicleCapacity>0,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(ssBusy)"PUBLISHING…" else "PUBLISH TRIP",color=Color.White,fontWeight=FontWeight.Bold)}
+    if(ssMessage.isNotBlank())Text(ssMessage,color=Muted,fontSize=12.sp)
+    Text("MY PUBLISHED TRIPS",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
+    ssTrips.forEach{trip->
+     Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),color=Color.White,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){
+      Column(Modifier.padding(12.dp)){
+       Text("${trip.optString("pickup")} → ${trip.optString("dropoff")}",color=Ink,fontWeight=FontWeight.Bold)
+       Text("${trip.optString("departure_at").replace("T"," ").take(16)} · ${trip.optInt("available_seats")} / ${trip.optInt("total_seats")} seats available",color=Muted,fontSize=11.sp)
+      }
+     }
+    }
+   }
    "profile"->{
     header("Profile Details")
     card {
@@ -2432,6 +2566,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
      option("Profile Details","Name, mobile number, email and account status",{page="profile"})
      option("My Documents","Aadhaar · PAN · Driving Licence",{page="documents"})
      option("Vehicle Details","RC · Insurance · FC · Road Tax · Permit",{page="vehicle"})
+     option("Seat Sharing","Publish your route and passenger seats",{page="seat_share"},approved&&vehicleCapacity>0)
      option("Language",language,{page="language"})
      option("Share & Rate Us","Coming later",{},false)
     }
