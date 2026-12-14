@@ -752,15 +752,30 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         Text("Rental package", fontWeight=FontWeight.Bold, color=QorzInk)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("4hrs / 40km","8hrs / 80km","12hrs / 120km").forEachIndexed { i,v -> FilterChip(selected=selectedPackage==i,onClick={selectedPackage=i},label={Text(v,maxLines=1,fontSize=10.sp)}) } }
                     }
-                    if (homeService=="Book a Cab" && pickupLat!=null && dropLat!=null) item {
-                        Text("Vehicle", fontWeight=FontWeight.Bold, color=QorzInk)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("Hatch","Sedan","SUV","Ertiga","Innova").forEach { v -> FilterChip(selected=vehicle==v,onClick={vehicle=v},label={Text(v,maxLines=1,fontSize=10.sp)}) } }
-                    }
-                    if (homeService=="Cab Rentals" && pickupLat!=null && dropLat!=null) item {
-                        Text("Rental vehicle", fontWeight=FontWeight.Bold, color=QorzInk)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("Hatch","Sedan","SUV","Ertiga","Innova").forEach { v -> FilterChip(selected=vehicle==v,onClick={vehicle=v},label={Text(v,maxLines=1,fontSize=10.sp)}) } }
-                    }
-                    if (homeService=="Book a Driver") item {
+                    if ((homeService=="Book a Cab" || homeService=="Cab Rentals") && pickupLat!=null && dropLat!=null) item {
+                        Text(if(homeService=="Cab Rentals") "Choose your rental vehicle" else "Choose your cab", fontWeight=FontWeight.Bold, color=QorzInk, fontSize=17.sp)
+                        val choices = if(homeService=="Cab Rentals") listOf("Hatchback","Sedan","Ertiga","Crysta") else if(cityTrip) listOf("Auto","Hatchback","Sedan","Ertiga","Crysta") else listOf("Hatchback","Sedan","Ertiga","Crysta")
+                        Column(Modifier.fillMaxWidth(), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            choices.forEach { v ->
+                                val img = when(v) { "Auto" -> R.drawable.qorz_vehicle_auto; "Hatchback" -> R.drawable.qorz_vehicle_hatchback; "Sedan" -> R.drawable.qorz_vehicle_sedan; "Ertiga" -> R.drawable.qorz_vehicle_ertiga; else -> R.drawable.qorz_vehicle_crysta }
+                                val price = when {
+                                    homeService=="Cab Rentals" && cityTrip -> (when(v) { "Hatchback" -> listOf(1150,2150,3150); "Sedan" -> listOf(1300,2400,3500); "Ertiga" -> listOf(1650,3050,4450); else -> listOf(1900,3500,5100) })[selectedPackage]
+                                    homeService=="Cab Rentals" && routeKm!=null -> { val r=when(v){"Hatchback"->12.0;"Sedan"->13.0;"Ertiga"->16.0;else->20.0}; val b=when(v){"Hatchback"->300.0;"Sedan"->350.0;"Ertiga"->400.0;else->500.0}; (maxOf(routeKm!!*2,bookingDays*300.0)*r+b*bookingDays).toInt() }
+                                    v=="Auto" && routeKm!=null -> { val k=routeKm!!; val base=maxOf(36.0,36.0+(k-2).coerceAtLeast(0.0)*18.0); if(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)>=22) (base*1.5).toInt() else base.toInt() }
+                                    cityTrip && routeKm!=null -> { val min=when(v){"Hatchback"->105;"Sedan"->119;"Ertiga"->159;else->179}; val rate=when(v){"Hatchback"->if(homeAc=="AC")22 else 18;"Sedan"->if(homeAc=="AC")24 else 20;"Ertiga"->if(homeAc=="AC")25 else 22;else->if(homeAc=="AC")28 else 26}; maxOf(min,min+((routeKm!!-4).coerceAtLeast(0.0)*rate).toInt())+(if(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)>=23)50 else 0) }
+                                    routeKm!=null -> (routeKm!!*when(v){"Hatchback"->15;"Sedan"->16;"Ertiga"->18;else->25}+when(v){"Hatchback"->300;"Sedan"->350;"Ertiga"->400;else->500}).toInt()
+                                    else -> 0
+                                }
+                                Surface(Modifier.fillMaxWidth().clickable { vehicle=v }, color=if(vehicle==v) Color(0xFFFFF0E2) else Color.White.copy(alpha=.82f), shape=RoundedCornerShape(14.dp), border=BorderStroke(if(vehicle==v)2.dp else 1.dp,if(vehicle==v)QorzOrange else QorzLine), shadowElevation=if(vehicle==v)2.dp else 0.dp) {
+                                    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                                        Image(painterResource(img),contentDescription=v,modifier=Modifier.size(width=104.dp,height=58.dp),contentScale=ContentScale.Fit)
+                                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) { Text(if(v=="Crysta") "Innova (Crysta)" else if(v=="Ertiga") "Ertiga (MUV)" else v,fontWeight=FontWeight.Bold,color=QorzInk,fontSize=15.sp); Text(if(v=="Auto") "3 seats" else if(v=="Ertiga"||v=="Crysta") "6–7 seats" else "4 seats",fontSize=11.sp,color=QorzMuted) }
+                                        Column(horizontalAlignment=Alignment.End) { Text(if(price>0) "₹"+price else "—",fontSize=16.sp,fontWeight=FontWeight.ExtraBold,color=QorzOrange); Text("Estimated",fontSize=10.sp,color=QorzMuted) }
+                                    }
+                                }
+                            }
+                        }
+                    }                    if (homeService=="Book a Driver") item {
                         Text("Available drivers will appear here after the QORZ driver availability service is connected.", color=QorzMuted, fontSize=12.sp)
                     }
                     if (pickupLat!=null && dropLat!=null && (homeService!="Book a Cab" || routeKm!=null)) item {
