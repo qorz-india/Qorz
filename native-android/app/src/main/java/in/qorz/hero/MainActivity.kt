@@ -2406,7 +2406,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
          val response=java.net.URL(url).readText()
          val feature=JSONObject(response).optJSONArray("features")?.optJSONObject(0)?:error("Location not found: $q")
          val coords=feature.getJSONObject("geometry").getJSONArray("coordinates")
-         JSONObject().put("label",q).put("lng",coords.getDouble(0)).put("lat",coords.getDouble(1))
+         return JSONObject().put("label",q).put("lng",coords.getDouble(0)).put("lat",coords.getDouble(1))
         }
         val a=find(ssOrigin);val b=find(ssDestination)
         val url="https://router.project-osrm.org/route/v1/driving/${a.getDouble("lng")},${a.getDouble("lat")};${b.getDouble("lng")},${b.getDouble("lat")}?alternatives=3&overview=full&geometries=geojson&steps=false"
@@ -2415,7 +2415,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
         val options=(0 until routes.length()).map{idx->
          val r=routes.getJSONObject(idx)
          JSONObject().put("distance_km",r.optDouble("distance")/1000.0).put("duration_min",r.optDouble("duration")/60.0).put("geometry",r.getJSONObject("geometry").getJSONArray("coordinates"))
-        }.sortedByDescending{it.optDouble("distance_km")}
+        }
         Triple(a,b,options)
        }
        ssOriginLat=geo.first.optDouble("lat");ssOriginLng=geo.first.optDouble("lng");ssDestinationLat=geo.second.optDouble("lat");ssDestinationLng=geo.second.optDouble("lng")
