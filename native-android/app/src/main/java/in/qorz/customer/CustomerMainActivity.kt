@@ -1,4 +1,4 @@
-package in.qorz.customer
+package `in`.qorz.customer
 
 import android.os.Bundle
 import android.location.Geocoder
