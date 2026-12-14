@@ -122,6 +122,12 @@ private val QorzMuted = Color(0xFF5A5A5A)
 private val QorzLine = Color(0xFFF1E2D5)
 private val QorzScreenGradient = Brush.verticalGradient(colorStops = arrayOf(0.0f to Color(0xFFFFFFFF), 0.48f to Color(0xFFFFF3C9), 1.0f to Color(0xFFFFE0E0)))
 
+private fun customerDisplayAmount(value: Any?): String {
+    val amount = value?.toString()?.toDoubleOrNull() ?: return "—"
+    if (!amount.isFinite()) return "—"
+    return kotlin.math.floor(amount + 0.5).toLong().toString()
+}
+
 private const val CUSTOMER_API = "https://qorz.in"
 private val customerHttp = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build()
 // Keep OTP auth requests separate: the website fetch has no 25-second read deadline,
@@ -583,8 +589,8 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     "Distance travelled: "+listOf("actual_distance_km","trip_distance_km").firstNotNullOfOrNull{details.opt(it)?.toString()}?.plus(" km").orEmpty().ifBlank{"Not recorded"},
                     "Trip started: "+details.optString("trip_started_at","Not recorded"),
                     "Trip completed: "+details.optString("trip_completed_at","Not recorded"),
-                    "Estimated fare: Rs. "+booking.optString("estimated_fare","—"),
-                    "Final amount: Rs. "+booking.optString("payment_amount",booking.optString("final_fare","—")),
+                    "Estimated fare: Rs. "+customerDisplayAmount(booking.opt("estimated_fare")),
+                    "Final amount: Rs. "+customerDisplayAmount(booking.opt("payment_amount")?.takeUnless{it==JSONObject.NULL} ?: booking.opt("final_fare")),
                     "Payment status: "+booking.optString("payment_status","pending")
                 )
                 rows.forEach{line->
@@ -1153,10 +1159,10 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     }
                     if (pickupLat!=null && dropLat!=null && (homeService!="Book a Cab" || routeKm!=null)) item {
                         CustomerMapView(Modifier.fillMaxWidth().height(170.dp), Triple((pickupLat!!+dropLat!!)/2,(pickupLng!!+dropLng!!)/2,11.5), CustomerPlace(pickup,pickupLat!!,pickupLng!!), CustomerPlace(drop,dropLat!!,dropLng!!), routeGeometry=routeGeometry)
-                        Text(if(routeKm!=null) "Route: %.1f km · %d min".format(routeKm,routeEta ?: 0) else "Calculating route…", color=QorzMuted, fontSize=11.sp)
+                        Text(if(routeKm!=null) "Route: %.2f km · %d min".format(java.util.Locale.US,routeKm,routeEta ?: 0) else "Calculating route…", color=QorzMuted, fontSize=11.sp)
                     }
                     if (pickupLat!=null && dropLat!=null && routeKm!=null && homeService!="Seat Sharing") item {
-                        Text("Estimated fare  ₹" + kotlin.math.round(fareEstimate).toInt(), fontSize=20.sp, fontWeight=FontWeight.Bold, color=QorzInk)
+                        Text("Estimated fare  ₹" + customerDisplayAmount(fareEstimate), fontSize=20.sp, fontWeight=FontWeight.Bold, color=QorzInk)
                         Text("Final fare may vary by route, waiting, tolls and applicable rules.", fontSize=10.sp, color=QorzMuted)
                         Button(onClick={
                             if(userId.isBlank()){message="Please sign in again to book.";return@Button}
@@ -1270,7 +1276,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                 }
                                 HorizontalDivider(color=QorzLine)
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) { Text("Estimated fare",fontSize=11.sp,color=QorzMuted); Text("₹${booking.optString("estimated_fare","—")}",fontSize=18.sp,fontWeight=FontWeight.ExtraBold,color=QorzInk) }
+                                    Column(Modifier.weight(1f)) { Text("Estimated fare",fontSize=11.sp,color=QorzMuted); Text("₹${customerDisplayAmount(booking.opt("estimated_fare"))}",fontSize=18.sp,fontWeight=FontWeight.ExtraBold,color=QorzInk) }
                                     TextButton(onClick={selectedBooking=booking}) { Text(if(active) "Track / Details →" else "Trip details →",color=QorzOrange,fontWeight=FontWeight.Bold) }
                                 }
                                 val bookingStatus=booking.optString("status").lowercase()
@@ -1502,12 +1508,12 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                 Text("Status: ${status.replace("_"," ").replaceFirstChar{it.uppercase()}}",fontWeight=FontWeight.Bold,color=QorzOrange)
                 Text("Pickup: ${b.optString("pickup")}")
                 Text("Drop: ${b.optString("dropoff")}")
-                Text("Estimated fare: ₹${b.optString("estimated_fare")}")
-                Text("Final amount: ₹${b.optString("payment_amount",b.optString("final_fare","—"))}")
+                Text("Estimated fare: ₹${customerDisplayAmount(b.opt("estimated_fare"))}")
+                Text("Final amount: ₹${customerDisplayAmount(b.opt("payment_amount")?.takeUnless{it==JSONObject.NULL} ?: b.opt("final_fare"))}")
                 val actualKm=listOf("actual_distance_km","trip_distance_km").firstNotNullOfOrNull{key->(details.opt(key)?:b.opt(key))?.takeUnless{it==JSONObject.NULL}?.toString()?.toDoubleOrNull()}
                 val started=listOf("trip_started_at","started_at","start_time").firstNotNullOfOrNull{key->(details.optString(key).takeIf{it.isNotBlank()&&it!="null"}?:b.optString(key).takeIf{it.isNotBlank()&&it!="null"})}
                 val ended=listOf("trip_completed_at","completed_at","end_time").firstNotNullOfOrNull{key->(details.optString(key).takeIf{it.isNotBlank()&&it!="null"}?:b.optString(key).takeIf{it.isNotBlank()&&it!="null"})}
-                if(actualKm!=null) Text("Distance travelled: %.2f km".format(actualKm))
+                if(actualKm!=null) Text("Distance travelled: %.2f km".format(java.util.Locale.US,actualKm))
                 if(started!=null&&ended!=null){
                     val duration=runCatching{java.time.Duration.between(java.time.Instant.parse(started),java.time.Instant.parse(ended)).seconds.coerceAtLeast(0)}.getOrNull()
                     if(duration!=null) Text("Trip duration: ${duration/3600} hr ${(duration%3600)/60} min")
