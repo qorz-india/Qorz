@@ -22,7 +22,14 @@ android {
         buildConfig = true
     }
 
-    // Build one universal APK for simple installation and testing on supported Android devices.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a")
+            isUniversalApk = false
+        }
+    }
 
     buildTypes {
         getByName("release") {
@@ -42,6 +49,32 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
+val optimizedHeroResources = layout.buildDirectory.dir("generated/res/optimized")
+val stageHeroResources by tasks.registering(Copy::class) {
+    from("src/main/res")
+    into(optimizedHeroResources)
+}
+val optimizeHeroRasterResources by tasks.registering(Exec::class) {
+    dependsOn(stageHeroResources)
+    val resourcesPath = optimizedHeroResources.get().asFile.absolutePath
+    commandLine(
+        "bash", "-lc",
+        """
+        set -euo pipefail
+        find "$resourcesPath" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \) ! -name 'qorz_hero_floating_bubble.png' -print0 |
+        while IFS= read -r -d '' file; do
+          output="${'$'}{file%.*}.webp"
+          cwebp -quiet -q 90 -m 6 -mt "$file" -o "$output"
+          rm "$file"
+        done
+        """.trimIndent()
+    )
+}
+android.sourceSets.getByName("main").res.setSrcDirs(listOf(optimizedHeroResources))
+tasks.named("preBuild").configure {
+    dependsOn(optimizeHeroRasterResources)
+}
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.10.0")
@@ -54,7 +87,6 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    // OpenGL ES renderer maximizes compatibility with older Android hardware.
     implementation("org.maplibre.gl:android-sdk-opengl:13.6.1")
     implementation("com.google.firebase:firebase-messaging:24.1.1")
     implementation("com.google.errorprone:error_prone_annotations:2.36.0")

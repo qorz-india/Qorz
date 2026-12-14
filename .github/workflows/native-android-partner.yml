@@ -1,5 +1,4 @@
 name: QORZ Hero Native Android Build
-# Build the current native-android-partner branch revision for verification.
 
 on:
   push:
@@ -20,7 +19,7 @@ permissions:
   contents: read
 
 jobs:
-  debug-apk:
+  release-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -38,15 +37,19 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build optimized MapLibre release APK
+      - name: Install WebP encoder
+        run: sudo apt-get update && sudo apt-get install -y webp
+      - name: Build minimized ARM64 Hero release APK
         run: gradle --no-daemon clean assembleRelease
-      - name: Upload MapLibre release APK
+      - name: Report APK file size
+        run: |
+          for apk in app/build/outputs/apk/release/*.apk; do
+            [ -f "$apk" ] && printf '%s %s bytes\n' "$(basename "$apk")" "$(stat -c%s "$apk")"
+          done
+      - name: Upload Hero release APK
         uses: actions/upload-artifact@v4
         with:
-          name: qorZ-hero-native-release
+          name: qorz-hero-native-release
           path: native-android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
-
-# Re-run native Android release APK build for the latest Hero app commit.
-# Triggered for on-device MapLibre and OpenFreeMap diagnostics.
