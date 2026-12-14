@@ -499,7 +499,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             } catch (_: Exception) { message="Current location is unavailable. Please try again." }
         } else message="Location permission is required to use current location."
     }
-    val isRental = homeService == "Cab Rentals"
+    val isRental = homeService == "Cab Rentals" && rentalMode == "Cab Rentals Package"
     val isDriver = homeService == "Book a Driver"
     val cityTrip = customerIsCityTrip(pickupLat, pickupLng, pickupCity, pickupState, dropLat, dropLng, dropCity, dropState)
     val vehicleOptions = when { isDriver -> listOf("Hatchback","Sedan","SUV"); isRental -> listOf("Hatchback","Sedan","Ertiga","Crysta"); else -> if(cityTrip) listOf("Auto","Hatchback","Sedan","Ertiga","Crysta") else listOf("Hatchback","Sedan","Ertiga","Crysta") }
@@ -792,8 +792,8 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                             choices.forEach { v ->
                                 val img = when(v) { "Auto" -> R.drawable.qorz_vehicle_auto; "Hatchback" -> R.drawable.qorz_vehicle_hatchback; "Sedan" -> R.drawable.qorz_vehicle_sedan; "Ertiga" -> R.drawable.qorz_vehicle_ertiga; else -> R.drawable.qorz_vehicle_crysta }
                                 val price = when {
-                                    homeService=="Cab Rentals" && cityTrip -> (when(v) { "Hatchback" -> listOf(1150,2150,3150); "Sedan" -> listOf(1300,2400,3500); "Ertiga" -> listOf(1650,3050,4450); else -> listOf(1900,3500,5100) })[selectedPackage]
-                                    homeService=="Cab Rentals" && routeKm!=null -> { val r=when(v){"Hatchback"->12.0;"Sedan"->13.0;"Ertiga"->16.0;else->20.0}; val b=when(v){"Hatchback"->300.0;"Sedan"->350.0;"Ertiga"->400.0;else->500.0}; (maxOf(routeKm!!*2,bookingDays*300.0)*r+b*bookingDays).toInt() }
+                                    homeService=="Cab Rentals" && rentalMode=="Cab Rentals Package" && cityTrip -> (when(v) { "Hatchback" -> listOf(1150,2150,3150); "Sedan" -> listOf(1300,2400,3500); "Ertiga" -> listOf(1650,3050,4450); else -> listOf(1900,3500,5100) })[selectedPackage]
+                                    homeService=="Cab Rentals" && rentalMode=="Cab Rentals Package" && routeKm!=null -> { val r=when(v){"Hatchback"->12.0;"Sedan"->13.0;"Ertiga"->16.0;else->20.0}; val b=when(v){"Hatchback"->300.0;"Sedan"->350.0;"Ertiga"->400.0;else->500.0}; (maxOf(routeKm!!*2,bookingDays*300.0)*r+b*bookingDays).toInt() }
                                     v=="Auto" && routeKm!=null -> { val k=routeKm!!; val base=maxOf(36.0,36.0+(k-2).coerceAtLeast(0.0)*18.0); if(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)>=22) (base*1.5).toInt() else base.toInt() }
                                     cityTrip && routeKm!=null -> { val min=when(v){"Hatchback"->105;"Sedan"->119;"Ertiga"->159;else->179}; val rate=when(v){"Hatchback"->if(homeAc=="AC")22 else 18;"Sedan"->if(homeAc=="AC")24 else 20;"Ertiga"->if(homeAc=="AC")25 else 22;else->if(homeAc=="AC")28 else 26}; maxOf(min,min+((routeKm!!-4).coerceAtLeast(0.0)*rate).toInt())+(if(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)>=23)50 else 0) }
                                     routeKm!=null -> (routeKm!!*when(v){"Hatchback"->15;"Sedan"->16;"Ertiga"->18;else->25}+when(v){"Hatchback"->300;"Sedan"->350;"Ertiga"->400;else->500}).toInt()
@@ -824,13 +824,13 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                             if(homeSchedule=="Advance"&&(date.isBlank()||time.isBlank())){message="Select advance booking date and time.";return@Button}
                             if(routeKm==null){message="Please wait for the road distance calculation.";return@Button}
                             if(fareEstimate<=0){message="Fare cannot be calculated for this route.";return@Button}
-                            if(bookings.any{val st=it.optString("status").lowercase();st !in listOf("completed","cancelled","rejected","expired") && it.optString("service_type").startsWith(if(homeService=="Book a Driver")"driver_" else if(homeService=="Cab Rentals")"rental_" else "cab_")}){message="You already have an active booking for this service.";return@Button}
+                            if(bookings.any{val st=it.optString("status").lowercase();st !in listOf("completed","cancelled","rejected","expired") && it.optString("service_type").startsWith(if(homeService=="Book a Driver")"driver_" else if(isRental)"rental_" else "cab_")}){message="You already have an active booking for this service.";return@Button}
                             if(bookingBusy)return@Button
                             scope.launch {
                                 bookingBusy=true; message=""
                                 val scheduled=if(homeSchedule=="Advance") "${date}T${time}:00+05:30" else null
-                                val serviceLabel=when(homeService){"Book a Driver"->if(cityTrip)"driver_city" else "driver_outstation";"Cab Rentals"->if(cityTrip)"rental_city" else "rental_outstation";else->if(cityTrip)"cab_city" else "cab_outstation"}
-                                val bookingService=when(homeService){"Book a Driver"->"driver";"Cab Rentals"->"rental";else->"cab"}
+                                val serviceLabel=when { homeService=="Book a Driver" -> if(cityTrip)"driver_city" else "driver_outstation"; isRental -> if(cityTrip)"rental_city" else "rental_outstation"; else -> if(cityTrip)"cab_city" else "cab_outstation" }
+                                val bookingService=when { homeService=="Book a Driver" -> "driver"; isRental -> "rental"; else -> "cab" }
                                 val details=JSONObject().put("service",bookingService).put("area",if(cityTrip)"city" else "outstation")
                                     .put("booking_schedule",if(homeSchedule=="Advance")"later" else "now")
                                     .put("trip_type",if(bookingService=="cab")"one-way" else if(driverTripType=="One way")"one-way" else "round-trip")
