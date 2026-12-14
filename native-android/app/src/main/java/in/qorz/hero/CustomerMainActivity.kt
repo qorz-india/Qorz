@@ -610,6 +610,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             refreshCustomerData()
             val current = bookings.firstOrNull { it.optString("id") == instantSearchBookingId }
             val status = current?.optString("status")?.lowercase().orEmpty()
+            if (current != null && selectedBooking?.optString("id") == instantSearchBookingId) selectedBooking = current
             if (status in listOf("accepted","assigned","driver_assigned","driver_arrived","in_progress","ongoing")) {
                 selectedBooking = current
                 instantSearchBookingId = ""
@@ -1152,7 +1153,11 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                 HorizontalDivider(color=QorzLine)
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) { Text("Estimated fare",fontSize=11.sp,color=QorzMuted); Text("₹${booking.optString("estimated_fare","—")}",fontSize=18.sp,fontWeight=FontWeight.ExtraBold,color=QorzInk) }
-                                    TextButton(onClick={selectedBooking=booking}) { Text("Trip details  →",color=QorzOrange,fontWeight=FontWeight.Bold) }
+                                    TextButton(onClick={selectedBooking=booking}) { Text(if(active) "Track / Details →" else "Trip details →",color=QorzOrange,fontWeight=FontWeight.Bold) }
+                                }
+                                val bookingStatus=booking.optString("status").lowercase()
+                                if(bookingStatus in listOf("requested","searching","accepted","assigned","driver_assigned")) {
+                                    TextButton(onClick={scope.launch{cancelCustomerBookingNative(booking)}}) { Text("Cancel booking",color=Color(0xFFB23A32),fontWeight=FontWeight.Bold) }
                                 }
                             }
                         }
