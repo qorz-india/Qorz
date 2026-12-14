@@ -628,208 +628,185 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             "Home" -> {
                 androidx.compose.foundation.lazy.LazyColumn(
                     Modifier.fillMaxSize().padding(padding).background(QorzScreenGradient),
-                    contentPadding=PaddingValues(start=16.dp,end=16.dp,top=16.dp,bottom=16.dp),
-                    verticalArrangement=Arrangement.spacedBy(12.dp)
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(15.dp)
                 ) {
-                    item { Spacer(Modifier.height(12.dp)) }
                     item {
-                        Text("Hi, how was the day, " + (customer?.optString("full_name")?.ifBlank { "there" } ?: "there") + "?", Modifier.fillMaxWidth().padding(horizontal=4.dp, vertical=4.dp), fontSize=22.sp, fontWeight=FontWeight.ExtraBold, color=QorzInk)
+                        Text("Hi, how was the day, " + (customer?.optString("full_name")?.ifBlank { "there" } ?: "there") + "?",
+                            Modifier.fillMaxWidth().padding(vertical = 5.dp), fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold, color = QorzInk, maxLines = 1)
                     }
                     item {
-                        Surface(Modifier.fillMaxWidth(),color=Color.White,shape=RoundedCornerShape(24.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=2.dp) {
-                            Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
-                                Surface(Modifier.fillMaxWidth(0.82f).align(Alignment.CenterHorizontally),color=Color.White,shape=RoundedCornerShape(22.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=2.dp) {
-                                    Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                                            Icon(Icons.Filled.LocationOn,contentDescription=null,tint=QorzOrange)
-                                            Column(Modifier.weight(1f).padding(start=8.dp)) {
-                                                Text("PICKUP LOCATION",fontSize=9.sp,color=QorzMuted,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
-                                                Text(if(pickupLat!=null) pickup else "Choose your pickup point",fontSize=14.sp,color=QorzInk,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)
-                                            }
-                                            TextButton(onClick={activeLocationField="pickup"}) { Text(if(pickupLat!=null) "Edit" else "Select",color=QorzOrange,fontWeight=FontWeight.Bold) }
-                                        }
-                                        if(activeLocationField=="pickup") {
-                                            OutlinedTextField(value=pickup,onValueChange={pickup=it;pickupLat=null;pickupLng=null;pickupCity="";pickupState="";activeLocationField="pickup"},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Enter pickup area")},leadingIcon={Icon(Icons.Filled.Search,contentDescription=null,tint=QorzOrange)},colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=QorzOrange,unfocusedBorderColor=QorzLine))
-                                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                                OutlinedButton(onClick={pinTarget="pickup";pinLabel="";pinLat=pickupLat?:12.9716;pinLng=pickupLng?:77.5946;pinDialogOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Filled.LocationOn,contentDescription=null);Spacer(Modifier.width(4.dp));Text("Pin location")}
-                                                OutlinedButton(onClick={
-                                                    if(activity.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED || activity.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED){
-                                                        try{val lm=activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager;val loc=lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER);if(loc!=null){pickup="Current Location";pickupLat=loc.latitude;pickupLng=loc.longitude;searchCenterLat=loc.latitude;searchCenterLng=loc.longitude;activeLocationField="drop";scope.launch{customerPhotonReverseGeocode(loc.latitude,loc.longitude)?.let{p->pickup=p.label;pickupCity=p.city;pickupState=p.state}}}else message="Turn on device location and try again."}catch(_:Exception){message="Current location is unavailable."}
-                                                    }else locationPermissionLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION))
-                                                },modifier=Modifier.weight(1f)){Icon(Icons.Filled.MyLocation,contentDescription=null);Spacer(Modifier.width(4.dp));Text("Current location")}
-                                            }
-                                            if(pickup.trim().length>=3 && pickupLat==null) {
-                                                Surface(Modifier.fillMaxWidth(),color=Color(0xFFFFFCF7),shape=RoundedCornerShape(12.dp),border=BorderStroke(1.dp,QorzLine)) {
-                                                    Column(Modifier.heightIn(max=170.dp).verticalScroll(rememberScrollState()).padding(vertical=4.dp)) {
-                                                        if(pickupSearching) Text("Searching locations…",Modifier.padding(12.dp),color=QorzMuted)
-                                                        pickupSuggestions.forEach { p -> TextButton(onClick={pickup=p.label;pickupLat=p.lat;pickupLng=p.lon;pickupCity=p.city;pickupState=p.state;pickupSuggestions=emptyList();activeLocationField="drop"},modifier=Modifier.fillMaxWidth()){Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Start)} }
-                                                    }
-                                                }
-                                            }
-                                            Text("Saved locations",fontSize=12.sp,fontWeight=FontWeight.Bold,color=QorzInk)
-                                            if(savedPlaces.isEmpty()) Text("No saved locations yet.",fontSize=11.sp,color=QorzMuted)
-                                            savedPlaces.forEach { p -> TextButton(onClick={pickup=p.label;pickupLat=p.lat;pickupLng=p.lon;pickupCity=p.city;pickupState=p.state;activeLocationField="drop"},modifier=Modifier.fillMaxWidth()){Icon(Icons.Filled.Bookmark,contentDescription=null,tint=QorzOrange);Spacer(Modifier.width(6.dp));Text(p.label,color=QorzInk,modifier=Modifier.weight(1f),textAlign=TextAlign.Start)} }
-                                        }
-                                    }
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.LocationOn, null, tint = QorzOrange)
+                                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                                    Text("PICKUP LOCATION", fontSize = 10.sp, color = QorzMuted, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                    Text(if (pickupLat != null) pickup else "Choose your pickup point", color = QorzInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                if(pickupLat!=null && pickupLng!=null) {
-                                    Text("Hi, how was the day, " + (customer?.optString("full_name")?.ifBlank { "there" } ?: "there") + "?",Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),fontSize=22.sp,fontWeight=FontWeight.ExtraBold,color=QorzInk)
-                                    Surface(Modifier.fillMaxWidth(0.82f).align(Alignment.CenterHorizontally),color=Color.White,shape=RoundedCornerShape(22.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=1.dp) {
-                                        Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-                                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                                                Icon(Icons.Filled.LocationOn,contentDescription=null,tint=Color(0xFF299B61))
-                                                Column(Modifier.weight(1f).padding(start=8.dp)){Text("PICKUP",fontSize=9.sp,color=QorzMuted,fontWeight=FontWeight.Bold);Text(pickup,fontSize=12.sp,color=QorzInk,maxLines=1,overflow=TextOverflow.Ellipsis)}
-                                                TextButton(onClick={activeLocationField="pickup"}){Text("Edit",color=QorzOrange)}
-                                            }
-                                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                                                Icon(Icons.Filled.LocationOn,contentDescription=null,tint=QorzOrange)
-                                                Column(Modifier.weight(1f).padding(start=8.dp)){Text("DROP LOCATION",fontSize=9.sp,color=QorzMuted,fontWeight=FontWeight.Bold);Text(if(dropLat!=null) drop else "Choose your destination",fontSize=12.sp,color=QorzInk,maxLines=1,overflow=TextOverflow.Ellipsis)}
-                                                TextButton(onClick={activeLocationField="drop"}){Text(if(dropLat!=null) "Edit" else "Select",color=QorzOrange)}
-                                            }
-                                            if(activeLocationField=="drop") {
-                                                OutlinedTextField(value=drop,onValueChange={drop=it;dropLat=null;dropLng=null;dropCity="";dropState="";activeLocationField="drop"},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Enter drop location")},leadingIcon={Icon(Icons.Filled.LocationOn,contentDescription=null,tint=QorzOrange)},colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=QorzOrange,unfocusedBorderColor=QorzLine))
-                                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                                    OutlinedButton(onClick={pinTarget="drop";pinLabel="";pinLat=dropLat?:pickupLat?:12.9716;pinLng=dropLng?:pickupLng?:77.5946;pinDialogOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Filled.LocationOn,contentDescription=null);Spacer(Modifier.width(4.dp));Text("Pin location")}
-                                                    OutlinedButton(onClick={savedMenuOpen=!savedMenuOpen},modifier=Modifier.weight(1f)){Icon(Icons.Filled.Bookmark,contentDescription=null);Spacer(Modifier.width(4.dp));Text("Saved locations")}
-                                                }
-                                                if(savedMenuOpen) {
-                                                    if(savedPlaces.isEmpty()) Text("No saved locations yet.",fontSize=11.sp,color=QorzMuted)
-                                                    savedPlaces.forEach { p -> TextButton(onClick={drop=p.label;dropLat=p.lat;dropLng=p.lon;dropCity=p.city;dropState=p.state;activeLocationField="";savedMenuOpen=false},modifier=Modifier.fillMaxWidth()){Icon(Icons.Filled.Bookmark,contentDescription=null,tint=QorzOrange);Spacer(Modifier.width(6.dp));Text(p.label,color=QorzInk,modifier=Modifier.weight(1f),textAlign=TextAlign.Start)} }
-                                                }
-                                                if(drop.trim().length>=3 && dropLat==null) Surface(Modifier.fillMaxWidth(),color=Color(0xFFFFFCF7),shape=RoundedCornerShape(12.dp),border=BorderStroke(1.dp,QorzLine)){Column(Modifier.heightIn(max=160.dp).verticalScroll(rememberScrollState()).padding(vertical=4.dp)){if(dropSearching)Text("Searching locations…",Modifier.padding(12.dp),color=QorzMuted);dropSuggestions.forEach{p->TextButton(onClick={drop=p.label;dropLat=p.lat;dropLng=p.lon;dropCity=p.city;dropState=p.state;dropSuggestions=emptyList();activeLocationField=""},modifier=Modifier.fillMaxWidth()){Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Start)}}}}
-                                            }
-                                        }
-                                    }
+                                TextButton(onClick = { activeLocationField = "pickup" }) { Text("Edit", color = QorzOrange, fontWeight = FontWeight.Bold) }
+                            }
+                            if (activeLocationField == "pickup") {
+                                OutlinedTextField(value = pickup, onValueChange = { pickup = it; pickupLat = null; pickupLng = null; pickupCity = ""; pickupState = ""; activeLocationField = "pickup" },
+                                    modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search pickup location") })
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedButton(onClick = { pinTarget = "pickup"; pinLabel = ""; pinLat = pickupLat ?: 12.9716; pinLng = pickupLng ?: 77.5946; pinDialogOpen = true }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Text("📌 Pin Location", maxLines = 1, fontSize = 11.sp) }
+                                    OutlinedButton(onClick = {
+                                        if (activity.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED || activity.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                            try {
+                                                val lm = activity.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+                                                val loc = lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
+                                                if (loc != null) {
+                                                    pickup = "Current Location"; pickupLat = loc.latitude; pickupLng = loc.longitude
+                                                    searchCenterLat = loc.latitude; searchCenterLng = loc.longitude
+                                                    activeLocationField = "drop"
+                                                    scope.launch { customerPhotonReverseGeocode(loc.latitude, loc.longitude)?.let { p -> pickup = p.label; pickupCity = p.city; pickupState = p.state } }
+                                                } else message = "Turn on device location and try again."
+                                            } catch (_: Exception) { message = "Current location is unavailable." }
+                                        } else locationPermissionLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+                                    }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Text("📍 Current Location", maxLines = 1, fontSize = 11.sp) }
+                                    OutlinedButton(onClick = { savedMenuOpen = !savedMenuOpen }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Text("🔖 Saved Locations", maxLines = 1, fontSize = 10.sp) }
                                 }
-                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                                    Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
-                                        HomeServiceImageTile("Book a Cab",R.drawable.bookacab_icon_new,homeService=="Book a Cab" || homeService=="Cab Rentals",Modifier.fillMaxWidth()){homeService="Book a Cab";vehicle="Sedan"}
-                                        OutlinedButton(onClick={homeService="Cab Rentals";vehicle="Hatchback"},modifier=Modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=3.dp,vertical=2.dp),shape=RoundedCornerShape(12.dp)){Icon(Icons.Filled.CarRental,contentDescription=null,tint=QorzOrange);Spacer(Modifier.width(3.dp));Text("Cab Rentals",fontSize=10.sp,color=QorzOrange,maxLines=1)}
-                                    }
-                                    HomeServiceImageTile("Book a Driver",R.drawable.bookadriver_icon_new,homeService=="Book a Driver",Modifier.weight(1f)){homeService="Book a Driver";vehicle="Sedan"}
-                                    Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(if(homeService=="Seat Sharing") Color(0xFFFFE8D1) else Color.White).clickable{homeService="Seat Sharing";message="Seat Sharing booking is coming soon."}.padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){
-                                        Icon(Icons.Filled.Groups,contentDescription="Seat Sharing",tint=QorzOrange,modifier=Modifier.size(68.dp))
-                                        Text("Seat Sharing",color=QorzInk,fontSize=11.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
-                                    }
+                                if (pickup.trim().length >= 3 && pickupLat == null) {
+                                    if (pickupSearching) Text("Searching locations…", color = QorzMuted, fontSize = 12.sp)
+                                    pickupSuggestions.forEach { p -> TextButton(onClick = { pickup=p.label; pickupLat=p.lat; pickupLng=p.lon; pickupCity=p.city; pickupState=p.state; pickupSuggestions=emptyList(); activeLocationField="" }, modifier = Modifier.fillMaxWidth()) { Text(p.label, color = QorzInk, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, maxLines = 1) } }
                                 }
-                                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                    HomeChoiceGroup(Modifier.weight(1f),listOf("Instant","Advance"),homeSchedule){homeSchedule=it;if(it=="Instant"){date="";time=""}}
-                                    if (isDriver) HomeChoiceGroup(Modifier.weight(1f),listOf("One way","Round trip"),driverTripType){driverTripType=it}
-                                    else HomeChoiceGroup(Modifier.weight(1f),listOf("AC","Non-AC"),homeAc){homeAc=it}
-                                }
-                                if(homeSchedule=="Advance") Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                    OutlinedButton(onClick={val c=java.util.Calendar.getInstance();android.app.DatePickerDialog(activity,{_,y,m,d->date="%04d-%02d-%02d".format(y,m+1,d)},c.get(java.util.Calendar.YEAR),c.get(java.util.Calendar.MONTH),c.get(java.util.Calendar.DAY_OF_MONTH)).show()},modifier=Modifier.weight(1f)){Text(if(date.isBlank())"Select date" else date,color=QorzInk)}
-                                    OutlinedButton(onClick={val c=java.util.Calendar.getInstance();android.app.TimePickerDialog(activity,{_,h,m->time="%02d:%02d".format(h,m)},c.get(java.util.Calendar.HOUR_OF_DAY),c.get(java.util.Calendar.MINUTE),false).show()},modifier=Modifier.weight(1f)){Text(if(time.isBlank())"Select time" else time,color=QorzInk)}
-                                }
-                                if (homeService=="Book a Cab" && pickup.isNotBlank() && drop.isNotBlank() && pickupLat != null && pickupLng != null && dropLat != null && dropLng != null && routeKm != null) {
-                                    val midLat = (pickupLat!! + dropLat!!) / 2.0
-                                    val midLng = (pickupLng!! + dropLng!!) / 2.0
-                                    val span = maxOf(kotlin.math.abs(pickupLat!! - dropLat!!), kotlin.math.abs(pickupLng!! - dropLng!!))
-                                    val zoom = when { span < 0.02 -> 13.5; span < 0.08 -> 12.0; span < 0.25 -> 10.5; span < 0.8 -> 9.0; else -> 7.0 }
-                                    Surface(Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, QorzLine)) {
-                                        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                            CustomerMapView(
-                                                Modifier.fillMaxWidth().height(190.dp),
-                                                Triple(midLat, midLng, zoom),
-                                                CustomerPlace(pickup, pickupLat!!, pickupLng!!),
-                                                CustomerPlace(drop, dropLat!!, dropLng!!),
-                                                routeGeometry = routeGeometry
-                                            )
-                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                                Text(if (routeKm != null) "Route distance" else "Calculating route…", color = QorzMuted, fontSize = 11.sp)
-                                                Text(if (routeKm != null) "%.1f km · %s min".format(routeKm, routeEta ?: 0) else "Please wait", color = QorzInk, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                            }
-                                        }
-                                    }
-                                }
-                                if(homeService=="Book a Cab" && pickupLat!=null && dropLat!=null && routeKm!=null){
-                                    Text("Vehicle category",fontWeight=FontWeight.Bold,color=QorzInk)
-                                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){vehicleOptions.forEach{v->FilterChip(selected=vehicle==v,onClick={vehicle=v},label={Text(v,fontSize=10.sp)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFFFFE4D0),selectedLabelColor=QorzOrange))}}
-                                } else if(homeService=="Book a Driver"){
-                                    Text("Driver booking options",fontWeight=FontWeight.Bold,color=QorzInk)
-                                    Text("Your car details",fontWeight=FontWeight.Bold,color=QorzInk)
-                                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("Manual","Automatic").forEach{v->FilterChip(selected=driverGear==v,onClick={driverGear=v},label={Text(v,fontSize=10.sp)})}}
-                                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("Hatchback","Sedan","SUV").forEach{v->FilterChip(selected=driverVehicle==v,onClick={driverVehicle=v},label={Text(v,fontSize=10.sp)})}}
-                                    if(cityTrip && driverTripType=="Round trip") Row(verticalAlignment=Alignment.CenterVertically){Text("Required hours (minimum 2)",Modifier.weight(1f),color=QorzMuted);TextButton(onClick={driverHours=(driverHours-1).coerceAtLeast(2)}){Text("−")};Text("$driverHours");TextButton(onClick={driverHours=(driverHours+1).coerceAtMost(24)}){Text("+")}}
-                                    if(!cityTrip && driverTripType=="Round trip") Row(verticalAlignment=Alignment.CenterVertically){Text("Number of days",Modifier.weight(1f),color=QorzMuted);TextButton(onClick={bookingDays=(bookingDays-1).coerceAtLeast(1)}){Text("−")};Text("$bookingDays");TextButton(onClick={bookingDays=(bookingDays+1).coerceAtMost(30)}){Text("+")}}
-                                } else if(homeService=="Cab Rentals" && pickupLat!=null && dropLat!=null && (cityTrip || routeKm!=null)) {
-                                    Text("Rental vehicle category",fontWeight=FontWeight.Bold,color=QorzInk)
-                                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("Hatchback","Sedan","Ertiga","Crysta").forEach{v->FilterChip(selected=vehicle==v,onClick={vehicle=v},label={Text(v,fontSize=10.sp)})}}
-                                    Text("Rental package",fontWeight=FontWeight.Bold,color=QorzInk)
-                                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("4h / 40km","8h / 80km","12h / 120km").forEachIndexed{i,v->FilterChip(selected=selectedPackage==i,onClick={selectedPackage=i},label={Text(v,fontSize=10.sp)})}}
-                                    Row(verticalAlignment=Alignment.CenterVertically){Text("Days",Modifier.weight(1f),color=QorzMuted);TextButton(onClick={bookingDays=(bookingDays-1).coerceAtLeast(1)}){Text("−")};Text("$bookingDays");TextButton(onClick={bookingDays=(bookingDays+1).coerceAtMost(30)}){Text("+")}}
-                                }
-                                if(routeKm!=null) Text("Road distance: %.1f km · ETA %s min".format(routeKm,routeEta?:0),fontSize=11.sp,color=QorzMuted)
-                                if(pickupLat!=null && dropLat!=null && routeKm!=null) Surface(Modifier.fillMaxWidth(),color=Color(0xFFFFFBF5),shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,QorzLine)){
-                                    Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                                        Text("Rate card estimate",fontSize=12.sp,color=QorzMuted)
-                                        Text(if(fareEstimate>0)"₹"+kotlin.math.round(fareEstimate).toInt() else "Choose pickup and destination to calculate",fontSize=21.sp,fontWeight=FontWeight.ExtraBold,color=QorzInk)
-                                        Text("Final fare may vary by route, waiting, tolls and applicable rules.",fontSize=10.sp,color=QorzMuted)
-                                        Button(onClick={
-                                            if(userId.isBlank()){message="Please sign in again to book.";return@Button}
-                                            if(pickup.isBlank()||drop.isBlank()||pickupLat==null||dropLat==null){message="Choose pickup and destination from location suggestions.";return@Button}
-                                            if(homeSchedule=="Advance"&&(date.isBlank()||time.isBlank())){message="Select advance booking date and time.";return@Button}
-                                            val needsRoadDistance = homeService=="Book a Cab" || (homeService=="Cab Rentals" && !cityTrip) || (homeService=="Book a Driver" && !cityTrip && driverTripType=="One way");if(needsRoadDistance && routeKm==null){message="Please wait for the road distance calculation.";return@Button};if(fareEstimate<=0){message="Fare cannot be calculated for this route.";return@Button};if(bookings.any{val st=it.optString("status").lowercase();val active=st !in listOf("completed","cancelled","rejected","expired");active && it.optString("service_type").startsWith(if(homeService=="Book a Driver")"driver_" else if(homeService=="Cab Rentals")"rental_" else "cab_")}){message="You already have an active booking for this service.";return@Button}
-                                            if(bookingBusy)return@Button
-                                            scope.launch{
-                                                bookingBusy=true;message=""
-                                                val scheduled=if(homeSchedule=="Advance") "${date}T${time}:00+05:30" else null
-                                                val serviceLabel=when(homeService){"Book a Driver"->if(cityTrip)"driver_city" else "driver_outstation";"Cab Rentals"->if(cityTrip)"rental_city" else "rental_outstation";else->if(cityTrip)"cab_city" else "cab_outstation"}
-                                                val vehicleLabel=if(homeService=="Book a Driver")"Driver ($driverVehicle)" else vehicle
-                                                val bookingService=when(homeService){"Book a Driver"->"driver";"Cab Rentals"->"rental";else->"cab"}
-                                                val tripType=if(bookingService=="cab")"one-way" else if(driverTripType=="One way")"one-way" else "round-trip"
-                                                val rentalCity=bookingService=="rental" && cityTrip
-                                                val rentalVehicleKey=when(vehicle){"Ertiga"->"MPV";"Crysta"->"SUV";else->vehicle}
-                                                val rentalExtraHour=when(rentalVehicleKey){"Hatchback"->250;"Sedan"->275;"MPV"->350;else->400}
-                                                val rentalExtraKm=when(rentalVehicleKey){"Hatchback"->18;"Sedan"->20;"MPV"->22;else->26}
-                                                val details=JSONObject()
-                                                    .put("service",bookingService)
-                                                    .put("area",if(cityTrip)"city" else "outstation")
-                                                    .put("booking_schedule",if(homeSchedule=="Advance")"later" else "now")
-                                                    .put("trip_type",tripType)
-                                                    .put("ac_preference",if(bookingService=="driver")JSONObject.NULL else homeAc)
-                                                    .put("distance_km",routeKm ?: JSONObject.NULL)
-                                                    .put("eta_minutes",routeEta ?: JSONObject.NULL)
-                                                    .put("hours",if(bookingService=="driver" && cityTrip)driverHours else JSONObject.NULL)
-                                                    .put("days",if((bookingService=="driver" && !cityTrip) || (bookingService=="rental" && !cityTrip))bookingDays else JSONObject.NULL)
-                                                    .put("rental_package",if(rentalCity)listOf("4 hours / 40 km","8 hours / 80 km","12 hours / 120 km")[selectedPackage] else JSONObject.NULL)
-                                                    .put("rental_included_hours",if(rentalCity)listOf(4,8,12)[selectedPackage] else JSONObject.NULL)
-                                                    .put("rental_included_km",if(rentalCity)listOf(40,80,120)[selectedPackage] else JSONObject.NULL)
-                                                    .put("rental_extra_hour_charge",if(rentalCity)rentalExtraHour else JSONObject.NULL)
-                                                    .put("rental_extra_km_charge",if(rentalCity)rentalExtraKm else JSONObject.NULL)
-                                                    .put("gear",if(bookingService=="driver")driverGear else JSONObject.NULL)
-                                                    .put("customer_vehicle_class",if(bookingService=="driver")driverVehicle else JSONObject.NULL)
-                                                    .put("note",if(bookingService=="rental" && homeAc=="AC")"AC/Non-AC is a preference only; same fare. Subject to availability." else JSONObject.NULL)
-                                                    .put("toll_parking","Actual charges, if applicable, are extra.")
-                                                    .put("pickup_lat",pickupLat).put("pickup_lng",pickupLng)
-                                                    .put("drop_lat",dropLat).put("drop_lng",dropLng)
-                                                if(homeSchedule=="Instant") details.put("search_started_at",java.time.Instant.now().toString())
-                                                val payload=JSONObject().put("user_id",userId).put("service_type",serviceLabel).put("vehicle_type",vehicleLabel).put("pickup",pickup).put("dropoff",drop).put("scheduled_at",scheduled ?: JSONObject.NULL).put("estimated_fare",fareEstimate).put("status","requested").put("booking_details",details)
-                                                val result=activity.customerPost("/rest/v1/bookings",payload)
-                                                val row=result.body.optJSONArray("rows")?.optJSONObject(0)
-                                                if(result.ok&&row!=null){
-                                                    val id=row.optString("id")
-                                                    val bookingCode=row.optString("booking_code")
-                                                    if(homeSchedule=="Advance") {
-                                                        message="Advance booking $bookingCode created."
-                                                    } else {
-                                                        val dispatch=activity.dispatchCustomerBooking(id)
-                                                        message=if(dispatch.ok) {
-                                                            "Booking $bookingCode created. Hero search has been started."
-                                                        } else {
-                                                            "Booking $bookingCode saved, but live Hero search could not start: ${dispatch.message.ifBlank{"Please retry from My Bookings."}}"
-                                                        }
-                                                    }
-                                                    refreshCustomerData()
-                                                } else message=result.message.ifBlank{"Booking could not be created. Please retry."}
-                                                bookingBusy=false
-                                            }
-                                        },modifier=Modifier.fillMaxWidth(),enabled=!bookingBusy&&fareEstimate>0&&(!(homeService=="Book a Cab" || (homeService=="Cab Rentals" && !cityTrip) || (homeService=="Book a Driver" && !cityTrip && driverTripType=="One way")) || routeKm!=null),colors=ButtonDefaults.buttonColors(containerColor=QorzOrange),shape=RoundedCornerShape(14.dp)){if(bookingBusy)CircularProgressIndicator(Modifier.size(18.dp),color=Color.White,strokeWidth=2.dp)else Text(if(homeSchedule=="Advance")"Confirm Advance Booking" else "Confirm Booking",fontWeight=FontWeight.Bold)}
-                                        if(message.isNotBlank() && !message.contains("temporarily unavailable",true) && !message.contains("server configuration",true)) Text(message,color=QorzMuted,fontSize=11.sp)
-                                    }
+                                if (savedMenuOpen) {
+                                    if (savedPlaces.isEmpty()) Text("No saved locations in your account.", color = QorzMuted, fontSize = 12.sp)
+                                    savedPlaces.forEach { p -> TextButton(onClick = { pickup=p.label; pickupLat=p.lat; pickupLng=p.lon; pickupCity=p.city; pickupState=p.state; activeLocationField=""; savedMenuOpen=false }, modifier = Modifier.fillMaxWidth()) { Text(p.label, color = QorzInk, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, maxLines = 1) } }
                                 }
                             }
                         }
+                    }
+                    item { Text("Where are you heading?", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = QorzInk) }
+                    item {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.LocationOn, null, tint = QorzOrange)
+                                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                                    Text("DROP LOCATION", fontSize = 10.sp, color = QorzMuted, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                    Text(if (dropLat != null) drop else "Choose your destination", color = QorzInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                TextButton(onClick = { activeLocationField = "drop" }) { Text("Select", color = QorzOrange, fontWeight = FontWeight.Bold) }
+                            }
+                            if (activeLocationField == "drop") {
+                                OutlinedTextField(value = drop, onValueChange = { drop=it; dropLat=null; dropLng=null; dropCity=""; dropState=""; activeLocationField="drop" }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search destination") })
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { pinTarget="drop"; pinLabel=""; pinLat=dropLat ?: pickupLat ?: 12.9716; pinLng=dropLng ?: pickupLng ?: 77.5946; pinDialogOpen=true }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) { Text("📌 Pin Location", maxLines = 1, fontSize = 11.sp) }
+                                    OutlinedButton(onClick = { savedMenuOpen=!savedMenuOpen }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) { Text("🔖 Saved Locations", maxLines = 1, fontSize = 11.sp) }
+                                }
+                                if (drop.trim().length >= 3 && dropLat == null) {
+                                    if (dropSearching) Text("Searching locations…", color = QorzMuted, fontSize = 12.sp)
+                                    dropSuggestions.forEach { p -> TextButton(onClick = { drop=p.label; dropLat=p.lat; dropLng=p.lon; dropCity=p.city; dropState=p.state; dropSuggestions=emptyList(); activeLocationField="" }, modifier = Modifier.fillMaxWidth()) { Text(p.label, color = QorzInk, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, maxLines = 1) } }
+                                }
+                                if (savedMenuOpen) {
+                                    if (savedPlaces.isEmpty()) Text("No saved locations in your account.", color = QorzMuted, fontSize = 12.sp)
+                                    savedPlaces.forEach { p -> TextButton(onClick = { drop=p.label; dropLat=p.lat; dropLng=p.lon; dropCity=p.city; dropState=p.state; activeLocationField=""; savedMenuOpen=false }, modifier = Modifier.fillMaxWidth()) { Text(p.label, color = QorzInk, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, maxLines = 1) } }
+                                }
+                            }
+                        }
+                    }
+                    if (pickupLat != null && dropLat != null) item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Pickup: " + pickup, Modifier.weight(1f), fontSize = 11.sp, color = QorzInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            TextButton(onClick = { activeLocationField="pickup" }) { Text("Edit", color = QorzOrange) }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Drop: " + drop, Modifier.weight(1f), fontSize = 11.sp, color = QorzInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            TextButton(onClick = { activeLocationField="drop" }) { Text("Edit", color = QorzOrange) }
+                        }
+                    }
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                            HomeServiceImageTile("Book a Cab", R.drawable.bookacab_icon_new, homeService=="Book a Cab" || homeService=="Cab Rentals", Modifier.weight(1f)) { homeService="Book a Cab"; vehicle="Sedan" }
+                            HomeServiceImageTile("Book a Driver", R.drawable.bookadriver_icon_new, homeService=="Book a Driver", Modifier.weight(1f)) { homeService="Book a Driver"; vehicle="Sedan" }
+                            HomeServiceImageTile("Seat Sharing", R.drawable.bookacab_icon_new, homeService=="Seat Sharing", Modifier.weight(1f)) { homeService="Seat Sharing" }
+                        }
+                        if (homeService=="Book a Cab") {
+                            TextButton(onClick = { homeService="Cab Rentals"; vehicle="Hatchback" }) { Text("Cab Rentals", color = QorzOrange, fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                    if (homeService == "Seat Sharing") item { Text("Seat Sharing routes are not yet available in the connected booking data. Please check again later.", color = QorzMuted, fontSize = 12.sp) }
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            HomeChoiceGroup(Modifier.weight(1f), listOf("Instant","Advance"), homeSchedule) { homeSchedule=it; if(it=="Instant"){date="";time=""} }
+                            if (isDriver) HomeChoiceGroup(Modifier.weight(1f), listOf("Automatic","Manual"), driverGear) { driverGear=it }
+                            else HomeChoiceGroup(Modifier.weight(1f), listOf("AC","Non-AC"), homeAc) { homeAc=it }
+                        }
+                        if (homeSchedule=="Advance") Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick={val c=java.util.Calendar.getInstance();android.app.DatePickerDialog(activity,{_,y,m,d->date="%04d-%02d-%02d".format(y,m+1,d)},c.get(java.util.Calendar.YEAR),c.get(java.util.Calendar.MONTH),c.get(java.util.Calendar.DAY_OF_MONTH)).show()}, modifier=Modifier.weight(1f)) { Text(if(date.isBlank()) "Select date" else date, maxLines=1) }
+                            OutlinedButton(onClick={val c=java.util.Calendar.getInstance();android.app.TimePickerDialog(activity,{_,h,m->time="%02d:%02d".format(h,m)},c.get(java.util.Calendar.HOUR_OF_DAY),c.get(java.util.Calendar.MINUTE),false).show()}, modifier=Modifier.weight(1f)) { Text(if(time.isBlank()) "Select time" else time, maxLines=1) }
+                        }
+                    }
+                    if (homeService=="Book a Driver") item {
+                        Text("Your car type", fontWeight=FontWeight.Bold, color=QorzInk)
+                        Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) { listOf("Hatchback","Sedan","SUV").forEach { v -> FilterChip(selected=driverVehicle==v,onClick={driverVehicle=v},label={Text(v,maxLines=1)}) } }
+                    }
+                    if (homeService=="Cab Rentals" && pickupLat!=null && dropLat!=null && cityTrip) item {
+                        Text("Rental package", fontWeight=FontWeight.Bold, color=QorzInk)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("4hrs / 40km","8hrs / 80km","12hrs / 120km").forEachIndexed { i,v -> FilterChip(selected=selectedPackage==i,onClick={selectedPackage=i},label={Text(v,maxLines=1,fontSize=10.sp)}) } }
+                    }
+                    if (homeService=="Book a Cab" && pickupLat!=null && dropLat!=null) item {
+                        Text("Vehicle", fontWeight=FontWeight.Bold, color=QorzInk)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("Hatch","Sedan","SUV","Ertiga","Innova").forEach { v -> FilterChip(selected=vehicle==v,onClick={vehicle=v},label={Text(v,maxLines=1,fontSize=10.sp)}) } }
+                    }
+                    if (homeService=="Cab Rentals" && pickupLat!=null && dropLat!=null) item {
+                        Text("Rental vehicle", fontWeight=FontWeight.Bold, color=QorzInk)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("Hatch","Sedan","SUV","Ertiga","Innova").forEach { v -> FilterChip(selected=vehicle==v,onClick={vehicle=v},label={Text(v,maxLines=1,fontSize=10.sp)}) } }
+                    }
+                    if (homeService=="Book a Driver") item {
+                        Text("Available drivers will appear here after the QORZ driver availability service is connected.", color=QorzMuted, fontSize=12.sp)
+                    }
+                    if (pickupLat!=null && dropLat!=null && (homeService!="Book a Cab" || routeKm!=null)) item {
+                        CustomerMapView(Modifier.fillMaxWidth().height(170.dp), Triple((pickupLat!!+dropLat!!)/2,(pickupLng!!+dropLng!!)/2,11.5), CustomerPlace(pickup,pickupLat!!,pickupLng!!), CustomerPlace(drop,dropLat!!,dropLng!!), routeGeometry=routeGeometry)
+                        Text(if(routeKm!=null) "Route: %.1f km · %d min".format(routeKm,routeEta ?: 0) else "Calculating route…", color=QorzMuted, fontSize=11.sp)
+                    }
+                    if (pickupLat!=null && dropLat!=null && routeKm!=null && homeService!="Seat Sharing") item {
+                        Text("Estimated fare  ₹" + kotlin.math.round(fareEstimate).toInt(), fontSize=20.sp, fontWeight=FontWeight.Bold, color=QorzInk)
+                        Text("Final fare may vary by route, waiting, tolls and applicable rules.", fontSize=10.sp, color=QorzMuted)
+                        Button(onClick={
+                            if(userId.isBlank()){message="Please sign in again to book.";return@Button}
+                            if(pickup.isBlank()||drop.isBlank()||pickupLat==null||dropLat==null){message="Choose pickup and destination from location suggestions.";return@Button}
+                            if(homeSchedule=="Advance"&&(date.isBlank()||time.isBlank())){message="Select advance booking date and time.";return@Button}
+                            if(routeKm==null){message="Please wait for the road distance calculation.";return@Button}
+                            if(fareEstimate<=0){message="Fare cannot be calculated for this route.";return@Button}
+                            if(bookings.any{val st=it.optString("status").lowercase();st !in listOf("completed","cancelled","rejected","expired") && it.optString("service_type").startsWith(if(homeService=="Book a Driver")"driver_" else if(homeService=="Cab Rentals")"rental_" else "cab_")}){message="You already have an active booking for this service.";return@Button}
+                            if(bookingBusy)return@Button
+                            scope.launch {
+                                bookingBusy=true; message=""
+                                val scheduled=if(homeSchedule=="Advance") "${date}T${time}:00+05:30" else null
+                                val serviceLabel=when(homeService){"Book a Driver"->if(cityTrip)"driver_city" else "driver_outstation";"Cab Rentals"->if(cityTrip)"rental_city" else "rental_outstation";else->if(cityTrip)"cab_city" else "cab_outstation"}
+                                val bookingService=when(homeService){"Book a Driver"->"driver";"Cab Rentals"->"rental";else->"cab"}
+                                val details=JSONObject().put("service",bookingService).put("area",if(cityTrip)"city" else "outstation")
+                                    .put("booking_schedule",if(homeSchedule=="Advance")"later" else "now")
+                                    .put("trip_type",if(bookingService=="cab")"one-way" else if(driverTripType=="One way")"one-way" else "round-trip")
+                                    .put("ac_preference",if(bookingService=="driver")JSONObject.NULL else homeAc)
+                                    .put("distance_km",routeKm).put("eta_minutes",routeEta ?: JSONObject.NULL)
+                                    .put("gear",if(bookingService=="driver")driverGear else JSONObject.NULL)
+                                    .put("customer_vehicle_class",if(bookingService=="driver")driverVehicle else JSONObject.NULL)
+                                    .put("rental_package",if(bookingService=="rental" && cityTrip)listOf("4 hours / 40 km","8 hours / 80 km","12 hours / 120 km")[selectedPackage] else JSONObject.NULL)
+                                    .put("rental_included_hours",if(bookingService=="rental" && cityTrip)listOf(4,8,12)[selectedPackage] else JSONObject.NULL)
+                                    .put("rental_included_km",if(bookingService=="rental" && cityTrip)listOf(40,80,120)[selectedPackage] else JSONObject.NULL)
+                                    .put("pickup_lat",pickupLat).put("pickup_lng",pickupLng).put("drop_lat",dropLat).put("drop_lng",dropLng)
+                                if(homeSchedule=="Instant") details.put("search_started_at",java.time.Instant.now().toString())
+                                val payload=JSONObject().put("user_id",userId).put("service_type",serviceLabel)
+                                    .put("vehicle_type",if(bookingService=="driver")"Driver ($driverVehicle)" else vehicle)
+                                    .put("pickup",pickup).put("dropoff",drop).put("scheduled_at",scheduled ?: JSONObject.NULL)
+                                    .put("estimated_fare",fareEstimate).put("status","requested").put("booking_details",details)
+                                val result=activity.customerPost("/rest/v1/bookings",payload)
+                                val row=result.body.optJSONArray("rows")?.optJSONObject(0)
+                                if(result.ok && row!=null) {
+                                    val id=row.optString("id"); val code=row.optString("booking_code")
+                                    if(homeSchedule=="Advance") message="Advance booking $code created."
+                                    else { val dispatch=activity.dispatchCustomerBooking(id); message=if(dispatch.ok) "Booking $code created. Hero search has been started." else "Booking $code saved, but Hero search could not start: ${dispatch.message}" }
+                                    refreshCustomerData()
+                                } else message=result.message.ifBlank{"Booking could not be created. Please retry."}
+                                bookingBusy=false
+                            }
+                        }, modifier=Modifier.fillMaxWidth(), enabled=!bookingBusy && fareEstimate>0, colors=ButtonDefaults.buttonColors(containerColor=QorzOrange)) {
+                            if(bookingBusy) CircularProgressIndicator(Modifier.size(18.dp),color=Color.White,strokeWidth=2.dp) else Text(if(homeSchedule=="Advance")"Confirm Advance Booking" else "Confirm Booking")
+                        }
+                        if(message.isNotBlank()) Text(message,color=QorzMuted,fontSize=11.sp)
                     }
                     item { TrustFeatureCard(R.drawable.reliable_bookings,"Reliable bookings","Clear booking updates from QORZ") }
                     item { TrustFeatureCard(R.drawable.india_wide_locations,"India-wide locations","Coverage across 200+ cities nationwide") }
