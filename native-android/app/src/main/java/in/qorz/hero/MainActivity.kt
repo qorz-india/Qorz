@@ -2364,6 +2364,16 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var ssBusy by remember { mutableStateOf(false) }
  var ssMessage by remember { mutableStateOf("") }
  val vehicleCapacity=when { p.optString("vehicleType").contains("auto",true)->3; p.optString("vehicleType").contains("hatch",true)||p.optString("vehicleType").contains("sedan",true)->4; listOf("ertiga","innova","suv","crysta").any{p.optString("vehicleType").contains(it,true)}->7; else->0 }
+ LaunchedEffect(page) {
+  if(page=="seat_share"){
+   ssBusy=true
+   val result=activity.authenticatedGet("/api/partner/native-seat-share")
+   val rows=result.body.optJSONArray("trips")
+   ssTrips=(0 until (rows?.length()?:0)).mapNotNull{rows?.optJSONObject(it)}
+   if(!result.ok) ssMessage=result.message
+   ssBusy=false
+  }
+ }
  val initials=name.trim().split(Regex("\\s+")).filter{it.isNotBlank()}.take(2).joinToString(""){it.take(1).uppercase()}.ifBlank{"Q"}
  fun dial(n:String){try{context.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:$n")))}catch(_:Exception){Toast.makeText(context,QorzI18n.t("Unable to open phone app."),Toast.LENGTH_SHORT).show()}}
  @Composable fun header(title:String){Row(Modifier.fillMaxWidth().height(54.dp),verticalAlignment=Alignment.CenterVertically){Text(QorzI18n.t("‹"),Modifier.padding(end=14.dp).clickable{page="home"},color=Orange,fontSize=30.sp);Text(QorzI18n.t(title),color=Ink,fontSize=21.sp,fontWeight=FontWeight.Bold)}}
@@ -2468,7 +2478,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
          }
          val options=org.json.JSONArray().put(JSONObject().put("distance_km",route.optDouble("distance_km")).put("duration_min",route.optDouble("duration_min")))
          val payload=JSONObject().put("pickup",ssOrigin).put("dropoff",ssDestination).put("route_kind",ssRouteKind).put("departure_at",dateTime).put("arrival_at",arrival).put("total_seats",ssSeats).put("fare_per_seat",ssFare.toDouble()).put("origin_lat",ssOriginLat).put("origin_lng",ssOriginLng).put("destination_lat",ssDestinationLat).put("destination_lng",ssDestinationLng).put("route_geometry",route.optJSONArray("geometry")).put("route_options",options).put("pickup_stops",org.json.JSONArray(sortedStops)).put("route_city",ssOrigin.substringAfterLast(",").trim())
-         val confirm=androidx.appcompat.app.AlertDialog.Builder(context).setTitle("Confirm Seat Sharing").setMessage("Publish ${ssOrigin} → ${ssDestination}?\n${ssSeats} passenger seats · ₹${ssFare} per seat\nDeparture $ssDeparture · Arrival $ssArrival\n${ssStops.size} pickup stop(s)").setNegativeButton("Review",null).setPositiveButton("Confirm & Publish"){_,_->scope.launch{val result=activity.authenticatedPost("/api/partner/native-seat-share",payload);if(result.ok){ssMessage="Trip published successfully.";val list=activity.authenticatedGet("/api/partner/native-seat-share");val rows=list.body.optJSONArray("trips");ssTrips=(0 until (rows?.length()?:0)).mapNotNull{rows?.optJSONObject(it)}}else ssMessage=result.message;ssBusy=false}}.create()
+         val confirm=android.app.AlertDialog.Builder(context).setTitle("Confirm Seat Sharing").setMessage("Publish ${ssOrigin} → ${ssDestination}?\n${ssSeats} passenger seats · ₹${ssFare} per seat\nDeparture $ssDeparture · Arrival $ssArrival\n${ssStops.size} pickup stop(s)").setNegativeButton("Review",null).setPositiveButton("Confirm & Publish"){_,_->scope.launch{val result=activity.authenticatedPost("/api/partner/native-seat-share",payload);if(result.ok){ssMessage="Trip published successfully.";val list=activity.authenticatedGet("/api/partner/native-seat-share");val rows=list.body.optJSONArray("trips");ssTrips=(0 until (rows?.length()?:0)).mapNotNull{rows?.optJSONObject(it)}}else ssMessage=result.message;ssBusy=false}}.create()
          confirm.show()
         }catch(e:Exception){ssMessage=e.message?:"Could not prepare trip.";ssBusy=false}
        }
