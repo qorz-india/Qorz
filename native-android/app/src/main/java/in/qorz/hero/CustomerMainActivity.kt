@@ -849,7 +849,56 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     TextButton(onClick = { activity.clearCustomerSession(); page = "Signed out"; message = "You have been signed out." }) { Text("Sign out", color = Color(0xFFB23A32)) }
                 }
             }
-            "Support" -> Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) { Text("QORZ Support", fontSize = 23.sp, fontWeight = FontWeight.Bold); Text("Contact QORZ support for booking assistance.", color = QorzMuted) }
+            "Support" -> {
+                Column(
+                    Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("How can we help?", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = QorzInk)
+                        Text("Welcome to QORZ Support. Choose a topic below or view your booking for trip-specific help.",
+                            fontSize = 14.sp, lineHeight = 21.sp, color = QorzMuted)
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().clickable { page = "Booking History" },
+                        color = Color.White.copy(alpha = 0.88f), shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, QorzLine), shadowElevation = 2.dp
+                    ) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(Icons.Filled.History, contentDescription = null, tint = QorzOrange, modifier = Modifier.size(30.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Help with a booking", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = QorzInk)
+                                Text("View trip status, booking details and payment information.", fontSize = 12.sp, lineHeight = 18.sp, color = QorzMuted)
+                            }
+                            Text("View", color = QorzOrange, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Text("SUPPORT TOPICS", fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold, color = QorzMuted)
+                    listOf(
+                        "Booking a ride" to "Choose your pickup and destination, select a service and confirm your booking.",
+                        "Finding your Hero" to "For an instant booking, QORZ starts searching for an available Hero after the booking is created.",
+                        "Advance bookings" to "Select Advance, then choose the date and time before confirming your booking.",
+                        "Changes or cancellations" to "Open Bookings and review the trip details and current status before taking action.",
+                        "Payments and refunds" to "Check the payment status shown in your booking details. Any refund update will depend on the booking and payment status."
+                    ).forEach { (title, description) ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color.White.copy(alpha = 0.88f), shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, QorzLine)
+                        ) {
+                            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = QorzInk)
+                                Text(description, fontSize = 13.sp, lineHeight = 19.sp, color = QorzMuted)
+                            }
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Still need help?", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = QorzInk)
+                        Text("Please use the booking details in your QORZ account when requesting assistance, so the issue can be identified correctly.",
+                            fontSize = 13.sp, lineHeight = 19.sp, color = QorzMuted)
+                    }
+                }
+            }
             "Notifications" -> Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) { Text("Notifications", fontSize = 23.sp, fontWeight = FontWeight.Bold); Text("Booking updates are reflected in Booking History.", color = QorzMuted) }
             else -> Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) { Text("QORZ", fontSize = 22.sp, fontWeight = FontWeight.Bold); Text(message) }
         }
