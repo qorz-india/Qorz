@@ -971,14 +971,33 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         when (page) {
             "Home" -> {
                 androidx.compose.foundation.lazy.LazyColumn(
-                    Modifier.fillMaxSize().padding(padding).background(Color.White.copy(alpha = 0.80f)),
-                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 22.dp),
+                    Modifier.fillMaxSize().padding(padding).background(Color(0xFFF1F1F1)),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 22.dp),
                     verticalArrangement = Arrangement.spacedBy(15.dp)
                 ) {
                     item {
-                        Text("Hi, how was the day, " + (customer?.optString("full_name")?.ifBlank { "there" } ?: "there") + "?",
-                            Modifier.fillMaxWidth().padding(vertical = 5.dp), fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold, color = QorzOrange, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color.White,
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, Color(0xFFE9E9E9))
+                        ) {
+                            Text(
+                                androidx.compose.ui.text.buildAnnotatedString {
+                                    append("Hi, how was the day, ")
+                                    pushStyle(androidx.compose.ui.text.SpanStyle(color = QorzOrange))
+                                    append(customer?.optString("full_name")?.ifBlank { "there" } ?: "there")
+                                    pop()
+                                    append("?")
+                                },
+                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = QorzInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     item {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
