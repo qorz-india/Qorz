@@ -1,0 +1,1 @@
+-- See the matching migration on native-android-partner. Seat Sharing route schema and 1–7 seat capacity are deployed to Supabase. This file keeps the customer branch migration history aligned.
