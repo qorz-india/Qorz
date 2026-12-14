@@ -238,7 +238,7 @@ private fun CustomerApp() {
         surface = Color.White,
         onSurface = QorzInk
     )) {
-        Box(Modifier.fillMaxSize().background(Color.White)) {
+        Box(Modifier.fillMaxSize().background(QorzScreenGradient)) {
             when {
                 showSplash -> CustomerSplashScreen()
                 !authenticated -> CustomerLoginScreen(activity, onLoginSuccess = { authenticated = true })
@@ -262,7 +262,7 @@ private fun CustomerSplashScreen() {
     val logoScale = remember { Animatable(0.78f) }
     LaunchedEffect(Unit) { logoScale.animateTo(1f, animationSpec = tween(560)) }
     Box(
-        modifier = Modifier.fillMaxSize().background(Color.White).windowInsetsPadding(WindowInsets.safeDrawing),
+        modifier = Modifier.fillMaxSize().background(QorzScreenGradient).windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.Center
     ) {
         CustomerBrandLogo(Modifier.width(190.dp).height(150.dp).scale(logoScale.value))
@@ -333,7 +333,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
     }
 
     Box(
-        Modifier.fillMaxSize().background(Color.White).windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(horizontal = 22.dp)
+        Modifier.fillMaxSize().background(QorzScreenGradient).windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(horizontal = 22.dp)
     ) {
         Column(
             Modifier.align(Alignment.Center).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
