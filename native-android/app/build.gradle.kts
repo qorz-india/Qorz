@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "in.qorz.hero"
+    namespace = "in.qorz.customer"
     compileSdk = 35
 
     defaultConfig {
@@ -23,9 +23,7 @@ android {
         buildConfig = true
     }
 
-    // Build one universal APK for simple installation and testing on supported Android devices.
-    // Produce architecture-specific APKs instead of bundling every native ABI into one oversized APK.
-    // arm64-v8a is the primary modern Android target; armeabi-v7a preserves older 32-bit phone support.
+    // ARM64-only release keeps the installable APK small for current Android phones.
     splits {
         abi {
             isEnable = true
@@ -53,28 +51,29 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
-// Customer-only launcher icon; Hero launcher resources are not used by the Customer manifest.
-// Use the Customer icon uploaded in the repository's public folder.
-// Generate the Android resource during the build so the original PNG remains unchanged.
 val generateCustomerLauncherIcon by tasks.registering(Copy::class) {
     from(rootProject.file("../public/qorz_Customer_app_Icon.png"))
     into(layout.buildDirectory.dir("generated/res/customerIcon/mipmap-nodpi"))
     rename { "qorz_customer_native.png" }
 }
 
-// Copy only Customer booking artwork into this app's generated Android resources.
 val generateCustomerServiceIcons by tasks.registering(Copy::class) {
     from(rootProject.file("../public")) {
         include("bookacab_icon_new.png", "bookadriver_icon_new.png", "cabrentals_new_icon.png")
     }
-    from(rootProject.file("../public/images/home")) {
-        include("reliable-bookings.jpg", "india-wide-locations.jpg")
-        rename { it.replace("-", "_") }
-    }
     from(rootProject.file("../public/qorz-assets")) {
-        include("autorikshaw_right_side_cutout.png", "hatchback_car_rightside_cutout.png", "sedan_car_rightside_cutout.png", "ertiga_car_right_side_cutout.png", "crysta_car_rightside_cutout.png", "seat_sharing_icon_cutout.png", "man_profile_icon.png", "woman_profile_icon.png")
+        include(
+            "autorikshaw_right_side_cutout.png",
+            "hatchback_car_rightside_cutout.png",
+            "sedan_car_rightside_cutout.png",
+            "ertiga_car_right_side_cutout.png",
+            "crysta_car_rightside_cutout.png",
+            "seat_sharing_icon_cutout.png",
+            "man_profile_icon.png",
+            "woman_profile_icon.png"
+        )
         rename {
-            when(it) {
+            when (it) {
                 "autorikshaw_right_side_cutout.png" -> "qorz_vehicle_auto.png"
                 "hatchback_car_rightside_cutout.png" -> "qorz_vehicle_hatchback.png"
                 "sedan_car_rightside_cutout.png" -> "qorz_vehicle_sedan.png"
@@ -89,19 +88,35 @@ val generateCustomerServiceIcons by tasks.registering(Copy::class) {
     into(layout.buildDirectory.dir("generated/res/customerAssets/drawable-nodpi"))
 }
 
-
-android.sourceSets.getByName("main").res.srcDir(
-    layout.buildDirectory.dir("generated/res/customerIcon")
-)
-android.sourceSets.getByName("main").res.srcDir(
-    layout.buildDirectory.dir("generated/res/customerAssets")
-)
-
-// The Customer app uses native MapLibre directly; the old Hero WebView map asset is not needed.
-android.sourceSets.getByName("main").assets.exclude("partner-map.html")
-
-tasks.named("preBuild").configure {
+val optimizedCustomerResources = layout.buildDirectory.dir("generated/res/optimized")
+val stageCustomerResources by tasks.registering(Copy::class) {
     dependsOn(generateCustomerLauncherIcon, generateCustomerServiceIcons)
+    from("src/main/res")
+    from(layout.buildDirectory.dir("generated/res/customerIcon"))
+    from(layout.buildDirectory.dir("generated/res/customerAssets"))
+    into(optimizedCustomerResources)
+}
+
+val optimizeCustomerRasterResources by tasks.registering(Exec::class) {
+    dependsOn(stageCustomerResources)
+    val resourcesPath = optimizedCustomerResources.get().asFile.absolutePath
+    commandLine(
+        "bash", "-lc",
+        """
+        set -euo pipefail
+        find "$resourcesPath" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \) -print0 |
+        while IFS= read -r -d '' file; do
+          output="${'$'}{file%.*}.webp"
+          cwebp -quiet -q 90 -m 6 -mt "$file" -o "$output"
+          rm "$file"
+        done
+        """.trimIndent()
+    )
+}
+
+android.sourceSets.getByName("main").res.setSrcDirs(listOf(optimizedCustomerResources))
+tasks.named("preBuild").configure {
+    dependsOn(optimizeCustomerRasterResources)
 }
 
 dependencies {
@@ -112,13 +127,9 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    // OpenGL ES renderer maximizes compatibility with older Android hardware.
     implementation("org.maplibre.gl:android-sdk-opengl:13.6.1")
-    implementation("com.google.firebase:firebase-messaging:24.1.1")
-    implementation("com.google.errorprone:error_prone_annotations:2.36.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

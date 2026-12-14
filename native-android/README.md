@@ -9,7 +9,7 @@ This branch contains the independent QORZ Customer booking app. It is built with
 
 ## Android project
 - Application ID: `com.qorz.customer`
-- Current Kotlin namespace: `in.qorz.hero` (legacy package inherited from the copied project; migrate to a Customer namespace only as a coordinated source/manifest/resource change).
+- Kotlin namespace: `in.qorz.customer`.
 - UI: Jetpack Compose.
 - Map renderer dependency: MapLibre.
 - Customer session storage: Android EncryptedSharedPreferences.
