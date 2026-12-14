@@ -462,7 +462,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var dropSuggestions by remember { mutableStateOf(listOf<CustomerPlace>()) }
     var pickupSearching by remember { mutableStateOf(false) }
     var dropSearching by remember { mutableStateOf(false) }
-    var activeLocationField by remember { mutableStateOf("pickup") }
+    var activeLocationField by remember { mutableStateOf("") }
     var searchCenterLat by remember { mutableStateOf<Double?>(null) }
     var searchCenterLng by remember { mutableStateOf<Double?>(null) }
     var pinDialogOpen by remember { mutableStateOf(false) }
@@ -648,7 +648,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                             }
                                             TextButton(onClick={activeLocationField="pickup"}) { Text(if(pickupLat!=null) "Edit" else "Select",color=QorzOrange,fontWeight=FontWeight.Bold) }
                                         }
-                                        if(activeLocationField=="pickup" || (pickupLat==null && activeLocationField.isBlank())) {
+                                        if(activeLocationField=="pickup") {
                                             OutlinedTextField(value=pickup,onValueChange={pickup=it;pickupLat=null;pickupLng=null;pickupCity="";pickupState="";activeLocationField="pickup"},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Enter pickup area")},leadingIcon={Icon(Icons.Filled.Search,contentDescription=null,tint=QorzOrange)},colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=QorzOrange,unfocusedBorderColor=QorzLine))
                                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                                 OutlinedButton(onClick={pinTarget="pickup";pinLabel="";pinLat=pickupLat?:12.9716;pinLng=pickupLng?:77.5946;pinDialogOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Filled.LocationOn,contentDescription=null);Spacer(Modifier.width(4.dp));Text("Pin location")}
@@ -698,9 +698,12 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                     }
                                 }
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                                    HomeServiceImageTile("Book a Cab",R.drawable.bookacab_icon_new,homeService=="Book a Cab",Modifier.weight(1f)){homeService="Book a Cab";vehicle="Sedan"}
+                                    Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
+                                        HomeServiceImageTile("Book a Cab",R.drawable.bookacab_icon_new,homeService=="Book a Cab" || homeService=="Cab Rentals",Modifier.fillMaxWidth()){homeService="Book a Cab";vehicle="Sedan"}
+                                        OutlinedButton(onClick={homeService="Cab Rentals";vehicle="Hatchback"},modifier=Modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=3.dp,vertical=2.dp),shape=RoundedCornerShape(12.dp)){Icon(Icons.Filled.CarRental,contentDescription=null,tint=QorzOrange);Spacer(Modifier.width(3.dp));Text("Cab Rentals",fontSize=10.sp,color=QorzOrange,maxLines=1)}
+                                    }
                                     HomeServiceImageTile("Book a Driver",R.drawable.bookadriver_icon_new,homeService=="Book a Driver",Modifier.weight(1f)){homeService="Book a Driver";vehicle="Sedan"}
-                                    HomeServiceImageTile("Cab Rentals",R.drawable.cabrentals_new_icon,homeService=="Cab Rentals",Modifier.weight(1f)){homeService="Cab Rentals";vehicle="Hatchback"}
+                                    HomeServiceImageTile("Seat Sharing",R.drawable.groups_icon_new,homeService=="Seat Sharing",Modifier.weight(1f)){homeService="Seat Sharing";message="Seat Sharing booking is coming soon."}
                                 }
                                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                     HomeChoiceGroup(Modifier.weight(1f),listOf("Instant","Advance"),homeSchedule){homeSchedule=it;if(it=="Instant"){date="";time=""}}
