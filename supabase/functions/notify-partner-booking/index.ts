@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
       pickup: booking.pickup || "Pickup",
       drop: booking.dropoff || "Drop",
       fare: String(booking.estimated_fare || 0),
-      km: Number.isFinite(km) ? km.toFixed(1) : "—",
+      km: Number.isFinite(km) ? String(Number(km.toFixed(2))) : "—",
       vehicle_type: booking.vehicle_type || "",
     };
     const results = await Promise.all(uniqueTokens.map(async (tokenRow: any) => {
@@ -145,7 +145,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           message: {
             token: tokenRow.token,
-            data: { ...data, pickup_distance_km: Number.isFinite(distanceByUser.get(tokenRow.user_id)) ? Number(distanceByUser.get(tokenRow.user_id)).toFixed(1) : "—" },
+            data: { ...data, pickup_distance_km: Number.isFinite(distanceByUser.get(tokenRow.user_id)) ? String(Number(Number(distanceByUser.get(tokenRow.user_id)).toFixed(2))) : "—" },
             android: { priority: "HIGH", ttl: "60s" },
           },
         }),
