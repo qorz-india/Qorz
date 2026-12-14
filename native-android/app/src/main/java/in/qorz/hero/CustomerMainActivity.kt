@@ -30,6 +30,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
@@ -654,8 +666,9 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         if (menuOpen) {
             androidx.compose.ui.window.Dialog(onDismissRequest = { menuOpen = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
                 Row(Modifier.fillMaxSize()) {
+                    val drawerOffset by animateDpAsState(if (menuOpen) 0.dp else (-28).dp, animationSpec = tween(260, easing = FastOutSlowInEasing), label = "drawerOffset")
                     Column(
-                        Modifier.fillMaxHeight().fillMaxWidth(0.82f).background(Color.White, RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)).padding(18.dp),
+                        Modifier.fillMaxHeight().fillMaxWidth(0.82f).offset(x = drawerOffset).background(Color.White, RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)).padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -857,7 +870,13 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             HomeServiceImageTile("Book a Cab", R.drawable.bookacab_icon_new, homeService=="Book a Cab" || homeService=="Cab Rentals", Modifier.weight(1f)) { homeService="Book a Cab"; vehicle="Sedan" }
                             HomeServiceImageTile("Book a Driver", R.drawable.bookadriver_icon_new, homeService=="Book a Driver", Modifier.weight(1f)) { homeService="Book a Driver"; vehicle="Sedan" }
-                            Column(Modifier.weight(1f).clickable { homeService="Seat Sharing" }, horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(4.dp)) { Image(painterResource(R.drawable.qorz_seat_sharing),contentDescription="Seat Sharing",modifier=Modifier.size(88.dp),contentScale=ContentScale.Fit); Text("Seat Sharing", color=QorzInk, fontSize=11.sp, fontWeight=FontWeight.Bold, maxLines=1) }
+                            val seatSelected = homeService=="Seat Sharing"
+                            val seatScale by animateFloatAsState(if(seatSelected) 1.04f else 1f, tween(200), label="seatScale")
+                            val seatFloat by rememberInfiniteTransition(label="seatFloat").animateFloat(0f,-2f,infiniteRepeatable(tween(1450,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="seatFloatY")
+                            Column(Modifier.weight(1f).clickable { homeService="Seat Sharing" }, horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                Image(painterResource(R.drawable.qorz_seat_sharing),contentDescription="Seat Sharing",modifier=Modifier.size(88.dp).offset(y=seatFloat.dp).scale(seatScale).shadow(if(seatSelected)5.dp else 0.dp,CircleShape),contentScale=ContentScale.Fit)
+                                Text("Seat Sharing", color=QorzInk, fontSize=11.sp, fontWeight=FontWeight.Bold, maxLines=1)
+                            }
                         }
                         if (homeService=="Book a Cab") {
                             TextButton(onClick = { homeService="Cab Rentals"; rentalMode="Point-to-Point Service"; vehicle="Hatchback" }) { Text("Cab Rentals", color = QorzOrange, fontWeight = FontWeight.Bold) }
@@ -931,7 +950,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                     routeKm!=null -> (routeKm!!*when(v){"Hatchback"->15;"Sedan"->16;"Ertiga"->18;else->25}+when(v){"Hatchback"->300;"Sedan"->350;"Ertiga"->400;else->500}).toInt()
                                     else -> 0
                                 }
-                                Surface(Modifier.fillMaxWidth().clickable { vehicle=v }, color=if(vehicle==v) Color(0xFFFFF0E2) else Color.White.copy(alpha=.82f), shape=RoundedCornerShape(14.dp), border=BorderStroke(if(vehicle==v)2.dp else 1.dp,if(vehicle==v)QorzOrange else QorzLine), shadowElevation=if(vehicle==v)2.dp else 0.dp) {
+                                Surface(Modifier.fillMaxWidth().animateContentSize(tween(220)).clickable { vehicle=v }, color=if(vehicle==v) Color(0xFFFFF0E2) else Color.White.copy(alpha=.82f), shape=RoundedCornerShape(14.dp), border=BorderStroke(if(vehicle==v)2.dp else 1.dp,if(vehicle==v)QorzOrange else QorzLine), shadowElevation=if(vehicle==v)4.dp else 1.dp) {
                                     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                         Image(painterResource(img),contentDescription=v,modifier=Modifier.size(width=104.dp,height=58.dp),contentScale=ContentScale.Fit)
                                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) { Text(if(v=="Crysta") "Innova (Crysta)" else if(v=="Ertiga") "Ertiga (MUV)" else v,fontWeight=FontWeight.Bold,color=QorzInk,fontSize=15.sp); Text(if(v=="Auto") "3 seats" else if(v=="Ertiga"||v=="Crysta") "6–7 seats" else "4 seats",fontSize=11.sp,color=QorzMuted) }
@@ -1671,6 +1690,10 @@ private fun HomeChoiceGroup(
 private fun HomeServiceImageTile(label: String, image: Int, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.94f else if (selected) 1.035f else 1f, animationSpec = tween(180), label = "serviceScale")
+    val lift by animateDpAsState(if (selected) 5.dp else 0.dp, animationSpec = tween(220), label = "serviceLift")
+    val floatTransition = rememberInfiniteTransition(label = "serviceFloat")
+    val floatY by floatTransition.animateFloat(initialValue = 0f, targetValue = -2.5f, animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "serviceFloatY")
     Column(
         modifier = modifier.height(124.dp)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
@@ -1682,7 +1705,9 @@ private fun HomeServiceImageTile(label: String, image: Int, selected: Boolean, m
             painter = painterResource(image),
             contentDescription = label,
             modifier = Modifier.fillMaxWidth().weight(1f)
-                .scale(if (pressed) 0.94f else 1f)
+                .offset(y = floatY.dp)
+                .scale(scale)
+                .shadow(lift, RoundedCornerShape(12.dp), clip = false)
                 .clip(RoundedCornerShape(12.dp))
                 .then(if (selected) Modifier.border(2.dp, Color(0xFF299B61), RoundedCornerShape(12.dp)) else Modifier),
             contentScale = androidx.compose.ui.layout.ContentScale.Fit
@@ -1779,7 +1804,7 @@ private fun ProfileInfoRow(label: String, value: String) {
 
 @Composable
 private fun MenuDetailIntro(title: String, description: String) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).animateContentSize(tween(260)), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = QorzInk)
         Text(description, fontSize = 13.sp, lineHeight = 19.sp, color = QorzMuted)
     }
