@@ -1371,18 +1371,71 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         )
     }
     selectedBooking?.let { b ->
+        val status=b.optString("status").lowercase()
+        val details=b.optJSONObject("booking_details") ?: JSONObject()
         AlertDialog(
-            onDismissRequest = { selectedBooking = null },
-            title = { Text("Trip ${b.optString("booking_code")}") },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Status: ${b.optString("status")}")
+            onDismissRequest={selectedBooking=null},
+            title={Text("Trip ${b.optString("booking_code")}")},
+            text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                Text("Status: ${status.replace("_"," ").replaceFirstChar{it.uppercase()}}",fontWeight=FontWeight.Bold,color=QorzOrange)
                 Text("Pickup: ${b.optString("pickup")}")
                 Text("Drop: ${b.optString("dropoff")}")
-                Text("Fare: ₹${b.optString("estimated_fare")}")
-                Text("Payment: ${b.optString("payment_status", "pending")}")
-                Text("Booking ID: ${b.optString("id")}", fontSize = 10.sp, color = QorzMuted)
-            } },
-            confirmButton = { TextButton(onClick = { selectedBooking = null }) { Text("Close", color = QorzOrange) } }
+                Text("Estimated fare: ₹${b.optString("estimated_fare")}")
+                Text("Payment: ${b.optString("payment_status","pending")}")
+                if(status in listOf("accepted","driver_arrived","in_progress","ongoing")){
+                    Text("Hero: ${details.optString("driver_name").ifBlank{"Assigned"}}",fontWeight=FontWeight.Bold)
+                    Text("Vehicle: ${details.optString("driver_vehicle_number").ifBlank{b.optString("vehicle_type")}}")
+                    val phone=details.optString("driver_phone")
+                    if(phone.isNotBlank() && phone!="null") TextButton(onClick={activity.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL,android.net.Uri.parse("tel:$phone")))}){Text("Call Hero")}
+                }
+                if(status=="driver_arrived"){
+                    Text("Hero reached pickup. Share this OTP only with your Hero to start the trip.",color=QorzMuted)
+                    if(tripOtp.isNotBlank()) Text(tripOtp,Modifier.fillMaxWidth(),fontSize=28.sp,fontWeight=FontWeight.ExtraBold,color=QorzOrange,textAlign=TextAlign.Center) else Text("Loading trip OTP…",color=QorzMuted)
+                    val elapsed=runCatching{java.time.Duration.between(java.time.Instant.parse(details.optString("driver_arrived_at")),java.time.Instant.now()).seconds.coerceAtLeast(0)}.getOrDefault(0)
+                    Text("Waiting: ${elapsed/60} min ${elapsed%60} sec")
+                    Text("For cancellation after arrival, contact QORZ Support.",color=Color(0xFFB23A32),fontSize=11.sp)
+                }
+                if(status=="in_progress") Text("Your trip is in progress. Final trip details will appear when the Hero completes it.")
+                if(status=="completed") Text("Final fare: ₹${b.optString("payment_amount",b.optString("estimated_fare"))}")
+                Text("Booking ID: ${b.optString("id")}",fontSize=10.sp,color=QorzMuted)
+            }},
+            confirmButton={Row{
+                if(status in listOf("requested","searching","accepted","assigned","driver_assigned")) TextButton(onClick={scope.launch{cancelCustomerBookingNative(b);selectedBooking=null}}){Text("Cancel",color=Color(0xFFB23A32))}
+                TextButton(onClick={selectedBooking=null}){Text("Close",color=QorzOrange)}
+            }}
+        )
+    }
+    if(instantSearchBookingId.isNotBlank()){
+        val remaining=(60-instantSearchElapsed).coerceAtLeast(0)
+        AlertDialog(
+            onDismissRequest={},
+            title={Text(if(instantSearchExpired)"No Hero accepted yet" else "Finding your Hero",fontWeight=FontWeight.Bold,color=QorzInk)},
+            text={Column(verticalArrangement=Arrangement.spacedBy(10.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                if(!instantSearchExpired) CircularProgressIndicator(color=QorzOrange)
+                Text(if(instantSearchExpired)"No eligible Hero accepted this request within 60 seconds. Try again or cancel without a fee." else "QORZ is contacting eligible nearby Heroes for your booking.",textAlign=TextAlign.Center,color=QorzMuted)
+                Text("Booking: ${bookings.firstOrNull{it.optString("id")==instantSearchBookingId}?.optString("booking_code") ?: instantSearchBookingId.take(8)}",fontSize=11.sp)
+                Text(if(instantSearchExpired)"Search time completed" else "Time remaining: ${remaining}s",fontWeight=FontWeight.Bold,color=QorzOrange)
+            }},
+            confirmButton={Row{
+                if(instantSearchExpired) TextButton(onClick={
+                    val id=instantSearchBookingId
+                    scope.launch{
+                        val current=bookings.firstOrNull{it.optString("id")==id}
+                        if(current!=null){
+                            val d=JSONObject(current.optJSONObject("booking_details")?.toString() ?: "{}")
+                                .put("search_started_at",java.time.Instant.now().toString())
+                                .put("search_retry_count",(current.optJSONObject("booking_details")?.optInt("search_retry_count") ?: 0)+1)
+                            val retry=activity.customerPatch("/rest/v1/bookings?id=eq.$id&user_id=eq.$userId&status=eq.requested",JSONObject().put("status","requested").put("booking_details",d))
+                            if(retry.ok){instantSearchStartedAt=System.currentTimeMillis();instantSearchElapsed=0;instantSearchExpired=false;activity.dispatchCustomerBooking(id)}else message=retry.message
+                        }
+                    }
+                }){Text("Try Again",color=QorzOrange)}
+                TextButton(onClick={
+                    val current=bookings.firstOrNull{it.optString("id")==instantSearchBookingId}
+                    if(current!=null) scope.launch{cancelCustomerBookingNative(current)}
+                    instantSearchBookingId=""
+                }){Text("Cancel",color=Color(0xFFB23A32))}
+            }}
         )
     }
 }
