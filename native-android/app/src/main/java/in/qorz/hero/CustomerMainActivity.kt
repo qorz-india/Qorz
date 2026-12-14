@@ -184,6 +184,27 @@ class CustomerMainActivity : ComponentActivity() {
             CustomerApiResult(false, JSONObject(), e.message ?: "Live Hero connection could not be reached.")
         }
     }
+
+    suspend fun cancelCustomerBookingDispatch(bookingId: String): CustomerApiResult = withContext(Dispatchers.IO) {
+        try {
+            val token = customerAccessToken()
+            if (token.isBlank()) return@withContext CustomerApiResult(false, JSONObject(), "Please sign in again.")
+            val request = Request.Builder()
+                .url("https://hero.qorz.in/ws/cancel")
+                .header("Authorization", "Bearer $token")
+                .header("Content-Type", "application/json")
+                .post(JSONObject().put("booking_id", bookingId).toString().toRequestBody(jsonMediaType))
+                .build()
+            customerHttp.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                val body = try { if (raw.trimStart().startsWith("{")) JSONObject(raw) else JSONObject() } catch (_: Exception) { JSONObject() }
+                CustomerApiResult(response.isSuccessful, body, body.optString("error").ifBlank { body.optString("message") })
+            }
+        } catch (e: Exception) {
+            Log.e("QORZ_CUSTOMER_DISPATCH", "Hero cancellation signal failed", e)
+            CustomerApiResult(false, JSONObject(), e.message ?: "Could not notify Hero about cancellation.")
+        }
+    }
     private suspend fun customerRequest(path: String, payload: JSONObject?, method: String): CustomerApiResult = withContext(Dispatchers.IO) {
         try {
             // Supabase URL and publishable key are public client configuration.
@@ -595,6 +616,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             JSONObject().put("status","cancelled").put("booking_details",details)
         )
         if (!result.ok) { message = result.message.ifBlank { "Booking cancellation failed. Please contact QORZ Support." }; return false }
+        activity.cancelCustomerBookingDispatch(id)
         refreshCustomerData()
         if (instantSearchBookingId == id) instantSearchBookingId = ""
         message = "Booking cancelled successfully."
