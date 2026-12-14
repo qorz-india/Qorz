@@ -579,6 +579,64 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         } else message = result.message.ifBlank { "Could not load bookings from QORZ." }
     }
 
+    suspend fun cancelCustomerBookingNative(booking: JSONObject): Boolean {
+        val id = booking.optString("id")
+        val status = booking.optString("status").lowercase()
+        if (id.isBlank() || status !in listOf("requested","searching","accepted","assigned","driver_assigned")) {
+            message = "Hero has reached pickup or this booking is no longer cancellable. Please contact QORZ Support."
+            return false
+        }
+        val details = JSONObject(booking.optJSONObject("booking_details")?.toString() ?: "{}")
+            .put("cancellation_reason","Cancelled by customer")
+            .put("cancellation_fee",0)
+            .put("cancelled_at",java.time.Instant.now().toString())
+        val result = activity.customerPatch(
+            "/rest/v1/bookings?id=eq." + id + "&user_id=eq." + userId + "&status=eq." + status,
+            JSONObject().put("status","cancelled").put("booking_details",details)
+        )
+        if (!result.ok) { message = result.message.ifBlank { "Booking cancellation failed. Please contact QORZ Support." }; return false }
+        refreshCustomerData()
+        if (instantSearchBookingId == id) instantSearchBookingId = ""
+        message = "Booking cancelled successfully."
+        return true
+    }
+
+    LaunchedEffect(instantSearchBookingId) {
+        if (instantSearchBookingId.isBlank()) return@LaunchedEffect
+        instantSearchExpired = false
+        while (instantSearchBookingId.isNotBlank()) {
+            val elapsed = ((System.currentTimeMillis() - instantSearchStartedAt) / 1000L).toInt().coerceAtLeast(0)
+            instantSearchElapsed = elapsed
+            refreshCustomerData()
+            val current = bookings.firstOrNull { it.optString("id") == instantSearchBookingId }
+            val status = current?.optString("status")?.lowercase().orEmpty()
+            if (status in listOf("accepted","assigned","driver_assigned","driver_arrived","in_progress","ongoing")) {
+                selectedBooking = current
+                instantSearchBookingId = ""
+                break
+            }
+            if (status in listOf("cancelled","rejected","expired","completed")) {
+                instantSearchBookingId = ""
+                break
+            }
+            if (elapsed >= 60) { instantSearchExpired = true; break }
+            kotlinx.coroutines.delay(3000)
+        }
+    }
+
+    LaunchedEffect(selectedBooking?.optString("id"), selectedBooking?.optString("status")) {
+        val booking = selectedBooking ?: return@LaunchedEffect
+        if (booking.optString("status").lowercase() != "driver_arrived") { tripOtp = ""; return@LaunchedEffect }
+        repeat(10) {
+            val otp = activity.customerGet("/rest/v1/booking_trip_otps?select=otp_code,expires_at,used_at&booking_id=eq." + booking.optString("id"))
+            val row = otp.body.optJSONArray("rows")?.optJSONObject(0)
+            val unused = row != null && (row.isNull("used_at") || row.optString("used_at").isBlank())
+            val unexpired = row != null && runCatching { java.time.Instant.parse(row.optString("expires_at")).isAfter(java.time.Instant.now()) }.getOrDefault(false)
+            if (otp.ok && unused && unexpired) { tripOtp = row!!.optString("otp_code"); return@LaunchedEffect }
+            kotlinx.coroutines.delay(2000)
+        }
+    }
+
     LaunchedEffect(pickup, activeLocationField, searchCenterLat, searchCenterLng) {
         if (activeLocationField == "pickup" && pickup.trim().length >= 3 && pickupLat == null) {
             pickupSearching = true
