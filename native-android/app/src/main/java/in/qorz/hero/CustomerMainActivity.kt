@@ -1585,3 +1585,12 @@ private fun CustomerMapView(modifier: Modifier = Modifier, center: Triple<Double
     })
     DisposableEffect(mapView) { mapView.onStart(); onDispose { mapView.onStop(); mapView.onDestroy() } }
 }
+
+
+@Composable
+private fun ProfileInfoRow(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, fontSize = 11.sp, color = QorzMuted, fontWeight = FontWeight.Medium)
+        Text(value, fontSize = 14.sp, color = QorzInk, fontWeight = FontWeight.SemiBold)
+    }
+}
