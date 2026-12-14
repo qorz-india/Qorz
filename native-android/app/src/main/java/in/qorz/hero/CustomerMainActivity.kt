@@ -33,6 +33,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateColor
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -1112,27 +1113,30 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                     Text(seatCount.toString(),fontWeight=FontWeight.Bold,color=QorzInk,fontSize=17.sp)
                                     TextButton(onClick={seatCount=(seatCount+1).coerceAtMost(7)}){Text("+",fontSize=20.sp)}
                                 }
-                                Button(onClick={seatCount=(seatCount-1).coerceAtLeast(1)}){Text("−")};Text(seatCount.toString(),fontWeight=FontWeight.Bold,color=QorzInk);TextButton(onClick={seatCount=(seatCount+1).coerceAtMost(7)}){Text("+")};Spacer(Modifier.weight(1f));Button(onClick={
-                            if(pickupLat==null||dropLat==null){message="Select From and To using location suggestions.";return@Button}
-                            if(cityTrip&&!pickup.contains("airport",true)&&!drop.contains("airport",true)){message="Seat Sharing is available for airport connections within a city or Outstation routes.";return@Button}
-                            if(date.isBlank()||time.isBlank()){message="Select travel date and preferred time.";return@Button}
-                            if(runCatching{java.time.LocalDateTime.parse(date+"T"+time).isBefore(java.time.LocalDateTime.now())}.getOrDefault(true)){message="Choose a future date and time.";return@Button}
-                            scope.launch { seatSearching=true;seatSearchDone=false;seatTrips=emptyList();selectedSeatTrip=null
-                                val start=java.time.LocalDate.parse(date).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toString()
-                                val end=java.time.LocalDate.parse(date).plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toString()
-                                val routeKind=if(cityTrip)"city_airport" else "outstation"
-                                val q="/rest/v1/seat_share_trips?select=id,driver_user_id,pickup,dropoff,departure_at,arrival_at,route_kind,total_seats,available_seats,fare_per_seat,status,vehicle_type_snapshot,vehicle_number_snapshot,pickup_stops,route_geometry,route_options&route_kind=eq."+routeKind+"&status=eq.published&departure_at=gte."+java.net.URLEncoder.encode(start,"UTF-8")+"&departure_at=lt."+java.net.URLEncoder.encode(end,"UTF-8")+"&available_seats=gte."+seatCount+"&order=departure_at.asc"
-                                val result=activity.customerGet(q);val rows=result.body.optJSONArray("rows")
-                                seatTrips=(0 until (rows?.length()?:0)).mapNotNull{rows?.optJSONObject(it)}.filter{trip->
-                                    val p=trip.optString("pickup");val d=trip.optString("dropoff")
-                                    val stops=trip.optJSONArray("pickup_stops")?:org.json.JSONArray()
-                                    val stopLabels=(0 until stops.length()).mapNotNull{stops.optJSONObject(it)?.optString("label")}
-                                    val pickupMatch=p.contains(pickup.substringBefore(','),true)||pickup.contains(p.substringBefore(','),true)||stopLabels.any{it.contains(pickup.substringBefore(','),true)||pickup.contains(it.substringBefore(','),true)}
-                                    val dropMatch=d.contains(drop.substringBefore(','),true)||drop.contains(d.substringBefore(','),true)||stopLabels.any{it.contains(drop.substringBefore(','),true)||drop.contains(it.substringBefore(','),true)}
-                                    pickupMatch&&dropMatch&&trip.optInt("available_seats")>=seatCount&&runCatching{java.time.Instant.parse(trip.optString("departure_at")).isAfter(java.time.Instant.now())}.getOrDefault(false)
-                                };selectedSeatTrip=null;selectedSeatPickupStop=null;selectedSeatDropoffStop=null;seatSearchDone=true;seatSearching=false;message=if(!result.ok)result.message else if(seatTrips.isEmpty())"No matching published trips are available for this route and date." else seatTrips.size.toString()+" matching trip(s) found."
-                            }
-                        },modifier=Modifier.fillMaxWidth().height(50.dp),enabled=!seatSearching,colors=ButtonDefaults.buttonColors(containerColor=QorzOrange)) {
+                                Button(onClick={
+                                    if(pickupLat==null||dropLat==null){message="Select From and To using location suggestions.";return@Button}
+                                    if(cityTrip&&!pickup.contains("airport",true)&&!drop.contains("airport",true)){message="Seat Sharing is available for airport connections within a city or Outstation routes.";return@Button}
+                                    if(date.isBlank()||time.isBlank()){message="Select travel date and preferred time.";return@Button}
+                                    if(runCatching{java.time.LocalDateTime.parse(date+"T"+time).isBefore(java.time.LocalDateTime.now())}.getOrDefault(true)){message="Choose a future date and time.";return@Button}
+                                    scope.launch {
+                                        seatSearching=true;seatSearchDone=false;seatTrips=emptyList();selectedSeatTrip=null
+                                        val start=java.time.LocalDate.parse(date).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toString()
+                                        val end=java.time.LocalDate.parse(date).plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toString()
+                                        val routeKind=if(cityTrip)"city_airport" else "outstation"
+                                        val q="/rest/v1/seat_share_trips?select=id,driver_user_id,pickup,dropoff,departure_at,arrival_at,route_kind,total_seats,available_seats,fare_per_seat,status,vehicle_type_snapshot,vehicle_number_snapshot,pickup_stops,route_geometry,route_options&route_kind=eq."+routeKind+"&status=eq.published&departure_at=gte."+java.net.URLEncoder.encode(start,"UTF-8")+"&departure_at=lt."+java.net.URLEncoder.encode(end,"UTF-8")+"&available_seats=gte."+seatCount+"&order=departure_at.asc"
+                                        val result=activity.customerGet(q);val rows=result.body.optJSONArray("rows")
+                                        seatTrips=(0 until (rows?.length()?:0)).mapNotNull{rows?.optJSONObject(it)}.filter{trip->
+                                            val p=trip.optString("pickup");val d=trip.optString("dropoff")
+                                            val stops=trip.optJSONArray("pickup_stops")?:org.json.JSONArray()
+                                            val stopLabels=(0 until stops.length()).mapNotNull{stops.optJSONObject(it)?.optString("label")}
+                                            val pickupMatch=p.contains(pickup.substringBefore(','),true)||pickup.contains(p.substringBefore(','),true)||stopLabels.any{it.contains(pickup.substringBefore(','),true)||pickup.contains(it.substringBefore(','),true)}
+                                            val dropMatch=d.contains(drop.substringBefore(','),true)||drop.contains(d.substringBefore(','),true)||stopLabels.any{it.contains(drop.substringBefore(','),true)||drop.contains(it.substringBefore(','),true)}
+                                            pickupMatch&&dropMatch&&trip.optInt("available_seats")>=seatCount&&runCatching{java.time.Instant.parse(trip.optString("departure_at")).isAfter(java.time.Instant.now())}.getOrDefault(false)
+                                        }
+                                        selectedSeatTrip=null;selectedSeatPickupStop=null;selectedSeatDropoffStop=null;seatSearchDone=true;seatSearching=false
+                                        message=if(!result.ok)result.message else if(seatTrips.isEmpty())"No matching published trips are available for this route and date." else seatTrips.size.toString()+" matching trip(s) found."
+                                    }
+                                },modifier=Modifier.fillMaxWidth().height(50.dp),enabled=!seatSearching,colors=ButtonDefaults.buttonColors(containerColor=QorzOrange)) {
                                     if(seatSearching) CircularProgressIndicator(Modifier.size(16.dp),color=Color.White,strokeWidth=2.dp)
                                     else Text("Search Seats",fontSize=15.sp,fontWeight=FontWeight.Bold)
                                 }
