@@ -993,6 +993,10 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                             if (activeLocationField == "pickup") {
                                 OutlinedTextField(value = pickup, onValueChange = { pickup = it; pickupLat = null; pickupLng = null; pickupCity = ""; pickupState = ""; activeLocationField = "pickup" },
                                     modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search pickup location") })
+                                if (pickup.trim().length >= 3 && pickupLat == null) {
+                                    if (pickupSearching) Text("Searching locations…", color = QorzMuted, fontSize = 12.sp)
+                                    pickupSuggestions.forEach { p -> TextButton(onClick = { pickup=p.label; pickupLat=p.lat; pickupLng=p.lon; pickupCity=p.city; pickupState=p.state; pickupSuggestions=emptyList(); activeLocationField="" }, modifier = Modifier.fillMaxWidth()) { Text(p.label, color = QorzInk, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, maxLines = 1) } }
+                                }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     OutlinedButton(onClick = { pinTarget = "pickup"; pinLabel = ""; pinLat = pickupLat ?: 12.9716; pinLng = pickupLng ?: 77.5946; pinDialogOpen = true }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Text("📌 Pin Location", maxLines = 1, fontSize = 11.sp) }
                                     OutlinedButton(onClick = {
@@ -1011,15 +1015,27 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                     }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Text("📍 Current Location", maxLines = 1, fontSize = 11.sp) }
                                     OutlinedButton(onClick = { savedMenuOpen = !savedMenuOpen }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp)) { Text("🔖 Saved Locations", maxLines = 1, fontSize = 10.sp) }
                                 }
-                                if (pickup.trim().length >= 3 && pickupLat == null) {
-                                    if (pickupSearching) Text("Searching locations…", color = QorzMuted, fontSize = 12.sp)
-                                    pickupSuggestions.forEach { p -> TextButton(onClick = { pickup=p.label; pickupLat=p.lat; pickupLng=p.lon; pickupCity=p.city; pickupState=p.state; pickupSuggestions=emptyList(); activeLocationField="" }, modifier = Modifier.fillMaxWidth()) { Text(p.label, color = QorzInk, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, maxLines = 1) } }
-                                }
+
                                 if (savedMenuOpen) {
                                     if (savedPlaces.isEmpty()) Text("No saved locations in your account.", color = QorzMuted, fontSize = 12.sp)
                                     savedPlaces.forEach { p -> TextButton(onClick = { pickup=p.label; pickupLat=p.lat; pickupLng=p.lon; pickupCity=p.city; pickupState=p.state; activeLocationField=""; savedMenuOpen=false }, modifier = Modifier.fillMaxWidth()) { Text(p.label, color = QorzInk, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, maxLines = 1) } }
                                 }
                             }
+                        }
+                    }
+                    item {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                            Spacer(Modifier.width(34.dp))
+                            Box(Modifier.width(1.dp).height(18.dp).background(QorzLine))
+                            Spacer(Modifier.width(8.dp))
+                            IconButton(onClick = {
+                                val oldPickup = pickup; pickup = drop; drop = oldPickup
+                                val oldPickupLat = pickupLat; pickupLat = dropLat; dropLat = oldPickupLat
+                                val oldPickupLng = pickupLng; pickupLng = dropLng; dropLng = oldPickupLng
+                                val oldPickupCity = pickupCity; pickupCity = dropCity; dropCity = oldPickupCity
+                                val oldPickupState = pickupState; pickupState = dropState; dropState = oldPickupState
+                                pickupSuggestions = emptyList(); dropSuggestions = emptyList(); activeLocationField = ""
+                            }, modifier = Modifier.size(34.dp)) { Icon(Icons.Filled.SwapVert, contentDescription = "Swap pickup and drop", tint = QorzOrange) }
                         }
                     }
                     item {
@@ -1034,14 +1050,15 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                             }
                             if (activeLocationField == "drop") {
                                 OutlinedTextField(value = drop, onValueChange = { drop=it; dropLat=null; dropLng=null; dropCity=""; dropState=""; activeLocationField="drop" }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search destination") })
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = { pinTarget="drop"; pinLabel=""; pinLat=dropLat ?: pickupLat ?: 12.9716; pinLng=dropLng ?: pickupLng ?: 77.5946; pinDialogOpen=true }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) { Text("📌 Pin Location", maxLines = 1, fontSize = 11.sp) }
-                                    OutlinedButton(onClick = { savedMenuOpen=!savedMenuOpen }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) { Text("🔖 Saved Locations", maxLines = 1, fontSize = 11.sp) }
-                                }
                                 if (drop.trim().length >= 3 && dropLat == null) {
                                     if (dropSearching) Text("Searching locations…", color = QorzMuted, fontSize = 12.sp)
                                     dropSuggestions.forEach { p -> TextButton(onClick = { drop=p.label; dropLat=p.lat; dropLng=p.lon; dropCity=p.city; dropState=p.state; dropSuggestions=emptyList(); activeLocationField="" }, modifier = Modifier.fillMaxWidth()) { Text(p.label, color = QorzInk, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, maxLines = 1) } }
                                 }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { pinTarget="drop"; pinLabel=""; pinLat=dropLat ?: pickupLat ?: 12.9716; pinLng=dropLng ?: pickupLng ?: 77.5946; pinDialogOpen=true }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) { Text("📌 Pin Location", maxLines = 1, fontSize = 11.sp) }
+                                    OutlinedButton(onClick = { savedMenuOpen=!savedMenuOpen }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) { Text("🔖 Saved Locations", maxLines = 1, fontSize = 11.sp) }
+                                }
+
                                 if (savedMenuOpen) {
                                     if (savedPlaces.isEmpty()) Text("No saved locations in your account.", color = QorzMuted, fontSize = 12.sp)
                                     savedPlaces.forEach { p -> TextButton(onClick = { drop=p.label; dropLat=p.lat; dropLng=p.lon; dropCity=p.city; dropState=p.state; activeLocationField=""; savedMenuOpen=false }, modifier = Modifier.fillMaxWidth()) { Text(p.label, color = QorzInk, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, maxLines = 1) } }
