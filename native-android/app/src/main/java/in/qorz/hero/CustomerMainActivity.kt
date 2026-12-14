@@ -760,14 +760,15 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                     (p.contains(pickup.substringBefore(','),true)||pickup.contains(p.substringBefore(','),true))&&(d.contains(drop.substringBefore(','),true)||drop.contains(d.substringBefore(','),true))&&runCatching{java.time.Instant.parse(trip.optString("departure_at")).isAfter(java.time.Instant.now())}.getOrDefault(false)
                                 };seatSearchDone=true;seatSearching=false;message=if(!result.ok)result.message else if(seatTrips.isEmpty())"No matching published trips are available for this route and date." else seatTrips.size.toString()+" matching trip(s) found."
                             }
-                        },enabled=!seatSearching,colors=ButtonDefaults.buttonColors(containerColor=QorzOrange)){if(seatSearching)CircularProgressIndicator(Modifier.size(16.dp),color=Color.White,strokeWidth=2.dp) else Text("Search seats")}}</Row>
+                        },enabled=!seatSearching,colors=ButtonDefaults.buttonColors(containerColor=QorzOrange)){if(seatSearching)CircularProgressIndicator(Modifier.size(16.dp),color=Color.White,strokeWidth=2.dp) else Text("Search seats")}}
                         if(seatSearchDone&&seatTrips.isNotEmpty()){
                             Text("Available shared rides",fontWeight=FontWeight.Bold,color=QorzInk)
                             seatTrips.forEach{trip->val chosen=selectedSeatTrip?.optString("id")==trip.optString("id");Surface(Modifier.fillMaxWidth().clickable{selectedSeatTrip=trip},color=if(chosen)Color(0xFFFFF0E2) else Color.White,shape=RoundedCornerShape(14.dp),border=BorderStroke(if(chosen)2.dp else 1.dp,if(chosen)QorzOrange else QorzLine)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(trip.optString("pickup")+" → "+trip.optString("dropoff"),fontWeight=FontWeight.Bold,color=QorzInk);Text(trip.optString("departure_at").replace("T"," ").take(16),fontSize=12.sp,color=QorzMuted);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(trip.optString("available_seats")+" seats available",fontSize=12.sp,color=QorzMuted);Text("₹"+trip.optString("fare_per_seat")+" / seat",fontWeight=FontWeight.Bold,color=QorzOrange)}}}}
                             Button(onClick={val trip=selectedSeatTrip;if(trip==null){message="Select a shared trip first.";return@Button};scope.launch{bookingBusy=true;val result=activity.customerPost("/rest/v1/rpc/book_seat_share_trip",JSONObject().put("p_trip_id",trip.optString("id")).put("p_seats",seatCount));val row=result.body.optJSONArray("rows")?.optJSONObject(0)?:result.body;message=if(result.ok&&row.has("booking_code"))"Seat Sharing booking "+row.optString("booking_code")+" confirmed. "+row.optInt("seats_booked")+" seat(s), total ₹"+row.optString("total_fare")+"." else result.message.ifBlank{"Seat Sharing booking could not be confirmed."};bookingBusy=false;refreshCustomerData()}},enabled=selectedSeatTrip!=null&&!bookingBusy,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=QorzOrange)){Text("Confirm Seat Booking")}
                         }
                         if(message.isNotBlank())Text(message,color=QorzMuted,fontSize=12.sp)
-                    }                    if(homeService!="Seat Sharing") item {
+                    }
+                    if(homeService!="Seat Sharing") item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             HomeChoiceGroup(Modifier.weight(1f), listOf("Instant","Advance"), homeSchedule) { homeSchedule=it; if(it=="Instant"){date="";time=""} }
                             if (isDriver) HomeChoiceGroup(Modifier.weight(1f), listOf("Automatic","Manual"), driverGear) { driverGear=it }
@@ -809,8 +810,6 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                 }
                             }
                         }
-                    }                    if (homeService=="Book a Driver") item {
-                        Text("Available drivers will appear here after the QORZ driver availability service is connected.", color=QorzMuted, fontSize=12.sp)
                     }
                     if (pickupLat!=null && dropLat!=null && (homeService!="Book a Cab" || routeKm!=null)) item {
                         CustomerMapView(Modifier.fillMaxWidth().height(170.dp), Triple((pickupLat!!+dropLat!!)/2,(pickupLng!!+dropLng!!)/2,11.5), CustomerPlace(pickup,pickupLat!!,pickupLng!!), CustomerPlace(drop,dropLat!!,dropLng!!), routeGeometry=routeGeometry)
