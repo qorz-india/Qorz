@@ -976,9 +976,21 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     verticalArrangement = Arrangement.spacedBy(15.dp)
                 ) {
                     item {
+                        val nameColorTransition = rememberInfiniteTransition(label = "customerWelcomeName")
+                        val welcomeNameColor by nameColorTransition.animateColor(
+                            initialValue = QorzOrange,
+                            targetValue = Color(0xFF299B61),
+                            animationSpec = androidx.compose.animation.core.keyframes {
+                                durationMillis = 3600
+                                QorzOrange at 0
+                                Color(0xFFE53935) at 1200
+                                Color(0xFF299B61) at 2400
+                                QorzOrange at 3600
+                            }, label = "welcomeNameColor"
+                        )
                         Text("Hi, how was the day, " + (customer?.optString("full_name")?.ifBlank { "there" } ?: "there") + "?",
                             Modifier.fillMaxWidth().padding(vertical = 5.dp), fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold, color = QorzInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            fontWeight = FontWeight.Bold, color = welcomeNameColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     item {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1091,7 +1103,16 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                             OutlinedButton(onClick={val c=java.util.Calendar.getInstance();android.app.DatePickerDialog(activity,{_,y,m,d->date="%04d-%02d-%02d".format(y,m+1,d)},c.get(java.util.Calendar.YEAR),c.get(java.util.Calendar.MONTH),c.get(java.util.Calendar.DAY_OF_MONTH)).show()},modifier=Modifier.weight(1f)){Text(if(date.isBlank())"Travel date" else date,maxLines=1)}
                             OutlinedButton(onClick={val c=java.util.Calendar.getInstance();android.app.TimePickerDialog(activity,{_,h,m->time="%02d:%02d".format(h,m)},c.get(java.util.Calendar.HOUR_OF_DAY),c.get(java.util.Calendar.MINUTE),false).show()},modifier=Modifier.weight(1f)){Text(if(time.isBlank())"Preferred time" else time,maxLines=1)}
                         }
-                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Seats",fontWeight=FontWeight.SemiBold,color=QorzInk);TextButton(onClick={seatCount=(seatCount-1).coerceAtLeast(1)}){Text("−")};Text("$"+"seatCount",fontWeight=FontWeight.Bold,color=QorzInk);TextButton(onClick={seatCount=(seatCount+1).coerceAtMost(7)}){Text("+")};Spacer(Modifier.weight(1f));Button(onClick={
+                        Surface(Modifier.fillMaxWidth(),color=Color(0xFFF1F1F1),shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,Color(0xFFE5E5E5))) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                                    Text("Seats",fontWeight=FontWeight.SemiBold,color=QorzInk)
+                                    Spacer(Modifier.weight(1f))
+                                    TextButton(onClick={seatCount=(seatCount-1).coerceAtLeast(1)}){Text("−",fontSize=20.sp)}
+                                    Text(seatCount.toString(),fontWeight=FontWeight.Bold,color=QorzInk,fontSize=17.sp)
+                                    TextButton(onClick={seatCount=(seatCount+1).coerceAtMost(7)}){Text("+",fontSize=20.sp)}
+                                }
+                                Button(onClick={seatCount=(seatCount-1).coerceAtLeast(1)}){Text("−")};Text(seatCount.toString(),fontWeight=FontWeight.Bold,color=QorzInk);TextButton(onClick={seatCount=(seatCount+1).coerceAtMost(7)}){Text("+")};Spacer(Modifier.weight(1f));Button(onClick={
                             if(pickupLat==null||dropLat==null){message="Select From and To using location suggestions.";return@Button}
                             if(cityTrip&&!pickup.contains("airport",true)&&!drop.contains("airport",true)){message="Seat Sharing is available for airport connections within a city or Outstation routes.";return@Button}
                             if(date.isBlank()||time.isBlank()){message="Select travel date and preferred time.";return@Button}
@@ -1111,7 +1132,12 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                     pickupMatch&&dropMatch&&trip.optInt("available_seats")>=seatCount&&runCatching{java.time.Instant.parse(trip.optString("departure_at")).isAfter(java.time.Instant.now())}.getOrDefault(false)
                                 };selectedSeatTrip=null;selectedSeatPickupStop=null;selectedSeatDropoffStop=null;seatSearchDone=true;seatSearching=false;message=if(!result.ok)result.message else if(seatTrips.isEmpty())"No matching published trips are available for this route and date." else seatTrips.size.toString()+" matching trip(s) found."
                             }
-                        },enabled=!seatSearching,colors=ButtonDefaults.buttonColors(containerColor=QorzOrange)){if(seatSearching)CircularProgressIndicator(Modifier.size(16.dp),color=Color.White,strokeWidth=2.dp) else Text("Search seats")}}
+                        },modifier=Modifier.fillMaxWidth().height(50.dp),enabled=!seatSearching,colors=ButtonDefaults.buttonColors(containerColor=QorzOrange)) {
+                                    if(seatSearching) CircularProgressIndicator(Modifier.size(16.dp),color=Color.White,strokeWidth=2.dp)
+                                    else Text("Search Seats",fontSize=15.sp,fontWeight=FontWeight.Bold)
+                                }
+                            }
+                        }
                         if(seatSearchDone&&seatTrips.isNotEmpty()){
                             Text("Available shared rides",fontWeight=FontWeight.Bold,color=QorzInk)
                             seatTrips.forEach{trip->val chosen=selectedSeatTrip?.optString("id")==trip.optString("id");Surface(Modifier.fillMaxWidth().clickable{selectedSeatTrip=trip;selectedSeatPickupStop=null;selectedSeatDropoffStop=null},color=if(chosen)Color(0xFFFFF0E2) else Color.White,shape=RoundedCornerShape(14.dp),border=BorderStroke(if(chosen)2.dp else 1.dp,if(chosen)QorzOrange else QorzLine)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(trip.optString("pickup")+" → "+trip.optString("dropoff"),fontWeight=FontWeight.Bold,color=QorzInk);Text(trip.optString("departure_at").replace("T"," ").take(16)+" · Arrive "+trip.optString("arrival_at").replace("T"," ").take(16),fontSize=12.sp,color=QorzMuted);Text(trip.optString("vehicle_type_snapshot")+" · "+trip.optInt("available_seats")+" / "+trip.optInt("total_seats")+" seats",fontSize=12.sp,color=QorzMuted);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("₹"+trip.optString("fare_per_seat")+" / seat",fontWeight=FontWeight.Bold,color=QorzOrange);Text("Route details",fontSize=11.sp,color=QorzOrange)}}}}
@@ -1232,8 +1258,6 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         }
                         if(message.isNotBlank()) Text(message,color=QorzMuted,fontSize=11.sp)
                     }
-                    item { TrustFeatureCard(R.drawable.reliable_bookings,"Reliable bookings","Clear booking updates from QORZ") }
-                    item { TrustFeatureCard(R.drawable.india_wide_locations,"India-wide locations","Coverage across 200+ cities nationwide") }
                     item { Text("© 2026 QORZ Technologies     Version 1.0",Modifier.fillMaxWidth(),color=QorzMuted,textAlign=TextAlign.Center,fontSize=12.sp) }
                 }
             }
