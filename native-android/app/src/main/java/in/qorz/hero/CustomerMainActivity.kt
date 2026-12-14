@@ -973,28 +973,23 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                 Column(
                     Modifier.fillMaxSize().padding(padding).background(Color.White)
                 ) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp),
-                        color = Color.White,
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, Color(0xFFE9E9E9))
-                    ) {
-                        Text(
-                            androidx.compose.ui.text.buildAnnotatedString {
-                                append("Hi, how was the day, ")
-                                pushStyle(androidx.compose.ui.text.SpanStyle(color = QorzOrange))
-                                append(customer?.optString("full_name")?.ifBlank { "there" } ?: "there")
-                                pop()
-                                append("?")
-                            },
-                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = QorzInk,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            append("Hi, how was the day, ")
+                            pushStyle(androidx.compose.ui.text.SpanStyle(color = QorzOrange))
+                            append(customer?.optString("full_name")?.trim()?.ifBlank { "there" } ?: "there")
+                            pop()
+                            append("?")
+                        },
+                        Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 18.dp),
+                        fontSize = 22.sp,
+                        lineHeight = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = QorzInk,
+                        softWrap = true,
+                        maxLines = Int.MAX_VALUE,
+                        overflow = TextOverflow.Clip
+                    )
                     Surface(
                         modifier = Modifier.fillMaxWidth().weight(1f).padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 8.dp),
                         color = Color(0xFFF1F1F1),
