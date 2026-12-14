@@ -231,7 +231,7 @@ private fun CustomerApp() {
         surface = Color.White,
         onSurface = QorzInk
     )) {
-        Box(Modifier.fillMaxSize().background(QorzScreenGradient)) {
+        Box(Modifier.fillMaxSize().background(Color.White)) {
             when {
                 showSplash -> CustomerSplashScreen()
                 !authenticated -> CustomerLoginScreen(activity, onLoginSuccess = { authenticated = true })
@@ -255,7 +255,7 @@ private fun CustomerSplashScreen() {
     val logoScale = remember { Animatable(0.78f) }
     LaunchedEffect(Unit) { logoScale.animateTo(1f, animationSpec = tween(560)) }
     Box(
-        modifier = Modifier.fillMaxSize().background(QorzScreenGradient).windowInsetsPadding(WindowInsets.safeDrawing),
+        modifier = Modifier.fillMaxSize().background(Color.White).windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.Center
     ) {
         CustomerBrandLogo(Modifier.width(190.dp).height(150.dp).scale(logoScale.value))
@@ -326,15 +326,14 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
     }
 
     Box(
-        Modifier.fillMaxSize().background(QorzScreenGradient).windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(horizontal = 22.dp),
-        contentAlignment = Alignment.Center
+        Modifier.fillMaxSize().background(Color.White).windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(horizontal = 22.dp)
     ) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+            Modifier.align(Alignment.Center).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            CustomerBrandLogo(Modifier.width(152.dp).height(152.dp))
+            CustomerBrandLogo(Modifier.width(116.dp).height(82.dp))
             Spacer(Modifier.height(4.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -429,6 +428,11 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
                 }
             }
         }
+        Text(
+            "© 2026 QORZ Technologies     Version 1.0",
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+            color = QorzMuted, fontSize = 11.sp, textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -603,9 +607,9 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     Scaffold(
         modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        containerColor = Color.Transparent,
+        containerColor = Color.White,
         topBar = {
-            Surface(color = Color.White.copy(alpha = 0.80f), shadowElevation = 1.dp) {
+            Surface(color = Color(0xFFF1F1F1), shadowElevation = 1.dp) {
                 Row(Modifier.fillMaxWidth().height(88.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = QorzOrange, modifier = Modifier.size(28.dp)) }
@@ -625,7 +629,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = Color.White.copy(alpha = 0.80f), tonalElevation = 0.dp) {
+            NavigationBar(containerColor = Color(0xFFF1F1F1), tonalElevation = 0.dp) {
                 listOf("Home", "Booking History", "Support", "Profile").forEach { item ->
                     val navIcon = when(item) { "Booking History" -> Icons.Filled.History; "Support" -> Icons.Filled.SupportAgent; "Profile" -> Icons.Filled.Person; else -> Icons.Filled.Home }
                     NavigationBarItem(selected = page == item, onClick = { page = item }, icon = { Icon(navIcon, contentDescription = item) }, label = { Text(when(item) { "Booking History" -> "Bookings"; "Support" -> "Help"; else -> item }, maxLines = 1, fontSize = 10.sp) },
