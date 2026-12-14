@@ -64,8 +64,8 @@ val optimizeHeroRasterResources by tasks.registering(Exec::class) {
         find "$resourcesPath" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \) ! -name 'qorz_hero_floating_bubble.png' -print0 |
         while IFS= read -r -d '' file; do
           output="${'$'}{file%.*}.webp"
-          cwebp -quiet -q 90 -m 6 -mt "${' -o "${'
-          rm "$file"
+          cwebp -quiet -q 90 -m 6 -mt "${'$'}file" -o "${'$'}output"
+          rm "${'$'}file"
         done
         """.trimIndent()
     )
@@ -148,7 +148,7 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 }output"
-          rm "$file"
+          rm "${'$'}file"
         done
         """.trimIndent()
     )
