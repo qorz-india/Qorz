@@ -445,6 +445,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var pickupExpanded by remember { mutableStateOf(true) }
     var dropExpanded by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var menuSection by remember { mutableStateOf("Menu") }
     var drop by remember { mutableStateOf("") }
     var pickupLat by remember { mutableStateOf<Double?>(null) }
     var pickupLng by remember { mutableStateOf<Double?>(null) }
@@ -613,14 +614,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                 Row(Modifier.fillMaxWidth().height(88.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = QorzOrange, modifier = Modifier.size(28.dp)) }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(text = { Text("Home") }, onClick = { page = "Home"; menuOpen = false })
-                            DropdownMenuItem(text = { Text("Booking History") }, onClick = { page = "Booking History"; menuOpen = false })
-                            DropdownMenuItem(text = { Text("Support") }, onClick = { page = "Support"; menuOpen = false })
-                            DropdownMenuItem(text = { Text("Profile") }, onClick = { page = "Profile"; menuOpen = false })
-                            DropdownMenuItem(text = { Text("Notifications") }, onClick = { page = "Notifications"; menuOpen = false })
-                            DropdownMenuItem(text = { Text("Sign out", color = Color(0xFFB23A32)) }, onClick = { activity.clearCustomerSession(); page = "Signed out"; message = "You have been signed out."; menuOpen = false })
-                        }
+
                     }
                     CustomerBrandLogo(Modifier.width(82.dp).height(52.dp))
                     Spacer(Modifier.weight(1f))
@@ -638,6 +632,67 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             }
         }
     ) { padding ->
+        if (menuOpen) {
+            androidx.compose.ui.window.Dialog(onDismissRequest = { menuOpen = false }) {
+                Row(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier.fillMaxHeight().fillMaxWidth(0.82f).background(Color.White, RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)).padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(menuSection, Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = QorzInk)
+                            TextButton(onClick = { if (menuSection == "Menu") menuOpen = false else menuSection = "Menu" }) {
+                                Text(if (menuSection == "Menu") "Close" else "Back", color = QorzOrange)
+                            }
+                        }
+                        HorizontalDivider(color = QorzLine)
+                        if (menuSection == "Menu") {
+                            val options = listOf(
+                                "Saved Locations", "My Bookings", "Services", "How it works",
+                                "Privacy Policy", "Terms & Conditions", "Cancellation Policy", "Notifications",
+                                "Help & Support", "Profile"
+                            )
+                            options.forEach { label ->
+                                Surface(
+                                    Modifier.fillMaxWidth().height(52.dp).clickable {
+                                        when (label) {
+                                            "My Bookings" -> page = "Booking History"
+                                            "Notifications" -> page = "Notifications"
+                                            "Help & Support" -> page = "Support"
+                                            "Profile" -> page = "Profile"
+                                            "Saved Locations", "Services", "How it works", "Privacy Policy", "Terms & Conditions", "Cancellation Policy" -> menuSection = label
+                                        }
+                                        if (label in listOf("My Bookings", "Notifications", "Help & Support", "Profile")) menuOpen = false
+                                    },
+                                    color = Color(0xFFF7F7F7), shape = RoundedCornerShape(13.dp)
+                                ) {
+                                    Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(label, Modifier.weight(1f), color = QorzInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("›", color = QorzOrange, fontSize = 23.sp)
+                                    }
+                                }
+                            }
+                            Surface(Modifier.fillMaxWidth().height(52.dp).clickable { activity.clearCustomerSession(); page = "Signed out"; message = "You have been signed out."; menuOpen = false }, color = Color(0xFFFFF1EE), shape = RoundedCornerShape(13.dp)) {
+                                Box(Modifier.fillMaxSize().padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) { Text("Sign out", color = Color(0xFFB23A32), fontWeight = FontWeight.Bold) }
+                            }
+                        } else {
+                            Text(
+                                when (menuSection) {
+                                    "Saved Locations" -> "Your saved pickup and destination places will be available here."
+                                    "Services" -> "Book a Cab · Book a Driver · Cab Rentals · Seat Sharing"
+                                    "How it works" -> "Choose a service, enter your locations, select a time and confirm your booking."
+                                    "Privacy Policy" -> "QORZ uses your account and trip information to provide bookings and customer support."
+                                    "Terms & Conditions" -> "Review your trip details and estimated fare before confirming a booking."
+                                    else -> "Cancellation terms depend on the booking and driver arrival status."
+                                },
+                                color = QorzMuted, fontSize = 14.sp, lineHeight = 21.sp
+                            )
+                        }
+                    }
+                    Spacer(Modifier.fillMaxSize().weight(1f).clickable { menuOpen = false })
+                }
+            }
+        }
         when (page) {
             "Home" -> {
                 androidx.compose.foundation.lazy.LazyColumn(
