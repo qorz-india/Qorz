@@ -720,7 +720,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             HomeServiceImageTile("Book a Cab", R.drawable.bookacab_icon_new, homeService=="Book a Cab" || homeService=="Cab Rentals", Modifier.weight(1f)) { homeService="Book a Cab"; vehicle="Sedan" }
                             HomeServiceImageTile("Book a Driver", R.drawable.bookadriver_icon_new, homeService=="Book a Driver", Modifier.weight(1f)) { homeService="Book a Driver"; vehicle="Sedan" }
-                            HomeServiceImageTile("Seat Sharing", R.drawable.bookacab_icon_new, homeService=="Seat Sharing", Modifier.weight(1f)) { homeService="Seat Sharing" }
+                            Column(Modifier.weight(1f).clickable { homeService="Seat Sharing" }, horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(4.dp)) { Icon(Icons.Filled.Groups, contentDescription="Seat Sharing", tint=QorzOrange, modifier=Modifier.size(88.dp)); Text("Seat Sharing", color=QorzInk, fontSize=11.sp, fontWeight=FontWeight.Bold, maxLines=1) }
                         }
                         if (homeService=="Book a Cab") {
                             TextButton(onClick = { homeService="Cab Rentals"; vehicle="Hatchback" }) { Text("Cab Rentals", color = QorzOrange, fontWeight = FontWeight.Bold) }
@@ -1283,23 +1283,24 @@ private fun HomeChoiceGroup(
     }
 }
 @Composable
+@Composable
 private fun HomeServiceImageTile(label: String, image: Int, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Column(
-        modifier = modifier.height(124.dp).clip(RoundedCornerShape(18.dp))
-            .background(if (selected) Color(0xFFFFD9B8) else Color.White)
+        modifier = modifier.height(124.dp)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 5.dp, vertical = 6.dp),
+            .padding(horizontal = 3.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Image(
             painter = painterResource(image),
             contentDescription = label,
-            modifier = Modifier.fillMaxWidth().weight(1f).scale(if (pressed) 0.94f else 1f)
+            modifier = Modifier.fillMaxWidth().weight(1f)
+                .scale(if (pressed) 0.94f else 1f)
                 .clip(RoundedCornerShape(12.dp))
-                .then(if (pressed) Modifier.border(2.dp, Color(0xFF299B61), RoundedCornerShape(12.dp)) else Modifier),
+                .then(if (selected) Modifier.border(2.dp, Color(0xFF299B61), RoundedCornerShape(12.dp)) else Modifier),
             contentScale = androidx.compose.ui.layout.ContentScale.Fit
         )
         Text(label, color = QorzInk, fontWeight = FontWeight.Bold, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
