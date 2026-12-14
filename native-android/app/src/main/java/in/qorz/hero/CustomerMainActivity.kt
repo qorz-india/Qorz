@@ -493,6 +493,11 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var selectedBooking by remember { mutableStateOf<JSONObject?>(null) }
+    var instantSearchBookingId by remember { mutableStateOf("") }
+    var instantSearchStartedAt by remember { mutableLongStateOf(0L) }
+    var instantSearchElapsed by remember { mutableIntStateOf(0) }
+    var instantSearchExpired by remember { mutableStateOf(false) }
+    var tripOtp by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("") }
     var time by remember { mutableStateOf("") }
     var savedPlaces by remember { mutableStateOf(listOf<CustomerPlace>()) }
