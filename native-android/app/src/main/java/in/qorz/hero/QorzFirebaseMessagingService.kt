@@ -64,7 +64,8 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
             append("\nPickup: ").append(data["pickup"] ?: "—")
             append("\nDrop: ").append(data["drop"] ?: "—")
             append("\nFare: ₹").append(data["fare"] ?: "—")
-            append("\nDistance: ").append(data["km"] ?: "—").append(" km")
+            append("\nTrip distance (Pickup → Drop): ").append(data["km"] ?: "—").append(" km")
+            append("\nHero → Pickup: ").append(data["pickup_distance_km"] ?: "—").append(" km")
         }
         val notification = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.mipmap.qorz_hero_app_icon)
@@ -79,8 +80,8 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
             .setOngoing(true)
             .setFullScreenIntent(fullScreen, true)
             .setContentIntent(fullScreen)
-            .addAction(0, "REJECT", reject)
             .addAction(0, "ACCEPT", accept)
+            .addAction(0, "REJECT", reject)
             .build()
         try {
             NotificationManagerCompat.from(this).notify(bookingId.hashCode(), notification)
