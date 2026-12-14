@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
@@ -662,7 +663,6 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                 Triple("Cancellation Policy", Icons.Filled.EventBusy, "Cancellation Policy")
                             )
                             options.forEachIndexed { index, (label, icon, destination) ->
-                                val pressed = remember { androidx.compose.animation.core.Animatable(1f) }
                                 Surface(
                                     Modifier.fillMaxWidth().height(58.dp)
                                         .shadow(elevation = 3.dp, shape = RoundedCornerShape(16.dp), ambientColor = Color(0x1A8A4A20), spotColor = Color(0x1A8A4A20))
