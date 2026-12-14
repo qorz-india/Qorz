@@ -57,7 +57,7 @@ android {
 // Use the Customer icon uploaded in the repository's public folder.
 // Generate the Android resource during the build so the original PNG remains unchanged.
 val generateCustomerLauncherIcon by tasks.registering(Copy::class) {
-    from(rootProject.file("../public/qorz_customer_native.png"))
+    from(rootProject.file("../public/qorz_Customer_app_Icon.png"))
     into(layout.buildDirectory.dir("generated/res/customerIcon/mipmap-nodpi"))
     rename { "qorz_customer_native.png" }
 }
