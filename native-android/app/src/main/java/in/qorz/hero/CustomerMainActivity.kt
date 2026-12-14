@@ -652,7 +652,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         }
     ) { padding ->
         if (menuOpen) {
-            androidx.compose.ui.window.Dialog(onDismissRequest = { menuOpen = false }) {
+            androidx.compose.ui.window.Dialog(onDismissRequest = { menuOpen = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
                 Row(Modifier.fillMaxSize()) {
                     Column(
                         Modifier.fillMaxHeight().fillMaxWidth(0.82f).background(Color.White, RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)).padding(18.dp),
@@ -720,17 +720,52 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                 }
                             }
                         } else {
-                            Text(
+                            Column(
+                                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
                                 when (menuSection) {
-                                    "Wallet" -> "Your QORZ wallet balance, transaction history and recharge options will be shown here when wallet integration is enabled."
-                                    "Services" -> "Book a Cab · Book a Driver · Cab Rentals · Seat Sharing"
-                                    "How it works" -> "Choose a service, enter your locations, select a time and confirm your booking."
-                                    "Privacy Policy" -> "QORZ uses your account and trip information to provide bookings and customer support."
-                                    "Terms & Conditions" -> "Review your trip details and estimated fare before confirming a booking."
-                                    else -> "Cancellation terms depend on the booking and driver arrival status."
-                                },
-                                color = QorzMuted, fontSize = 14.sp, lineHeight = 21.sp
-                            )
+                                    "Wallet" -> {
+                                        MenuDetailIntro("QORZ Wallet", "Your wallet balance, transaction history and recharge options will appear here when wallet integration is enabled.")
+                                    }
+                                    "Services" -> {
+                                        MenuDetailIntro("Choose the QORZ service that fits your journey.", "Select a service below to understand what it includes.")
+                                        MenuDetailCard("Book a Cab", "City and outstation rides with clear fare estimates. Choose your pickup and destination, select a vehicle and confirm your trip.")
+                                        MenuDetailCard("Book a Driver", "Book a professional driver for your own vehicle. Select the date, time and vehicle details before confirming.")
+                                        MenuDetailCard("Cab Rentals", "Flexible hourly and daily rental packages. Select a package that suits the duration and distance of your journey.")
+                                        MenuDetailCard("Seat Sharing", "Reserve a seat on eligible shared routes, including outstation and airport journeys. Select the route, travel date and number of seats.")
+                                    }
+                                    "How it works" -> {
+                                        MenuDetailIntro("Four simple steps to get moving with QORZ.", "Follow these steps to place and manage a booking.")
+                                        MenuDetailCard("1. Choose a service", "Select Cab, Driver, Cab Rentals or Seat Sharing.")
+                                        MenuDetailCard("2. Add your locations", "Enter your pickup and destination, then review the route details.")
+                                        MenuDetailCard("3. Choose your time", "Book instantly or schedule your trip in advance.")
+                                        MenuDetailCard("4. Confirm your booking", "Review the service and fare estimate, confirm your request and follow updates in Bookings.")
+                                    }
+                                    "Privacy Policy" -> {
+                                        MenuDetailIntro("Your information and privacy", "QORZ uses information needed to provide bookings and customer support.")
+                                        MenuDetailCard("Information we use", "Your name, mobile number, account details, pickup and destination, and booking details.")
+                                        MenuDetailCard("How we use information", "To manage bookings, contact drivers, provide customer support, maintain safety and improve our service.")
+                                        MenuDetailCard("Sharing and location", "Booking details needed to fulfil a trip may be shared with the relevant service partner. Location is used for pickup, destination and trip coordination features.")
+                                        MenuDetailCard("Your choices", "You can contact QORZ to request access to or correction of your personal information, subject to applicable requirements.")
+                                        MenuDetailCard("Contact", "For privacy questions, contact qorzcabs@gmail.com.")
+                                    }
+                                    "Terms & Conditions" -> {
+                                        MenuDetailIntro("Terms for using QORZ", "The following basic terms apply when you make a booking using QORZ.")
+                                        MenuDetailCard("Booking information", "Customers are responsible for providing a correct contact number, pickup, destination and travel time.")
+                                        MenuDetailCard("Fare and service", "Review the estimated fare and service details before booking. Additional distance or time may incur extra charges.")
+                                        MenuDetailCard("Safety", "Check driver and vehicle details before starting the trip. Share the trip OTP only with the driver when required.")
+                                        MenuDetailCard("Support", "Contact QORZ Support for service-related questions.")
+                                    }
+                                    "Cancellation Policy" -> {
+                                        MenuDetailIntro("Cancellation charges", "Cancellation charges depend on the driver's arrival status.")
+                                        MenuDetailCard("Before the driver arrives", "No cancellation fee applies if you cancel before the driver reaches the pickup location.")
+                                        MenuDetailCard("After the driver arrives", "A ₹30 cancellation fee applies if you cancel after the driver reaches the pickup location.")
+                                        MenuDetailCard("If the driver cancels", "No cancellation fee applies if the driver cancels or does not arrive.")
+                                        MenuDetailCard("If no driver accepts", "No cancellation fee applies if no driver accepts an instant cab request within one minute.")
+                                    }
+                                }
+                            }
                         }
                     }
                     Spacer(Modifier.fillMaxSize().weight(1f).clickable { menuOpen = false })
@@ -1749,5 +1784,30 @@ private fun ProfileInfoRow(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, fontSize = 11.sp, color = QorzMuted, fontWeight = FontWeight.Medium)
         Text(value, fontSize = 14.sp, color = QorzInk, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+
+@Composable
+private fun MenuDetailIntro(title: String, description: String) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = QorzInk)
+        Text(description, fontSize = 13.sp, lineHeight = 19.sp, color = QorzMuted)
+    }
+}
+
+@Composable
+private fun MenuDetailCard(title: String, description: String) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        color = Color(0xFFFFFAF4),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, Color(0xFFF1E2D5)),
+        shadowElevation = 1.dp
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = QorzInk)
+            Text(description, fontSize = 12.sp, lineHeight = 18.sp, color = QorzMuted)
+        }
     }
 }
