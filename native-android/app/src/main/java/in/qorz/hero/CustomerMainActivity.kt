@@ -638,7 +638,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     item {
                         Surface(Modifier.fillMaxWidth(),color=Color.White,shape=RoundedCornerShape(24.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=2.dp) {
                             Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
-                                Surface(Modifier.fillMaxWidth().padding(horizontal=0.dp),color=Color.White,shape=RoundedCornerShape(22.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=2.dp) {
+                                Surface(Modifier.fillMaxWidth(0.82f).align(Alignment.CenterHorizontally),color=Color.White,shape=RoundedCornerShape(22.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=2.dp) {
                                     Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                                             Icon(Icons.Filled.LocationOn,contentDescription=null,tint=QorzOrange)
@@ -674,7 +674,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                 }
                                 if(pickupLat!=null && pickupLng!=null) {
                                     Text("Hi, how was the day, " + (customer?.optString("full_name")?.ifBlank { "there" } ?: "there") + "?",Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),fontSize=22.sp,fontWeight=FontWeight.ExtraBold,color=QorzInk)
-                                    Surface(Modifier.fillMaxWidth(),color=Color.White,shape=RoundedCornerShape(22.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=1.dp) {
+                                    Surface(Modifier.fillMaxWidth(0.82f).align(Alignment.CenterHorizontally),color=Color.White,shape=RoundedCornerShape(22.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=1.dp) {
                                         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                                                 Icon(Icons.Filled.LocationOn,contentDescription=null,tint=Color(0xFF299B61))
@@ -690,7 +690,11 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                                 OutlinedTextField(value=drop,onValueChange={drop=it;dropLat=null;dropLng=null;dropCity="";dropState="";activeLocationField="drop"},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Enter drop location")},leadingIcon={Icon(Icons.Filled.LocationOn,contentDescription=null,tint=QorzOrange)},colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=QorzOrange,unfocusedBorderColor=QorzLine))
                                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                                     OutlinedButton(onClick={pinTarget="drop";pinLabel="";pinLat=dropLat?:pickupLat?:12.9716;pinLng=dropLng?:pickupLng?:77.5946;pinDialogOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Filled.LocationOn,contentDescription=null);Spacer(Modifier.width(4.dp));Text("Pin location")}
-                                                    OutlinedButton(onClick={savedMenuOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Filled.Bookmark,contentDescription=null);Spacer(Modifier.width(4.dp));Text("Saved locations")}
+                                                    OutlinedButton(onClick={savedMenuOpen=!savedMenuOpen},modifier=Modifier.weight(1f)){Icon(Icons.Filled.Bookmark,contentDescription=null);Spacer(Modifier.width(4.dp));Text("Saved locations")}
+                                                }
+                                                if(savedMenuOpen) {
+                                                    if(savedPlaces.isEmpty()) Text("No saved locations yet.",fontSize=11.sp,color=QorzMuted)
+                                                    savedPlaces.forEach { p -> TextButton(onClick={drop=p.label;dropLat=p.lat;dropLng=p.lon;dropCity=p.city;dropState=p.state;activeLocationField="";savedMenuOpen=false},modifier=Modifier.fillMaxWidth()){Icon(Icons.Filled.Bookmark,contentDescription=null,tint=QorzOrange);Spacer(Modifier.width(6.dp));Text(p.label,color=QorzInk,modifier=Modifier.weight(1f),textAlign=TextAlign.Start)} }
                                                 }
                                                 if(drop.trim().length>=3 && dropLat==null) Surface(Modifier.fillMaxWidth(),color=Color(0xFFFFFCF7),shape=RoundedCornerShape(12.dp),border=BorderStroke(1.dp,QorzLine)){Column(Modifier.heightIn(max=160.dp).verticalScroll(rememberScrollState()).padding(vertical=4.dp)){if(dropSearching)Text("Searching locations…",Modifier.padding(12.dp),color=QorzMuted);dropSuggestions.forEach{p->TextButton(onClick={drop=p.label;dropLat=p.lat;dropLng=p.lon;dropCity=p.city;dropState=p.state;dropSuggestions=emptyList();activeLocationField=""},modifier=Modifier.fillMaxWidth()){Text(p.label,color=QorzInk,modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Start)}}}}
                                             }
@@ -703,7 +707,10 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                         OutlinedButton(onClick={homeService="Cab Rentals";vehicle="Hatchback"},modifier=Modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=3.dp,vertical=2.dp),shape=RoundedCornerShape(12.dp)){Icon(Icons.Filled.CarRental,contentDescription=null,tint=QorzOrange);Spacer(Modifier.width(3.dp));Text("Cab Rentals",fontSize=10.sp,color=QorzOrange,maxLines=1)}
                                     }
                                     HomeServiceImageTile("Book a Driver",R.drawable.bookadriver_icon_new,homeService=="Book a Driver",Modifier.weight(1f)){homeService="Book a Driver";vehicle="Sedan"}
-                                    HomeServiceImageTile("Seat Sharing",R.drawable.groups_icon_new,homeService=="Seat Sharing",Modifier.weight(1f)){homeService="Seat Sharing";message="Seat Sharing booking is coming soon."}
+                                    Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(if(homeService=="Seat Sharing") Color(0xFFFFE8D1) else Color.White).clickable{homeService="Seat Sharing";message="Seat Sharing booking is coming soon."}.padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){
+                                        Icon(Icons.Filled.Groups,contentDescription="Seat Sharing",tint=QorzOrange,modifier=Modifier.size(68.dp))
+                                        Text("Seat Sharing",color=QorzInk,fontSize=11.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+                                    }
                                 }
                                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                     HomeChoiceGroup(Modifier.weight(1f),listOf("Instant","Advance"),homeSchedule){homeSchedule=it;if(it=="Instant"){date="";time=""}}
