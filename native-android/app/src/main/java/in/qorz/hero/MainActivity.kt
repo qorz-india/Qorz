@@ -2444,12 +2444,21 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     Text("PLANNED PICKUP STOPS",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     OutlinedTextField(value=ssStopDraft,onValueChange={ssStopDraft=it},modifier=Modifier.fillMaxWidth(),label={Text("Enter pickup area / stop name")},singleLine=true)
     Button(onClick={
-     if(ssStopDraft.trim().isNotBlank()){
-      val label=ssStopDraft.trim()
-      ssStops=ssStops+JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("label",label)
-      ssStopDraft=""
+     val query=ssStopDraft.trim()
+     if(query.isNotBlank()) scope.launch{
+      ssBusy=true
+      try{
+       val stop=withContext(Dispatchers.IO){
+        val url="https://photon.komoot.io/api/?q="+java.net.URLEncoder.encode(query,"UTF-8")+"&limit=1&lang=en"
+        val feature=JSONObject(java.net.URL(url).readText()).optJSONArray("features")?.optJSONObject(0)?:error("No matching area found.")
+        val coords=feature.getJSONObject("geometry").getJSONArray("coordinates")
+        JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("label",query).put("lng",coords.getDouble(0)).put("lat",coords.getDouble(1))
+       }
+       ssStops=ssStops+stop;ssStopDraft="";ssMessage="Pickup stop added."
+      }catch(e:Exception){ssMessage=e.message?:"Could not find this pickup area."}
+      ssBusy=false
      }
-    },enabled=ssStopDraft.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("ADD PICKUP STOP")}
+    },enabled=ssStopDraft.isNotBlank()&&!ssBusy,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("ADD PICKUP STOP")}
     ssStops.forEachIndexed{idx,stop->
      Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
       Text("Stop ${idx+1} · ${stop.optString("label")}",Modifier.weight(1f),color=Ink,fontSize=13.sp)
@@ -2470,11 +2479,19 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
        ssBusy=true
        scope.launch{
         try{
+         val geometry=route.optJSONArray("geometry")?:org.json.JSONArray()
          val sortedStops=ssStops.map{JSONObject(it.toString())}.sortedBy{stop->
-          val geometry=route.optJSONArray("geometry")?:org.json.JSONArray()
-          val label=stop.optString("label").lowercase()
-          val pos=when{label.contains(ssOrigin.substringBefore(',').lowercase())->0;label.contains(ssDestination.substringBefore(',').lowercase())->geometry.length()-1;else->ssStops.indexOfFirst{it.optString("id")==stop.optString("id")}}
-          pos
+          val lat=stop.optDouble("lat",Double.NaN);val lng=stop.optDouble("lng",Double.NaN)
+          if(!lat.isFinite()||!lng.isFinite()) Int.MAX_VALUE else {
+           var nearest=Double.MAX_VALUE;var nearestIndex=Int.MAX_VALUE
+           for(i in 0 until geometry.length()){
+            val point=geometry.optJSONArray(i)?:continue
+            val dx=point.optDouble(0)-lng;val dy=point.optDouble(1)-lat
+            val score=dx*dx+dy*dy
+            if(score<nearest){nearest=score;nearestIndex=i}
+           }
+           nearestIndex
+          }
          }
          val options=org.json.JSONArray().put(JSONObject().put("distance_km",route.optDouble("distance_km")).put("duration_min",route.optDouble("duration_min")))
          val payload=JSONObject().put("pickup",ssOrigin).put("dropoff",ssDestination).put("route_kind",ssRouteKind).put("departure_at",dateTime).put("arrival_at",arrival).put("total_seats",ssSeats).put("fare_per_seat",ssFare.toDouble()).put("origin_lat",ssOriginLat).put("origin_lng",ssOriginLng).put("destination_lat",ssDestinationLat).put("destination_lng",ssDestinationLng).put("route_geometry",route.optJSONArray("geometry")).put("route_options",options).put("pickup_stops",org.json.JSONArray(sortedStops)).put("route_city",ssOrigin.substringAfterLast(",").trim())
