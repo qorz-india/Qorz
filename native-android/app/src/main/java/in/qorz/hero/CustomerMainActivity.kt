@@ -1283,7 +1283,6 @@ private fun HomeChoiceGroup(
     }
 }
 @Composable
-@Composable
 private fun HomeServiceImageTile(label: String, image: Int, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
