@@ -94,7 +94,7 @@ private val QorzInk = Color(0xFF252525)
 private val QorzCream = Color(0xFFFFF8F0)
 private val QorzMuted = Color(0xFF5A5A5A)
 private val QorzLine = Color(0xFFF1E2D5)
-private val QorzScreenGradient = Brush.verticalGradient(listOf(Color(0xFFFFF8F0), Color(0xFFFFF5EC), Color(0xFFFFF8F0)))
+private val QorzScreenGradient = Brush.verticalGradient(colorStops = arrayOf(0.0f to Color(0xFFFFFFFF), 0.48f to Color(0xFFFFF3C9), 1.0f to Color(0xFFFFE0E0)))
 
 private const val CUSTOMER_API = "https://qorz.in"
 private val customerHttp = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build()
@@ -322,7 +322,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
     }
 
     Box(
-        Modifier.fillMaxSize().background(QorzCream).windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(horizontal = 22.dp),
+        Modifier.fillMaxSize().background(QorzScreenGradient).windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(horizontal = 22.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -330,7 +330,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            CustomerBrandLogo(Modifier.width(76.dp).height(76.dp))
+            CustomerBrandLogo(Modifier.width(152.dp).height(152.dp))
             Spacer(Modifier.height(4.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -595,7 +595,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
         topBar = {
-            Surface(color = Color(0xFF4A4A4A), shadowElevation = 1.dp) {
+            Surface(color = Color.White.copy(alpha = 0.80f), shadowElevation = 1.dp) {
                 Row(Modifier.fillMaxWidth().height(88.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = QorzOrange, modifier = Modifier.size(28.dp)) }
@@ -618,7 +618,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = Color.White.copy(alpha = .60f), tonalElevation = 0.dp) {
+            NavigationBar(containerColor = Color.White.copy(alpha = 0.80f), tonalElevation = 0.dp) {
                 listOf("Home", "Booking History", "Support", "Profile").forEach { item ->
                     val navIcon = when(item) { "Booking History" -> Icons.Filled.History; "Support" -> Icons.Filled.SupportAgent; "Profile" -> Icons.Filled.Person; else -> Icons.Filled.Home }
                     NavigationBarItem(selected = page == item, onClick = { page = item }, icon = { Icon(navIcon, contentDescription = item) }, label = { Text(when(item) { "Booking History" -> "Bookings"; "Support" -> "Help"; else -> item }, maxLines = 1, fontSize = 10.sp) },
