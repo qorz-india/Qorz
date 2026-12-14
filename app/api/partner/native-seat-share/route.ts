@@ -1,0 +1,101 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+export const runtime = "nodejs";
+export const preferredRegion = "bom1";
+
+function vehicleCapacity(value: string) {
+  const v = value.toLowerCase();
+  if (v.includes("auto")) return 3;
+  if (v.includes("hatch") || v.includes("sedan")) return 4;
+  if (v.includes("ertiga") || v.includes("innova") || v.includes("suv") || v.includes("crysta")) return 7;
+  return 0;
+}
+
+async function context(request: NextRequest) {
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token) throw new Error("Partner sign-in required.");
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !anon || !service) throw new Error("Seat Sharing service is not configured.");
+  const auth = createClient(url, anon, { auth: { autoRefreshToken: false, persistSession: false } });
+  const { data, error } = await auth.auth.getUser(token);
+  if (error || !data.user) throw new Error("Session expired. Please log in again.");
+  const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
+  const { data: profile, error: profileError } = await admin.from("driver_profiles")
+    .select("user_id,driver_type,approval_status,is_active,is_blocked,vehicle_type,vehicle_number")
+    .eq("user_id", data.user.id).maybeSingle();
+  if (profileError) throw profileError;
+  if (!profile || profile.driver_type !== "cab_driver" || profile.approval_status !== "approved" || !profile.is_active || profile.is_blocked) {
+    throw new Error("Only approved, active cab Heroes can publish Seat Sharing trips.");
+  }
+  const capacity = vehicleCapacity(profile.vehicle_type || "");
+  if (!capacity) throw new Error("Your registered vehicle is not eligible for Seat Sharing. Contact QORZ Admin.");
+  return { admin, user: data.user, profile, capacity };
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const { admin, user } = await context(request);
+    const { data, error } = await admin.from("seat_share_trips")
+      .select("id,pickup,dropoff,departure_at,arrival_at,route_kind,total_seats,available_seats,fare_per_seat,status,vehicle_type_snapshot,vehicle_number_snapshot,route_city,route_options,pickup_stops")
+      .eq("driver_user_id", user.id).order("departure_at", { ascending: false }).limit(30);
+    if (error) throw error;
+    return NextResponse.json({ trips: data || [] });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not load Seat Sharing trips.";
+    return NextResponse.json({ error: message }, { status: message.includes("sign-in") || message.includes("Session") ? 401 : 400 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const { admin, user, profile, capacity } = await context(request);
+    const body = await request.json() as Record<string, unknown>;
+    if (body.action === "cancel") {
+      const id = String(body.trip_id || "");
+      const { data, error } = await admin.from("seat_share_trips").update({ status: "cancelled" })
+        .eq("id", id).eq("driver_user_id", user.id).eq("status", "published").select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) return NextResponse.json({ error: "Trip could not be cancelled. It may already have bookings or be inactive." }, { status: 409 });
+      return NextResponse.json({ success: true });
+    }
+
+    const pickup = String(body.pickup || "").trim();
+    const dropoff = String(body.dropoff || "").trim();
+    const routeKind = body.route_kind === "city_airport" ? "city_airport" : body.route_kind === "outstation" ? "outstation" : "";
+    const departure = new Date(String(body.departure_at || ""));
+    const arrival = new Date(String(body.arrival_at || ""));
+    const seats = Number(body.total_seats);
+    const fare = Number(body.fare_per_seat);
+    const originLat = Number(body.origin_lat), originLng = Number(body.origin_lng);
+    const destLat = Number(body.destination_lat), destLng = Number(body.destination_lng);
+    const route = body.route_geometry;
+    const options = body.route_options;
+    const stops = body.pickup_stops;
+    if (!pickup || !dropoff || !routeKind) return NextResponse.json({ error: "Select a valid trip type, start and destination." }, { status: 400 });
+    if (!Number.isFinite(departure.getTime()) || departure.getTime() <= Date.now()) return NextResponse.json({ error: "Departure must be in the future." }, { status: 400 });
+    if (!Number.isFinite(arrival.getTime()) || arrival.getTime() <= departure.getTime()) return NextResponse.json({ error: "Arrival time must be after departure." }, { status: 400 });
+    if (!Number.isInteger(seats) || seats < 1 || seats > capacity) return NextResponse.json({ error: `Your registered ${profile.vehicle_type} supports up to ${capacity} passenger seats.` }, { status: 400 });
+    if (!Number.isFinite(fare) || fare <= 0 || fare > 50000) return NextResponse.json({ error: "Enter a valid fare per seat." }, { status: 400 });
+    if (![originLat,originLng,destLat,destLng].every(Number.isFinite)) return NextResponse.json({ error: "Select both route locations from map suggestions." }, { status: 400 });
+    if (!Array.isArray(route) || route.length < 2 || !Array.isArray(options) || !Array.isArray(stops) || stops.length > 20) return NextResponse.json({ error: "Choose a suggested route and add valid pickup stops." }, { status: 400 });
+    if (routeKind === "outstation" && stops.length === 0) return NextResponse.json({ error: "Add at least one planned pickup area for an outstation trip." }, { status: 400 });
+
+    const { data, error } = await admin.from("seat_share_trips").insert({
+      driver_user_id: user.id, pickup, dropoff, departure_at: departure.toISOString(), arrival_at: arrival.toISOString(),
+      route_kind: routeKind, total_seats: seats, available_seats: seats, fare_per_seat: fare, status: "published",
+      origin_lat: originLat, origin_lng: originLng, destination_lat: destLat, destination_lng: destLng,
+      vehicle_type_snapshot: profile.vehicle_type, vehicle_number_snapshot: profile.vehicle_number,
+      route_geometry: route, route_options: options, pickup_stops: stops,
+      route_city: typeof body.route_city === "string" ? body.route_city.slice(0,100) : null
+    }).select("id,pickup,dropoff,departure_at,arrival_at,route_kind,total_seats,available_seats,fare_per_seat,status").single();
+    if (error) throw error;
+    return NextResponse.json({ trip: data }, { status: 201 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not publish this trip.";
+    console.error("QORZ Seat Sharing publish error", message);
+    return NextResponse.json({ error: message }, { status: message.includes("sign-in") || message.includes("Session") ? 401 : 400 });
+  }
+}
