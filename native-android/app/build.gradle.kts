@@ -22,6 +22,7 @@ android {
         buildConfig = true
     }
 
+    // ARM64-only release excludes unused x86 and 32-bit native libraries.
     splits {
         abi {
             isEnable = true
@@ -54,6 +55,7 @@ val stageHeroResources by tasks.registering(Copy::class) {
     from("src/main/res")
     into(optimizedHeroResources)
 }
+
 val optimizeHeroRasterResources by tasks.registering(Exec::class) {
     dependsOn(stageHeroResources)
     val resourcesPath = optimizedHeroResources.get().asFile.absolutePath
@@ -70,199 +72,7 @@ val optimizeHeroRasterResources by tasks.registering(Exec::class) {
         """.trimIndent()
     )
 }
-android.sourceSets.getByName("main").res.setSrcDirs(listOf(optimizedHeroResources))
-tasks.named("preBuild").configure {
-    dependsOn(optimizeHeroRasterResources)
-}
 
-dependencies {
-    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
-    implementation("androidx.activity:activity-compose:1.10.0")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.exifinterface:exifinterface:1.3.7")
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("org.maplibre.gl:android-sdk-opengl:13.6.1")
-    implementation("com.google.firebase:firebase-messaging:24.1.1")
-    implementation("com.google.errorprone:error_prone_annotations:2.36.0")
-    debugImplementation("androidx.compose.ui:ui-tooling")
-}
-}file" -o "$output"
-          rm "${'
-        done
-        """.trimIndent()
-    )
-}
-android.sourceSets.getByName("main").res.setSrcDirs(listOf(optimizedHeroResources))
-tasks.named("preBuild").configure {
-    dependsOn(optimizeHeroRasterResources)
-}
-
-dependencies {
-    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
-    implementation("androidx.activity:activity-compose:1.10.0")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.exifinterface:exifinterface:1.3.7")
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("org.maplibre.gl:android-sdk-opengl:13.6.1")
-    implementation("com.google.firebase:firebase-messaging:24.1.1")
-    implementation("com.google.errorprone:error_prone_annotations:2.36.0")
-    debugImplementation("androidx.compose.ui:ui-tooling")
-}
-}file"
-        done
-        """.trimIndent()
-    )
-}
-android.sourceSets.getByName("main").res.setSrcDirs(listOf(optimizedHeroResources))
-tasks.named("preBuild").configure {
-    dependsOn(optimizeHeroRasterResources)
-}
-
-dependencies {
-    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
-    implementation("androidx.activity:activity-compose:1.10.0")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.exifinterface:exifinterface:1.3.7")
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("org.maplibre.gl:android-sdk-opengl:13.6.1")
-    implementation("com.google.firebase:firebase-messaging:24.1.1")
-    implementation("com.google.errorprone:error_prone_annotations:2.36.0")
-    debugImplementation("androidx.compose.ui:ui-tooling")
-}
-}output"
-          rm "${'$'}file"
-        done
-        """.trimIndent()
-    )
-}
-android.sourceSets.getByName("main").res.setSrcDirs(listOf(optimizedHeroResources))
-tasks.named("preBuild").configure {
-    dependsOn(optimizeHeroRasterResources)
-}
-
-dependencies {
-    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
-    implementation("androidx.activity:activity-compose:1.10.0")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.exifinterface:exifinterface:1.3.7")
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("org.maplibre.gl:android-sdk-opengl:13.6.1")
-    implementation("com.google.firebase:firebase-messaging:24.1.1")
-    implementation("com.google.errorprone:error_prone_annotations:2.36.0")
-    debugImplementation("androidx.compose.ui:ui-tooling")
-}
-}file" -o "${'
-          rm "${'
-        done
-        """.trimIndent()
-    )
-}
-android.sourceSets.getByName("main").res.setSrcDirs(listOf(optimizedHeroResources))
-tasks.named("preBuild").configure {
-    dependsOn(optimizeHeroRasterResources)
-}
-
-dependencies {
-    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
-    implementation("androidx.activity:activity-compose:1.10.0")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.exifinterface:exifinterface:1.3.7")
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("org.maplibre.gl:android-sdk-opengl:13.6.1")
-    implementation("com.google.firebase:firebase-messaging:24.1.1")
-    implementation("com.google.errorprone:error_prone_annotations:2.36.0")
-    debugImplementation("androidx.compose.ui:ui-tooling")
-}
-}file"
-        done
-        """.trimIndent()
-    )
-}
-android.sourceSets.getByName("main").res.setSrcDirs(listOf(optimizedHeroResources))
-tasks.named("preBuild").configure {
-    dependsOn(optimizeHeroRasterResources)
-}
-
-dependencies {
-    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
-    implementation("androidx.activity:activity-compose:1.10.0")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.exifinterface:exifinterface:1.3.7")
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("org.maplibre.gl:android-sdk-opengl:13.6.1")
-    implementation("com.google.firebase:firebase-messaging:24.1.1")
-    implementation("com.google.errorprone:error_prone_annotations:2.36.0")
-    debugImplementation("androidx.compose.ui:ui-tooling")
-}
-}output"
-          rm "${'
-        done
-        """.trimIndent()
-    )
-}
-android.sourceSets.getByName("main").res.setSrcDirs(listOf(optimizedHeroResources))
-tasks.named("preBuild").configure {
-    dependsOn(optimizeHeroRasterResources)
-}
-
-dependencies {
-    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
-    implementation("androidx.activity:activity-compose:1.10.0")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.exifinterface:exifinterface:1.3.7")
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("org.maplibre.gl:android-sdk-opengl:13.6.1")
-    implementation("com.google.firebase:firebase-messaging:24.1.1")
-    implementation("com.google.errorprone:error_prone_annotations:2.36.0")
-    debugImplementation("androidx.compose.ui:ui-tooling")
-}
-}file"
-        done
-        """.trimIndent()
-    )
-}
 android.sourceSets.getByName("main").res.setSrcDirs(listOf(optimizedHeroResources))
 tasks.named("preBuild").configure {
     dependsOn(optimizeHeroRasterResources)
