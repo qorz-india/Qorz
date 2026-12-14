@@ -970,35 +970,41 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         }
         when (page) {
             "Home" -> {
-                androidx.compose.foundation.lazy.LazyColumn(
-                    Modifier.fillMaxSize().padding(padding).background(Color(0xFFF1F1F1)),
-                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 22.dp),
-                    verticalArrangement = Arrangement.spacedBy(15.dp)
+                Column(
+                    Modifier.fillMaxSize().padding(padding).background(Color.White)
                 ) {
-                    item {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            color = Color.White,
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, Color(0xFFE9E9E9))
-                        ) {
-                            Text(
-                                androidx.compose.ui.text.buildAnnotatedString {
-                                    append("Hi, how was the day, ")
-                                    pushStyle(androidx.compose.ui.text.SpanStyle(color = QorzOrange))
-                                    append(customer?.optString("full_name")?.ifBlank { "there" } ?: "there")
-                                    pop()
-                                    append("?")
-                                },
-                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = QorzInk,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp),
+                        color = Color.White,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, Color(0xFFE9E9E9))
+                    ) {
+                        Text(
+                            androidx.compose.ui.text.buildAnnotatedString {
+                                append("Hi, how was the day, ")
+                                pushStyle(androidx.compose.ui.text.SpanStyle(color = QorzOrange))
+                                append(customer?.optString("full_name")?.ifBlank { "there" } ?: "there")
+                                pop()
+                                append("?")
+                            },
+                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = QorzInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().weight(1f).padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 8.dp),
+                        color = Color(0xFFF1F1F1),
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        androidx.compose.foundation.lazy.LazyColumn(
+                            Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 22.dp),
+                            verticalArrangement = Arrangement.spacedBy(15.dp)
+                        ) {
                     item {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1269,6 +1275,8 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         if(message.isNotBlank()) Text(message,color=QorzMuted,fontSize=11.sp)
                     }
                     item { Text("© 2026 QORZ Technologies     Version 1.0",Modifier.fillMaxWidth(),color=QorzMuted,textAlign=TextAlign.Center,fontSize=12.sp) }
+                        }
+                    }
                 }
             }
             "Booking History" -> {
