@@ -726,7 +726,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             HomeServiceImageTile("Book a Cab", R.drawable.bookacab_icon_new, homeService=="Book a Cab" || homeService=="Cab Rentals", Modifier.weight(1f)) { homeService="Book a Cab"; vehicle="Sedan" }
                             HomeServiceImageTile("Book a Driver", R.drawable.bookadriver_icon_new, homeService=="Book a Driver", Modifier.weight(1f)) { homeService="Book a Driver"; vehicle="Sedan" }
-                            Column(Modifier.weight(1f).clickable { homeService="Seat Sharing" }, horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(4.dp)) { Icon(Icons.Filled.Groups, contentDescription="Seat Sharing", tint=QorzOrange, modifier=Modifier.size(88.dp)); Text("Seat Sharing", color=QorzInk, fontSize=11.sp, fontWeight=FontWeight.Bold, maxLines=1) }
+                            Column(Modifier.weight(1f).clickable { homeService="Seat Sharing" }, horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(4.dp)) { Image(painterResource(R.drawable.qorz_seat_sharing),contentDescription="Seat Sharing",modifier=Modifier.size(88.dp),contentScale=ContentScale.Fit); Text("Seat Sharing", color=QorzInk, fontSize=11.sp, fontWeight=FontWeight.Bold, maxLines=1) }
                         }
                         if (homeService=="Book a Cab") {
                             TextButton(onClick = { homeService="Cab Rentals"; rentalMode="Point-to-Point Service"; vehicle="Hatchback" }) { Text("Cab Rentals", color = QorzOrange, fontWeight = FontWeight.Bold) }
@@ -766,7 +766,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                             Button(onClick={val trip=selectedSeatTrip;if(trip==null){message="Select a shared trip first.";return@Button};scope.launch{bookingBusy=true;val result=activity.customerPost("/rest/v1/rpc/book_seat_share_trip",JSONObject().put("p_trip_id",trip.optString("id")).put("p_seats",seatCount));val row=result.body.optJSONArray("rows")?.optJSONObject(0)?:result.body;message=if(result.ok&&row.has("booking_code"))"Seat Sharing booking "+row.optString("booking_code")+" confirmed. "+row.optInt("seats_booked")+" seat(s), total ₹"+row.optString("total_fare")+"." else result.message.ifBlank{"Seat Sharing booking could not be confirmed."};bookingBusy=false;refreshCustomerData()}},enabled=selectedSeatTrip!=null&&!bookingBusy,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=QorzOrange)){Text("Confirm Seat Booking")}
                         }
                         if(message.isNotBlank())Text(message,color=QorzMuted,fontSize=12.sp)
-                    }                    item {
+                    }                    if(homeService!="Seat Sharing") item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             HomeChoiceGroup(Modifier.weight(1f), listOf("Instant","Advance"), homeSchedule) { homeSchedule=it; if(it=="Instant"){date="";time=""} }
                             if (isDriver) HomeChoiceGroup(Modifier.weight(1f), listOf("Automatic","Manual"), driverGear) { driverGear=it }
