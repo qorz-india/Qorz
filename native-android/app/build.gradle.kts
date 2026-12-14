@@ -60,8 +60,21 @@ val generateCustomerServiceIcons by tasks.registering(Copy::class) {
         include("reliable-bookings.jpg", "india-wide-locations.jpg", "simple-scheduling.jpg")
         rename { it.replace("-", "_") }
     }
+    from(rootProject.file("../public/qorz-assets")) {
+        include("autorikshaw_right_side_cutout.png", "hatchback_car_rightside_cutout.png", "sedan_car_rightside_cutout.png", "ertiga_car_right_side_cutout.png", "crysta_car_rightside_cutout.png")
+        rename {
+            when(it) {
+                "autorikshaw_right_side_cutout.png" -> "qorz_vehicle_auto.png"
+                "hatchback_car_rightside_cutout.png" -> "qorz_vehicle_hatchback.png"
+                "sedan_car_rightside_cutout.png" -> "qorz_vehicle_sedan.png"
+                "ertiga_car_right_side_cutout.png" -> "qorz_vehicle_ertiga.png"
+                else -> "qorz_vehicle_crysta.png"
+            }
+        }
+    }
     into(layout.buildDirectory.dir("generated/res/customerAssets/drawable-nodpi"))
 }
+
 
 android.sourceSets.getByName("main").res.srcDir(
     layout.buildDirectory.dir("generated/res/customerIcon")
