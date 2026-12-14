@@ -33,7 +33,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateColor
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -977,21 +976,9 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     verticalArrangement = Arrangement.spacedBy(15.dp)
                 ) {
                     item {
-                        val nameColorTransition = rememberInfiniteTransition(label = "customerWelcomeName")
-                        val welcomeNameColor by nameColorTransition.animateColor(
-                            initialValue = QorzOrange,
-                            targetValue = Color(0xFF299B61),
-                            animationSpec = androidx.compose.animation.core.keyframes {
-                                durationMillis = 3600
-                                QorzOrange at 0
-                                Color(0xFFE53935) at 1200
-                                Color(0xFF299B61) at 2400
-                                QorzOrange at 3600
-                            }, label = "welcomeNameColor"
-                        )
                         Text("Hi, how was the day, " + (customer?.optString("full_name")?.ifBlank { "there" } ?: "there") + "?",
                             Modifier.fillMaxWidth().padding(vertical = 5.dp), fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold, color = welcomeNameColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            fontWeight = FontWeight.Bold, color = QorzOrange, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     item {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
