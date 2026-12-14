@@ -1072,8 +1072,15 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                 val row=result.body.optJSONArray("rows")?.optJSONObject(0)
                                 if(result.ok && row!=null) {
                                     val id=row.optString("id"); val code=row.optString("booking_code")
-                                    if(homeSchedule=="Advance") message="Advance booking $code created."
-                                    else { val dispatch=activity.dispatchCustomerBooking(id); message=if(dispatch.ok) "Booking $code created. Hero search has been started." else "Booking $code saved, but Hero search could not start: ${dispatch.message}" }
+                                    if(homeSchedule=="Advance") message="Advance booking $code confirmed for ${scheduled ?: "your selected time"}."
+                                    else {
+                                        instantSearchBookingId=id
+                                        instantSearchStartedAt=System.currentTimeMillis()
+                                        instantSearchElapsed=0
+                                        instantSearchExpired=false
+                                        val dispatch=activity.dispatchCustomerBooking(id)
+                                        message=if(dispatch.ok) "Searching for an available Hero…" else "Booking saved, but Hero search could not start: ${dispatch.message}"
+                                    }
                                     refreshCustomerData()
                                 } else message=result.message.ifBlank{"Booking could not be created. Please retry."}
                                 bookingBusy=false
