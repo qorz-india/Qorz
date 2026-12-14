@@ -63,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
@@ -514,6 +515,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var selectedBooking by remember { mutableStateOf<JSONObject?>(null) }
+    var bookingPopupMinimized by remember { mutableStateOf(false) }
     var instantSearchBookingId by remember { mutableStateOf("") }
     var instantSearchStartedAt by remember { mutableLongStateOf(0L) }
     var instantSearchElapsed by remember { mutableIntStateOf(0) }
@@ -1247,7 +1249,8 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                 }
                 if(profileEditOpen) {
                     AlertDialog(
-                        onDismissRequest={profileEditOpen=false},
+                        onDismissRequest={},
+                        properties=DialogProperties(dismissOnBackPress=false,dismissOnClickOutside=false),
                         title={Text("Edit Profile",fontWeight=FontWeight.Bold,color=QorzInk)},
                         text={
                             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -1303,7 +1306,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                 }
                             }) { Text("Save Changes",color=QorzOrange,fontWeight=FontWeight.Bold) }
                         },
-                        dismissButton={TextButton(onClick={profileEditOpen=false}){Text("Cancel")}}
+                        dismissButton={TextButton(onClick={profileEditOpen=false}){Text("Cancel",color=QorzOrange,fontWeight=FontWeight.SemiBold)}}
                     )
                 }
             }
@@ -1409,20 +1412,33 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     selectedBooking?.let { b ->
         val status=b.optString("status").lowercase()
         val details=b.optJSONObject("booking_details") ?: JSONObject()
-        AlertDialog(
-            onDismissRequest={selectedBooking=null},
-            title={Text("Trip ${b.optString("booking_code")}")},
+        if(!bookingPopupMinimized) AlertDialog(
+            onDismissRequest={},
+            properties=DialogProperties(dismissOnBackPress=false,dismissOnClickOutside=false),
+            title={Text("Trip ${b.optString("booking_code")}",fontWeight=FontWeight.Bold,color=QorzInk)},
             text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){
                 Text("Status: ${status.replace("_"," ").replaceFirstChar{it.uppercase()}}",fontWeight=FontWeight.Bold,color=QorzOrange)
                 Text("Pickup: ${b.optString("pickup")}")
                 Text("Drop: ${b.optString("dropoff")}")
                 Text("Estimated fare: ₹${b.optString("estimated_fare")}")
+                Text("Final amount: ₹${b.optString("payment_amount",b.optString("final_fare","—"))}")
+                val actualKm=listOf("actual_distance_km","trip_distance_km","distance_km").firstNotNullOfOrNull{key->b.opt(key)?.takeUnless{it==JSONObject.NULL}?.toString()?.toDoubleOrNull()}
+                val started=listOf("trip_started_at","started_at","start_time").firstNotNullOfOrNull{key->b.optString(key).takeIf{it.isNotBlank()&&it!="null"}}
+                val ended=listOf("trip_completed_at","completed_at","end_time").firstNotNullOfOrNull{key->b.optString(key).takeIf{it.isNotBlank()&&it!="null"}}
+                if(actualKm!=null) Text("Distance travelled: %.2f km".format(actualKm))
+                if(started!=null&&ended!=null){
+                    val duration=runCatching{java.time.Duration.between(java.time.Instant.parse(started),java.time.Instant.parse(ended)).seconds.coerceAtLeast(0)}.getOrNull()
+                    if(duration!=null) Text("Trip duration: ${duration/3600} hr ${(duration%3600)/60} min")
+                }
                 Text("Payment: ${b.optString("payment_status","pending")}")
                 if(status in listOf("accepted","driver_arrived","in_progress","ongoing")){
                     Text("Hero: ${details.optString("driver_name").ifBlank{"Assigned"}}",fontWeight=FontWeight.Bold)
                     Text("Vehicle: ${details.optString("driver_vehicle_number").ifBlank{b.optString("vehicle_type")}}")
-                    val phone=details.optString("driver_phone")
-                    if(phone.isNotBlank() && phone!="null") TextButton(onClick={activity.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL,android.net.Uri.parse("tel:$phone")))}){Text("Call Hero")}
+                    val phone=details.optString("driver_phone").ifBlank{details.optString("hero_phone")}
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        if(phone.isNotBlank() && phone!="null") TextButton(onClick={activity.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL,android.net.Uri.parse("tel:$phone")))}){Text("Call Hero",color=QorzOrange)}
+                        TextButton(onClick={activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://wa.me/"+phone.filter(Char::isDigit)+"?text="+java.net.URLEncoder.encode("Hello, regarding QORZ booking "+b.optString("booking_code"),"UTF-8"))))}){Text("Chat",color=QorzOrange)}
+                    }
                 }
                 if(status=="driver_arrived"){
                     Text("Hero reached pickup. Share this OTP only with your Hero to start the trip.",color=QorzMuted)
@@ -1433,11 +1449,15 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                 }
                 if(status=="in_progress") Text("Your trip is in progress. Final trip details will appear when the Hero completes it.")
                 if(status=="completed") Text("Final fare: ₹${b.optString("payment_amount",b.optString("estimated_fare"))}")
+                if(status=="completed"){
+                    TextButton(onClick={message="Invoice PDF is not available yet for this booking. The invoice endpoint must be connected before a verified PDF can be downloaded."}){Text("Download Invoice PDF",color=QorzOrange,fontWeight=FontWeight.Bold)}
+                }
                 Text("Booking ID: ${b.optString("id")}",fontSize=10.sp,color=QorzMuted)
             }},
             confirmButton={Row{
                 if(status in listOf("requested","searching","accepted","assigned","driver_assigned")) TextButton(onClick={scope.launch{cancelCustomerBookingNative(b);selectedBooking=null}}){Text("Cancel",color=Color(0xFFB23A32))}
-                TextButton(onClick={selectedBooking=null}){Text("Close",color=QorzOrange)}
+                TextButton(onClick={bookingPopupMinimized=true}){Text("Minimize",color=QorzMuted)}
+                TextButton(onClick={bookingPopupMinimized=true}){Text("Close",color=QorzOrange)}
             }}
         )
     }
@@ -1445,9 +1465,18 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         val remaining=(60-instantSearchElapsed).coerceAtLeast(0)
         AlertDialog(
             onDismissRequest={},
+            properties=DialogProperties(dismissOnBackPress=false,dismissOnClickOutside=false),
             title={Text(if(instantSearchExpired)"No Hero accepted yet" else "Finding your Hero",fontWeight=FontWeight.Bold,color=QorzInk)},
             text={Column(verticalArrangement=Arrangement.spacedBy(10.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                if(!instantSearchExpired) CircularProgressIndicator(color=QorzOrange)
+                if(!instantSearchExpired) {
+                    val pulse= rememberInfiniteTransition(label="qorzRadar").animateFloat(initialValue=.72f,targetValue=1.12f,animationSpec=infiniteRepeatable(animation=tween(900),repeatMode=RepeatMode.Reverse),label="radarPulse")
+                    Box(Modifier.size(116.dp),contentAlignment=Alignment.Center){
+                        listOf(112.dp,82.dp,52.dp).forEachIndexed{index,size->Surface(Modifier.size(size).scale(pulse.value),shape=CircleShape,color=QorzOrange.copy(alpha=.06f+index*.025f),border=BorderStroke(1.dp,QorzOrange.copy(alpha=.35f))){}
+                        }
+                        Surface(Modifier.size(34.dp),shape=CircleShape,color=QorzOrange,shadowElevation=8.dp){Box(contentAlignment=Alignment.Center){Icon(Icons.Filled.Search,contentDescription=null,tint=Color.White)}}
+                    }
+                    Text("SCANNING NEARBY HEROES",fontSize=11.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=1.sp,color=QorzOrange)
+                }
                 Text(if(instantSearchExpired)"No eligible Hero accepted this request within 60 seconds. Try again or cancel without a fee." else "QORZ is contacting eligible nearby Heroes for your booking.",textAlign=TextAlign.Center,color=QorzMuted)
                 Text("Booking: ${bookings.firstOrNull{it.optString("id")==instantSearchBookingId}?.optString("booking_code") ?: instantSearchBookingId.take(8)}",fontSize=11.sp)
                 Text(if(instantSearchExpired)"Search time completed" else "Time remaining: ${remaining}s",fontWeight=FontWeight.Bold,color=QorzOrange)
@@ -1466,6 +1495,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         }
                     }
                 }){Text("Try Again",color=QorzOrange)}
+                TextButton(onClick={bookingPopupMinimized=true}){Text("Minimize",color=QorzMuted)}
                 TextButton(onClick={
                     val current=bookings.firstOrNull{it.optString("id")==instantSearchBookingId}
                     if(current!=null) scope.launch{cancelCustomerBookingNative(current)}
