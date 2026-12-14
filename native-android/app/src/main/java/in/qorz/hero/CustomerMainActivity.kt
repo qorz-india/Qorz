@@ -457,6 +457,11 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var savedMenuOpen by remember { mutableStateOf(false) }
     var homeService by remember { mutableStateOf("Book a Cab") }
     var rentalMode by remember { mutableStateOf("Point-to-Point Service") }
+    var seatCount by remember { mutableIntStateOf(1) }
+    var seatTrips by remember { mutableStateOf(listOf<JSONObject>()) }
+    var seatSearchDone by remember { mutableStateOf(false) }
+    var seatSearching by remember { mutableStateOf(false) }
+    var selectedSeatTrip by remember { mutableStateOf<JSONObject?>(null) }
     var homeSchedule by remember { mutableStateOf("Instant") }
     var homeAc by remember { mutableStateOf("Non-AC") }
     var pickupSuggestions by remember { mutableStateOf(listOf<CustomerPlace>()) }
@@ -732,8 +737,36 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                             }
                         }
                     }
-                    if (homeService == "Seat Sharing") item { Text("Seat Sharing routes are not yet available in the connected booking data. Please check again later.", color = QorzMuted, fontSize = 12.sp) }
-                    item {
+                    if (homeService == "Seat Sharing") item {
+                        Text("Seat Sharing",fontSize=18.sp,fontWeight=FontWeight.Bold,color=QorzInk)
+                        Text("Available on eligible outstation and Bengaluru airport routes.",fontSize=12.sp,color=QorzMuted)
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            OutlinedButton(onClick={val c=java.util.Calendar.getInstance();android.app.DatePickerDialog(activity,{_,y,m,d->date="%04d-%02d-%02d".format(y,m+1,d)},c.get(java.util.Calendar.YEAR),c.get(java.util.Calendar.MONTH),c.get(java.util.Calendar.DAY_OF_MONTH)).show()},modifier=Modifier.weight(1f)){Text(if(date.isBlank())"Travel date" else date,maxLines=1)}
+                            OutlinedButton(onClick={val c=java.util.Calendar.getInstance();android.app.TimePickerDialog(activity,{_,h,m->time="%02d:%02d".format(h,m)},c.get(java.util.Calendar.HOUR_OF_DAY),c.get(java.util.Calendar.MINUTE),false).show()},modifier=Modifier.weight(1f)){Text(if(time.isBlank())"Preferred time" else time,maxLines=1)}
+                        }
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Seats",fontWeight=FontWeight.SemiBold,color=QorzInk);TextButton(onClick={seatCount=(seatCount-1).coerceAtLeast(1)}){Text("−")};Text("$"+"seatCount",fontWeight=FontWeight.Bold,color=QorzInk);TextButton(onClick={seatCount=(seatCount+1).coerceAtMost(4)}){Text("+")};Spacer(Modifier.weight(1f));Button(onClick={
+                            if(pickupLat==null||dropLat==null){message="Select From and To using location suggestions.";return@Button}
+                            if(cityTrip&&!pickup.contains("airport",true)&&!drop.contains("airport",true)){message="Seat Sharing is available for Outstation and airport routes only.";return@Button}
+                            if(date.isBlank()||time.isBlank()){message="Select travel date and preferred time.";return@Button}
+                            if(runCatching{java.time.LocalDateTime.parse(date+"T"+time).isBefore(java.time.LocalDateTime.now())}.getOrDefault(true)){message="Choose a future date and time.";return@Button}
+                            scope.launch { seatSearching=true;seatSearchDone=false;seatTrips=emptyList();selectedSeatTrip=null
+                                val start=java.time.LocalDate.parse(date).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toString()
+                                val end=java.time.LocalDate.parse(date).plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toString()
+                                val q="/rest/v1/seat_share_trips?select=id,driver_user_id,pickup,dropoff,departure_at,total_seats,available_seats,fare_per_seat,status&status=eq.published&departure_at=gte."+java.net.URLEncoder.encode(start,"UTF-8")+"&departure_at=lt."+java.net.URLEncoder.encode(end,"UTF-8")+"&available_seats=gte."+seatCount+"&order=departure_at.asc"
+                                val result=activity.customerGet(q);val rows=result.body.optJSONArray("rows")
+                                seatTrips=(0 until (rows?.length()?:0)).mapNotNull{rows?.optJSONObject(it)}.filter{trip->
+                                    val p=trip.optString("pickup");val d=trip.optString("dropoff")
+                                    (p.contains(pickup.substringBefore(','),true)||pickup.contains(p.substringBefore(','),true))&&(d.contains(drop.substringBefore(','),true)||drop.contains(d.substringBefore(','),true))&&runCatching{java.time.Instant.parse(trip.optString("departure_at")).isAfter(java.time.Instant.now())}.getOrDefault(false)
+                                };seatSearchDone=true;seatSearching=false;message=if(!result.ok)result.message else if(seatTrips.isEmpty())"No matching published trips are available for this route and date." else seatTrips.size.toString()+" matching trip(s) found."
+                            }
+                        },enabled=!seatSearching,colors=ButtonDefaults.buttonColors(containerColor=QorzOrange)){if(seatSearching)CircularProgressIndicator(Modifier.size(16.dp),color=Color.White,strokeWidth=2.dp) else Text("Search seats")}}</Row>
+                        if(seatSearchDone&&seatTrips.isNotEmpty()){
+                            Text("Available shared rides",fontWeight=FontWeight.Bold,color=QorzInk)
+                            seatTrips.forEach{trip->val chosen=selectedSeatTrip?.optString("id")==trip.optString("id");Surface(Modifier.fillMaxWidth().clickable{selectedSeatTrip=trip},color=if(chosen)Color(0xFFFFF0E2) else Color.White,shape=RoundedCornerShape(14.dp),border=BorderStroke(if(chosen)2.dp else 1.dp,if(chosen)QorzOrange else QorzLine)){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(trip.optString("pickup")+" → "+trip.optString("dropoff"),fontWeight=FontWeight.Bold,color=QorzInk);Text(trip.optString("departure_at").replace("T"," ").take(16),fontSize=12.sp,color=QorzMuted);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(trip.optString("available_seats")+" seats available",fontSize=12.sp,color=QorzMuted);Text("₹"+trip.optString("fare_per_seat")+" / seat",fontWeight=FontWeight.Bold,color=QorzOrange)}}}}
+                            Button(onClick={val trip=selectedSeatTrip;if(trip==null){message="Select a shared trip first.";return@Button};scope.launch{bookingBusy=true;val result=activity.customerPost("/rest/v1/rpc/book_seat_share_trip",JSONObject().put("p_trip_id",trip.optString("id")).put("p_seats",seatCount));val row=result.body.optJSONArray("rows")?.optJSONObject(0)?:result.body;message=if(result.ok&&row.has("booking_code"))"Seat Sharing booking "+row.optString("booking_code")+" confirmed. "+row.optInt("seats_booked")+" seat(s), total ₹"+row.optString("total_fare")+"." else result.message.ifBlank{"Seat Sharing booking could not be confirmed."};bookingBusy=false;refreshCustomerData()}},enabled=selectedSeatTrip!=null&&!bookingBusy,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=QorzOrange)){Text("Confirm Seat Booking")}
+                        }
+                        if(message.isNotBlank())Text(message,color=QorzMuted,fontSize=12.sp)
+                    }                    item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             HomeChoiceGroup(Modifier.weight(1f), listOf("Instant","Advance"), homeSchedule) { homeSchedule=it; if(it=="Instant"){date="";time=""} }
                             if (isDriver) HomeChoiceGroup(Modifier.weight(1f), listOf("Automatic","Manual"), driverGear) { driverGear=it }
