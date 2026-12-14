@@ -333,10 +333,10 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
     }
 
     Box(
-        Modifier.fillMaxSize().background(QorzScreenGradient).windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(horizontal = 22.dp)
+        Modifier.fillMaxSize().background(QorzScreenGradient).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 22.dp)
     ) {
         Column(
-            Modifier.align(Alignment.Center).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+            Modifier.align(Alignment.Center).fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
