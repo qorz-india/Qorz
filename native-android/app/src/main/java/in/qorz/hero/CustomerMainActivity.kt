@@ -758,8 +758,25 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = Color(0xFFF1F1F1), tonalElevation = 0.dp) {
-                listOf("Home", "Booking History", "Support", "Profile").forEach { item ->
+            Column {
+                val tracked = selectedBooking ?: bookings.firstOrNull { it.optString("id")==instantSearchBookingId }
+                if (tracked != null || instantSearchBookingId.isNotBlank()) {
+                    Surface(
+                        Modifier.fillMaxWidth().clickable { bookingPopupMinimized=false; if(tracked!=null) selectedBooking=tracked },
+                        color=Color(0xFFFFF5E9), shadowElevation=8.dp
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                            Surface(Modifier.size(36.dp),shape=CircleShape,color=Color(0xFFFFE4C8)){Box(contentAlignment=Alignment.Center){Icon(Icons.Filled.Route,contentDescription=null,tint=QorzOrange)}}
+                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                                Text(if(instantSearchBookingId.isNotBlank()) "Finding your Hero" else "Track your booking",fontWeight=FontWeight.ExtraBold,color=QorzInk,fontSize=13.sp)
+                                Text("Booking ID · ${tracked?.optString("booking_code") ?: instantSearchBookingId.take(8)}",fontSize=11.sp,color=QorzMuted)
+                            }
+                            Text("OPEN  →",fontWeight=FontWeight.ExtraBold,color=QorzOrange,fontSize=11.sp)
+                        }
+                    }
+                }
+                NavigationBar(containerColor = Color(0xFFF1F1F1), tonalElevation = 0.dp) {
+                    listOf("Home", "Booking History", "Support", "Profile").forEach { item ->
                     val navIcon = when(item) { "Booking History" -> Icons.Filled.History; "Support" -> Icons.Filled.SupportAgent; else -> Icons.Filled.Home }
                     val genderForNavAvatar = customer?.optString("gender")?.trim()?.lowercase().orEmpty()
                     NavigationBarItem(selected = page == item, onClick = { page = item }, icon = {
@@ -769,6 +786,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         else Icon(navIcon, contentDescription = item)
                     }, label = { Text(when(item) { "Booking History" -> "Bookings"; "Support" -> "Help"; else -> item }, maxLines = 1, fontSize = 10.sp) },
                         colors = NavigationBarItemDefaults.colors(selectedIconColor = QorzOrange, selectedTextColor = QorzOrange, indicatorColor = Color(0xFFFFE8D1), unselectedIconColor = QorzMuted, unselectedTextColor = QorzMuted))
+                }
                 }
             }
         }
@@ -1252,6 +1270,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         onDismissRequest={},
                         properties=DialogProperties(dismissOnBackPress=false,dismissOnClickOutside=false),
                         title={Text("Edit Profile",fontWeight=FontWeight.Bold,color=QorzInk)},
+                        containerColor=Color(0xFFF7F1F8),shape=RoundedCornerShape(28.dp),
                         text={
                             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                                 Text("Full name (cannot be changed)",fontSize=12.sp,color=QorzMuted)
@@ -1416,6 +1435,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             onDismissRequest={},
             properties=DialogProperties(dismissOnBackPress=false,dismissOnClickOutside=false),
             title={Text("Trip ${b.optString("booking_code")}",fontWeight=FontWeight.Bold,color=QorzInk)},
+            containerColor=Color(0xFFF7F1F8),shape=RoundedCornerShape(28.dp),
             text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){
                 Text("Status: ${status.replace("_"," ").replaceFirstChar{it.uppercase()}}",fontWeight=FontWeight.Bold,color=QorzOrange)
                 Text("Pickup: ${b.optString("pickup")}")
@@ -1461,12 +1481,13 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             }}
         )
     }
-    if(instantSearchBookingId.isNotBlank()){
+    if(instantSearchBookingId.isNotBlank() && !bookingPopupMinimized){
         val remaining=(60-instantSearchElapsed).coerceAtLeast(0)
         AlertDialog(
             onDismissRequest={},
             properties=DialogProperties(dismissOnBackPress=false,dismissOnClickOutside=false),
             title={Text(if(instantSearchExpired)"No Hero accepted yet" else "Finding your Hero",fontWeight=FontWeight.Bold,color=QorzInk)},
+            containerColor=Color(0xFFF7F1F8),shape=RoundedCornerShape(28.dp),
             text={Column(verticalArrangement=Arrangement.spacedBy(10.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 if(!instantSearchExpired) {
                     val pulse= rememberInfiniteTransition(label="qorzRadar").animateFloat(initialValue=.72f,targetValue=1.12f,animationSpec=infiniteRepeatable(animation=tween(900),repeatMode=RepeatMode.Reverse),label="radarPulse")
