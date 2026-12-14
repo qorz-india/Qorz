@@ -1587,6 +1587,7 @@ private fun CustomerMapView(modifier: Modifier = Modifier, center: Triple<Double
 }
 
 
+// Customer app profile information component.
 @Composable
 private fun ProfileInfoRow(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
