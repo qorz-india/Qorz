@@ -876,11 +876,8 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             HomeServiceImageTile("Book a Cab", R.drawable.bookacab_icon_new, homeService=="Book a Cab" || homeService=="Cab Rentals", Modifier.weight(1f)) { homeService="Book a Cab"; vehicle="Sedan" }
                             HomeServiceImageTile("Book a Driver", R.drawable.bookadriver_icon_new, homeService=="Book a Driver", Modifier.weight(1f)) { homeService="Book a Driver"; vehicle="Sedan" }
-                            val seatSelected = homeService=="Seat Sharing"
-                            val seatScale by animateFloatAsState(if(seatSelected) 1.04f else 1f, tween(200), label="seatScale")
-                            val seatFloat by rememberInfiniteTransition(label="seatFloat").animateFloat(0f,-2f,infiniteRepeatable(tween(1450,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="seatFloatY")
                             Column(Modifier.weight(1f).clickable { homeService="Seat Sharing" }, horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                                Image(painterResource(R.drawable.qorz_seat_sharing),contentDescription="Seat Sharing",modifier=Modifier.size(88.dp).offset(y=seatFloat.dp).scale(seatScale).shadow(if(seatSelected)5.dp else 0.dp,CircleShape),contentScale=ContentScale.Fit)
+                                Image(painterResource(R.drawable.qorz_seat_sharing),contentDescription="Seat Sharing",modifier=Modifier.size(88.dp),contentScale=ContentScale.Fit)
                                 Text("Seat Sharing", color=QorzInk, fontSize=11.sp, fontWeight=FontWeight.Bold, maxLines=1)
                             }
                         }
@@ -1064,8 +1061,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                         Text(booking.optString("booking_code","QORZ Booking"),fontWeight=FontWeight.ExtraBold,color=QorzOrange,fontSize=14.sp)
                                         Text(booking.optString("service_type").replace("_"," ").replaceFirstChar { it.uppercase() }+" · "+booking.optString("vehicle_type"),color=QorzMuted,fontSize=12.sp)
                                     }
-                                    val statusPulse by rememberInfiniteTransition(label="bookingStatusPulse").animateFloat(1f,1.035f,infiniteRepeatable(tween(900,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="statusPulse")
-                                    Surface(modifier=Modifier.scale(if(active) statusPulse else 1f),color=if(active) Color(0xFFFFEBD8) else Color(0xFFEDEDED),shape=RoundedCornerShape(30.dp)) {
+                                    Surface(color=if(active) Color(0xFFFFEBD8) else Color(0xFFEDEDED),shape=RoundedCornerShape(30.dp)) {
                                         Text(status,color=if(active) QorzOrange else QorzMuted,fontSize=11.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=11.dp,vertical=7.dp))
                                     }
                                 }
@@ -1697,10 +1693,6 @@ private fun HomeChoiceGroup(
 private fun HomeServiceImageTile(label: String, image: Int, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.94f else if (selected) 1.035f else 1f, animationSpec = tween(180), label = "serviceScale")
-    val lift by animateDpAsState(if (selected) 5.dp else 0.dp, animationSpec = tween(220), label = "serviceLift")
-    val floatTransition = rememberInfiniteTransition(label = "serviceFloat")
-    val floatY by floatTransition.animateFloat(initialValue = 0f, targetValue = -2.5f, animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "serviceFloatY")
     Column(
         modifier = modifier.height(124.dp)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
@@ -1712,9 +1704,7 @@ private fun HomeServiceImageTile(label: String, image: Int, selected: Boolean, m
             painter = painterResource(image),
             contentDescription = label,
             modifier = Modifier.fillMaxWidth().weight(1f)
-                .offset(y = floatY.dp)
-                .scale(scale)
-                .shadow(lift, RoundedCornerShape(12.dp), clip = false)
+                .scale(if (pressed) 0.97f else 1f)
                 .clip(RoundedCornerShape(12.dp))
                 .then(if (selected) Modifier.border(2.dp, Color(0xFF299B61), RoundedCornerShape(12.dp)) else Modifier),
             contentScale = androidx.compose.ui.layout.ContentScale.Fit
