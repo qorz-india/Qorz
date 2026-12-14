@@ -2059,7 +2059,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().weight(if (activeBooking != null) 0.54f else 0.60f).heightIn(min = 190.dp).background(Color(0xFFF6F7F8))) {
+        Box(Modifier.fillMaxWidth().weight(if (activeBooking != null) 0.62f else 0.72f).heightIn(min = 190.dp).background(Color(0xFFF6F7F8))) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = {
@@ -2125,17 +2125,6 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
 
             }        }
 
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-            listOf("Petrol", "Food", "Hospital", "ATM").forEach { category ->
-                Surface(modifier = Modifier.weight(1f).height(32.dp),
-                    shape = RoundedCornerShape(16.dp), color = Color.White,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(category, Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    }
-                }
-            }
-        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             PartnerStatCard(if (activeBooking != null) "ACTIVE TRIP" else "TODAY'S TRIPS", if (activeBooking != null) "1" else p.optInt("todayTrips", 0).toString(), Modifier.weight(1f).height(76.dp))
             PartnerStatCard("TODAY'S EARNINGS", "₹" + String.format("%.0f", p.optDouble("todayEarnings", 0.0)), Modifier.weight(1f).height(76.dp))
@@ -2599,12 +2588,16 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
       Spacer(Modifier.width(13.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(name,color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold);Text(p.optString("phone"),color=Muted,fontSize=12.sp);Surface(shape=RoundedCornerShape(7.dp),color=if(approved)Color(0xFFE7F5EC) else Color(0xFFF0F1F2)){Text(if(approved)QorzI18n.t("APPROVED") else QorzI18n.t(status.uppercase()),Modifier.padding(horizontal=9.dp,vertical=5.dp),color=if(approved)Color(0xFF25815B) else Muted,fontSize=9.sp,fontWeight=FontWeight.ExtraBold)}}
      }
     }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center) {
+     Button(onClick={page="seat_share"},enabled=approved&&vehicleCapacity>0,modifier=Modifier.width(210.dp).height(46.dp),shape=RoundedCornerShape(23.dp),colors=ButtonDefaults.buttonColors(containerColor=Orange,disabledContainerColor=Color(0xFFE7E7E7))) {
+      Text(QorzI18n.t("PUBLISH TRIP"),color=if(approved&&vehicleCapacity>0)Color.White else Muted,fontWeight=FontWeight.Bold)
+     }
+    }
     card {
      Text(QorzI18n.t("ACCOUNT DETAILS"),color=Muted,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
      option("Profile Details","Name, mobile number, email and account status",{page="profile"})
      option("My Documents","Aadhaar · PAN · Driving Licence",{page="documents"})
      option("Vehicle Details","RC · Insurance · FC · Road Tax · Permit",{page="vehicle"})
-     option("Seat Sharing","Publish your route and passenger seats",{page="seat_share"},approved&&vehicleCapacity>0)
      option("Language",language,{page="language"})
      option("Share & Rate Us","Coming later",{},false)
     }
