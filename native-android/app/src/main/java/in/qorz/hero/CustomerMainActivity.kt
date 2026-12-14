@@ -962,7 +962,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                 }
             }
             "Booking History" -> {
-                Column(Modifier.fillMaxSize().padding(padding).background(QorzScreenGradient).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(Modifier.fillMaxSize().padding(padding).background(Color.White).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text("My Bookings", fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, color = QorzInk)
@@ -1026,7 +1026,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                 }
             }
             "Profile" -> {
-                Column(Modifier.fillMaxSize().padding(padding).background(QorzScreenGradient).verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(15.dp)) {
+                Column(Modifier.fillMaxSize().padding(padding).background(Color.White).verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(15.dp)) {
                     Text("My Profile",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=QorzInk)
                     Surface(Modifier.fillMaxWidth(),color=Color.White.copy(alpha=.96f),shape=RoundedCornerShape(22.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=2.dp) {
                         Row(Modifier.padding(18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
@@ -1056,7 +1056,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             }
             "Support" -> {
                 Column(
-                    Modifier.fillMaxSize().padding(padding).background(QorzScreenGradient).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
+                    Modifier.fillMaxSize().padding(padding).background(Color.White).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Text("Contact QORZ", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = QorzInk)
@@ -1094,7 +1094,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                 }
             }
             "Notifications" -> {
-                Column(Modifier.fillMaxSize().padding(padding).background(QorzScreenGradient).verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+                Column(Modifier.fillMaxSize().padding(padding).background(Color.White).verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)){Text("Notifications",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=QorzInk);Text("Your latest booking activity",fontSize=12.sp,color=QorzMuted)}
                         IconButton(onClick={scope.launch{loading=true;refreshCustomerData();loading=false}}){Icon(Icons.Filled.Refresh,contentDescription="Refresh notifications",tint=QorzOrange)}
@@ -1441,7 +1441,7 @@ private fun CustomerHomeScreen(activity: CustomerMainActivity, userId: String, m
     }
     LaunchedEffect(userId) { loadSaved() }
 
-    Column(modifier.background(QorzScreenGradient).verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    Column(modifier.background(Color.White).verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text("Where would you like to go?", color=QorzInk, fontSize=23.sp, fontWeight=FontWeight.ExtraBold)
         Surface(color=Color.White, shape=RoundedCornerShape(20.dp), border=BorderStroke(1.dp,QorzLine)) {
             Column(Modifier.padding(12.dp), verticalArrangement=Arrangement.spacedBy(9.dp)) {
