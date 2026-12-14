@@ -1461,7 +1461,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                             val d=JSONObject(current.optJSONObject("booking_details")?.toString() ?: "{}")
                                 .put("search_started_at",java.time.Instant.now().toString())
                                 .put("search_retry_count",(current.optJSONObject("booking_details")?.optInt("search_retry_count") ?: 0)+1)
-                            val retry=activity.customerPatch("/rest/v1/bookings?id=eq.$id&user_id=eq.$userId&status=eq.requested",JSONObject().put("status","requested").put("booking_details",d))
+                            val retry=activity.customerPatch("/rest/v1/bookings?id=eq.$id&user_id=eq.$userId&status=in.(requested,searching)",JSONObject().put("status","requested").put("booking_details",d))
                             if(retry.ok){instantSearchStartedAt=System.currentTimeMillis();instantSearchElapsed=0;instantSearchExpired=false;activity.dispatchCustomerBooking(id)}else message=retry.message
                         }
                     }
