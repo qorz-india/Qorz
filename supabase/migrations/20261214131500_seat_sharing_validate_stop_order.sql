@@ -1,0 +1,1 @@
+-- See the matching migration on native-android-partner. The booking RPC validates pickup/drop-off order against the Hero's published stop list. This file keeps the customer branch migration history aligned.
