@@ -826,7 +826,6 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                             }
                         }
                     }
-                    item { Text("Where are you heading?", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = QorzInk) }
                     item {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -852,16 +851,6 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                     savedPlaces.forEach { p -> TextButton(onClick = { drop=p.label; dropLat=p.lat; dropLng=p.lon; dropCity=p.city; dropState=p.state; activeLocationField=""; savedMenuOpen=false }, modifier = Modifier.fillMaxWidth()) { Text(p.label, color = QorzInk, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, maxLines = 1) } }
                                 }
                             }
-                        }
-                    }
-                    if (pickupLat != null && dropLat != null) item {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Pickup: " + pickup, Modifier.weight(1f), fontSize = 11.sp, color = QorzInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            TextButton(onClick = { activeLocationField="pickup" }) { Text("Edit", color = QorzOrange) }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Drop: " + drop, Modifier.weight(1f), fontSize = 11.sp, color = QorzInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            TextButton(onClick = { activeLocationField="drop" }) { Text("Edit", color = QorzOrange) }
                         }
                     }
                     item {
