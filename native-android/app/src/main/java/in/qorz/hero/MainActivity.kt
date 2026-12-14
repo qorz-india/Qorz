@@ -313,6 +313,7 @@ private fun qorzRoundedFare(value: Double): String {
 
 object QorzBookingEvents {
     val current = MutableStateFlow<JSONObject?>(null)
+    val openTripBookingId = MutableStateFlow<String?>(null)
 }
 
 class MainActivity : ComponentActivity() {
@@ -328,6 +329,7 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra("qorz_booking_payload")?.let { raw ->
             try { QorzBookingEvents.current.value = JSONObject(raw) } catch (_: Exception) { }
         }
+        intent.getStringExtra("qorz_open_trip_booking_id")?.let { QorzBookingEvents.openTripBookingId.value = it }
         setContent { QorzHeroApp() }
         registerNativePushToken()
     }
@@ -338,6 +340,7 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra("qorz_booking_payload")?.let { raw ->
             try { QorzBookingEvents.current.value = JSONObject(raw) } catch (_: Exception) { }
         }
+        intent.getStringExtra("qorz_open_trip_booking_id")?.let { QorzBookingEvents.openTripBookingId.value = it }
     }
 
     override fun onStart() {
@@ -705,6 +708,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var showExitDialog by remember { mutableStateOf(false) }
     var online by remember { mutableStateOf(activity.isPartnerOnline()) }
     val liveBooking by QorzBookingEvents.current.collectAsState()
+    val openTripBookingId by QorzBookingEvents.openTripBookingId.collectAsState()
     suspend fun activateNativePresence() {
         val location = activity.lastKnownLocationForPresence()
         if (location == null) {
@@ -787,6 +791,13 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     }
     LaunchedEffect(activeBooking?.optString("id")) {
         if (activeBooking != null) selected = PartnerTab.HOME
+    }
+    LaunchedEffect(openTripBookingId) {
+        if (!openTripBookingId.isNullOrBlank()) {
+            selected = PartnerTab.HOME
+            refresh(showLoader = false)
+            QorzBookingEvents.openTripBookingId.value = null
+        }
     }
     LaunchedEffect(activeBooking?.optString("id"), activeBooking?.optString("status")) {
         val trip = activeBooking ?: return@LaunchedEffect
