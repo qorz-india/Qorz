@@ -291,6 +291,8 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var autoVerifyAttempted by remember { mutableStateOf(false) }
+    var resendSeconds by remember { mutableIntStateOf(0) }
+    LaunchedEffect(resendSeconds) { if (resendSeconds > 0) { delay(1000); resendSeconds -= 1 } }
     val scope = rememberCoroutineScope()
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
@@ -304,7 +306,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
             val result = activity.sendCustomerWhatsAppOtp(phone)
             busy = false
             if (result.ok) {
-                otp = ""; otpVisible = true
+                otp = ""; otpVisible = true; resendSeconds = 60
                 message = "WhatsApp OTP sent. Check your WhatsApp and enter the 6-digit code."
             } else message = result.message.ifBlank { "Could not send WhatsApp OTP. Please try again." }
         }
@@ -416,14 +418,18 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
                         )
                     }
                     if (otpVisible) {
-                        TextButton(onClick = {
-                            if (!busy) {
-                                otpVisible = false
-                                otp = ""
-                                message = ""
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = {
+                                if (!busy) {
+                                    otpVisible = false
+                                    otp = ""
+                                    resendSeconds = 0
+                                    message = ""
+                                }
+                            }) { Text("Change Number", color = QorzOrange, fontWeight = FontWeight.Bold) }
+                            TextButton(onClick = { if (!busy && resendSeconds == 0) sendOtp() }, enabled = !busy && resendSeconds == 0) {
+                                Text(if (resendSeconds > 0) "Resend in ${resendSeconds}s" else "Resend OTP", color = if (resendSeconds > 0) QorzMuted else QorzOrange, fontWeight = FontWeight.Bold)
                             }
-                        }) {
-                            Text("Change mobile number", color = QorzOrange, fontWeight = FontWeight.Bold)
                         }
                     }
                     if (!otpVisible) {
@@ -464,6 +470,12 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var dropState by remember { mutableStateOf("") }
     var bookings by remember { mutableStateOf(listOf<JSONObject>()) }
     var customer by remember { mutableStateOf<JSONObject?>(null) }
+    var profileEditOpen by remember { mutableStateOf(false) }
+    var profilePhoneDraft by remember { mutableStateOf("") }
+    var profileEmailDraft by remember { mutableStateOf("") }
+    var profileGenderDraft by remember { mutableStateOf("") }
+    var profileDobDraft by remember { mutableStateOf("") }
+    var genderMenuOpen by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var selectedBooking by remember { mutableStateOf<JSONObject?>(null) }
@@ -1028,9 +1040,9 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
             "Profile" -> {
                 Column(Modifier.fillMaxSize().padding(padding).background(Color.White).verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(15.dp)) {
                     Text("My Profile",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=QorzInk)
-                    Surface(Modifier.fillMaxWidth(),color=Color.White.copy(alpha=.96f),shape=RoundedCornerShape(22.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=2.dp) {
+                    Surface(Modifier.fillMaxWidth(),color=Color(0xFFFFF5E9),shape=RoundedCornerShape(22.dp),border=BorderStroke(1.dp,Color(0xFFF4DDC8)),shadowElevation=3.dp) {
                         Row(Modifier.padding(18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                            Surface(color=Color(0xFFFFE8D1),shape=RoundedCornerShape(50.dp),modifier=Modifier.size(66.dp)) {
+                            Surface(color=Color(0xFFFFE4C8),shape=RoundedCornerShape(50.dp),modifier=Modifier.size(66.dp)) {
                                 Box(contentAlignment=Alignment.Center){Text((customer?.optString("full_name")?.firstOrNull()?.uppercaseChar() ?: 'Q').toString(),fontSize=28.sp,fontWeight=FontWeight.ExtraBold,color=QorzOrange)}
                             }
                             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -1040,18 +1052,91 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                             }
                         }
                     }
-                    Text("PERSONAL INFORMATION",fontSize=11.sp,letterSpacing=1.sp,fontWeight=FontWeight.Bold,color=QorzMuted)
-                    Surface(Modifier.fillMaxWidth(),color=Color.White.copy(alpha=.96f),shape=RoundedCornerShape(20.dp),border=BorderStroke(1.dp,QorzLine)) {
-                        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(15.dp)) {
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        Text("PERSONAL INFORMATION",Modifier.weight(1f),fontSize=11.sp,letterSpacing=1.sp,fontWeight=FontWeight.Bold,color=QorzMuted)
+                        TextButton(onClick={
+                            profilePhoneDraft=customer?.optString("phone")?.replace("+91","")?.replace(" ","").orEmpty()
+                            profileEmailDraft=customer?.optString("email")?.takeUnless{it=="null"}.orEmpty()
+                            profileGenderDraft=customer?.optString("gender")?.takeUnless{it=="null"}.orEmpty()
+                            profileDobDraft=customer?.optString("date_of_birth")?.takeUnless{it=="null"}?.take(10).orEmpty()
+                            profileEditOpen=true
+                        }) { Text("Edit Profile",color=QorzOrange,fontWeight=FontWeight.Bold) }
+                    }
+                    Surface(Modifier.fillMaxWidth(),color=Color(0xFFFFFAF4),shape=RoundedCornerShape(20.dp),border=BorderStroke(1.dp,Color(0xFFF1E2D5))) {
+                        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
                             ProfileInfoRow("Mobile number",customer?.optString("phone")?.takeIf{it.isNotBlank()} ?: "Not available")
                             HorizontalDivider(color=QorzLine)
-                            ProfileInfoRow("Email address",customer?.optString("email")?.takeIf{it.isNotBlank()} ?: "Not added")
+                            ProfileInfoRow("Email address",customer?.optString("email")?.takeIf{it.isNotBlank() && it!="null"} ?: "Not added")
+                            HorizontalDivider(color=QorzLine)
+                            ProfileInfoRow("Gender",customer?.optString("gender")?.takeIf{it.isNotBlank() && it!="null"}?.replaceFirstChar{it.uppercase()} ?: "Not selected")
+                            HorizontalDivider(color=QorzLine)
+                            ProfileInfoRow("Date of birth",customer?.optString("date_of_birth")?.takeIf{it.isNotBlank() && it!="null"}?.take(10) ?: "Not added")
                             HorizontalDivider(color=QorzLine)
                             ProfileInfoRow("Customer ID",customer?.optString("customer_code")?.takeIf{it.isNotBlank()} ?: "Loading…")
                         }
                     }
-                    OutlinedButton(onClick={scope.launch{loading=true;refreshCustomerData();loading=false}},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)) { Icon(Icons.Filled.Refresh,contentDescription=null,tint=QorzOrange); Spacer(Modifier.width(8.dp)); Text("Refresh account details",color=QorzOrange) }
                     TextButton(onClick={activity.clearCustomerSession();page="Signed out";message="You have been signed out."},modifier=Modifier.fillMaxWidth()){Text("Sign out",color=Color(0xFFB23A32),fontWeight=FontWeight.Bold)}
+                }
+                if(profileEditOpen) {
+                    AlertDialog(
+                        onDismissRequest={profileEditOpen=false},
+                        title={Text("Edit Profile",fontWeight=FontWeight.Bold,color=QorzInk)},
+                        text={
+                            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                                Text("Full name (cannot be changed)",fontSize=12.sp,color=QorzMuted)
+                                OutlinedTextField(value=customer?.optString("full_name").orEmpty(),onValueChange={},readOnly=true,modifier=Modifier.fillMaxWidth(),singleLine=true)
+                                Text("Mobile number *",fontSize=12.sp,color=QorzMuted)
+                                OutlinedTextField(value=profilePhoneDraft,onValueChange={profilePhoneDraft=it.filter(Char::isDigit).take(10)},modifier=Modifier.fillMaxWidth(),singleLine=true,leadingIcon={Text("+91")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone))
+                                Text("Email address (optional)",fontSize=12.sp,color=QorzMuted)
+                                OutlinedTextField(value=profileEmailDraft,onValueChange={profileEmailDraft=it},modifier=Modifier.fillMaxWidth(),singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
+                                Text("Gender *",fontSize=12.sp,color=QorzMuted)
+                                Box {
+                                    OutlinedButton(onClick={genderMenuOpen=true},modifier=Modifier.fillMaxWidth()) { Text(if(profileGenderDraft.isBlank()) "Select gender" else profileGenderDraft.replaceFirstChar{it.uppercase()},Modifier.weight(1f)); Icon(Icons.Filled.ExpandMore,contentDescription=null) }
+                                    DropdownMenu(expanded=genderMenuOpen,onDismissRequest={genderMenuOpen=false}) {
+                                        listOf("male" to "Male","female" to "Female","prefer_not_to_say" to "Other").forEach { (value,label) ->
+                                            DropdownMenuItem(text={Text(label)},onClick={profileGenderDraft=value;genderMenuOpen=false})
+                                        }
+                                    }
+                                }
+                                Text("Date of birth (optional · YYYY-MM-DD)",fontSize=12.sp,color=QorzMuted)
+                                OutlinedTextField(value=profileDobDraft,onValueChange={profileDobDraft=it.take(10)},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("YYYY-MM-DD")})
+                                Text("If you change your mobile number, it will need to be verified again before it is trusted for login.",fontSize=11.sp,color=QorzMuted,lineHeight=16.sp)
+                            }
+                        },
+                        confirmButton={
+                            TextButton(onClick={
+                                val phoneDigits=profilePhoneDraft.filter(Char::isDigit).takeLast(10)
+                                val email=profileEmailDraft.trim()
+                                val gender=profileGenderDraft
+                                val dob=profileDobDraft.trim()
+                                val oldPhone=customer?.optString("phone").orEmpty().filter(Char::isDigit).takeLast(10)
+                                when {
+                                    !Regex("^[6-9][0-9]{9}$").matches(phoneDigits) -> message="Enter a valid 10-digit Indian mobile number."
+                                    gender !in listOf("male","female","prefer_not_to_say") -> message="Please select your gender."
+                                    email.isNotBlank() && !Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(email) -> message="Enter a valid email address."
+                                    dob.isNotBlank() && !Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(dob) -> message="Enter date of birth as YYYY-MM-DD."
+                                    dob.isNotBlank() && runCatching { java.time.LocalDate.parse(dob).isAfter(java.time.LocalDate.now()) }.getOrDefault(true) -> message="Date of birth cannot be in the future."
+                                    else -> scope.launch {
+                                        loading=true
+                                        val payload=JSONObject()
+                                            .put("phone","+91$phoneDigits")
+                                            .put("phone_verified",if(phoneDigits==oldPhone) customer?.optBoolean("phone_verified",false) ?: false else false)
+                                            .put("email",if(email.isBlank()) JSONObject.NULL else email)
+                                            .put("gender",gender)
+                                            .put("date_of_birth",if(dob.isBlank()) JSONObject.NULL else dob)
+                                        val saved=activity.customerPatch("/rest/v1/customers?id=eq.${activity.customerUserId()}",payload)
+                                        loading=false
+                                        if(saved.ok) {
+                                            profileEditOpen=false
+                                            message=if(phoneDigits!=oldPhone) "Profile saved. Verify your new mobile number before using it for login." else "Profile updated successfully."
+                                            refreshCustomerData()
+                                        } else message=saved.message.ifBlank{"Profile update failed. Please try again."}
+                                    }
+                                }
+                            }) { Text("Save Changes",color=QorzOrange,fontWeight=FontWeight.Bold) }
+                        },
+                        dismissButton={TextButton(onClick={profileEditOpen=false}){Text("Cancel")}}
+                    )
                 }
             }
             "Support" -> {
