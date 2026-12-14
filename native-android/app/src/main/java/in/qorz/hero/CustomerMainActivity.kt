@@ -658,8 +658,14 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         bottomBar = {
             NavigationBar(containerColor = Color(0xFFF1F1F1), tonalElevation = 0.dp) {
                 listOf("Home", "Booking History", "Support", "Profile").forEach { item ->
-                    val navIcon = when(item) { "Booking History" -> Icons.Filled.History; "Support" -> Icons.Filled.SupportAgent; "Profile" -> Icons.Filled.Person; else -> Icons.Filled.Home }
-                    NavigationBarItem(selected = page == item, onClick = { page = item }, icon = { Icon(navIcon, contentDescription = item) }, label = { Text(when(item) { "Booking History" -> "Bookings"; "Support" -> "Help"; else -> item }, maxLines = 1, fontSize = 10.sp) },
+                    val navIcon = when(item) { "Booking History" -> Icons.Filled.History; "Support" -> Icons.Filled.SupportAgent; else -> Icons.Filled.Home }
+                    val genderForNavAvatar = customer?.optString("gender")?.trim()?.lowercase().orEmpty()
+                    NavigationBarItem(selected = page == item, onClick = { page = item }, icon = {
+                        if (item == "Profile" && genderForNavAvatar == "male") Image(painterResource(R.drawable.qorz_profile_male), contentDescription = "Male profile", modifier = Modifier.size(25.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                        else if (item == "Profile" && genderForNavAvatar == "female") Image(painterResource(R.drawable.qorz_profile_female), contentDescription = "Female profile", modifier = Modifier.size(25.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                        else if (item == "Profile") Icon(Icons.Filled.Person, contentDescription = item)
+                        else Icon(navIcon, contentDescription = item)
+                    }, label = { Text(when(item) { "Booking History" -> "Bookings"; "Support" -> "Help"; else -> item }, maxLines = 1, fontSize = 10.sp) },
                         colors = NavigationBarItemDefaults.colors(selectedIconColor = QorzOrange, selectedTextColor = QorzOrange, indicatorColor = Color(0xFFFFE8D1), unselectedIconColor = QorzMuted, unselectedTextColor = QorzMuted))
                 }
             }
