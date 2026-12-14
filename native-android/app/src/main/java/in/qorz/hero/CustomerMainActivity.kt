@@ -627,15 +627,10 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         when (page) {
             "Home" -> {
                 androidx.compose.foundation.lazy.LazyColumn(
-                    Modifier.fillMaxSize().padding(padding).background(QorzScreenGradient),
+                    Modifier.fillMaxSize().padding(padding).background(Color.White.copy(alpha = 0.80f)),
                     contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 22.dp),
                     verticalArrangement = Arrangement.spacedBy(15.dp)
                 ) {
-                    item {
-                        Text("Hi, how was the day, " + (customer?.optString("full_name")?.ifBlank { "there" } ?: "there") + "?",
-                            Modifier.fillMaxWidth().padding(vertical = 5.dp), fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold, color = QorzInk, maxLines = 1)
-                    }
                     item {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
