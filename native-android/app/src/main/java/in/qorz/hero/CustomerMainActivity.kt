@@ -666,9 +666,12 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         if (menuOpen) {
             androidx.compose.ui.window.Dialog(onDismissRequest = { menuOpen = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
                 Row(Modifier.fillMaxSize()) {
-                    val drawerOffset by animateDpAsState(if (menuOpen) 0.dp else (-28).dp, animationSpec = tween(260, easing = FastOutSlowInEasing), label = "drawerOffset")
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(280, easing = FastOutSlowInEasing)) + fadeIn(tween(180))
+                    ) {
                     Column(
-                        Modifier.fillMaxHeight().fillMaxWidth(0.82f).offset(x = drawerOffset).background(Color.White, RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)).padding(18.dp),
+                        Modifier.fillMaxHeight().fillMaxWidth(0.82f).background(Color.White, RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)).padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -780,6 +783,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                                 }
                             }
                         }
+                    }
                     }
                     Spacer(Modifier.fillMaxSize().weight(1f).clickable { menuOpen = false })
                 }
@@ -1051,14 +1055,15 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     bookings.forEach { booking ->
                         val status=booking.optString("status","pending").replace("_"," ").replaceFirstChar { it.uppercase() }
                         val active=booking.optString("status").lowercase() !in listOf("completed","cancelled","rejected","expired")
-                        Surface(color=Color.White.copy(alpha=.96f),shape=RoundedCornerShape(20.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=2.dp,modifier=Modifier.fillMaxWidth()) {
+                        Surface(color=Color.White.copy(alpha=.96f),shape=RoundedCornerShape(20.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=2.dp,modifier=Modifier.fillMaxWidth().animateContentSize(tween(260))) {
                             Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                                         Text(booking.optString("booking_code","QORZ Booking"),fontWeight=FontWeight.ExtraBold,color=QorzOrange,fontSize=14.sp)
                                         Text(booking.optString("service_type").replace("_"," ").replaceFirstChar { it.uppercase() }+" · "+booking.optString("vehicle_type"),color=QorzMuted,fontSize=12.sp)
                                     }
-                                    Surface(color=if(active) Color(0xFFFFEBD8) else Color(0xFFEDEDED),shape=RoundedCornerShape(30.dp)) {
+                                    val statusPulse by rememberInfiniteTransition(label="bookingStatusPulse").animateFloat(1f,1.035f,infiniteRepeatable(tween(900,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="statusPulse")
+                                    Surface(modifier=Modifier.scale(if(active) statusPulse else 1f),color=if(active) Color(0xFFFFEBD8) else Color(0xFFEDEDED),shape=RoundedCornerShape(30.dp)) {
                                         Text(status,color=if(active) QorzOrange else QorzMuted,fontSize=11.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=11.dp,vertical=7.dp))
                                     }
                                 }
