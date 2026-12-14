@@ -456,6 +456,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
     var savedPlaces by remember { mutableStateOf(listOf<CustomerPlace>()) }
     var savedMenuOpen by remember { mutableStateOf(false) }
     var homeService by remember { mutableStateOf("Book a Cab") }
+    var rentalMode by remember { mutableStateOf("Point-to-Point Service") }
     var homeSchedule by remember { mutableStateOf("Instant") }
     var homeAc by remember { mutableStateOf("Non-AC") }
     var pickupSuggestions by remember { mutableStateOf(listOf<CustomerPlace>()) }
@@ -632,6 +633,11 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     verticalArrangement = Arrangement.spacedBy(15.dp)
                 ) {
                     item {
+                        Text("Hi, how was the day, " + (customer?.optString("full_name")?.ifBlank { "there" } ?: "there") + "?",
+                            Modifier.fillMaxWidth().padding(vertical = 5.dp), fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold, color = QorzInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    item {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Filled.LocationOn, null, tint = QorzOrange)
@@ -718,7 +724,12 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                             Column(Modifier.weight(1f).clickable { homeService="Seat Sharing" }, horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(4.dp)) { Icon(Icons.Filled.Groups, contentDescription="Seat Sharing", tint=QorzOrange, modifier=Modifier.size(88.dp)); Text("Seat Sharing", color=QorzInk, fontSize=11.sp, fontWeight=FontWeight.Bold, maxLines=1) }
                         }
                         if (homeService=="Book a Cab") {
-                            TextButton(onClick = { homeService="Cab Rentals"; vehicle="Hatchback" }) { Text("Cab Rentals", color = QorzOrange, fontWeight = FontWeight.Bold) }
+                            TextButton(onClick = { homeService="Cab Rentals"; rentalMode="Point-to-Point Service"; vehicle="Hatchback" }) { Text("Cab Rentals", color = QorzOrange, fontWeight = FontWeight.Bold) }
+                        }
+                        if (homeService=="Cab Rentals") {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                HomeChoiceGroup(Modifier.weight(1f), listOf("Point-to-Point Service","Cab Rentals Package"), rentalMode) { rentalMode=it }
+                            }
                         }
                     }
                     if (homeService == "Seat Sharing") item { Text("Seat Sharing routes are not yet available in the connected booking data. Please check again later.", color = QorzMuted, fontSize = 12.sp) }
@@ -737,7 +748,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         Text("Your car type", fontWeight=FontWeight.Bold, color=QorzInk)
                         Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) { listOf("Hatchback","Sedan","SUV").forEach { v -> FilterChip(selected=driverVehicle==v,onClick={driverVehicle=v},label={Text(v,maxLines=1)}) } }
                     }
-                    if (homeService=="Cab Rentals" && pickupLat!=null && dropLat!=null && cityTrip) item {
+                    if (homeService=="Cab Rentals" && rentalMode=="Cab Rentals Package" && pickupLat!=null && dropLat!=null && cityTrip) item {
                         Text("Rental package", fontWeight=FontWeight.Bold, color=QorzInk)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("4hrs / 40km","8hrs / 80km","12hrs / 120km").forEachIndexed { i,v -> FilterChip(selected=selectedPackage==i,onClick={selectedPackage=i},label={Text(v,maxLines=1,fontSize=10.sp)}) } }
                     }
@@ -805,7 +816,6 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     }
                     item { TrustFeatureCard(R.drawable.reliable_bookings,"Reliable bookings","Clear booking updates from QORZ") }
                     item { TrustFeatureCard(R.drawable.india_wide_locations,"India-wide locations","Coverage across 200+ cities nationwide") }
-                    item { TrustFeatureCard(R.drawable.simple_scheduling,"Simple scheduling","Schedule rides up to 30 days in advance") }
                     item { Text("© 2026 QORZ Technologies     Version 1.0",Modifier.fillMaxWidth(),color=QorzMuted,textAlign=TextAlign.Center,fontSize=12.sp) }
                 }
             }
