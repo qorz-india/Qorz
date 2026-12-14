@@ -625,6 +625,20 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         }
     }
 
+    LaunchedEffect(selectedBooking?.optString("id")) {
+        val id=selectedBooking?.optString("id").orEmpty()
+        if(id.isBlank()) return@LaunchedEffect
+        while(true){
+            kotlinx.coroutines.delay(3000)
+            refreshCustomerData()
+            val latest=bookings.firstOrNull{it.optString("id")==id}
+            if(latest!=null){
+                selectedBooking=latest
+                if(latest.optString("status").lowercase() in listOf("completed","cancelled","rejected","expired")) break
+            } else break
+        }
+    }
+
     LaunchedEffect(selectedBooking?.optString("id"), selectedBooking?.optString("status")) {
         val booking = selectedBooking ?: return@LaunchedEffect
         if (booking.optString("status").lowercase() != "driver_arrived") { tripOtp = ""; return@LaunchedEffect }
