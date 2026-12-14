@@ -64,6 +64,12 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Policy
+import androidx.compose.material.icons.filled.Gavel
+import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.LocalTaxi
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Flight
@@ -648,37 +654,63 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                         HorizontalDivider(color = QorzLine)
                         if (menuSection == "Menu") {
                             val options = listOf(
-                                "Saved Locations", "My Bookings", "Services", "How it works",
-                                "Privacy Policy", "Terms & Conditions", "Cancellation Policy", "Notifications",
-                                "Help & Support", "Profile"
+                                Triple("Wallet", Icons.Filled.AccountBalanceWallet, "Wallet"),
+                                Triple("Services", Icons.Filled.DirectionsCar, "Services"),
+                                Triple("How it works", Icons.Filled.MenuBook, "How it works"),
+                                Triple("Privacy Policy", Icons.Filled.Policy, "Privacy Policy"),
+                                Triple("Terms & Conditions", Icons.Filled.Gavel, "Terms & Conditions"),
+                                Triple("Cancellation Policy", Icons.Filled.EventBusy, "Cancellation Policy")
                             )
-                            options.forEach { label ->
+                            options.forEachIndexed { index, (label, icon, destination) ->
+                                val pressed = remember { androidx.compose.animation.core.Animatable(1f) }
                                 Surface(
-                                    Modifier.fillMaxWidth().height(52.dp).clickable {
-                                        when (label) {
-                                            "My Bookings" -> page = "Booking History"
-                                            "Notifications" -> page = "Notifications"
-                                            "Help & Support" -> page = "Support"
-                                            "Profile" -> page = "Profile"
-                                            "Saved Locations", "Services", "How it works", "Privacy Policy", "Terms & Conditions", "Cancellation Policy" -> menuSection = label
-                                        }
-                                        if (label in listOf("My Bookings", "Notifications", "Help & Support", "Profile")) menuOpen = false
-                                    },
-                                    color = Color(0xFFF7F7F7), shape = RoundedCornerShape(13.dp)
+                                    Modifier.fillMaxWidth().height(58.dp)
+                                        .shadow(elevation = 3.dp, shape = RoundedCornerShape(16.dp), ambientColor = Color(0x1A8A4A20), spotColor = Color(0x1A8A4A20))
+                                        .clickable {
+                                            menuSection = destination
+                                        },
+                                    color = Color(0xFFF8F8F8),
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.dp, Color(0xFFF0ECE7))
                                 ) {
-                                    Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(
+                                        Modifier.fillMaxSize().padding(horizontal = 15.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(13.dp)
+                                    ) {
+                                        Surface(
+                                            modifier = Modifier.size(36.dp),
+                                            color = Color(0xFFFFE8D6),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(icon, contentDescription = null, tint = QorzOrange, modifier = Modifier.size(20.dp))
+                                            }
+                                        }
                                         Text(label, Modifier.weight(1f), color = QorzInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                        Text("›", color = QorzOrange, fontSize = 23.sp)
+                                        Text("›", color = QorzOrange, fontSize = 24.sp)
                                     }
                                 }
                             }
-                            Surface(Modifier.fillMaxWidth().height(52.dp).clickable { activity.clearCustomerSession(); page = "Signed out"; message = "You have been signed out."; menuOpen = false }, color = Color(0xFFFFF1EE), shape = RoundedCornerShape(13.dp)) {
-                                Box(Modifier.fillMaxSize().padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) { Text("Sign out", color = Color(0xFFB23A32), fontWeight = FontWeight.Bold) }
+                            Surface(
+                                Modifier.fillMaxWidth().height(54.dp).clickable {
+                                    activity.clearCustomerSession()
+                                    page = "Signed out"
+                                    message = "You have been signed out."
+                                    menuOpen = false
+                                },
+                                color = Color(0xFFFFF1EE), shape = RoundedCornerShape(15.dp),
+                                border = BorderStroke(1.dp, Color(0xFFF6D9D4))
+                            ) {
+                                Row(Modifier.fillMaxSize().padding(horizontal = 15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Icon(Icons.Filled.Logout, contentDescription = null, tint = Color(0xFFB23A32), modifier = Modifier.size(21.dp))
+                                    Text("Sign out", color = Color(0xFFB23A32), fontWeight = FontWeight.Bold)
+                                }
                             }
                         } else {
                             Text(
                                 when (menuSection) {
-                                    "Saved Locations" -> "Your saved pickup and destination places will be available here."
+                                    "Wallet" -> "Your QORZ wallet balance, transaction history and recharge options will be shown here when wallet integration is enabled."
                                     "Services" -> "Book a Cab · Book a Driver · Cab Rentals · Seat Sharing"
                                     "How it works" -> "Choose a service, enter your locations, select a time and confirm your booking."
                                     "Privacy Policy" -> "QORZ uses your account and trip information to provide bookings and customer support."
