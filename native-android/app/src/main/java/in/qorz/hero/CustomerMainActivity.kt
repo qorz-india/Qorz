@@ -597,7 +597,17 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         topBar = {
             Surface(color = Color(0xFF4A4A4A), shadowElevation = 1.dp) {
                 Row(Modifier.fillMaxWidth().height(88.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = QorzOrange, modifier = Modifier.size(28.dp)) }
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = QorzOrange, modifier = Modifier.size(28.dp)) }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(text = { Text("Home") }, onClick = { page = "Home"; menuOpen = false })
+                            DropdownMenuItem(text = { Text("Booking History") }, onClick = { page = "Booking History"; menuOpen = false })
+                            DropdownMenuItem(text = { Text("Support") }, onClick = { page = "Support"; menuOpen = false })
+                            DropdownMenuItem(text = { Text("Profile") }, onClick = { page = "Profile"; menuOpen = false })
+                            DropdownMenuItem(text = { Text("Notifications") }, onClick = { page = "Notifications"; menuOpen = false })
+                            DropdownMenuItem(text = { Text("Sign out", color = Color(0xFFB23A32)) }, onClick = { activity.clearCustomerSession(); page = "Signed out"; message = "You have been signed out."; menuOpen = false })
+                        }
+                    }
                     CustomerBrandLogo(Modifier.width(82.dp).height(52.dp))
                     Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(customer?.optString("full_name").orEmpty().ifBlank { "QORZ Customer" }, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -609,8 +619,8 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
         },
         bottomBar = {
             NavigationBar(containerColor = Color.White.copy(alpha = .60f), tonalElevation = 0.dp) {
-                listOf("Home", "Booking History", "Wallet", "Support").forEach { item ->
-                    val navIcon = when(item) { "Booking History" -> Icons.Filled.History; "Wallet" -> Icons.Filled.AccountBalanceWallet; "Support" -> Icons.Filled.SupportAgent; else -> Icons.Filled.Home }
+                listOf("Home", "Booking History", "Support", "Profile").forEach { item ->
+                    val navIcon = when(item) { "Booking History" -> Icons.Filled.History; "Support" -> Icons.Filled.SupportAgent; "Profile" -> Icons.Filled.Person; else -> Icons.Filled.Home }
                     NavigationBarItem(selected = page == item, onClick = { page = item }, icon = { Icon(navIcon, contentDescription = item) }, label = { Text(when(item) { "Booking History" -> "Bookings"; "Support" -> "Help"; else -> item }, maxLines = 1, fontSize = 10.sp) },
                         colors = NavigationBarItemDefaults.colors(selectedIconColor = QorzOrange, selectedTextColor = QorzOrange, indicatorColor = Color(0xFFFFE8D1), unselectedIconColor = QorzMuted, unselectedTextColor = QorzMuted))
                 }
@@ -826,7 +836,6 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     }
                 }
             }
-            "Wallet" -> Column(Modifier.fillMaxSize().padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { Text("QORZ Wallet", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = QorzInk); Text("Wallet balance and recharge will appear here when wallet services are connected.", color = QorzMuted) }
             "Profile" -> {
                 Column(Modifier.fillMaxSize().padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("My Profile", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = QorzInk)
@@ -835,7 +844,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     Text("Mobile: ${customer?.optString("phone") ?: "—"}", color = QorzMuted)
                     Text("Email: ${customer?.optString("email") ?: "—"}", color = QorzMuted)
                     OutlinedButton(onClick = { scope.launch { loading = true; refreshCustomerData(); loading = false } }) { Text("Refresh profile and bookings", color = QorzOrange) }
-                    TextButton(onClick = { activity.clearCustomerSession(); page = "Signed out"; message = "Please reopen QORZ to sign in again." }) { Text("Sign out", color = Color(0xFFB23A32)) }
+                    TextButton(onClick = { activity.clearCustomerSession(); page = "Signed out"; message = "You have been signed out." }) { Text("Sign out", color = Color(0xFFB23A32)) }
                 }
             }
             "Support" -> Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) { Text("QORZ Support", fontSize = 23.sp, fontWeight = FontWeight.Bold); Text("Contact QORZ support for booking assistance.", color = QorzMuted) }
