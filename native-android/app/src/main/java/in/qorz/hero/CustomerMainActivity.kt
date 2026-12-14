@@ -868,33 +868,108 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                 }
             }
             "Booking History" -> {
-                Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("My Bookings", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = QorzInk)
-                    Text("Synced from your QORZ website account.", color = QorzMuted, fontSize = 12.sp)
+                Column(Modifier.fillMaxSize().padding(padding).background(QorzScreenGradient).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("My Bookings", fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, color = QorzInk)
+                            Text("Your rides, driver bookings and trip history", color = QorzMuted, fontSize = 12.sp)
+                        }
+                        IconButton(onClick = { scope.launch { loading = true; refreshCustomerData(); loading = false } }) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh bookings", tint = QorzOrange) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Active" to bookings.count { it.optString("status").lowercase() !in listOf("completed","cancelled","rejected","expired") },
+                               "Completed" to bookings.count { it.optString("status").lowercase() == "completed" },
+                               "Total" to bookings.size).forEach { (label,count) ->
+                            Surface(Modifier.weight(1f), color = Color.White.copy(alpha=.92f), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp,QorzLine)) {
+                                Column(Modifier.padding(vertical=12.dp,horizontal=8.dp), horizontalAlignment=Alignment.CenterHorizontally) {
+                                    Text(count.toString(),fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=QorzOrange)
+                                    Text(label,fontSize=11.sp,color=QorzMuted)
+                                }
+                            }
+                        }
+                    }
                     if (loading) CircularProgressIndicator(color = QorzOrange)
-                    if (bookings.isEmpty()) Text("No bookings found for this account.", color = QorzMuted)
+                    if (bookings.isEmpty() && !loading) {
+                        Surface(Modifier.fillMaxWidth(),color=Color.White.copy(alpha=.94f),shape=RoundedCornerShape(20.dp),border=BorderStroke(1.dp,QorzLine)) {
+                            Column(Modifier.fillMaxWidth().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Filled.History,contentDescription=null,tint=QorzOrange,modifier=Modifier.size(42.dp))
+                                Text("No bookings yet",fontSize=18.sp,fontWeight=FontWeight.Bold,color=QorzInk)
+                                Text("Your confirmed QORZ bookings will appear here.",color=QorzMuted,textAlign=TextAlign.Center)
+                                Button(onClick={page="Home"},colors=ButtonDefaults.buttonColors(containerColor=QorzOrange)){Text("Book a ride")}
+                            }
+                        }
+                    }
                     bookings.forEach { booking ->
-                        Surface(color = Color.White, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, QorzLine), modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text(booking.optString("booking_code"), fontWeight = FontWeight.Bold, color = QorzOrange)
-                                Text("${booking.optString("pickup")} → ${booking.optString("dropoff")}", color = QorzInk)
-                                Text("${booking.optString("service_type").replace("_", " ")} · ${booking.optString("vehicle_type")}", color = QorzMuted, fontSize = 12.sp)
-                                Text("₹${booking.optString("estimated_fare")} · ${booking.optString("status").replace("_", " ")}", color = QorzInk, fontWeight = FontWeight.SemiBold)
-                                TextButton(onClick = { selectedBooking = booking }) { Text("View trip details", color = QorzOrange) }
+                        val status=booking.optString("status","pending").replace("_"," ").replaceFirstChar { it.uppercase() }
+                        val active=booking.optString("status").lowercase() !in listOf("completed","cancelled","rejected","expired")
+                        Surface(color=Color.White.copy(alpha=.96f),shape=RoundedCornerShape(20.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=2.dp,modifier=Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                                        Text(booking.optString("booking_code","QORZ Booking"),fontWeight=FontWeight.ExtraBold,color=QorzOrange,fontSize=14.sp)
+                                        Text(booking.optString("service_type").replace("_"," ").replaceFirstChar { it.uppercase() }+" · "+booking.optString("vehicle_type"),color=QorzMuted,fontSize=12.sp)
+                                    }
+                                    Surface(color=if(active) Color(0xFFFFEBD8) else Color(0xFFEDEDED),shape=RoundedCornerShape(30.dp)) {
+                                        Text(status,color=if(active) QorzOrange else QorzMuted,fontSize=11.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=11.dp,vertical=7.dp))
+                                    }
+                                }
+                                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                                    Icon(Icons.Filled.LocationOn,contentDescription=null,tint=QorzOrange,modifier=Modifier.size(18.dp))
+                                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                        Text(booking.optString("pickup","Pickup"),color=QorzInk,fontSize=13.sp,maxLines=2)
+                                        Text("↓",color=QorzMuted,fontSize=12.sp)
+                                        Text(booking.optString("dropoff","Drop"),color=QorzInk,fontSize=13.sp,maxLines=2)
+                                    }
+                                }
+                                HorizontalDivider(color=QorzLine)
+                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) { Text("Estimated fare",fontSize=11.sp,color=QorzMuted); Text("₹${booking.optString("estimated_fare","—")}",fontSize=18.sp,fontWeight=FontWeight.ExtraBold,color=QorzInk) }
+                                    TextButton(onClick={selectedBooking=booking}) { Text("Trip details  →",color=QorzOrange,fontWeight=FontWeight.Bold) }
+                                }
                             }
                         }
                     }
                 }
             }
             "Profile" -> {
-                Column(Modifier.fillMaxSize().padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("My Profile", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = QorzInk)
-                    Text(customer?.optString("full_name")?.takeIf { it.isNotBlank() } ?: "QORZ Customer", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Customer ID: ${customer?.optString("customer_code") ?: "Loading…"}", color = QorzMuted)
-                    Text("Mobile: ${customer?.optString("phone") ?: "—"}", color = QorzMuted)
-                    Text("Email: ${customer?.optString("email") ?: "—"}", color = QorzMuted)
-                    OutlinedButton(onClick = { scope.launch { loading = true; refreshCustomerData(); loading = false } }) { Text("Refresh profile and bookings", color = QorzOrange) }
-                    TextButton(onClick = { activity.clearCustomerSession(); page = "Signed out"; message = "You have been signed out." }) { Text("Sign out", color = Color(0xFFB23A32)) }
+                Column(Modifier.fillMaxSize().padding(padding).background(QorzScreenGradient).verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(15.dp)) {
+                    Text("My Profile",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=QorzInk)
+                    Surface(Modifier.fillMaxWidth(),color=Color.White.copy(alpha=.96f),shape=RoundedCornerShape(22.dp),border=BorderStroke(1.dp,QorzLine),shadowElevation=2.dp) {
+                        Row(Modifier.padding(18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                            Surface(color=Color(0xFFFFE8D1),shape=RoundedCornerShape(50.dp),modifier=Modifier.size(66.dp)) {
+                                Box(contentAlignment=Alignment.Center){Text((customer?.optString("full_name")?.firstOrNull()?.uppercaseChar() ?: 'Q').toString(),fontSize=28.sp,fontWeight=FontWeight.ExtraBold,color=QorzOrange)}
+                            }
+                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                Text(customer?.optString("full_name")?.takeIf{it.isNotBlank()} ?: "QORZ Customer",fontSize=19.sp,fontWeight=FontWeight.Bold,color=QorzInk)
+                                Text("Customer ID · ${customer?.optString("customer_code")?.takeIf{it.isNotBlank()} ?: "Loading…"}",fontSize=11.sp,color=QorzMuted)
+                                Text("QORZ Member",fontSize=12.sp,color=QorzOrange,fontWeight=FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    Text("PERSONAL INFORMATION",fontSize=11.sp,letterSpacing=1.sp,fontWeight=FontWeight.Bold,color=QorzMuted)
+                    Surface(Modifier.fillMaxWidth(),color=Color.White.copy(alpha=.96f),shape=RoundedCornerShape(20.dp),border=BorderStroke(1.dp,QorzLine)) {
+                        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(15.dp)) {
+                            ProfileInfoRow("Mobile number",customer?.optString("phone")?.takeIf{it.isNotBlank()} ?: "Not available")
+                            HorizontalDivider(color=QorzLine)
+                            ProfileInfoRow("Email address",customer?.optString("email")?.takeIf{it.isNotBlank()} ?: "Not added")
+                            HorizontalDivider(color=QorzLine)
+                            ProfileInfoRow("Customer ID",customer?.optString("customer_code")?.takeIf{it.isNotBlank()} ?: "Loading…")
+                        }
+                    }
+                    Text("YOUR QORZ",fontSize=11.sp,letterSpacing=1.sp,fontWeight=FontWeight.Bold,color=QorzMuted)
+                    listOf(Triple(Icons.Filled.History,"My bookings","View active and previous trips") to "Booking History",
+                           Triple(Icons.Filled.Notifications,"Notifications","Booking and trip updates") to "Notifications",
+                           Triple(Icons.Filled.SupportAgent,"Help & support","Get help with a booking") to "Support").forEach { (entry,destination) ->
+                        Surface(Modifier.fillMaxWidth().clickable{page=destination},color=Color.White.copy(alpha=.96f),shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,QorzLine)) {
+                            Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                                Icon(entry.first,contentDescription=null,tint=QorzOrange,modifier=Modifier.size(24.dp))
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){Text(entry.second,fontWeight=FontWeight.Bold,color=QorzInk);Text(entry.third,fontSize=12.sp,color=QorzMuted)}
+                                Text("›",fontSize=24.sp,color=QorzMuted)
+                            }
+                        }
+                    }
+                    OutlinedButton(onClick={scope.launch{loading=true;refreshCustomerData();loading=false}},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)) { Icon(Icons.Filled.Refresh,contentDescription=null,tint=QorzOrange); Spacer(Modifier.width(8.dp)); Text("Refresh account details",color=QorzOrange) }
+                    TextButton(onClick={activity.clearCustomerSession();page="Signed out";message="You have been signed out."},modifier=Modifier.fillMaxWidth()){Text("Sign out",color=Color(0xFFB23A32),fontWeight=FontWeight.Bold)}
                 }
             }
             "Support" -> {
@@ -947,7 +1022,35 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                     }
                 }
             }
-            "Notifications" -> Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) { Text("Notifications", fontSize = 23.sp, fontWeight = FontWeight.Bold); Text("Booking updates are reflected in Booking History.", color = QorzMuted) }
+            "Notifications" -> {
+                Column(Modifier.fillMaxSize().padding(padding).background(QorzScreenGradient).verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)){Text("Notifications",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=QorzInk);Text("Your latest booking activity",fontSize=12.sp,color=QorzMuted)}
+                        IconButton(onClick={scope.launch{loading=true;refreshCustomerData();loading=false}}){Icon(Icons.Filled.Refresh,contentDescription="Refresh notifications",tint=QorzOrange)}
+                    }
+                    if(bookings.isEmpty()) {
+                        Surface(Modifier.fillMaxWidth(),color=Color.White.copy(alpha=.96f),shape=RoundedCornerShape(20.dp),border=BorderStroke(1.dp,QorzLine)) {
+                            Column(Modifier.fillMaxWidth().padding(26.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){
+                                Icon(Icons.Filled.Notifications,contentDescription=null,tint=QorzOrange,modifier=Modifier.size(40.dp))
+                                Text("You're all caught up",fontSize=18.sp,fontWeight=FontWeight.Bold,color=QorzInk)
+                                Text("New booking activity will appear here after you book with QORZ.",color=QorzMuted,textAlign=TextAlign.Center,fontSize=13.sp)
+                            }
+                        }
+                    } else bookings.take(30).forEach { booking ->
+                        val status=booking.optString("status","pending").replace("_"," ").replaceFirstChar{it.uppercase()}
+                        Surface(Modifier.fillMaxWidth().clickable{selectedBooking=booking},color=Color.White.copy(alpha=.96f),shape=RoundedCornerShape(17.dp),border=BorderStroke(1.dp,QorzLine)) {
+                            Row(Modifier.padding(15.dp),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                                Surface(color=Color(0xFFFFE8D1),shape=RoundedCornerShape(12.dp),modifier=Modifier.size(42.dp)){Box(contentAlignment=Alignment.Center){Icon(Icons.Filled.Notifications,contentDescription=null,tint=QorzOrange)}}
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                                    Text("Booking update · $status",fontWeight=FontWeight.Bold,color=QorzInk,fontSize=14.sp)
+                                    Text("${booking.optString("pickup")} → ${booking.optString("dropoff")}",fontSize=12.sp,color=QorzMuted,maxLines=2)
+                                    Text("Booking ${booking.optString("booking_code")} · Tap to view details",fontSize=11.sp,color=QorzOrange)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             else -> Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) { Text("QORZ", fontSize = 22.sp, fontWeight = FontWeight.Bold); Text(message) }
         }
     }
