@@ -284,7 +284,7 @@ private fun CustomerApp() {
             when {
                 showSplash -> CustomerSplashScreen()
                 !authenticated -> CustomerLoginScreen(activity, onLoginSuccess = { authenticated = true })
-                else -> CustomerMainContent(activity)
+                else -> CustomerMainContent(activity, onLogout = { authenticated = false })
             }
         }
     }
@@ -492,7 +492,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
 }
 
 @Composable
-private fun CustomerMainContent(activity: CustomerMainActivity) {
+private fun CustomerMainContent(activity: CustomerMainActivity, onLogout: () -> Unit) {
     var page by remember { mutableStateOf("Home") }
     var service by remember { mutableStateOf("City Local") }
     var vehicle by remember { mutableStateOf("Sedan") }
@@ -902,9 +902,13 @@ private fun CustomerMainContent(activity: CustomerMainActivity) {
                             Surface(
                                 Modifier.fillMaxWidth().height(54.dp).clickable {
                                     activity.clearCustomerSession()
-                                    page = "Signed out"
-                                    message = "You have been signed out."
                                     menuOpen = false
+                                    profileEditOpen = false
+                                    selectedBooking = null
+                                    bookings = emptyList()
+                                    customer = null
+                                    message = ""
+                                    onLogout()
                                 },
                                 color = Color(0xFFFFF1EE), shape = RoundedCornerShape(15.dp),
                                 border = BorderStroke(1.dp, Color(0xFFF6D9D4))
