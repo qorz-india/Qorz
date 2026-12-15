@@ -1001,7 +1001,13 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                             ActiveTripScreen(
                                 booking = activeBooking!!,
                                 otp = tripOtp,
-                                onOtpChange = { tripOtp = it },
+                                onOtpChange = { value ->
+                                    val wasComplete = tripOtp.length == 6
+                                    tripOtp = value
+                                    if (value.length == 6 && !wasComplete && !tripActionBusy) {
+                                        scope.launch { performTripAction("start") }
+                                    }
+                                },
                                 busy = tripActionBusy,
                                 onAction = { action -> scope.launch { performTripAction(action) } }
                             )
@@ -1449,7 +1455,12 @@ private fun ActiveTripScreen(
                         modifier = Modifier.fillMaxWidth(), label = { Text(QorzI18n.t("ENTER CUSTOMER OTP")) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     Spacer(Modifier.height(8.dp))
-                    SwipeTripAction(label = "VERIFY OTP  →  START TRIP", busy = busy || otp.length != 6, onComplete = { onAction("start") })
+                    Text(
+                        QorzI18n.t(if (busy) "VERIFYING OTP AND STARTING TRIP…" else "Trip starts automatically after valid OTP entry."),
+                        color = if (busy) Orange else Muted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
                 "in_progress" -> SwipeTripAction(label = "COMPLETE TRIP", busy = busy, onComplete = { onAction("complete") })
             }
