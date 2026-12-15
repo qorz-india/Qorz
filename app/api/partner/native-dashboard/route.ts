@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
       admin.from("driver_wallets").select("balance,currency,is_online_blocked")
         .eq("driver_user_id", user.id).maybeSingle(),
       admin.from("bookings")
-        .select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,payment_amount,status,created_at,booking_details")
+        .select("id,user_id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,payment_amount,status,created_at,booking_details")
         .eq("assigned_driver_id", user.id)
         .in("status", ["accepted", "driver_arrived", "in_progress"])
         .order("created_at", { ascending: false })
@@ -68,6 +68,22 @@ export async function GET(request: NextRequest) {
 
     const profile = profileResult.data;
     const application = applicationResult.data;
+    let activeBooking = activeBookingResult.data;
+    if (activeBooking?.user_id) {
+      const { data: customer, error: customerError } = await admin
+        .from("customers")
+        .select("phone")
+        .eq("id", activeBooking.user_id)
+        .maybeSingle();
+      if (customerError) throw customerError;
+      const bookingDetails = activeBooking.booking_details && typeof activeBooking.booking_details === "object"
+        ? activeBooking.booking_details as Record<string, unknown>
+        : {};
+      activeBooking = {
+        ...activeBooking,
+        customer_phone: customer?.phone || bookingDetails.customer_phone || bookingDetails.phone || ""
+      };
+    }
     if (!profile && !application) {
       return NextResponse.json({ error: "Hero profile was not found. Please contact QORZ support." }, { status: 404 });
     }
@@ -119,7 +135,7 @@ export async function GET(request: NextRequest) {
         todayTrips: todayBookings.length,
         todayEarnings
       },
-      activeBooking: activeBookingResult.data || null
+      activeBooking: activeBooking || null
     }, {
       headers: { "Cache-Control": "private, no-store, max-age=0" }
     });
