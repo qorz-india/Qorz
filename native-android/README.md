@@ -26,3 +26,6 @@ Initial native project scaffold and first Splash/Login Compose screens are in pl
 - Native online/offline status and current GPS are synchronized to the existing `driver_profiles` record so the existing booking dispatch target function can select this same Partner account.
 - High-priority data messages display a booking notification with Accept and Reject actions. Both actions call the existing QORZ Partner booking RPCs through the authenticated native endpoint.
 - Customer booking creation and the existing web Partner realtime booking flow are unchanged.
+
+## Branch isolation and native API routes
+This branch contains the QORZ Hero native Android application only (`in.qorz.hero`, `com.qorz.hero`). The Hero native API routes used by the app are kept on this branch and synchronized from the latest `main` implementations where applicable. Customer native Kotlin code belongs only to `native-android-customer`.
