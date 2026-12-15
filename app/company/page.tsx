@@ -3,14 +3,14 @@ import Link from "next/link";
 import "./company.css";
 
 export const metadata: Metadata = {
-  title: "Course Technologies | Building connected mobility",
-  description: "Course Technologies builds connected mobility experiences through QORZ — one platform for customers, Heroes and operations.",
+  title: "QORZ | Building connected mobility",
+  description: "QORZ builds connected mobility experiences through QORZ — one platform for customers, Heroes and operations.",
   alternates: { canonical: "https://qorz.in" },
   openGraph: {
-    title: "Course Technologies | QORZ",
+    title: "QORZ | QORZ",
     description: "Connected mobility, thoughtfully built.",
     url: "https://qorz.in",
-    siteName: "Course Technologies",
+    siteName: "QORZ",
     type: "website"
   }
 };
@@ -25,9 +25,9 @@ export default function CompanyPage() {
   return (
     <main className="company-site">
       <header className="company-nav">
-        <Link className="company-brand" href="/" aria-label="Course Technologies home">
+        <Link className="company-brand" href="/" aria-label="QORZ home">
           <img src="/qorz_main_logo.png" alt="QORZ" />
-          <span><b>COURSE TECHNOLOGIES</b><small>Mobility, connected.</small></span>
+          <span><b>QORZ</b><small>Mobility, connected.</small></span>
         </Link>
         <nav aria-label="Main navigation">
           <a href="#platform">Platform</a>
@@ -39,7 +39,7 @@ export default function CompanyPage() {
 
       <section className="company-hero">
         <div className="company-hero-copy">
-          <div className="company-eyebrow"><i /> COURSE TECHNOLOGIES · INDIA</div>
+          <div className="company-eyebrow"><i /> QORZ · INDIA</div>
           <h1>Moving people.<br /><em>Connecting possibilities.</em></h1>
           <p>We build thoughtful mobility experiences that bring customers, Heroes and operations together through one connected platform.</p>
           <div className="company-hero-actions">
@@ -78,8 +78,8 @@ export default function CompanyPage() {
       </section>
 
       <section className="company-about" id="company">
-        <div><span className="company-eyebrow">ABOUT COURSE TECHNOLOGIES</span><h2>Technology should make<br /><em>everyday movement simpler.</em></h2></div>
-        <p>Course Technologies is building practical digital products for connected mobility. QORZ is our mobility platform, designed to make the experience clearer for customers and more connected for the Heroes and teams behind every trip.</p>
+        <div><span className="company-eyebrow">ABOUT QORZ</span><h2>Technology should make<br /><em>everyday movement simpler.</em></h2></div>
+        <p>QORZ is building practical digital products for connected mobility. QORZ is our mobility platform, designed to make the experience clearer for customers and more connected for the Heroes and teams behind every trip.</p>
       </section>
 
       <section className="company-download" id="download">
@@ -89,8 +89,8 @@ export default function CompanyPage() {
       </section>
 
       <footer className="company-footer">
-        <div className="company-footer-brand"><img src="/qorz_main_logo.png" alt="QORZ" /><span><b>COURSE TECHNOLOGIES</b><small>Building connected mobility.</small></span></div>
-        <span>© {new Date().getFullYear()} Course Technologies. All rights reserved.</span>
+        <div className="company-footer-brand"><img src="/qorz_main_logo.png" alt="QORZ" /><span><b>QORZ</b><small>Building connected mobility.</small></span></div>
+        <span>© {new Date().getFullYear()} QORZ. All rights reserved.</span>
         <a href="mailto:hello@qorz.in">Contact <span>↗</span></a>
       </footer>
     </main>
