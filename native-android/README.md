@@ -43,3 +43,6 @@ From this folder, use JDK 17 and Android SDK 35:
 gradle --no-daemon clean assembleRelease
 ```
 The Customer GitHub Actions workflow builds only when changes are pushed to `native-android-customer`.
+
+## Branch isolation
+This branch contains the QORZ Customer native Android application only (`in.qorz.customer`, `com.qorz.customer`). Hero native Kotlin services and Hero-only `/api/partner/native-*` endpoints belong to `native-android-partner`; they are intentionally not included in this Customer branch. Shared authentication and customer booking backend contracts remain integration dependencies.
