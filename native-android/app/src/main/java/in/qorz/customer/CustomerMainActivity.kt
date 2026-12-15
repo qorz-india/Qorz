@@ -908,7 +908,7 @@ private fun CustomerMainContent(activity: CustomerMainActivity, onLogout: () -> 
                                     bookings = emptyList()
                                     customer = null
                                     message = ""
-                                    onLogout()
+                                    activity.recreate()
                                 },
                                 color = Color(0xFFFFF1EE), shape = RoundedCornerShape(15.dp),
                                 border = BorderStroke(1.dp, Color(0xFFF6D9D4))
