@@ -706,6 +706,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var selected by remember { mutableStateOf(PartnerTab.HOME) }
     var showNotifications by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
+    var showBatteryOptimizationDialog by remember { mutableStateOf(false) }
     var online by remember { mutableStateOf(activity.isPartnerOnline()) }
     val liveBooking by QorzBookingEvents.current.collectAsState()
     val openTripBookingId by QorzBookingEvents.openTripBookingId.collectAsState()
@@ -721,8 +722,32 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             activity.setPartnerOnline(true)
         } else Toast.makeText(activity, result.message, Toast.LENGTH_LONG).show()
     }
+    fun requestBatteryOptimizationOrStart() {
+        val power = activity.getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !power.isIgnoringBatteryOptimizations(activity.packageName)) {
+            showBatteryOptimizationDialog = true
+        } else {
+            scope.launch { activateNativePresence() }
+        }
+    }
+    val batteryOptimizationLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        scope.launch { activateNativePresence() }
+    }
+    val backgroundLocationLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) Toast.makeText(activity, "Allow QORZ Hero background location for automatic recovery and continuous live GPS.", Toast.LENGTH_LONG).show()
+        requestBatteryOptimizationOrStart()
+    }
+    fun beginOnlineActivation() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED
+        ) {
+            backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        } else {
+            requestBatteryOptimizationOrStart()
+        }
+    }
     val overlayPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (Settings.canDrawOverlays(activity)) scope.launch { activateNativePresence() }
+        if (Settings.canDrawOverlays(activity)) beginOnlineActivation()
         else Toast.makeText(activity, QorzI18n.t("Overlay permission is needed for the online booking reminder bubble."), Toast.LENGTH_LONG).show()
     }
     BackHandler(enabled = true) {
@@ -733,6 +758,26 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         }
     }
     // Completed-trip bill is rendered as a full-screen collection step below, not a popup.
+    if (showBatteryOptimizationDialog) AlertDialog(
+        onDismissRequest = { showBatteryOptimizationDialog = false },
+        title = { Text("Keep QORZ Hero active in background?") },
+        text = { Text("Allow QORZ Hero to ignore battery optimization so live booking connection, GPS updates and the floating bubble can continue when the screen is off. Android may still stop the app if you force-stop it from Settings.") },
+        confirmButton = {
+            TextButton(onClick = {
+                showBatteryOptimizationDialog = false
+                val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + activity.packageName))
+                try { batteryOptimizationLauncher.launch(request) }
+                catch (_: Exception) { scope.launch { activateNativePresence() } }
+            }) { Text("ENABLE", color = Orange, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                showBatteryOptimizationDialog = false
+                scope.launch { activateNativePresence() }
+            }) { Text("CONTINUE WITHOUT", color = Ink) }
+        },
+        containerColor = Color.White
+    )
     if (showExitDialog) AlertDialog(
         onDismissRequest = { showExitDialog = false },
         title = { Text(QorzI18n.t("Exit QORZ Hero?")) },
@@ -848,7 +893,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 else Toast.makeText(activity, result.message, Toast.LENGTH_LONG).show()
             }
         } else if (Settings.canDrawOverlays(activity)) {
-            scope.launch { activateNativePresence() }
+            beginOnlineActivation()
         } else overlayPermissionLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
     }
 
