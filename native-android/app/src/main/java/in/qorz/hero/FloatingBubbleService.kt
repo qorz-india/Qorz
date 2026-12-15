@@ -48,6 +48,9 @@ class FloatingBubbleService : Service() {
         const val ACTION_APP_FOREGROUND = "in.qorz.hero.APP_FOREGROUND"
         const val ACTION_APP_BACKGROUND = "in.qorz.hero.APP_BACKGROUND"
         const val ACTION_STOP = "in.qorz.hero.BUBBLE_STOP"
+        const val ACTION_RECOVER = "in.qorz.hero.BUBBLE_RECOVER"
+        private const val BUBBLE_PREFS = "qorz_bubble_lifecycle"
+        private const val KEY_BUBBLE_SHOULD_SHOW = "bubble_should_show"
         const val ACTION_STOP_ALERT = "in.qorz.hero.STOP_BOOKING_ALERT"
         private const val CHANNEL_ID = "qorz_booking_reminder"
         private const val ALERT_CHANNEL_ID = "qorz_booking_alerts_ws_v1"
@@ -165,11 +168,29 @@ class FloatingBubbleService : Service() {
         ensureConnected()
         startLocationUpdates()
         when (intent?.action) {
-            ACTION_APP_BACKGROUND -> showBubble()
-            ACTION_APP_FOREGROUND, ACTION_ENABLE -> removeBubble()
+            ACTION_APP_BACKGROUND -> {
+                setBubbleShouldShow(true)
+                showBubble()
+            }
+            ACTION_APP_FOREGROUND, ACTION_ENABLE -> {
+                setBubbleShouldShow(false)
+                removeBubble()
+            }
+            ACTION_RECOVER, null -> {
+                // START_STICKY restarts the service with a null intent after process death.
+                // Restore the bubble only if Hero was online and the app was backgrounded.
+                if (shouldShowBubble()) showBubble()
+            }
         }
         return START_STICKY
     }
+
+    private fun setBubbleShouldShow(show: Boolean) {
+        getSharedPreferences(BUBBLE_PREFS, MODE_PRIVATE).edit().putBoolean(KEY_BUBBLE_SHOULD_SHOW, show).apply()
+    }
+
+    private fun shouldShowBubble(): Boolean =
+        getSharedPreferences(BUBBLE_PREFS, MODE_PRIVATE).getBoolean(KEY_BUBBLE_SHOULD_SHOW, false)
 
     private fun isHeroOnline(): Boolean =
         getSharedPreferences("qorz_partner_state", MODE_PRIVATE).getBoolean("partner_online", false)
@@ -668,6 +689,20 @@ class FloatingBubbleService : Service() {
     private fun removeBubble() {
         bubbleView?.let { view -> try { windowManager?.removeView(view) } catch (_: Exception) {} }
         bubbleView = null
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (!isHeroOnline() || manuallyStopping) return
+
+        // Clearing the app card from Recents is not an Offline action.
+        // Keep the foreground service, bubble and live booking socket active.
+        setBubbleShouldShow(true)
+        if (bubbleView == null) showBubble()
+        ensureConnected()
+        if (!heartbeatStarted && socketConnected) startHeartbeat()
+        startLocationUpdates()
+        Log.i(TAG, "Hero task removed from Recents; foreground booking service retained.")
     }
 
     override fun onDestroy() {
