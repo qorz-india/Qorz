@@ -135,7 +135,6 @@ export async function POST(request: NextRequest) {
     if (!Number.isFinite(fare) || fare <= 0 || fare > baseFarePerSeat + 50.001) return NextResponse.json({ error: "Fare must be above zero and can be increased by a maximum of five ₹10 steps per seat." }, { status: 400 });
     if (![originLat,originLng,destLat,destLng].every(Number.isFinite)) return NextResponse.json({ error: "Select both route locations from map suggestions." }, { status: 400 });
     if (!Array.isArray(route) || route.length < 2 || !Array.isArray(options) || !Array.isArray(stops) || stops.length > 4) return NextResponse.json({ error: "Choose a suggested route and add valid pickup stops." }, { status: 400 });
-    if (routeKind === "outstation" && stops.length === 0) return NextResponse.json({ error: "Add at least one planned pickup area for an outstation trip." }, { status: 400 });
 
     const { data, error } = await admin.from("seat_share_trips").insert({
       driver_user_id: user.id, pickup, dropoff, departure_at: departure.toISOString(), arrival_at: arrival.toISOString(),
