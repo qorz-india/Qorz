@@ -410,7 +410,7 @@ private fun rememberSmsOtpConsent(onOtpReceived: (String) -> Unit): () -> Unit {
     val activity = LocalContext.current as ComponentActivity
     val latestOnOtpReceived by rememberUpdatedState(onOtpReceived)
     val consentLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartIntentSenderForResult()
+        ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             val sms = result.data?.getStringExtra(com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_SMS_MESSAGE).orEmpty()
@@ -423,14 +423,14 @@ private fun rememberSmsOtpConsent(onOtpReceived: (String) -> Unit): () -> Unit {
                 if (intent.action != com.google.android.gms.auth.api.phone.SmsRetriever.SMS_RETRIEVED_ACTION) return
                 val extras = intent.extras ?: return
                 val status = extras.get(com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_STATUS) as? com.google.android.gms.common.api.Status
-                if (status?.statusCode == com.google.android.gms.auth.api.phone.CommonStatusCodes.SUCCESS) {
+                if (status?.statusCode == com.google.android.gms.common.api.CommonStatusCodes.SUCCESS) {
                     @Suppress("DEPRECATION")
                     val consentIntent = extras.getParcelable<android.content.Intent>(
                         com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_CONSENT_INTENT
                     )
                     consentIntent?.let {
                         consentLauncher.launch(
-                            androidx.activity.result.IntentSenderRequest.Builder(it.intentSender).build()
+                            it
                         )
                     }
                 }
