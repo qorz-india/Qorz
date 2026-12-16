@@ -2429,6 +2429,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var ssStopSuggestions by remember { mutableStateOf(listOf<JSONObject>()) }
  var ssStopSelected by remember { mutableStateOf<JSONObject?>(null) }
  var ssShowRouteDialog by remember { mutableStateOf(false) }
+ var ssRouteConfirmed by remember { mutableStateOf(false) }
  var ssEditingTripId by remember { mutableStateOf("") }
  var ssTrips by remember { mutableStateOf(listOf<JSONObject>()) }
  var ssBusy by remember { mutableStateOf(false) }
@@ -2454,7 +2455,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  LaunchedEffect(ssOrigin,ssOriginFocused) { ssOriginSuggestions=emptyList(); if(ssOriginFocused && ssOrigin.trim().length>=2){ kotlinx.coroutines.delay(350); runCatching{qorzSeatSharePlaceSearch(ssOrigin.trim())}.onSuccess{ssOriginSuggestions=it} } }
  LaunchedEffect(ssDestination,ssDestinationFocused) { ssDestinationSuggestions=emptyList(); if(ssDestinationFocused && ssDestination.trim().length>=2){ kotlinx.coroutines.delay(350); runCatching{qorzSeatSharePlaceSearch(ssDestination.trim())}.onSuccess{ssDestinationSuggestions=it} } }
  LaunchedEffect(ssStopDraft) { ssStopSuggestions=emptyList(); if(ssStopDraft.trim().length>=2 && ssStops.size<4){ kotlinx.coroutines.delay(350); runCatching{qorzSeatSharePlaceSearch(ssStopDraft.trim())}.onSuccess{ssStopSuggestions=it} } }
- fun inferSeatShareTripType(){ if(ssOriginCity.isNotBlank() && ssDestinationCity.isNotBlank()){ ssRouteKind=if(ssOriginCity.equals(ssDestinationCity,true)) "city_airport" else "outstation" } }
+ fun inferSeatShareTripType(){ ssRouteKind=if(ssOriginAirport||ssDestinationAirport||(ssOriginCity.isNotBlank()&&ssDestinationCity.isNotBlank()&&ssOriginCity.equals(ssDestinationCity,true))) "city_airport" else "outstation" }
  LaunchedEffect(ssRouteOptions,ssSelectedRoute,ssRouteKind,ssAcPreference,ssDeparture) {
    val selected=ssRouteOptions.getOrNull(ssSelectedRoute)
    val distance=selected?.optDouble("distance_km",0.0) ?: 0.0
@@ -2488,8 +2489,8 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  @Composable fun header(title:String){Row(Modifier.fillMaxWidth().height(54.dp),verticalAlignment=Alignment.CenterVertically){Text(QorzI18n.t("‹"),Modifier.padding(end=14.dp).clickable{page="home"},color=Orange,fontSize=30.sp);Text(QorzI18n.t(title),color=Ink,fontSize=21.sp,fontWeight=FontWeight.Bold)}}
  @Composable fun detail(label:String,value:String){Column(Modifier.fillMaxWidth().padding(vertical=10.dp)){Text(QorzI18n.t(label).uppercase(),color=Muted,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=.6.sp);Spacer(Modifier.height(4.dp));Text(QorzI18n.t(value.ifBlank{"Not provided"}),color=Ink,fontSize=15.sp,fontWeight=FontWeight.Medium)};HorizontalDivider(color=Line)}
  @Composable fun option(title:String,detail:String="",action:()->Unit,enabled:Boolean=true){Surface(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth(),color=Color.White){Row(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(QorzI18n.t(title),color=if(enabled)Ink else Muted,fontSize=13.sp,fontWeight=FontWeight.SemiBold);if(detail.isNotBlank())Text(QorzI18n.t(detail),color=Muted,fontSize=11.sp)};Text(if(enabled)"›" else QorzI18n.t("PENDING"),color=if(enabled)Orange else Muted,fontSize=if(enabled)22.sp else 9.sp,fontWeight=FontWeight.Bold)}};HorizontalDivider(color=Line)}
- @Composable fun card(content:@Composable ColumnScope.()->Unit){Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE9EAF0)),elevation=CardDefaults.cardElevation(defaultElevation=7.dp)){Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=12.dp),content=content)}}
- Column(Modifier.fillMaxSize().background(Color(0xFFF6F7F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+ @Composable fun card(content:@Composable ColumnScope.()->Unit){Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE9EAF0)),elevation=CardDefaults.cardElevation(defaultElevation=7.dp)){Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=9.dp),content=content)}}
+ Column(Modifier.fillMaxSize().background(Color(0xFFF6F7F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   when(page){
    "seat_share"->{
     header(if(ssEditingTripId.isBlank())"Announce Trip" else "Edit Announcement")
@@ -2500,11 +2501,11 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     card {
      Text("TRIP LOCATIONS",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
-     OutlinedTextField(value=ssOrigin,onValueChange={ssOrigin=it;ssOriginCity="";ssOriginLat=Double.NaN;ssOriginLng=Double.NaN;ssRouteOptions=emptyList();ssOriginFocused=true},modifier=Modifier.fillMaxWidth(),label={Text("From location")},singleLine=true)
+     OutlinedTextField(value=ssOrigin,onValueChange={ssOrigin=it;ssOriginCity="";ssOriginLat=Double.NaN;ssOriginLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssOriginFocused=true},modifier=Modifier.fillMaxWidth(),label={Text("From location")},singleLine=true)
      if(ssOriginSuggestions.isNotEmpty() && ssOriginFocused) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { ssOriginSuggestions.forEach { item -> Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssOrigin=item.optString("label");ssOriginCity=item.optString("city");ssOriginAirport=item.optBoolean("airport");ssOriginLat=item.optDouble("lat");ssOriginLng=item.optDouble("lng");ssOriginSuggestions=emptyList();ssOriginFocused=false}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
     }
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
-     OutlinedTextField(value=ssDestination,onValueChange={ssDestination=it;ssDestinationCity="";ssDestinationLat=Double.NaN;ssDestinationLng=Double.NaN;ssRouteOptions=emptyList();ssDestinationFocused=true},modifier=Modifier.fillMaxWidth(),label={Text("Destination")},singleLine=true)
+     OutlinedTextField(value=ssDestination,onValueChange={ssDestination=it;ssDestinationCity="";ssDestinationLat=Double.NaN;ssDestinationLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssDestinationFocused=true},modifier=Modifier.fillMaxWidth(),label={Text("Destination")},singleLine=true)
      if(ssDestinationSuggestions.isNotEmpty() && ssDestinationFocused) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { ssDestinationSuggestions.forEach { item -> Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssDestination=item.optString("label");ssDestinationCity=item.optString("city");ssDestinationAirport=item.optBoolean("airport");ssDestinationLat=item.optDouble("lat");ssDestinationLng=item.optDouble("lng");ssDestinationSuggestions=emptyList();ssDestinationFocused=false}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
     }
     Button(onClick={
@@ -2557,14 +2558,14 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
         Text("${ssSelectedRoute+1} / ${ssRouteOptions.size}",color=Muted)
         TextButton(onClick={ssSelectedRoute=(ssSelectedRoute+1).coerceAtMost(ssRouteOptions.lastIndex)}){Text("Next")}
        }
-       Button(onClick={ssShowRouteDialog=false;inferSeatShareTripType()},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("CONFIRM ROUTE",color=Color.White)}
+       Button(onClick={ssShowRouteDialog=false;inferSeatShareTripType();ssRouteConfirmed=true},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("CONFIRM ROUTE",color=Color.White)}
       }
      }
     }
-    card {
+    if(ssRouteConfirmed) card {
     Surface(shape=RoundedCornerShape(16.dp),color=Color(0xFFFFF2E8),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFFFD9C2))) {
      Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
-      Column(Modifier.weight(1f)) { Text("TRIP TYPE · AUTO DETECTED",color=Color(0xFFB85A20),fontSize=10.sp,fontWeight=FontWeight.ExtraBold); Text(if(ssRouteKind=="city_airport")"City / Airport" else "Outstation",color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold) }
+      Column(Modifier.weight(1f)) { Text("TRIP TYPE · AUTO DETECTED",color=Color(0xFFB85A20),fontSize=10.sp,fontWeight=FontWeight.ExtraBold); Text(if(ssRouteKind=="outstation")"Outstation" else if(ssOriginAirport||ssDestinationAirport)"Airport" else "City",color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold) }
       Text("✓",color=Color(0xFFB85A20),fontSize=22.sp,fontWeight=FontWeight.ExtraBold)
      }
     }
@@ -2629,7 +2630,6 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
       route==null->ssMessage="Select a main-road route first."
       dateTime==null||arrival==null||arrival<=dateTime->ssMessage="Select valid departure and arrival times."
       ssFare.toDoubleOrNull()==null||ssFare.toDouble()<=0->ssMessage="Select a route to calculate the fare per seat."
-      ssRouteKind=="outstation"&&ssStops.isEmpty()->ssMessage="Add at least one planned pickup area."
       else->{
        ssBusy=true
        scope.launch{
@@ -2656,7 +2656,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
        }
       }
      }
-    },enabled=!ssBusy&&vehicleCapacity>0,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(ssBusy)"SAVING…" else "ANNOUNCE TRIP",color=Color.White,fontWeight=FontWeight.Bold)}
+    },enabled=!ssBusy&&vehicleCapacity>0&&ssRouteConfirmed,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(ssBusy)"SAVING…" else "ANNOUNCE TRIP",color=Color.White,fontWeight=FontWeight.Bold)}
     if(ssMessage.isNotBlank())Text(ssMessage,color=Muted,fontSize=12.sp)
     Text("MY ANNOUNCES",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     ssTrips.forEach{trip->
