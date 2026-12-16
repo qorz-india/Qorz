@@ -2526,7 +2526,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
      Text("Fare / seat",color=Ink,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
      OutlinedButton(onClick={ssFare=String.format(java.util.Locale.US,"%.2f",(fareValue-10.0).coerceAtLeast(0.01))},enabled=fareValue>0.01){Text("− ₹10")}
-     Text("₹\${ssFare.ifBlank{"—"}}",color=Ink,fontWeight=FontWeight.Bold,fontSize=17.sp)
+     Text("₹${ssFare.ifBlank{"—"}}",color=Ink,fontWeight=FontWeight.Bold,fontSize=17.sp)
      OutlinedButton(onClick={if(ssPlusSteps<5 && fareValue>0){ssFare=String.format(java.util.Locale.US,"%.2f",fareValue+10.0);ssPlusSteps++}},enabled=fareValue>0 && ssPlusSteps<5){Text("+ ₹10")}
     }
     Text("Base rate uses Book a Cab per-km pricing divided by full vehicle capacity. Plus: maximum 5 × ₹10. Minus: unlimited ₹10 steps.",color=Muted,fontSize=11.sp,lineHeight=15.sp)
