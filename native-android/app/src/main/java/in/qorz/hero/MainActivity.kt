@@ -2507,12 +2507,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     Text("Driver seat excluded. Select only the seats you want customers to book.",color=Muted,fontSize=11.sp,lineHeight=15.sp)
     }
     card {
-    Surface(shape=RoundedCornerShape(16.dp),color=Color(0xFFFFF2E8),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFFFD9C2))) {
-     Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
-      Column(Modifier.weight(1f)) { Text("TRIP TYPE · AUTO DETECTED",color=Color(0xFFB85A20),fontSize=10.sp,fontWeight=FontWeight.ExtraBold); Text(if(ssRouteKind=="city_airport")"City / Airport" else "Outstation",color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold) }
-      Text("✓",color=Color(0xFFB85A20),fontSize=22.sp,fontWeight=FontWeight.ExtraBold)
-     }
-    }
+     Text("TRIP LOCATIONS",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
      OutlinedTextField(value=ssOrigin,onValueChange={ssOrigin=it;ssOriginCity="";ssOriginLat=Double.NaN;ssOriginLng=Double.NaN;ssRouteOptions=emptyList();ssOriginFocused=true},modifier=Modifier.fillMaxWidth(),label={Text("From location")},singleLine=true)
      if(ssOriginSuggestions.isNotEmpty() && ssOriginFocused) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { ssOriginSuggestions.forEach { item -> Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssOrigin=item.optString("label");ssOriginCity=item.optString("city");ssOriginAirport=item.optBoolean("airport");ssOriginLat=item.optDouble("lat");ssOriginLng=item.optDouble("lng");ssOriginSuggestions=emptyList();ssOriginFocused=false}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
@@ -2551,15 +2546,6 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
       ssBusy=false
      }
     },enabled=!ssBusy&&ssOrigin.isNotBlank()&&ssDestination.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(ssBusy)"SEARCHING…" else "SELECT ROUTES",color=Color.White)}
-    ssRouteOptions.forEachIndexed{idx,r->
-     Surface(Modifier.fillMaxWidth().clickable{ssSelectedRoute=idx},shape=RoundedCornerShape(14.dp),color=if(ssSelectedRoute==idx)Color(0xFFFFF0E2) else Color.White,border=androidx.compose.foundation.BorderStroke(if(ssSelectedRoute==idx)2.dp else 1.dp,if(ssSelectedRoute==idx)Orange else Line)){
-      Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-       Text("Route ${idx+1}${if(idx==0)" · Main route" else ""}",color=Ink,fontWeight=FontWeight.Bold)
-       Text("${"%.1f".format(r.optDouble("distance_km"))} km · ${r.optInt("duration_min")} min",color=Muted,fontSize=12.sp)
-       if(ssSelectedRoute==idx)Text("SELECTED",color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
-      }
-     }
-    }
     }
     if(ssShowRouteDialog) androidx.compose.ui.window.Dialog(onDismissRequest={ssShowRouteDialog=false}){
      Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White),elevation=CardDefaults.cardElevation(16.dp)){
@@ -2585,26 +2571,23 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
      }
     }
     card {
-    Text("DEPARTURE AND ARRIVAL",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-     OutlinedButton(onClick={val now=java.util.Calendar.getInstance();android.app.DatePickerDialog(context,{_,y,m,d->ssDate="%04d-%02d-%02d".format(y,m+1,d)},now.get(1),now.get(2),now.get(5)).show()},modifier=Modifier.weight(1f)){Text(if(ssDate.isBlank())"Travel date" else ssDate,maxLines=1)}
-     OutlinedButton(onClick={val now=java.util.Calendar.getInstance();android.app.TimePickerDialog(context,{_,h,m->ssDeparture="%02d:%02d".format(h,m)},now.get(11),now.get(12),false).show()},modifier=Modifier.weight(1f)){Text(if(ssDeparture.isBlank())"Departure" else ssDeparture,maxLines=1)}
-    }
-    OutlinedButton(onClick={val now=java.util.Calendar.getInstance();android.app.TimePickerDialog(context,{_,h,m->ssArrival="%02d:%02d".format(h,m)},now.get(11),now.get(12),false).show()},modifier=Modifier.fillMaxWidth()){Text(if(ssArrival.isBlank())"Estimated arrival time" else "Arrival · $ssArrival")}
-    if(ssRouteKind=="city_airport") {
-     Text("AC PREFERENCE",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
-     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-      listOf("Non-AC","AC").forEach { choice -> FilterChip(selected=ssAcPreference==choice,onClick={ssAcPreference=choice},label={Text(choice)}) }
+    Surface(shape=RoundedCornerShape(16.dp),color=Color(0xFFFFF2E8),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFFFD9C2))) {
+     Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+      Column(Modifier.weight(1f)) { Text("TRIP TYPE · AUTO DETECTED",color=Color(0xFFB85A20),fontSize=10.sp,fontWeight=FontWeight.ExtraBold); Text(if(ssRouteKind=="city_airport")"City / Airport" else "Outstation",color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold) }
+      Text("✓",color=Color(0xFFB85A20),fontSize=22.sp,fontWeight=FontWeight.ExtraBold)
      }
     }
-    val fareValue=ssFare.toDoubleOrNull() ?: 0.0
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-     Text("Fare / seat",color=Ink,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
-     OutlinedButton(onClick={ssFare=String.format(java.util.Locale.US,"%.2f",(fareValue-10.0).coerceAtLeast(0.01))},enabled=fareValue>0.01){Text("− ₹10")}
-     OutlinedTextField(value=ssFare,onValueChange={ssFare=it.filter{ch->ch.isDigit()||ch==46.toChar()}.take(9)},modifier=Modifier.width(112.dp),singleLine=true,label={Text("₹ / seat")})
-     OutlinedButton(onClick={if(ssPlusSteps<5 && fareValue>0){ssFare=String.format(java.util.Locale.US,"%.2f",fareValue+10.0);ssPlusSteps++}},enabled=fareValue>0 && ssPlusSteps<5){Text("+ ₹10")}
+    card {
+     Text("Seats you want to offer on QORZ",color=Ink,fontWeight=FontWeight.Bold,fontSize=13.sp)
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+     Text("Available seats",Modifier.weight(1f),color=Ink,fontWeight=FontWeight.SemiBold)
+     OutlinedButton(onClick={ssSeats=(ssSeats-1).coerceAtLeast(1)},enabled=ssSeats>1){Text("−")}
+     OutlinedTextField(value=ssSeats.toString(),onValueChange={v->v.toIntOrNull()?.let{ssSeats=it.coerceIn(1,vehicleCapacity.coerceAtLeast(1))}},modifier=Modifier.width(72.dp),singleLine=true)
+     OutlinedButton(onClick={ssSeats=(ssSeats+1).coerceAtMost(vehicleCapacity)},enabled=ssSeats<vehicleCapacity){Text("+")}
     }
-    Text("Base rate uses Book a Cab per-km pricing divided by full vehicle capacity. Plus: maximum 5 × ₹10. Minus: unlimited ₹10 steps.",color=Muted,fontSize=11.sp,lineHeight=15.sp)
+    Text("Driver seat excluded. Select only the seats you want customers to book.",color=Muted,fontSize=11.sp,lineHeight=15.sp)
+    }
+    card {
     Text("PLANNED PICKUP STOPS",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     OutlinedTextField(value=ssStopDraft,onValueChange={ssStopDraft=it;ssStopSelected=null},modifier=Modifier.fillMaxWidth(),label={Text("Enter stop location")},singleLine=true)
     if(ssStopSuggestions.isNotEmpty()&&ssStops.size<4) Surface(shape=RoundedCornerShape(14.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){Column{ssStopSuggestions.forEach{item->Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssStopSelected=JSONObject(item.toString());ssStopDraft=item.optString("label");ssStopSuggestions=emptyList()}.padding(13.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line)}}}
@@ -2620,7 +2603,31 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
      }
     }
     }
-    Button(onClick={
+    }
+    card {
+     Text("DEPARTURE DATE & TIME",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     OutlinedButton(onClick={val now=java.util.Calendar.getInstance();android.app.DatePickerDialog(context,{_,y,m,d->ssDate="%04d-%02d-%02d".format(y,m+1,d)},now.get(1),now.get(2),now.get(5)).show()},modifier=Modifier.weight(1f)){Text(if(ssDate.isBlank())"Travel date" else ssDate,maxLines=1)}
+     OutlinedButton(onClick={val now=java.util.Calendar.getInstance();android.app.TimePickerDialog(context,{_,h,m->ssDeparture="%02d:%02d".format(h,m)},now.get(11),now.get(12),false).show()},modifier=Modifier.weight(1f)){Text(if(ssDeparture.isBlank())"Departure" else ssDeparture,maxLines=1)}
+    }
+    OutlinedButton(onClick={val now=java.util.Calendar.getInstance();android.app.TimePickerDialog(context,{_,h,m->ssArrival="%02d:%02d".format(h,m)},now.get(11),now.get(12),false).show()},modifier=Modifier.fillMaxWidth()){Text(if(ssArrival.isBlank())"Estimated arrival time" else "Arrival · $ssArrival")}
+    if(ssRouteKind=="city_airport") {
+     Text("AC PREFERENCE",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+      listOf("Non-AC","AC").forEach { choice -> FilterChip(selected=ssAcPreference==choice,onClick={ssAcPreference=choice},label={Text(choice)}) }
+     }
+    }
+    }
+    card {
+    val fareValue=ssFare.toDoubleOrNull() ?: 0.0
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+     Text("Fare / seat",color=Ink,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+     OutlinedButton(onClick={ssFare=String.format(java.util.Locale.US,"%.2f",(fareValue-10.0).coerceAtLeast(0.01))},enabled=fareValue>0.01){Text("− ₹10")}
+     OutlinedTextField(value=ssFare,onValueChange={ssFare=it.filter{ch->ch.isDigit()||ch==46.toChar()}.take(9)},modifier=Modifier.width(112.dp),singleLine=true,label={Text("₹ / seat")})
+     OutlinedButton(onClick={if(ssPlusSteps<5 && fareValue>0){ssFare=String.format(java.util.Locale.US,"%.2f",fareValue+10.0);ssPlusSteps++}},enabled=fareValue>0 && ssPlusSteps<5){Text("+ ₹10")}
+    }
+    Text("Base rate uses Book a Cab per-km pricing divided by full vehicle capacity. Plus: maximum 5 × ₹10. Minus: unlimited ₹10 steps.",color=Muted,fontSize=11.sp,lineHeight=15.sp)
+    }
      val route=ssRouteOptions.getOrNull(ssSelectedRoute)
      val dateTime=runCatching{java.time.LocalDateTime.parse(ssDate+"T"+ssDeparture).atZone(java.time.ZoneId.systemDefault()).toInstant().toString()}.getOrNull()
      val arrival=runCatching{java.time.LocalDateTime.parse(ssDate+"T"+ssArrival).atZone(java.time.ZoneId.systemDefault()).toInstant().toString()}.getOrNull()
