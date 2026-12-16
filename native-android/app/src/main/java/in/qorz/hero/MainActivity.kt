@@ -2456,6 +2456,14 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  LaunchedEffect(ssDestination,ssDestinationFocused) { ssDestinationSuggestions=emptyList(); if(ssDestinationFocused && ssDestination.trim().length>=2){ kotlinx.coroutines.delay(350); runCatching{qorzSeatSharePlaceSearch(ssDestination.trim())}.onSuccess{ssDestinationSuggestions=it} } }
  LaunchedEffect(ssStopDraft) { ssStopSuggestions=emptyList(); if(ssStopDraft.trim().length>=2 && ssStops.size<4){ kotlinx.coroutines.delay(350); runCatching{qorzSeatSharePlaceSearch(ssStopDraft.trim())}.onSuccess{ssStopSuggestions=it} } }
  fun inferSeatShareTripType(){ ssRouteKind=if(ssOriginAirport||ssDestinationAirport||(ssOriginCity.isNotBlank()&&ssDestinationCity.isNotBlank()&&ssOriginCity.equals(ssDestinationCity,true))) "city_airport" else "outstation" }
+ LaunchedEffect(ssDate,ssDeparture,ssRouteOptions,ssSelectedRoute) {
+  val selected=ssRouteOptions.getOrNull(ssSelectedRoute)
+  val minutes=selected?.optDouble("duration_min",0.0) ?: 0.0
+  ssArrival=runCatching {
+   val start=java.time.LocalDateTime.parse(ssDate+"T"+ssDeparture)
+   start.plusSeconds((minutes*60.0).toLong()).toLocalTime().toString().take(5)
+  }.getOrDefault("")
+ }
  LaunchedEffect(ssRouteOptions,ssSelectedRoute,ssRouteKind,ssAcPreference,ssDeparture) {
    val selected=ssRouteOptions.getOrNull(ssSelectedRoute)
    val distance=selected?.optDouble("distance_km",0.0) ?: 0.0
@@ -2562,7 +2570,8 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
       }
      }
     }
-    if(ssRouteConfirmed) card {
+    if(ssRouteConfirmed) {
+     card {
     Surface(shape=RoundedCornerShape(16.dp),color=Color(0xFFFFF2E8),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFFFD9C2))) {
      Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
       Column(Modifier.weight(1f)) { Text("TRIP TYPE · AUTO DETECTED",color=Color(0xFFB85A20),fontSize=10.sp,fontWeight=FontWeight.ExtraBold); Text(if(ssRouteKind=="outstation")"Outstation" else if(ssOriginAirport||ssDestinationAirport)"Airport" else "City",color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold) }
@@ -2602,7 +2611,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
      OutlinedButton(onClick={val now=java.util.Calendar.getInstance();android.app.DatePickerDialog(context,{_,y,m,d->ssDate="%04d-%02d-%02d".format(y,m+1,d)},now.get(1),now.get(2),now.get(5)).show()},modifier=Modifier.weight(1f)){Text(if(ssDate.isBlank())"Travel date" else ssDate,maxLines=1)}
      OutlinedButton(onClick={val now=java.util.Calendar.getInstance();android.app.TimePickerDialog(context,{_,h,m->ssDeparture="%02d:%02d".format(h,m)},now.get(11),now.get(12),false).show()},modifier=Modifier.weight(1f)){Text(if(ssDeparture.isBlank())"Departure" else ssDeparture,maxLines=1)}
     }
-    OutlinedButton(onClick={val now=java.util.Calendar.getInstance();android.app.TimePickerDialog(context,{_,h,m->ssArrival="%02d:%02d".format(h,m)},now.get(11),now.get(12),false).show()},modifier=Modifier.fillMaxWidth()){Text(if(ssArrival.isBlank())"Estimated arrival time" else "Arrival · $ssArrival")}
+    Text(if(ssArrival.isBlank())"Estimated arrival will be calculated from the selected route" else "Estimated arrival · $ssArrival",color=Muted,fontSize=12.sp)
     if(ssRouteKind=="city_airport") {
      Text("AC PREFERENCE",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -2658,7 +2667,8 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
      }
     },enabled=!ssBusy&&vehicleCapacity>0&&ssRouteConfirmed,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(ssBusy)"SAVING…" else "ANNOUNCE TRIP",color=Color.White,fontWeight=FontWeight.Bold)}
     if(ssMessage.isNotBlank())Text(ssMessage,color=Muted,fontSize=12.sp)
-    Text("MY ANNOUNCES",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
+    }
+     Text("MY ANNOUNCES",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     ssTrips.forEach{trip->
      Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),color=Color.White,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){
       Column(Modifier.padding(12.dp)){
