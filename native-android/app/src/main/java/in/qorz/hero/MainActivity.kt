@@ -2691,22 +2691,35 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     if(ssMessage.isNotBlank())Text(ssMessage,color=Muted,fontSize=12.sp)
     }
      Text("MY ANNOUNCES",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
-    ssTrips.forEach{trip->
+    ssTrips.filter{it.optString("status")=="published"}.forEach{trip->
      Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),color=Color.White,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){
       Column(Modifier.padding(12.dp)){
        Text("${trip.optString("pickup")} → ${trip.optString("dropoff")}",color=Ink,fontWeight=FontWeight.Bold)
        Text("${trip.optString("departure_at").replace("T"," ").take(16)} · ${trip.optInt("available_seats")} / ${trip.optInt("total_seats")} seats available",color=Muted,fontSize=11.sp)
-       val editAllowed=runCatching{java.time.Instant.parse(trip.optString("departure_at")).toEpochMilli()-System.currentTimeMillis()>2*60*60*1000L}.getOrDefault(false)&&trip.optString("status")=="published"
-       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(enabled=editAllowed,onClick={
-        ssEditingTripId=trip.optString("id");ssOrigin=trip.optString("pickup");ssDestination=trip.optString("dropoff");ssRouteKind=trip.optString("route_kind","outstation")
-        ssOriginLat=trip.optDouble("origin_lat",Double.NaN);ssOriginLng=trip.optDouble("origin_lng",Double.NaN);ssDestinationLat=trip.optDouble("destination_lat",Double.NaN);ssDestinationLng=trip.optDouble("destination_lng",Double.NaN)
-        val ro=trip.optJSONArray("route_options")?:org.json.JSONArray();ssRouteOptions=(0 until ro.length()).mapNotNull{ro.optJSONObject(it)};ssSelectedRoute=0
-        val geom=trip.optJSONArray("route_geometry");if(ssRouteOptions.isEmpty()&&geom!=null)ssRouteOptions=listOf(JSONObject().put("distance_km",trip.optDouble("route_distance_km")).put("geometry",geom))
-        val stops=trip.optJSONArray("pickup_stops")?:org.json.JSONArray();ssStops=(0 until stops.length()).mapNotNull{stops.optJSONObject(it)}
-        ssSeats=trip.optInt("total_seats",1).coerceIn(1,vehicleCapacity.coerceAtLeast(1));ssFare=trip.optString("fare_per_seat")
-        val dep=java.time.Instant.parse(trip.optString("departure_at")).atZone(java.time.ZoneId.systemDefault());val arr=java.time.Instant.parse(trip.optString("arrival_at")).atZone(java.time.ZoneId.systemDefault())
-        ssDate=dep.toLocalDate().toString();ssDeparture=dep.toLocalTime().toString().take(5);ssArrival=arr.toLocalTime().toString().take(5)
-       }){Text(if(editAllowed)"EDIT" else "EDIT CLOSED",color=if(editAllowed)Orange else Muted,fontWeight=FontWeight.Bold)}}
+       val actionsAllowed=runCatching{java.time.Instant.parse(trip.optString("departure_at")).toEpochMilli()-System.currentTimeMillis()>30*60*1000L}.getOrDefault(false)
+       if(actionsAllowed) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
+        TextButton(enabled=!ssBusy,onClick={
+         ssEditingTripId=trip.optString("id");ssOrigin=trip.optString("pickup");ssDestination=trip.optString("dropoff");ssRouteKind=trip.optString("route_kind","outstation")
+         ssOriginLat=trip.optDouble("origin_lat",Double.NaN);ssOriginLng=trip.optDouble("origin_lng",Double.NaN);ssDestinationLat=trip.optDouble("destination_lat",Double.NaN);ssDestinationLng=trip.optDouble("destination_lng",Double.NaN)
+         val ro=trip.optJSONArray("route_options")?:org.json.JSONArray();ssRouteOptions=(0 until ro.length()).mapNotNull{ro.optJSONObject(it)};ssSelectedRoute=0
+         val geom=trip.optJSONArray("route_geometry");if(ssRouteOptions.isEmpty()&&geom!=null)ssRouteOptions=listOf(JSONObject().put("distance_km",trip.optDouble("route_distance_km")).put("geometry",geom))
+         val stops=trip.optJSONArray("pickup_stops")?:org.json.JSONArray();ssStops=(0 until stops.length()).mapNotNull{stops.optJSONObject(it)}
+         ssSeats=trip.optInt("total_seats",1).coerceIn(1,vehicleCapacity.coerceAtLeast(1));ssFare=trip.optString("fare_per_seat")
+         val dep=java.time.Instant.parse(trip.optString("departure_at")).atZone(java.time.ZoneId.systemDefault());val arr=java.time.Instant.parse(trip.optString("arrival_at")).atZone(java.time.ZoneId.systemDefault())
+         ssDate=dep.toLocalDate().toString();ssDeparture=dep.toLocalTime().toString().take(5);ssArrival=arr.toLocalTime().toString().take(5)
+         page="seat_share"
+        }){Text("EDIT",color=Orange,fontWeight=FontWeight.Bold)}
+        TextButton(enabled=!ssBusy,onClick={
+         android.app.AlertDialog.Builder(context).setTitle("Delete announcement?")
+          .setMessage("This trip will be removed from your active announcements. Customers will no longer be able to book it.")
+          .setNegativeButton("KEEP",null).setPositiveButton("DELETE"){_,_->scope.launch{
+           ssBusy=true
+           val result=activity.authenticatedPost("/api/partner/native-seat-share",JSONObject().put("action","delete").put("trip_id",trip.optString("id")))
+           if(result.ok){ssTrips=ssTrips.filterNot{it.optString("id")==trip.optString("id")};ssMessage="Announcement deleted."}else ssMessage=result.message
+           ssBusy=false
+          }}.show()
+        }){Text("DELETE",color=Color(0xFFB3261E),fontWeight=FontWeight.Bold)}
+       }
       }
      }
     }
