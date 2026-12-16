@@ -1,4 +1,9 @@
 package `in`.qorz.hero
+import androidx.activity.result.IntentSenderRequest
+import androidx.compose.runtime.rememberUpdatedState
+import com.google.android.gms.auth.api.phone.SmsRetriever
+import com.google.android.gms.common.api.CommonStatusCodes
+import com.google.android.gms.common.api.Status
 
 import android.os.Bundle
 import android.graphics.BitmapFactory
@@ -2824,6 +2829,51 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
 }
 
 
+
+@Composable
+private fun rememberSmsOtpConsent(onOtpReceived: (String) -> Unit): () -> Unit {
+    val activity = LocalContext.current as ComponentActivity
+    val latestOnOtpReceived by rememberUpdatedState(onOtpReceived)
+    val consentLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val sms = result.data?.getStringExtra(com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_SMS_MESSAGE).orEmpty()
+            Regex("(?<!\\d)\\d{6}(?!\\d)").find(sms)?.value?.let(latestOnOtpReceived)
+        }
+    }
+    DisposableEffect(activity) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+                if (intent.action != com.google.android.gms.auth.api.phone.SmsRetriever.SMS_RETRIEVED_ACTION) return
+                val extras = intent.extras ?: return
+                val status = extras.get(com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_STATUS) as? com.google.android.gms.common.api.Status
+                if (status?.statusCode == com.google.android.gms.auth.api.phone.CommonStatusCodes.SUCCESS) {
+                    @Suppress("DEPRECATION")
+                    val consentIntent = extras.getParcelable<android.content.Intent>(
+                        com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_CONSENT_INTENT
+                    )
+                    consentIntent?.let {
+                        consentLauncher.launch(
+                            androidx.activity.result.IntentSenderRequest.Builder(it.intentSender).build()
+                        )
+                    }
+                }
+            }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            activity, receiver,
+            android.content.IntentFilter(com.google.android.gms.auth.api.phone.SmsRetriever.SMS_RETRIEVED_ACTION),
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+        )
+        onDispose { runCatching { activity.unregisterReceiver(receiver) } }
+    }
+    return {
+        com.google.android.gms.auth.api.phone.SmsRetriever.getClient(activity)
+            .startSmsUserConsent(null)
+    }
+}
+
 @Composable
 private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     val activity = androidx.compose.ui.platform.LocalContext.current as MainActivity
@@ -2840,6 +2890,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     var autoVerifyAttempted by remember { mutableStateOf(false) }
     val otpFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val startSmsConsent = rememberSmsOtpConsent { code -> otp = code }
     BackHandler(enabled = otpSent) {
         otpSent = false
         otp = ""
@@ -2870,11 +2921,12 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
 
     fun sendSmsOtp() {
         if (busy || phone.length != 10) return
+        startSmsConsent()
         request("/api/auth/sms-fallback/send", JSONObject().put("phone", phone)) {
             otp = ""
             autoVerifyAttempted = false
             otpSent = true
-            error = "SMS OTP request accepted. Indian delivery requires DLT-verified template approval."
+            error = "SMS OTP sent. Enter the 6-digit code."
         }
     }
 
@@ -2974,9 +3026,9 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     AnimatedVisibility(otpSent) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { sendSmsOtp() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                                Text("SEND OTP VIA SMS", color = Orange, fontWeight = FontWeight.Bold)
+                                Text("SMS OTP sent. Check your messages.", color = Orange, fontWeight = FontWeight.Bold)
                             }
-                            Text(QorzI18n.t("Enter the 6-digit WhatsApp OTP"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
+                            Text(QorzI18n.t("Enter the 6-digit SMS OTP"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                             OutlinedTextField(
                                 value = otp,
                                 onValueChange = {
@@ -3017,13 +3069,13 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                                             "This number is not registered. Tap Create Hero Account below to sign up."
                                     } else {
                                         request(
-                                            "/api/partner/whatsapp-otp/send",
+                                            "/api/auth/sms-fallback/send",
                                             JSONObject().put("phone", phone)
                                         ) {
                                             otpSent = true
                                             otp = ""
                                             autoVerifyAttempted = false
-                                            error = "6-digit WhatsApp OTP sent. Enter it below."
+                                            error = "6-digit SMS OTP sent. Enter it below."
                                         }
                                     }
                                 }
