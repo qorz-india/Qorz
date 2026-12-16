@@ -4,6 +4,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import com.google.android.gms.auth.api.phone.SmsRetriever
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Status
+import com.msg91.sendotp.OTPWidget
 
 import android.os.Bundle
 import android.graphics.BitmapFactory
@@ -301,6 +302,7 @@ object QorzI18n {
 
 
 private const val QORZ_API = "https://hero.qorz.in"
+private const val QORZ_AUTH_API = "https://qorz.in"
 private val QorzSoftBackground = androidx.compose.ui.graphics.Brush.verticalGradient(
     colors = listOf(Color(0xFFFFFDF2), Color(0xFFFFFAF6), Color(0xFFFFF3F2))
 )
@@ -498,8 +500,8 @@ private suspend fun getQorz(path: String, accessToken: String): ApiResult = with
     } finally { connection.disconnect() }
 }
 
-private suspend fun postQorz(path: String, payload: JSONObject, accessToken: String? = null): ApiResult = withContext(Dispatchers.IO) {
-    val connection = (URL("$QORZ_API$path").openConnection() as HttpURLConnection).apply {
+private suspend fun postQorz(path: String, payload: JSONObject, accessToken: String? = null, baseUrl: String = QORZ_API): ApiResult = withContext(Dispatchers.IO) {
+    val connection = (URL("$baseUrl$path").openConnection() as HttpURLConnection).apply {
         requestMethod = "POST"
         connectTimeout = 15000
         readTimeout = 20000
@@ -2886,6 +2888,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     var registerMode by remember { mutableStateOf(false) }
     var phoneChecked by remember { mutableStateOf(false) }
     var isRegistered by remember { mutableStateOf<Boolean?>(null) }
+    var msg91ReqId by remember { mutableStateOf("") }
 
     var autoVerifyAttempted by remember { mutableStateOf(false) }
     val otpFocusRequester = remember { FocusRequester() }
@@ -2922,36 +2925,98 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     fun sendSmsOtp() {
         if (busy || phone.length != 10) return
         startSmsConsent()
-        request("/api/auth/sms-fallback/send", JSONObject().put("phone", phone)) {
-            otp = ""
-            autoVerifyAttempted = false
-            otpSent = true
-            error = "SMS OTP sent. Enter the 6-digit code."
+        scope.launch {
+            busy = true
+            error = ""
+            try {
+                val config = postQorz("/api/auth/msg91/widget-config", JSONObject(), baseUrl = QORZ_AUTH_API)
+                if (!config.ok) {
+                    error = config.message.ifBlank { "MSG91 OTP service is unavailable." }
+                    return@launch
+                }
+                val widgetId = config.body.optString("widgetId")
+                val tokenAuth = config.body.optString("tokenAuth")
+                if (widgetId.isBlank() || tokenAuth.isBlank()) {
+                    error = "MSG91 OTP Widget is not configured on QORZ server."
+                    return@launch
+                }
+                val sent = OTPWidget.sendOTP(widgetId, tokenAuth, "91$phone")
+                val parsed = try { JSONObject(sent.toString()) } catch (_: Exception) { JSONObject().put("message", sent.toString()) }
+                msg91ReqId = parsed.optString("message").ifBlank { parsed.optString("reqId") }.ifBlank { parsed.optString("request_id") }
+                if (parsed.optString("type").equals("error", true) || msg91ReqId.isBlank()) {
+                    error = parsed.optString("message").ifBlank { "MSG91 could not send the SMS OTP." }
+                } else {
+                    otp = ""
+                    autoVerifyAttempted = false
+                    otpSent = true
+                    error = "SMS OTP sent. Enter the 6-digit code."
+                }
+            } catch (e: Exception) {
+                Log.e("QORZ_HERO_AUTH", "MSG91 Widget sendOTP failed", e)
+                error = e.message ?: "Unable to send SMS OTP."
+            } finally { busy = false }
         }
     }
 
     fun verifyOtp() {
-        if (busy || otp.length != 6) return
+        if (busy || otp.length != 6 || msg91ReqId.isBlank()) return
         autoVerifyAttempted = true
-        request(
-            "/api/partner/whatsapp-otp/verify",
-            JSONObject().put("phone", phone).put("otp", otp)
-        ) { result ->
-            val session = result.optJSONObject("session")
-            val access = session?.optString("access_token").orEmpty()
-            val refresh = session?.optString("refresh_token").orEmpty()
-            val userId = result.optString("userId")
-            if (access.isBlank() || refresh.isBlank() || userId.isBlank()) {
-                error = "Verification succeeded but the Hero session was incomplete."
-            } else {
+        scope.launch {
+            busy = true
+            error = ""
+            try {
+                val config = postQorz("/api/auth/msg91/widget-config", JSONObject(), baseUrl = QORZ_AUTH_API)
+                if (!config.ok) {
+                    error = config.message
+                    return@launch
+                }
+                val widgetId = config.body.optString("widgetId")
+                val tokenAuth = config.body.optString("tokenAuth")
+                val verified = OTPWidget.verifyOTP(widgetId, tokenAuth, msg91ReqId, otp)
+                val parsed = try { JSONObject(verified.toString()) } catch (_: Exception) { JSONObject().put("message", verified.toString()) }
+                val accessToken = listOf(
+                    parsed.optString("access-token"),
+                    parsed.optString("accessToken"),
+                    parsed.optString("token"),
+                    parsed.optString("message")
+                ).firstOrNull { candidate ->
+                    val parts = candidate.split(".")
+                    candidate.length in 20..4096 && parts.size == 3 && parts.all { it.isNotBlank() }
+                }.orEmpty()
+                if (!parsed.optString("type").equals("success", true) || accessToken.isBlank()) {
+                    error = "MSG91 could not verify this OTP. Please try again."
+                    return@launch
+                }
+                val result = postQorz(
+                    "/api/auth/msg91-widget/verify",
+                    JSONObject().put("phone", phone).put("accessToken", accessToken).put("accountType", "partner"),
+                    baseUrl = QORZ_AUTH_API
+                )
+                if (!result.ok) {
+                    error = result.message.ifBlank { "Unable to create the Hero session." }
+                    return@launch
+                }
+                val session = result.body.optJSONObject("session")
+                val access = session?.optString("access_token").orEmpty()
+                val refresh = session?.optString("refresh_token").orEmpty()
+                val userId = result.body.optString("userId")
+                if (access.isBlank() || refresh.isBlank() || userId.isBlank()) {
+                    error = "Verification succeeded but the Hero session was incomplete."
+                    return@launch
+                }
                 if (!activity.savePartnerSession(access, refresh, userId)) {
                     error = "Could not securely save your session. Please try again."
-                    return@request
+                    return@launch
                 }
-                otp = ""; otpSent = false
+                otp = ""
+                msg91ReqId = ""
+                otpSent = false
                 error = ""
                 onLoginSuccess()
-            }
+            } catch (e: Exception) {
+                Log.e("QORZ_HERO_AUTH", "MSG91 Widget verifyOTP failed", e)
+                error = e.message ?: "Unable to verify SMS OTP."
+            } finally { busy = false }
         }
     }
 
