@@ -465,6 +465,24 @@ export default function PartnerPage() {
     finally { setBusy(false); }
   }
 
+  async function sendPartnerSmsOtp() {
+    const mobile = normalizedPhone(phone);
+    if (!mobile) { setError("Enter a valid 10-digit Indian mobile number."); return; }
+    setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/auth/sms-fallback/send", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: mobile })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not send SMS OTP.");
+      setOtp("");
+      setOtpSent(true);
+      setError("SMS OTP request accepted. Enter the code if it arrives. Indian delivery depends on DLT verification.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not send SMS OTP."); }
+    finally { setBusy(false); }
+  }
+
   async function verifyPartnerLoginOtp() {
     const mobile = normalizedPhone(phone);
     if (!mobile || !/^\d{6}$/.test(otp.trim())) { setError("Enter your 6-digit WhatsApp OTP."); return; }
@@ -1067,13 +1085,13 @@ export default function PartnerPage() {
   if (!session) return <main className="partner-auth"><section className="partner-card"><img className="partner-logo" src="/qorz_main_logo.png" alt="QORZ"/><span className="partner-eyebrow">QORZ DRIVER & PARTNER APP</span>
       {registrationPending ? <>
         <h1>Verify WhatsApp Number</h1><p>Your Partner account has been created. Verify your registered mobile number using WhatsApp OTP.</p>
-        <button className="partner-primary" disabled={busy || !normalizedPhone(phone)} onClick={() => void sendPartnerRegistrationOtp()}>{busy ? "Sending…" : otpSent ? "Resend WhatsApp OTP" : "Send WhatsApp OTP"}</button>{otpSent && <><label>6-digit WhatsApp OTP</label><input value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="Enter OTP"/><button className="partner-primary" disabled={busy || !/^\d{6}$/.test(otp)} onClick={() => void verifyPartnerRegistrationOtp()}>{busy ? "Verifying…" : "Verify OTP"}</button></>}
+        <button className="partner-primary" disabled={busy || !normalizedPhone(phone)} onClick={() => void sendPartnerRegistrationOtp()}>{busy ? "Sending…" : otpSent ? "Resend WhatsApp OTP" : "Send WhatsApp OTP"}</button>{otpSent && <><label>6-digit OTP</label><input value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="Enter OTP"/><button type="button" className="partner-secondary" disabled={busy} onClick={() => void sendPartnerSmsOtp()}>Send OTP via SMS</button><button className="partner-primary" disabled={busy || !/^\d{6}$/.test(otp)} onClick={() => void verifyPartnerRegistrationOtp()}>{busy ? "Verifying…" : "Verify OTP"}</button></>}
         <p className="partner-hint">After WhatsApp verification, complete your Partner profile. Your account still requires QORZ Admin approval before trips.</p>
       </> : <>
         <h1>{authStep === "phone" ? "Partner Login" : authStep === "login" ? "Verify WhatsApp" : "Create Partner Account"}</h1>
         <label>Mobile number</label><div className="partner-phone-row"><span>+91</span><input value={phone} onChange={e => { setPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setError(""); }} placeholder="10-digit mobile number" inputMode="numeric" autoComplete="tel-national" maxLength={10}/></div>
         
-        {authStep === "login" && <><p>Verify your registered Partner mobile number with WhatsApp OTP.</p><button className="partner-primary" disabled={busy || !normalizedPhone(phone)} onClick={() => void sendPartnerLoginOtp()}>{busy ? "Sending…" : otpSent ? "Resend WhatsApp OTP" : "Send WhatsApp OTP"}</button>{otpSent && <><label>6-digit WhatsApp OTP</label><input value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="Enter OTP"/><button className="partner-primary" disabled={busy || !/^\d{6}$/.test(otp)} onClick={() => void verifyPartnerLoginOtp()}>{busy ? "Verifying…" : "Verify & Login"}</button></>}</>}
+        {authStep === "login" && <><p>Verify your registered Partner mobile number with WhatsApp OTP.</p><button className="partner-primary" disabled={busy || !normalizedPhone(phone)} onClick={() => void sendPartnerLoginOtp()}>{busy ? "Sending…" : otpSent ? "Resend WhatsApp OTP" : "Send WhatsApp OTP"}</button>{otpSent && <><label>6-digit OTP</label><input value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="Enter OTP"/><button type="button" className="partner-secondary" disabled={busy} onClick={() => void sendPartnerSmsOtp()}>Send OTP via SMS</button><button className="partner-primary" disabled={busy || !/^\d{6}$/.test(otp)} onClick={() => void verifyPartnerLoginOtp()}>{busy ? "Verifying…" : "Verify & Login"}</button></>}</>}
         {authStep === "register" && <>
           <p>Create your QORZ Partner account with your WhatsApp number. Name, email, vehicle number, driving licence and documents can all be added later.</p>
           <button className="partner-primary" disabled={busy || !normalizedPhone(phone)} onClick={() => void registerPartnerAccount()}>{busy ? "Sending OTP…" : "Create Account with WhatsApp OTP"}</button>
