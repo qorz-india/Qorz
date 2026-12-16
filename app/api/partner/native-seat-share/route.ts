@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
   try {
     const { admin, user } = await context(request);
     const { data, error } = await admin.from("seat_share_trips")
-      .select("id,pickup,dropoff,departure_at,arrival_at,route_kind,total_seats,available_seats,fare_per_seat,status,vehicle_type_snapshot,vehicle_number_snapshot,route_city,route_options,pickup_stops")
+      .select("id,pickup,dropoff,departure_at,arrival_at,route_kind,total_seats,available_seats,fare_per_seat,status,vehicle_type_snapshot,vehicle_number_snapshot,route_city,route_options,pickup_stops,origin_lat,origin_lng,destination_lat,destination_lng,route_geometry")
       .eq("driver_user_id", user.id).order("departure_at", { ascending: false }).limit(30);
     if (error) throw error;
     return NextResponse.json({ trips: data || [] });
