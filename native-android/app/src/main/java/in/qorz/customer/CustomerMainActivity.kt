@@ -23,6 +23,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import com.msg91.lib.sendotp.OTPWidget
 import java.util.concurrent.TimeUnit
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -244,8 +245,46 @@ class CustomerMainActivity : ComponentActivity() {
     }
     suspend fun sendCustomerWhatsAppOtp(phone: String): CustomerApiResult =
         customerAuthPost("/api/auth/whatsapp-verification/send", JSONObject().put("phone", phone))
-    suspend fun sendCustomerSmsOtp(phone: String): CustomerApiResult =
-        customerAuthPost("/api/auth/sms-fallback/send", JSONObject().put("phone", phone))
+    suspend fun sendCustomerSmsOtp(phone: String): CustomerApiResult = withContext(Dispatchers.IO) {
+        try {
+            val config = customerAuthPost("/api/auth/msg91/widget-config", JSONObject())
+            if (!config.ok) return@withContext config
+            val widgetId = config.body.optString("widgetId")
+            val tokenAuth = config.body.optString("tokenAuth")
+            if (widgetId.isBlank() || tokenAuth.isBlank()) {
+                return@withContext CustomerApiResult(false, JSONObject(), "MSG91 OTP Widget is not configured on QORZ server.")
+            }
+            val result = OTPWidget.sendOTP(widgetId, tokenAuth, "91$phone")
+            val raw = result.toString()
+            val parsed = try { JSONObject(raw) } catch (_: Exception) { JSONObject().put("message", raw) }
+            val reqId = parsed.optString("message").ifBlank { parsed.optString("reqId") }.ifBlank { parsed.optString("request_id") }
+            if (parsed.optString("type") == "error" || reqId.isBlank()) {
+                CustomerApiResult(false, parsed, parsed.optString("message").ifBlank { "MSG91 could not send the SMS OTP." })
+            } else CustomerApiResult(true, JSONObject().put("reqId", reqId), "SMS OTP sent.")
+        } catch (e: Exception) {
+            Log.e("QORZ_CUSTOMER_AUTH", "MSG91 Widget sendOTP failed", e)
+            CustomerApiResult(false, JSONObject(), e.message ?: "Unable to send SMS OTP.")
+        }
+    }
+    suspend fun verifyCustomerSmsOtp(phone: String, reqId: String, otp: String): CustomerApiResult = withContext(Dispatchers.IO) {
+        try {
+            val config = customerAuthPost("/api/auth/msg91/widget-config", JSONObject())
+            if (!config.ok) return@withContext config
+            val widgetId = config.body.optString("widgetId")
+            val tokenAuth = config.body.optString("tokenAuth")
+            val result = OTPWidget.verifyOTP(widgetId, tokenAuth, reqId, otp)
+            val raw = result.toString()
+            val parsed = try { JSONObject(raw) } catch (_: Exception) { JSONObject().put("message", raw) }
+            val accessToken = parsed.optString("message").ifBlank { parsed.optString("access-token") }
+            if (parsed.optString("type") == "error" || accessToken.isBlank()) {
+                return@withContext CustomerApiResult(false, parsed, parsed.optString("message").ifBlank { "Invalid or expired OTP." })
+            }
+            customerAuthPost("/api/auth/msg91/verify", JSONObject().put("phone", phone).put("accessToken", accessToken))
+        } catch (e: Exception) {
+            Log.e("QORZ_CUSTOMER_AUTH", "MSG91 Widget verifyOTP failed", e)
+            CustomerApiResult(false, JSONObject(), e.message ?: "Unable to verify SMS OTP.")
+        }
+    }
     suspend fun verifyCustomerWhatsAppOtp(phone: String, otp: String): CustomerApiResult =
         customerAuthPost("/api/auth/whatsapp-verification/verify", JSONObject().put("phone", phone).put("otp", otp))
     private suspend fun customerAuthPost(path: String, payload: JSONObject): CustomerApiResult = withContext(Dispatchers.IO) {
@@ -335,6 +374,8 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var autoVerifyAttempted by remember { mutableStateOf(false) }
+    var otpChannel by remember { mutableStateOf("whatsapp") }
+    var msg91ReqId by remember { mutableStateOf("") }
     var resendSeconds by remember { mutableIntStateOf(0) }
     LaunchedEffect(resendSeconds) { if (resendSeconds > 0) { delay(1000); resendSeconds -= 1 } }
     val scope = rememberCoroutineScope()
@@ -360,7 +401,8 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
         autoVerifyAttempted = true
         scope.launch {
             busy = true; message = ""
-            val result = activity.verifyCustomerWhatsAppOtp(phone, otp)
+            val result = if (otpChannel == "sms") activity.verifyCustomerSmsOtp(phone, msg91ReqId, otp)
+                else activity.verifyCustomerWhatsAppOtp(phone, otp)
             busy = false
             if (result.ok) {
                 val session = result.body.optJSONObject("session")
@@ -469,10 +511,12 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
                                     val result = activity.sendCustomerSmsOtp(phone)
                                     busy = false
                                     if (result.ok) {
+                                        msg91ReqId = result.body.optString("reqId")
+                                        otpChannel = "sms"
                                         otp = ""
                                         autoVerifyAttempted = false
-                                        resendSeconds = 60
-                                        message = "SMS OTP request accepted. Indian delivery requires DLT-verified template approval."
+                                        resendSeconds = 30
+                                        message = "SMS OTP sent. Enter the 6-digit code."
                                     } else message = result.message.ifBlank { "Could not send SMS OTP." }
                                 }
                             },
