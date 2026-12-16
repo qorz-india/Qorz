@@ -8,12 +8,12 @@ export const preferredRegion = "bom1";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const suppliedPhone = String(body.phone || "").replace(/\\D/g, "");
+    const suppliedPhone = String(body.phone || "").replace(/\D/g, "");
     const digits = suppliedPhone.length === 12 && suppliedPhone.startsWith("91")
       ? suppliedPhone.slice(2) : suppliedPhone;
     const accessToken = String(body.accessToken || "").trim();
 
-    if (!/^[6-9]\\d{9}$/.test(digits) || accessToken.length < 20 || accessToken.length > 4096) {
+    if (!/^[6-9]\d{9}$/.test(digits) || accessToken.length < 20 || accessToken.length > 4096) {
       return NextResponse.json({ error: "Invalid phone number or verification token." }, { status: 400 });
     }
 
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "MSG91 could not verify this OTP. Please try again." }, { status: 401 });
     }
 
-    const verifiedIdentifier = String(result?.message || "").replace(/\\D/g, "");
+    const verifiedIdentifier = String(result?.message || "").replace(/\D/g, "");
     if (verifiedIdentifier.slice(-10) !== digits) {
       return NextResponse.json({ error: "The verified mobile number does not match." }, { status: 403 });
     }
@@ -53,13 +53,13 @@ export async function POST(request: NextRequest) {
     const anon = createClient(supabaseUrl, anonKey, {
       auth: { autoRefreshToken: false, persistSession: false }
     });
-    const phone = `+91${digits}`;
+    const phone = \`+91\${digits}\`;
 
     let user: any = null;
     for (let page = 1; page <= 10; page++) {
       const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
       if (error) throw error;
-      user = data.users.find((item) => String(item.phone || "").replace(/\\D/g, "").slice(-10) === digits) || null;
+      user = data.users.find((item) => String(item.phone || "").replace(/\D/g, "").slice(-10) === digits) || null;
       if (user || data.users.length < 1000) break;
     }
 
@@ -67,7 +67,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "This mobile number belongs to a different QORZ account type." }, { status: 403 });
     }
 
-    // Match the existing QORZ phone-OTP session establishment flow.
     const temporaryPassword = randomBytes(32).toString("hex");
     if (user) {
       const { data, error } = await admin.auth.admin.updateUserById(user.id, {
