@@ -275,11 +275,40 @@ class CustomerMainActivity : ComponentActivity() {
             val result = OTPWidget.verifyOTP(widgetId, tokenAuth, reqId, otp)
             val raw = result.toString()
             val parsed = try { JSONObject(raw) } catch (_: Exception) { JSONObject().put("message", raw) }
-            val accessToken = parsed.optString("message").ifBlank { parsed.optString("access-token") }
-            if (parsed.optString("type") == "error" || accessToken.isBlank()) {
-                return@withContext CustomerApiResult(false, parsed, parsed.optString("message").ifBlank { "Invalid or expired OTP." })
+            // MSG91 Widget VerifyOTP returns a JWT access token on success. Accept the
+            // documented response fields, but never forward a status message or reqId
+            // to the server as though it were a verification token.
+            val accessToken = listOf(
+                parsed.optString("access-token"),
+                parsed.optString("accessToken"),
+                parsed.optString("token"),
+                parsed.optString("message")
+            ).firstOrNull { candidate ->
+                candidate.length in 20..4096 && candidate.count { it == '.' } == 2
+            }.orEmpty()
+            val responseType = parsed.optString("type")
+            if (responseType != "success" || accessToken.isBlank()) {
+                Log.w(
+                    "QORZ_CUSTOMER_AUTH",
+                    "MSG91 verify response rejected: type=" + responseType +
+                        ", keys=" + parsed.keys().asSequence().toList() +
+                        ", messageLength=" + parsed.optString("message").length
+                )
+                val detail = parsed.optString("message").takeIf { it.isNotBlank() && it.length < 160 }
+                return@withContext CustomerApiResult(
+                    false,
+                    parsed,
+                    detail ?: "MSG91 did not return a valid verification token. Please request a new SMS OTP."
+                )
             }
-            customerAuthPost("/api/auth/msg91/verify", JSONObject().put("phone", phone).put("accessToken", accessToken))
+            val normalizedPhone = phone.filter(Char::isDigit).takeLast(10)
+            if (!normalizedPhone.matches(Regex("^[6-9][0-9]{9}$"))) {
+                return@withContext CustomerApiResult(false, JSONObject(), "Please check the 10-digit mobile number and try again.")
+            }
+            customerAuthPost(
+                "/api/auth/msg91/verify",
+                JSONObject().put("phone", normalizedPhone).put("accessToken", accessToken)
+            )
         } catch (e: Exception) {
             Log.e("QORZ_CUSTOMER_AUTH", "MSG91 Widget verifyOTP failed", e)
             CustomerApiResult(false, JSONObject(), e.message ?: "Unable to verify SMS OTP.")
