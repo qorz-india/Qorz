@@ -2427,6 +2427,9 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var ssStops by remember { mutableStateOf(listOf<JSONObject>()) }
  var ssStopDraft by remember { mutableStateOf("") }
  var ssStopSuggestions by remember { mutableStateOf(listOf<JSONObject>()) }
+ var ssStopSelected by remember { mutableStateOf<JSONObject?>(null) }
+ var ssEditingTripId by remember { mutableStateOf("") }
+ var ssStopSuggestions by remember { mutableStateOf(listOf<JSONObject>()) }
  var ssStopFocused by remember { mutableStateOf(false) }
  var ssShowRouteDialog by remember { mutableStateOf(false) }
  var ssEditingTripId by remember { mutableStateOf("") }
@@ -2453,6 +2456,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  }
  LaunchedEffect(ssOrigin,ssOriginFocused) { ssOriginSuggestions=emptyList(); if(ssOriginFocused && ssOrigin.trim().length>=2){ kotlinx.coroutines.delay(350); runCatching{qorzSeatSharePlaceSearch(ssOrigin.trim())}.onSuccess{ssOriginSuggestions=it} } }
  LaunchedEffect(ssDestination,ssDestinationFocused) { ssDestinationSuggestions=emptyList(); if(ssDestinationFocused && ssDestination.trim().length>=2){ kotlinx.coroutines.delay(350); runCatching{qorzSeatSharePlaceSearch(ssDestination.trim())}.onSuccess{ssDestinationSuggestions=it} } }
+ LaunchedEffect(ssStopDraft) { ssStopSuggestions=emptyList(); if(ssStopDraft.trim().length>=2 && ssStops.size<4){ kotlinx.coroutines.delay(350); runCatching{qorzSeatSharePlaceSearch(ssStopDraft.trim())}.onSuccess{ssStopSuggestions=it} } }
  LaunchedEffect(ssStopDraft,ssStopFocused) { ssStopSuggestions=emptyList(); if(ssStopFocused && ssStopDraft.trim().length>=2 && ssStops.size<4){ kotlinx.coroutines.delay(350); runCatching{qorzSeatSharePlaceSearch(ssStopDraft.trim())}.onSuccess{ssStopSuggestions=it} } }
  fun inferSeatShareTripType(){ if(ssOriginCity.isNotBlank() && ssDestinationCity.isNotBlank()){ ssRouteKind=if(ssOriginAirport||ssDestinationAirport||ssOriginCity.equals(ssDestinationCity,true)) "city_airport" else "outstation"; ssRouteOptions=emptyList();ssStops=emptyList() } }
  LaunchedEffect(ssRouteOptions,ssSelectedRoute,ssRouteKind,ssAcPreference,ssDeparture) {
