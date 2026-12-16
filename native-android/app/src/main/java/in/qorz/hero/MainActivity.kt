@@ -2513,7 +2513,6 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
      OutlinedTextField(value=ssDestination,onValueChange={ssDestination=it;ssDestinationCity="";ssDestinationLat=Double.NaN;ssDestinationLng=Double.NaN;ssRouteOptions=emptyList();ssDestinationFocused=true},modifier=Modifier.fillMaxWidth(),label={Text("Destination")},singleLine=true)
      if(ssDestinationSuggestions.isNotEmpty() && ssDestinationFocused) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { ssDestinationSuggestions.forEach { item -> Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssDestination=item.optString("label");ssDestinationCity=item.optString("city");ssDestinationAirport=item.optBoolean("airport");ssDestinationLat=item.optDouble("lat");ssDestinationLng=item.optDouble("lng");ssDestinationSuggestions=emptyList();ssDestinationFocused=false;inferSeatShareTripType()}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
     }
-    Text(if(ssRouteKind=="city_airport")"CITY / AIRPORT · AUTO DETECTED" else "OUTSTATION · AUTO DETECTED",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     Button(onClick={
      scope.launch{
       ssBusy=true;ssMessage="Finding main-road route options…";ssRouteOptions=emptyList()
@@ -2553,6 +2552,8 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
       }
      }
     }
+    }
+    card {
     Text("DEPARTURE AND ARRIVAL",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
      OutlinedButton(onClick={val now=java.util.Calendar.getInstance();android.app.DatePickerDialog(context,{_,y,m,d->ssDate="%04d-%02d-%02d".format(y,m+1,d)},now.get(1),now.get(2),now.get(5)).show()},modifier=Modifier.weight(1f)){Text(if(ssDate.isBlank())"Travel date" else ssDate,maxLines=1)}
@@ -2596,6 +2597,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
       Text("Stop ${idx+1} · ${stop.optString("label")}",Modifier.weight(1f),color=Ink,fontSize=13.sp)
       TextButton(onClick={ssStops=ssStops.toMutableList().also{it.removeAt(idx)}}){Text("Remove",color=Color(0xFFB23A32))}
      }
+    }
     }
     Button(onClick={
      val route=ssRouteOptions.getOrNull(ssSelectedRoute)
