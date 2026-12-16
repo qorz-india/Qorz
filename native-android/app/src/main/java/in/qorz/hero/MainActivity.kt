@@ -2421,7 +2421,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var ssFare by remember { mutableStateOf("") }
   var ssAcPreference by remember { mutableStateOf("Non-AC") } // Seat Sharing fare defaults to Non-AC
   var ssPlusSteps by remember { mutableIntStateOf(0) }
- var ssSeats by remember { mutableIntStateOf(1) }
+ var ssSeats by remember { mutableIntStateOf(0) }
  var ssRouteOptions by remember { mutableStateOf(listOf<JSONObject>()) }
  var ssSelectedRoute by remember { mutableIntStateOf(0) }
  var ssStops by remember { mutableStateOf(listOf<JSONObject>()) }
@@ -2510,7 +2510,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     }
     Button(onClick={
      scope.launch{
-      ssBusy=true;ssMessage="Finding main-road route options…";ssRouteOptions=emptyList()
+      ssBusy=true;ssRouteConfirmed=false;ssMessage="Finding route options…";ssRouteOptions=emptyList()
       try{
        val geo=withContext(Dispatchers.IO){
         fun find(q:String,lat:Double,lng:Double):JSONObject {
@@ -2533,7 +2533,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
        }
        ssOriginLat=geo.first.optDouble("lat");ssOriginLng=geo.first.optDouble("lng");ssDestinationLat=geo.second.optDouble("lat");ssDestinationLng=geo.second.optDouble("lng")
        ssRouteOptions=geo.third;ssSelectedRoute=0;ssShowRouteDialog=ssRouteOptions.isNotEmpty()
-       ssMessage=if(ssRouteOptions.isEmpty())"No route option found. Check both locations." else "${ssRouteOptions.size} main-road route option(s) found. Select the route you prefer."
+       ssMessage=if(ssRouteOptions.isEmpty())"No route option found. Check both locations." else "${ssRouteOptions.size} route option(s) found. Confirm your route on the map."
       }catch(e:Exception){ssMessage=e.message?: "Could not find route options."}
       ssBusy=false
      }
@@ -2574,8 +2574,8 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
      Text("Seats you want to offer on QORZ",color=Ink,fontWeight=FontWeight.Bold,fontSize=13.sp)
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
      Text("Available seats",Modifier.weight(1f),color=Ink,fontWeight=FontWeight.SemiBold)
-     OutlinedButton(onClick={ssSeats=(ssSeats-1).coerceAtLeast(1)},enabled=ssSeats>1){Text("−")}
-     OutlinedTextField(value=ssSeats.toString(),onValueChange={v->v.toIntOrNull()?.let{ssSeats=it.coerceIn(1,vehicleCapacity.coerceAtLeast(1))}},modifier=Modifier.width(72.dp),singleLine=true)
+     OutlinedButton(onClick={ssSeats=(ssSeats-1).coerceAtLeast(0)},enabled=ssSeats>1){Text("−")}
+     OutlinedTextField(value=ssSeats.toString(),onValueChange={v->v.toIntOrNull()?.let{ssSeats=it.coerceIn(0,vehicleCapacity.coerceAtLeast(1))}},modifier=Modifier.width(72.dp),singleLine=true)
      OutlinedButton(onClick={ssSeats=(ssSeats+1).coerceAtMost(vehicleCapacity)},enabled=ssSeats<vehicleCapacity){Text("+")}
     }
     Text("Driver seat excluded. Select only the seats you want customers to book.",color=Muted,fontSize=11.sp,lineHeight=15.sp)
@@ -2627,7 +2627,8 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
      val arrival=runCatching{java.time.LocalDateTime.parse(ssDate+"T"+ssArrival).atZone(java.time.ZoneId.systemDefault()).toInstant().toString()}.getOrNull()
      when{
       vehicleCapacity==0->ssMessage="Your registered vehicle is not eligible for Seat Sharing."
-      route==null->ssMessage="Select a main-road route first."
+      ssSeats<1->ssMessage="Choose at least one seat to offer on QORZ."
+      route==null||!ssRouteConfirmed->ssMessage="Select and confirm your route on the map first."
       dateTime==null||arrival==null||arrival<=dateTime->ssMessage="Select valid departure and arrival times."
       ssFare.toDoubleOrNull()==null||ssFare.toDouble()<=0->ssMessage="Select a route to calculate the fare per seat."
       else->{
