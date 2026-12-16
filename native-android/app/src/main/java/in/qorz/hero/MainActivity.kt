@@ -2590,21 +2590,10 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     OutlinedTextField(value=ssStopDraft,onValueChange={ssStopDraft=it;ssStopSelected=null},modifier=Modifier.fillMaxWidth(),label={Text("Enter stop location")},singleLine=true)
     if(ssStopSuggestions.isNotEmpty()&&ssStops.size<4) Surface(shape=RoundedCornerShape(14.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){Column{ssStopSuggestions.forEach{item->Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssStopSelected=JSONObject(item.toString());ssStopDraft=item.optString("label");ssStopSuggestions=emptyList()}.padding(13.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line)}}}
     Button(onClick={
-     val query=ssStopDraft.trim()
-     if(query.isNotBlank()) scope.launch{
-      ssBusy=true
-      try{
-       val stop=withContext(Dispatchers.IO){
-        val url="https://photon.komoot.io/api/?q="+java.net.URLEncoder.encode(query,"UTF-8")+"&limit=1&lang=en"
-        val feature=JSONObject(java.net.URL(url).readText()).optJSONArray("features")?.optJSONObject(0)?:error("No matching area found.")
-        val coords=feature.getJSONObject("geometry").getJSONArray("coordinates")
-        JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("label",query).put("lng",coords.getDouble(0)).put("lat",coords.getDouble(1))
-       }
-       ssStops=ssStops+stop;ssStopDraft="";ssMessage="Pickup stop added."
-      }catch(e:Exception){ssMessage=e.message?:"Could not find this pickup area."}
-      ssBusy=false
-     }
-    },enabled=ssStopDraft.isNotBlank()&&!ssBusy,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(ssStops.size>=4)"MAX 4 STOPS" else "ADD STOP")}
+     if(ssStops.size>=4) ssMessage="You can add up to four stops."
+     else if(ssStopSelected==null) ssMessage="Choose a stop from the suggestions."
+     else { ssStops=ssStops+JSONObject(ssStopSelected.toString()).put("id",java.util.UUID.randomUUID().toString());ssStopDraft="";ssStopSelected=null;ssStopSuggestions=emptyList();ssMessage="Stop added." }
+    },enabled=ssStopSelected!=null&&!ssBusy&&ssStops.size<4,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(ssStops.size>=4)"MAX 4 STOPS" else "ADD STOP")}
     ssStops.forEachIndexed{idx,stop->
      Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
       Text("Stop ${idx+1} · ${stop.optString("label")}",Modifier.weight(1f),color=Ink,fontSize=13.sp)
