@@ -3068,15 +3068,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                                         else
                                             "This number is not registered. Tap Create Hero Account below to sign up."
                                     } else {
-                                        request(
-                                            "/api/auth/sms-fallback/send",
-                                            JSONObject().put("phone", phone)
-                                        ) {
-                                            otpSent = true
-                                            otp = ""
-                                            autoVerifyAttempted = false
-                                            error = "6-digit SMS OTP sent. Enter it below."
-                                        }
+                                        sendSmsOtp()
                                     }
                                 }
                                 !otpSent -> {
