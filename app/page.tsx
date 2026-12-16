@@ -1842,10 +1842,27 @@ export default function Home() {
       setCustomerOtpReqId(result.requestId || "");
       setCustomerOtp("");
       setCustomerOtpSent(true);
-      setOtpResendSeconds(Number(result.resendAfterSeconds) || 30);
+      setOtpResendSeconds(Number(result.resendAfterSeconds) || 60);
       localStorage.setItem(PHONE_STORAGE_KEY, digits);
       setNotice("WhatsApp OTP sent. Please check your WhatsApp.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not send OTP."); }
+    finally { setBusy(false); }
+  }
+
+  async function sendCustomerSmsOtp() {
+    const digits = phone.replace(/\D/g, "");
+    if (!/^[6-9][0-9]{9}$/.test(digits)) { setNotice("Please enter a valid 10-digit Indian mobile number."); return; }
+    setBusy(true); setNotice("");
+    try {
+      const response = await fetch("/api/auth/sms-fallback/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: digits }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not send SMS OTP.");
+      setCustomerOtp("");
+      setCustomerOtpReqId("");
+      setOtpResendSeconds(Number(result.expiresInSeconds) > 0 ? 60 : 0);
+      localStorage.setItem(PHONE_STORAGE_KEY, digits);
+      setNotice("SMS OTP request accepted. Enter the code if it arrives. Indian delivery depends on DLT verification.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not send SMS OTP."); }
     finally { setBusy(false); }
   }
 
@@ -3629,6 +3646,9 @@ export default function Home() {
                       {otpResendSeconds > 0 ? `Resend in ${otpResendSeconds}s` : "Resend OTP"}
                     </button>
                   </div>
+                  <button type="button" onClick={() => void sendCustomerSmsOtp()} disabled={busy || otpResendSeconds > 0} style={{ border: 0, background: "transparent", color: otpResendSeconds > 0 ? "#8b9298" : "#a65a2a", fontWeight: 700, padding: 6 }}>
+                    {otpResendSeconds > 0 ? `SMS fallback in ${otpResendSeconds}s` : "Send OTP via SMS"}
+                  </button>
                 </div>
               )}
               {busy && <p className="qorz-mobile-prompt" style={{ marginTop: 10 }}>Please wait…</p>}
