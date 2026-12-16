@@ -3025,9 +3025,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     }
                     AnimatedVisibility(otpSent) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { sendSmsOtp() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                                Text("SMS OTP sent. Check your messages.", color = Orange, fontWeight = FontWeight.Bold)
-                            }
+                            Text("SMS OTP sent. Check your messages.", color = Orange, fontWeight = FontWeight.Bold)
                             Text(QorzI18n.t("Enter the 6-digit SMS OTP"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                             OutlinedTextField(
                                 value = otp,
@@ -3068,7 +3066,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                                         else
                                             "This number is not registered. Tap Create Hero Account below to sign up."
                                     } else {
-                                        sendSmsOtp()
+                                        scope.launch { kotlinx.coroutines.yield(); sendSmsOtp() }
                                     }
                                 }
                                 !otpSent -> {
@@ -3077,13 +3075,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                                             "This number is already registered. Please use Hero Login."
                                         else
                                             "This number is not registered. Tap Create Hero Account below to sign up."
-                                    } else request(
-                                        "/api/partner/whatsapp-otp/send",
-                                        JSONObject().put("phone", phone)
-                                    ) {
-                                        otpSent = true; otp = ""; autoVerifyAttempted = false
-                                        error = "6-digit WhatsApp OTP sent. Enter it below."
-                                    }
+                                    } else sendSmsOtp()
                                 }
                                 else -> verifyOtp()
                             }
