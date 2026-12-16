@@ -275,22 +275,26 @@ class CustomerMainActivity : ComponentActivity() {
             val result = OTPWidget.verifyOTP(widgetId, tokenAuth, reqId, otp)
             val raw = result.toString()
             val parsed = try { JSONObject(raw) } catch (_: Exception) { JSONObject().put("message", raw) }
-            // MSG91 Widget VerifyOTP returns a JWT access token on success. Accept the
-            // documented response fields, but never forward a status message or reqId
-            // to the server as though it were a verification token.
+            // MSG91's official Android SDK example treats the successful verifyOTP
+            // response "message" as the verification value (it does not promise a JWT
+            // with three dot-separated segments). Preserve that SDK contract and let
+            // the server validate the value with MSG91 verifyAccessToken.
+            val responseType = parsed.optString("type")
             val accessToken = listOf(
                 parsed.optString("access-token"),
                 parsed.optString("accessToken"),
                 parsed.optString("token"),
                 parsed.optString("message")
             ).firstOrNull { candidate ->
-                candidate.length in 20..4096 && candidate.count { it == '.' } == 2
+                candidate.isNotBlank() &&
+                    candidate.length in 20..4096 &&
+                    !candidate.equals("success", ignoreCase = true) &&
+                    !candidate.equals("verified", ignoreCase = true)
             }.orEmpty()
-            val responseType = parsed.optString("type")
-            if (responseType != "success" || accessToken.isBlank()) {
+            if (responseType.equals("error", ignoreCase = true) || accessToken.isBlank()) {
                 Log.w(
                     "QORZ_CUSTOMER_AUTH",
-                    "MSG91 verify response rejected: type=" + responseType +
+                    "MSG91 verifyOTP unsuccessful: type=" + responseType +
                         ", keys=" + parsed.keys().asSequence().toList() +
                         ", messageLength=" + parsed.optString("message").length
                 )
@@ -298,7 +302,7 @@ class CustomerMainActivity : ComponentActivity() {
                 return@withContext CustomerApiResult(
                     false,
                     parsed,
-                    detail ?: "MSG91 did not return a valid verification token. Please request a new SMS OTP."
+                    detail ?: "MSG91 could not verify this OTP. Please request a new SMS OTP."
                 )
             }
             val normalizedPhone = phone.filter(Char::isDigit).takeLast(10)
