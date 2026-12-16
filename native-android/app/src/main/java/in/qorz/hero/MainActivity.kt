@@ -2565,6 +2565,29 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
      }
     }
     }
+    if(ssShowRouteDialog) androidx.compose.ui.window.Dialog(onDismissRequest={ssShowRouteDialog=false}){
+     Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White),elevation=CardDefaults.cardElevation(16.dp)){
+      Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+       Text("Confirm route direction",color=Ink,fontSize=18.sp,fontWeight=FontWeight.Bold)
+       Text("$ssOrigin → $ssDestination",color=Muted,fontSize=12.sp)
+       val mapRoute=ssRouteOptions.getOrNull(ssSelectedRoute)
+       Text("Route ${ssSelectedRoute+1} · ${"%.1f".format(mapRoute?.optDouble("distance_km")?:0.0)} km",color=Orange,fontWeight=FontWeight.Bold)
+       androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(150.dp)){
+        val coords=mapRoute?.optJSONArray("geometry")?:org.json.JSONArray()
+        if(coords.length()>1){
+         val xs=(0 until coords.length()).mapNotNull{coords.optJSONArray(it)?.optDouble(0)};val ys=(0 until coords.length()).mapNotNull{coords.optJSONArray(it)?.optDouble(1)}
+         if(xs.isNotEmpty()&&ys.isNotEmpty()){val minX=xs.minOrNull()?:0.0;val maxX=xs.maxOrNull()?:1.0;val minY=ys.minOrNull()?:0.0;val maxY=ys.maxOrNull()?:1.0;val dx=(maxX-minX).coerceAtLeast(0.000001);val dy=(maxY-minY).coerceAtLeast(0.000001);val pts=(0 until coords.length()).mapNotNull{i->coords.optJSONArray(i)?.let{androidx.compose.ui.geometry.Offset(((it.optDouble(0)-minX)/dx*size.width).toFloat(),(size.height-(it.optDouble(1)-minY)/dy*size.height).toFloat())}};for(j in 1 until pts.size)drawLine(Orange,pts[j-1],pts[j],strokeWidth=6f,cap=androidx.compose.ui.graphics.StrokeCap.Round);if(pts.isNotEmpty()){drawCircle(Color(0xFF219653),9f,pts.first());drawCircle(Color(0xFFD94B3D),9f,pts.last())}}
+        }
+       }
+       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+        TextButton(onClick={ssSelectedRoute=(ssSelectedRoute-1).coerceAtLeast(0)}){Text("Previous")}
+        Text("${ssSelectedRoute+1} / ${ssRouteOptions.size}",color=Muted)
+        TextButton(onClick={ssSelectedRoute=(ssSelectedRoute+1).coerceAtMost(ssRouteOptions.lastIndex)}){Text("Next")}
+       }
+       Button(onClick={ssShowRouteDialog=false;inferSeatShareTripType()},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("CONFIRM ROUTE",color=Color.White)}
+      }
+     }
+    }
     card {
     Text("DEPARTURE AND ARRIVAL",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
