@@ -13,8 +13,25 @@ export async function POST(request: NextRequest) {
       ? suppliedPhone.slice(2) : suppliedPhone;
     const accessToken = String(body.accessToken || "").trim();
 
-    if (!/^[6-9]\d{9}$/.test(digits) || accessToken.length < 20 || accessToken.length > 4096) {
-      return NextResponse.json({ error: "Invalid phone number or verification token." }, { status: 400 });
+    const phoneIsValid = /^[6-9]\\d{9}$/.test(digits);
+    const tokenParts = accessToken.split(".");
+    const tokenIsJwt = tokenParts.length === 3 && tokenParts.every((part) => part.length > 0);
+
+    // Log metadata only; never log the phone number or token.
+    if (!phoneIsValid || !tokenIsJwt || accessToken.length > 4096) {
+      console.warn("QORZ MSG91 request rejected before upstream verification", {
+        phoneDigits: digits.length,
+        phoneIsValid,
+        accessTokenLength: accessToken.length,
+        jwtSegments: tokenParts.length,
+        jwtShapeValid: tokenIsJwt
+      });
+      return NextResponse.json({
+        error: !phoneIsValid
+          ? "INVALID_CUSTOMER_PHONE: Enter a valid 10-digit Indian mobile number."
+          : "INVALID_MSG91_ACCESS_TOKEN: MSG91 did not return a valid JWT access token. Please retry SMS verification.",
+        code: !phoneIsValid ? "INVALID_CUSTOMER_PHONE" : "INVALID_MSG91_ACCESS_TOKEN"
+      }, { status: 400 });
     }
 
     const authKey = process.env.MSG91_OTP_AUTH_KEY?.trim();
@@ -37,9 +54,14 @@ export async function POST(request: NextRequest) {
       console.warn("QORZ MSG91 access-token verification rejected", {
         status: upstream.status,
         type: typeof result?.type === "string" ? result.type : null,
-        code: typeof result?.code === "string" ? result.code : null
+        code: typeof result?.code === "string" ? result.code : null,
+        hasError: Boolean(result?.hasError),
+        errorCategory: typeof result?.message === "string" ? result.message.slice(0, 80) : null
       });
-      return NextResponse.json({ error: "MSG91 could not verify this OTP. Please try again." }, { status: 401 });
+      return NextResponse.json({
+        error: "MSG91_ACCESS_TOKEN_REJECTED: OTP was accepted by the widget, but MSG91 server-side token verification failed. Check MSG91 authkey/IP restrictions and widget token configuration.",
+        code: "MSG91_ACCESS_TOKEN_REJECTED"
+      }, { status: 401 });
     }
 
     const verifiedIdentifier = String(result?.message || "").replace(/\D/g, "");
