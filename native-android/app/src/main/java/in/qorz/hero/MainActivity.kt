@@ -2202,7 +2202,7 @@ private fun PartnerStatCard(title: String, value: String, modifier: Modifier = M
 @Composable
 private fun PartnerRewardsContent(completedTrips:Int,loading:Boolean,error:String,onRefresh:()->Unit){
  val targets=listOf(1,10,25,50,100)
- Column(Modifier.fillMaxSize().background(Color(0xFFF6F7F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+ Column(Modifier.fillMaxSize().background(Color(0xFFF2F4F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
   Text(QorzI18n.t("Rewards"),color=Ink,fontSize=26.sp,fontWeight=FontWeight.Bold)
   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){
    Column(Modifier.fillMaxWidth().padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(9.dp)){
@@ -2483,20 +2483,27 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  @Composable fun header(title:String){Row(Modifier.fillMaxWidth().height(54.dp),verticalAlignment=Alignment.CenterVertically){Text(QorzI18n.t("‹"),Modifier.padding(end=14.dp).clickable{page="home"},color=Orange,fontSize=30.sp);Text(QorzI18n.t(title),color=Ink,fontSize=21.sp,fontWeight=FontWeight.Bold)}}
  @Composable fun detail(label:String,value:String){Column(Modifier.fillMaxWidth().padding(vertical=10.dp)){Text(QorzI18n.t(label).uppercase(),color=Muted,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=.6.sp);Spacer(Modifier.height(4.dp));Text(QorzI18n.t(value.ifBlank{"Not provided"}),color=Ink,fontSize=15.sp,fontWeight=FontWeight.Medium)};HorizontalDivider(color=Line)}
  @Composable fun option(title:String,detail:String="",action:()->Unit,enabled:Boolean=true){Surface(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth(),color=Color.White){Row(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(QorzI18n.t(title),color=if(enabled)Ink else Muted,fontSize=13.sp,fontWeight=FontWeight.SemiBold);if(detail.isNotBlank())Text(QorzI18n.t(detail),color=Muted,fontSize=11.sp)};Text(if(enabled)"›" else QorzI18n.t("PENDING"),color=if(enabled)Orange else Muted,fontSize=if(enabled)22.sp else 9.sp,fontWeight=FontWeight.Bold)}};HorizontalDivider(color=Line)}
- @Composable fun card(content:@Composable ColumnScope.()->Unit){Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=12.dp),content=content)}}
+ @Composable fun card(content:@Composable ColumnScope.()->Unit){Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE9EAF0)),elevation=CardDefaults.cardElevation(defaultElevation=7.dp)){Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=12.dp),content=content)}}
  Column(Modifier.fillMaxSize().background(Color(0xFFF6F7F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   when(page){
    "seat_share"->{
     header("Publish Seat Sharing")
-    Text("Your registered vehicle: ${p.optString("vehicleType")} · ${p.optString("vehicleNumber")}",color=Muted,fontSize=12.sp)
-    Text("Available passenger seats (driver excluded)",color=Ink,fontWeight=FontWeight.Bold,fontSize=13.sp)
+    card {
+     Text("YOUR VEHICLE",color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
+     Text("${p.optString("vehicleType")}  ·  ${p.optString("vehicleNumber")}",color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold)
+     Spacer(Modifier.height(8.dp))
+     Text("Seats you want to offer on QORZ",color=Ink,fontWeight=FontWeight.Bold,fontSize=13.sp)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
      (1..vehicleCapacity.coerceAtLeast(1)).forEach{n->FilterChip(selected=ssSeats==n,onClick={ssSeats=n},label={Text("$n")},enabled=vehicleCapacity>0)}
     }
-    Text("Suggested middle seat availability keeps passenger pickup comfortable. You can choose any number within your vehicle capacity.",color=Muted,fontSize=11.sp,lineHeight=15.sp)
-    Text("TRIP TYPE",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-     listOf("outstation" to "Outstation","city_airport" to "City / Airport").forEach{(v,label)->FilterChip(selected=ssRouteKind==v,onClick={ssRouteKind=v;ssRouteOptions=emptyList();ssStops=emptyList()},label={Text(label)})}
+    Text("Driver seat excluded. Select only the seats you want customers to book.",color=Muted,fontSize=11.sp,lineHeight=15.sp)
+    }
+    card {
+    Surface(shape=RoundedCornerShape(16.dp),color=Color(0xFFFFF2E8),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFFFD9C2))) {
+     Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+      Column(Modifier.weight(1f)) { Text("TRIP TYPE · AUTO DETECTED",color=Color(0xFFB85A20),fontSize=10.sp,fontWeight=FontWeight.ExtraBold); Text(if(ssRouteKind=="city_airport")"City / Airport" else "Outstation",color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold) }
+      Text("✓",color=Color(0xFFB85A20),fontSize=22.sp,fontWeight=FontWeight.ExtraBold)
+     }
     }
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
      OutlinedTextField(value=ssOrigin,onValueChange={ssOrigin=it;ssOriginCity="";ssOriginLat=Double.NaN;ssOriginLng=Double.NaN;ssRouteOptions=emptyList();ssOriginFocused=true},modifier=Modifier.fillMaxWidth(),label={Text("From location")},singleLine=true)
