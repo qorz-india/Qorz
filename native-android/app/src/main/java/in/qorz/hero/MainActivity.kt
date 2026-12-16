@@ -2498,21 +2498,29 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
      listOf("outstation" to "Outstation","city_airport" to "City / Airport").forEach{(v,label)->FilterChip(selected=ssRouteKind==v,onClick={ssRouteKind=v;ssRouteOptions=emptyList();ssStops=emptyList()},label={Text(label)})}
     }
-    OutlinedTextField(value=ssOrigin,onValueChange={ssOrigin=it;ssRouteOptions=emptyList()},modifier=Modifier.fillMaxWidth(),label={Text("From location")},singleLine=true)
-    OutlinedTextField(value=ssDestination,onValueChange={ssDestination=it;ssRouteOptions=emptyList()},modifier=Modifier.fillMaxWidth(),label={Text("Destination")},singleLine=true)
+    Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
+     OutlinedTextField(value=ssOrigin,onValueChange={ssOrigin=it;ssOriginCity="";ssOriginLat=Double.NaN;ssOriginLng=Double.NaN;ssRouteOptions=emptyList();ssOriginFocused=true},modifier=Modifier.fillMaxWidth(),label={Text("From location")},singleLine=true)
+     if(ssOriginSuggestions.isNotEmpty() && ssOriginFocused) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { ssOriginSuggestions.forEach { item -> Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssOrigin=item.optString("label");ssOriginCity=item.optString("city");ssOriginAirport=item.optBoolean("airport");ssOriginLat=item.optDouble("lat");ssOriginLng=item.optDouble("lng");ssOriginSuggestions=emptyList();ssOriginFocused=false;inferSeatShareTripType()}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
+    }
+    Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
+     OutlinedTextField(value=ssDestination,onValueChange={ssDestination=it;ssDestinationCity="";ssDestinationLat=Double.NaN;ssDestinationLng=Double.NaN;ssRouteOptions=emptyList();ssDestinationFocused=true},modifier=Modifier.fillMaxWidth(),label={Text("Destination")},singleLine=true)
+     if(ssDestinationSuggestions.isNotEmpty() && ssDestinationFocused) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { ssDestinationSuggestions.forEach { item -> Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssDestination=item.optString("label");ssDestinationCity=item.optString("city");ssDestinationAirport=item.optBoolean("airport");ssDestinationLat=item.optDouble("lat");ssDestinationLng=item.optDouble("lng");ssDestinationSuggestions=emptyList();ssDestinationFocused=false;inferSeatShareTripType()}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
+    }
+    Text(if(ssRouteKind=="city_airport")"CITY / AIRPORT · AUTO DETECTED" else "OUTSTATION · AUTO DETECTED",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     Button(onClick={
      scope.launch{
       ssBusy=true;ssMessage="Finding main-road route options…";ssRouteOptions=emptyList()
       try{
        val geo=withContext(Dispatchers.IO){
-        fun find(q:String):JSONObject{
+        fun find(q:String,lat:Double,lng:Double):JSONObject {
+         if(lat.isFinite() && lng.isFinite()) return JSONObject().put("label",q).put("lng",lng).put("lat",lat)
          val url="https://photon.komoot.io/api/?q="+java.net.URLEncoder.encode(q,"UTF-8")+"&limit=1&lang=en"
          val response=java.net.URL(url).readText()
          val feature=JSONObject(response).optJSONArray("features")?.optJSONObject(0)?:error("Location not found: $q")
          val coords=feature.getJSONObject("geometry").getJSONArray("coordinates")
          return JSONObject().put("label",q).put("lng",coords.getDouble(0)).put("lat",coords.getDouble(1))
         }
-        val a=find(ssOrigin);val b=find(ssDestination)
+        val a=find(ssOrigin,ssOriginLat,ssOriginLng);val b=find(ssDestination,ssDestinationLat,ssDestinationLng)
         val url="https://router.project-osrm.org/route/v1/driving/${a.getDouble("lng")},${a.getDouble("lat")};${b.getDouble("lng")},${b.getDouble("lat")}?alternatives=3&overview=full&geometries=geojson&steps=false"
         val root=JSONObject(java.net.URL(url).readText())
         val routes=root.optJSONArray("routes")?:org.json.JSONArray()
