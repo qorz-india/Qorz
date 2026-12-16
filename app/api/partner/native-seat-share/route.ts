@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
   try {
     const { admin, user } = await context(request);
     const { data, error } = await admin.from("seat_share_trips")
-      .select("id,pickup,dropoff,departure_at,arrival_at,route_kind,total_seats,available_seats,fare_per_seat,status,vehicle_type_snapshot,vehicle_number_snapshot,route_city,route_options,pickup_stops")
+      .select("id,pickup,dropoff,departure_at,arrival_at,route_kind,total_seats,available_seats,fare_per_seat,status,vehicle_type_snapshot,vehicle_number_snapshot,route_city,route_options,pickup_stops,origin_lat,origin_lng,destination_lat,destination_lng,route_geometry")
       .eq("driver_user_id", user.id).order("departure_at", { ascending: false }).limit(30);
     if (error) throw error;
     return NextResponse.json({ trips: data || [] });
@@ -75,6 +75,35 @@ export async function POST(request: NextRequest) {
   try {
     const { admin, user, profile, capacity } = await context(request);
     const body = await request.json() as Record<string, unknown>;
+    if (body.action === "edit") {
+      const id = String(body.trip_id || "");
+      const { data: existing, error: existingError } = await admin.from("seat_share_trips").select("id,departure_at,status,total_seats,available_seats").eq("id", id).eq("driver_user_id", user.id).maybeSingle();
+      if (existingError) throw existingError;
+      if (!existing || existing.status !== "published") return NextResponse.json({ error: "Only your published announcements can be edited." }, { status: 404 });
+      const deadline = new Date(existing.departure_at).getTime() - 2 * 60 * 60 * 1000;
+      if (!Number.isFinite(deadline) || Date.now() >= deadline) return NextResponse.json({ error: "Announcements can only be edited until 2 hours before departure." }, { status: 409 });
+      const pickup = String(body.pickup || "").trim(), dropoff = String(body.dropoff || "").trim();
+      const routeKind = body.route_kind === "city_airport" ? "city_airport" : body.route_kind === "outstation" ? "outstation" : "";
+      const departure = new Date(String(body.departure_at || "")), arrival = new Date(String(body.arrival_at || ""));
+      const seats = Number(body.total_seats), fare = Number(body.fare_per_seat), distance = Number(body.route_distance_km);
+      const ac = body.ac_preference === "AC" ? "AC" : "Non-AC";
+      const olat = Number(body.origin_lat), olng = Number(body.origin_lng), dlat = Number(body.destination_lat), dlng = Number(body.destination_lng);
+      if (!pickup || !dropoff || !routeKind) return NextResponse.json({ error: "Select valid start and destination locations." }, { status: 400 });
+      if (!Number.isFinite(departure.getTime()) || departure.getTime() <= Date.now() + 2 * 60 * 60 * 1000) return NextResponse.json({ error: "Edited announcements must remain at least 2 hours before departure." }, { status: 400 });
+      if (!Number.isFinite(arrival.getTime()) || arrival.getTime() <= departure.getTime()) return NextResponse.json({ error: "Arrival time must be after departure." }, { status: 400 });
+      if (!Number.isInteger(seats) || seats < 1 || seats > capacity) return NextResponse.json({ error: "Choose a valid available seat count." }, { status: 400 });
+      const alreadyBooked = Math.max(0, Number(existing.total_seats || 0) - Number(existing.available_seats || 0));
+      if (seats < alreadyBooked) return NextResponse.json({ error: `At least ${alreadyBooked} seats are already booked. Do not reduce total seats below this number.` }, { status: 409 });
+      if (!Number.isFinite(distance) || distance <= 0 || distance > 5000) return NextResponse.json({ error: "A valid route distance is required." }, { status: 400 });
+      const rate = seatShareRate(profile.vehicle_type || "", routeKind, ac, departure);
+      const baseFare = Math.round((distance * rate / capacity) * 100) / 100;
+      if (!Number.isFinite(fare) || fare <= 0 || fare > baseFare + 50.001) return NextResponse.json({ error: "Fare increase is limited to five ₹10 steps per seat." }, { status: 400 });
+      if (![olat,olng,dlat,dlng].every(Number.isFinite)) return NextResponse.json({ error: "Select both locations from map suggestions." }, { status: 400 });
+      if (!Array.isArray(body.route_geometry) || body.route_geometry.length < 2 || !Array.isArray(body.route_options) || !Array.isArray(body.pickup_stops) || body.pickup_stops.length > 4) return NextResponse.json({ error: "Choose a route and add no more than four stops." }, { status: 400 });
+      const { data, error } = await admin.from("seat_share_trips").update({ pickup, dropoff, departure_at: departure.toISOString(), arrival_at: arrival.toISOString(), route_kind: routeKind, total_seats: seats, available_seats: seats - alreadyBooked, fare_per_seat: Math.round(fare * 100) / 100, origin_lat: olat, origin_lng: olng, destination_lat: dlat, destination_lng: dlng, route_geometry: body.route_geometry, route_options: body.route_options, pickup_stops: body.pickup_stops, route_city: typeof body.route_city === "string" ? body.route_city.slice(0,100) : null }).eq("id", id).eq("driver_user_id", user.id).eq("status", "published").select("id,pickup,dropoff,departure_at,arrival_at,route_kind,total_seats,available_seats,fare_per_seat,status").single();
+      if (error) throw error;
+      return NextResponse.json({ trip: data, success: true });
+    }
     if (body.action === "cancel") {
       const id = String(body.trip_id || "");
       const { data, error } = await admin.from("seat_share_trips").update({ status: "cancelled" })
@@ -107,8 +136,7 @@ export async function POST(request: NextRequest) {
     const baseFarePerSeat = Math.round((routeDistanceKm * perKmRate / capacity) * 100) / 100;
     if (!Number.isFinite(fare) || fare <= 0 || fare > baseFarePerSeat + 50.001) return NextResponse.json({ error: "Fare must be above zero and can be increased by a maximum of five ₹10 steps per seat." }, { status: 400 });
     if (![originLat,originLng,destLat,destLng].every(Number.isFinite)) return NextResponse.json({ error: "Select both route locations from map suggestions." }, { status: 400 });
-    if (!Array.isArray(route) || route.length < 2 || !Array.isArray(options) || !Array.isArray(stops) || stops.length > 20) return NextResponse.json({ error: "Choose a suggested route and add valid pickup stops." }, { status: 400 });
-    if (routeKind === "outstation" && stops.length === 0) return NextResponse.json({ error: "Add at least one planned pickup area for an outstation trip." }, { status: 400 });
+    if (!Array.isArray(route) || route.length < 2 || !Array.isArray(options) || !Array.isArray(stops) || stops.length > 4) return NextResponse.json({ error: "Choose a suggested route and add valid pickup stops." }, { status: 400 });
 
     const { data, error } = await admin.from("seat_share_trips").insert({
       driver_user_id: user.id, pickup, dropoff, departure_at: departure.toISOString(), arrival_at: arrival.toISOString(),
