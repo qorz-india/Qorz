@@ -2426,6 +2426,10 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var ssSelectedRoute by remember { mutableIntStateOf(0) }
  var ssStops by remember { mutableStateOf(listOf<JSONObject>()) }
  var ssStopDraft by remember { mutableStateOf("") }
+ var ssStopSuggestions by remember { mutableStateOf(listOf<JSONObject>()) }
+ var ssStopFocused by remember { mutableStateOf(false) }
+ var ssShowRouteDialog by remember { mutableStateOf(false) }
+ var ssEditingTripId by remember { mutableStateOf("") }
  var ssTrips by remember { mutableStateOf(listOf<JSONObject>()) }
  var ssBusy by remember { mutableStateOf(false) }
  var ssMessage by remember { mutableStateOf("") }
@@ -2449,6 +2453,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  }
  LaunchedEffect(ssOrigin,ssOriginFocused) { ssOriginSuggestions=emptyList(); if(ssOriginFocused && ssOrigin.trim().length>=2){ kotlinx.coroutines.delay(350); runCatching{qorzSeatSharePlaceSearch(ssOrigin.trim())}.onSuccess{ssOriginSuggestions=it} } }
  LaunchedEffect(ssDestination,ssDestinationFocused) { ssDestinationSuggestions=emptyList(); if(ssDestinationFocused && ssDestination.trim().length>=2){ kotlinx.coroutines.delay(350); runCatching{qorzSeatSharePlaceSearch(ssDestination.trim())}.onSuccess{ssDestinationSuggestions=it} } }
+ LaunchedEffect(ssStopDraft,ssStopFocused) { ssStopSuggestions=emptyList(); if(ssStopFocused && ssStopDraft.trim().length>=2 && ssStops.size<4){ kotlinx.coroutines.delay(350); runCatching{qorzSeatSharePlaceSearch(ssStopDraft.trim())}.onSuccess{ssStopSuggestions=it} } }
  fun inferSeatShareTripType(){ if(ssOriginCity.isNotBlank() && ssDestinationCity.isNotBlank()){ ssRouteKind=if(ssOriginAirport||ssDestinationAirport||ssOriginCity.equals(ssDestinationCity,true)) "city_airport" else "outstation"; ssRouteOptions=emptyList();ssStops=emptyList() } }
  LaunchedEffect(ssRouteOptions,ssSelectedRoute,ssRouteKind,ssAcPreference,ssDeparture) {
    val selected=ssRouteOptions.getOrNull(ssSelectedRoute)
@@ -2487,14 +2492,17 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  Column(Modifier.fillMaxSize().background(Color(0xFFF6F7F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   when(page){
    "seat_share"->{
-    header("Publish Seat Sharing")
+    header(if(ssEditingTripId.isBlank())"Announce Trip" else "Edit Announcement")
     card {
      Text("YOUR VEHICLE",color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
      Text("${p.optString("vehicleType")}  ·  ${p.optString("vehicleNumber")}",color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold)
      Spacer(Modifier.height(8.dp))
      Text("Seats you want to offer on QORZ",color=Ink,fontWeight=FontWeight.Bold,fontSize=13.sp)
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-     (1..vehicleCapacity.coerceAtLeast(1)).forEach{n->FilterChip(selected=ssSeats==n,onClick={ssSeats=n},label={Text("$n")},enabled=vehicleCapacity>0)}
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+     Text("Available seats",Modifier.weight(1f),color=Ink,fontWeight=FontWeight.SemiBold)
+     OutlinedButton(onClick={ssSeats=(ssSeats-1).coerceAtLeast(1)},enabled=ssSeats>1){Text("−")}
+     OutlinedTextField(value=ssSeats.toString(),onValueChange={v->v.toIntOrNull()?.let{ssSeats=it.coerceIn(1,vehicleCapacity.coerceAtLeast(1))}},modifier=Modifier.width(72.dp),singleLine=true)
+     OutlinedButton(onClick={ssSeats=(ssSeats+1).coerceAtMost(vehicleCapacity)},enabled=ssSeats<vehicleCapacity){Text("+")}
     }
     Text("Driver seat excluded. Select only the seats you want customers to book.",color=Muted,fontSize=11.sp,lineHeight=15.sp)
     }
