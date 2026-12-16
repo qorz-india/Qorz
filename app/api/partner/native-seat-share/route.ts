@@ -8,8 +8,30 @@ function vehicleCapacity(value: string) {
   const v = value.toLowerCase();
   if (v.includes("auto")) return 3;
   if (v.includes("hatch") || v.includes("sedan")) return 4;
-  if (v.includes("ertiga") || v.includes("innova") || v.includes("suv") || v.includes("crysta")) return 7;
+  if (v.includes("ertiga") || v.includes("innova") || v.includes("suv") || v.includes("crysta")) return 6;
   return 0;
+}
+
+
+function seatShareRate(vehicleType: string, routeKind: string, acPreference: string, departure: Date) {
+  const v = vehicleType.toLowerCase();
+  if (routeKind === "outstation") {
+    if (v.includes("hatch")) return 15;
+    if (v.includes("sedan")) return 16;
+    if (v.includes("ertiga") || v.includes("mpv")) return 18;
+    if (v.includes("crysta") || v.includes("innova") || v.includes("suv")) return 25;
+    return 16;
+  }
+  const hour = Number(new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23"
+  }).format(departure));
+  const night = v.includes("auto") ? hour >= 22 || hour < 5 : hour >= 23 || hour < 5;
+  if (v.includes("auto")) return night ? 27 : 18;
+  if (v.includes("hatch")) return acPreference === "AC" ? 22 : 18;
+  if (v.includes("sedan")) return acPreference === "AC" ? 24 : 20;
+  if (v.includes("ertiga") || v.includes("mpv")) return acPreference === "AC" ? 25 : 22;
+  if (v.includes("crysta") || v.includes("innova") || v.includes("suv")) return acPreference === "AC" ? 28 : 26;
+  return acPreference === "AC" ? 24 : 20;
 }
 
 async function context(request: NextRequest) {
@@ -69,6 +91,8 @@ export async function POST(request: NextRequest) {
     const arrival = new Date(String(body.arrival_at || ""));
     const seats = Number(body.total_seats);
     const fare = Number(body.fare_per_seat);
+    const routeDistanceKm = Number(body.route_distance_km);
+    const acPreference = body.ac_preference === "AC" ? "AC" : "Non-AC";
     const originLat = Number(body.origin_lat), originLng = Number(body.origin_lng);
     const destLat = Number(body.destination_lat), destLng = Number(body.destination_lng);
     const route = body.route_geometry;
@@ -78,14 +102,17 @@ export async function POST(request: NextRequest) {
     if (!Number.isFinite(departure.getTime()) || departure.getTime() <= Date.now()) return NextResponse.json({ error: "Departure must be in the future." }, { status: 400 });
     if (!Number.isFinite(arrival.getTime()) || arrival.getTime() <= departure.getTime()) return NextResponse.json({ error: "Arrival time must be after departure." }, { status: 400 });
     if (!Number.isInteger(seats) || seats < 1 || seats > capacity) return NextResponse.json({ error: `Your registered ${profile.vehicle_type} supports up to ${capacity} passenger seats.` }, { status: 400 });
-    if (!Number.isFinite(fare) || fare <= 0 || fare > 50000) return NextResponse.json({ error: "Enter a valid fare per seat." }, { status: 400 });
+    if (!Number.isFinite(routeDistanceKm) || routeDistanceKm <= 0 || routeDistanceKm > 5000) return NextResponse.json({ error: "A valid selected route distance is required." }, { status: 400 });
+    const perKmRate = seatShareRate(profile.vehicle_type || "", routeKind, acPreference, departure);
+    const baseFarePerSeat = Math.round((routeDistanceKm * perKmRate / capacity) * 100) / 100;
+    if (!Number.isFinite(fare) || fare <= 0 || fare > baseFarePerSeat + 50.001) return NextResponse.json({ error: "Fare must be above zero and can be increased by a maximum of five ₹10 steps per seat." }, { status: 400 });
     if (![originLat,originLng,destLat,destLng].every(Number.isFinite)) return NextResponse.json({ error: "Select both route locations from map suggestions." }, { status: 400 });
     if (!Array.isArray(route) || route.length < 2 || !Array.isArray(options) || !Array.isArray(stops) || stops.length > 20) return NextResponse.json({ error: "Choose a suggested route and add valid pickup stops." }, { status: 400 });
     if (routeKind === "outstation" && stops.length === 0) return NextResponse.json({ error: "Add at least one planned pickup area for an outstation trip." }, { status: 400 });
 
     const { data, error } = await admin.from("seat_share_trips").insert({
       driver_user_id: user.id, pickup, dropoff, departure_at: departure.toISOString(), arrival_at: arrival.toISOString(),
-      route_kind: routeKind, total_seats: seats, available_seats: seats, fare_per_seat: fare, status: "published",
+      route_kind: routeKind, total_seats: seats, available_seats: seats, fare_per_seat: Math.round(fare * 100) / 100, status: "published",
       origin_lat: originLat, origin_lng: originLng, destination_lat: destLat, destination_lng: destLng,
       vehicle_type_snapshot: profile.vehicle_type, vehicle_number_snapshot: profile.vehicle_number,
       route_geometry: route, route_options: options, pickup_stops: stops,
