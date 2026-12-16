@@ -130,6 +130,7 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.msg91.lib:sendotp:1.0.0")
     implementation("org.maplibre.gl:android-sdk-opengl:13.6.1")
     // Required annotation classes referenced by AndroidX Security / Tink during R8.
     implementation("com.google.errorprone:error_prone_annotations:2.36.0")
