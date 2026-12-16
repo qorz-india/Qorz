@@ -2406,6 +2406,14 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var ssOriginLng by remember { mutableDoubleStateOf(Double.NaN) }
  var ssDestinationLat by remember { mutableDoubleStateOf(Double.NaN) }
  var ssDestinationLng by remember { mutableDoubleStateOf(Double.NaN) }
+ var ssOriginSuggestions by remember { mutableStateOf(listOf<JSONObject>()) }
+ var ssDestinationSuggestions by remember { mutableStateOf(listOf<JSONObject>()) }
+ var ssOriginCity by remember { mutableStateOf("") }
+ var ssDestinationCity by remember { mutableStateOf("") }
+ var ssOriginAirport by remember { mutableStateOf(false) }
+ var ssDestinationAirport by remember { mutableStateOf(false) }
+ var ssOriginFocused by remember { mutableStateOf(false) }
+ var ssDestinationFocused by remember { mutableStateOf(false) }
  var ssRouteKind by remember { mutableStateOf("outstation") }
  var ssDate by remember { mutableStateOf("") }
  var ssDeparture by remember { mutableStateOf("") }
@@ -2422,6 +2430,26 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var ssBusy by remember { mutableStateOf(false) }
  var ssMessage by remember { mutableStateOf("") }
  val vehicleCapacity=when { p.optString("vehicleType").contains("auto",true)->3; p.optString("vehicleType").contains("hatch",true)||p.optString("vehicleType").contains("sedan",true)->4; listOf("ertiga","innova","suv","crysta").any{p.optString("vehicleType").contains(it,true)}->6; else->0 }
+ suspend fun qorzSeatSharePlaceSearch(query:String):List<JSONObject> = withContext(Dispatchers.IO) {
+  val url="https://photon.komoot.io/api/?q="+URLEncoder.encode(query,"UTF-8")+"&limit=6&lang=en"
+  val connection=URL(url).openConnection() as HttpURLConnection
+  connection.connectTimeout=8000;connection.readTimeout=8000
+  try {
+   val features=JSONObject(connection.inputStream.bufferedReader().use{it.readText()}).optJSONArray("features") ?: org.json.JSONArray()
+   (0 until features.length()).mapNotNull { i ->
+    val feature=features.optJSONObject(i) ?: return@mapNotNull null
+    val props=feature.optJSONObject("properties") ?: JSONObject()
+    val coords=feature.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return@mapNotNull null
+    val name=props.optString("name").ifBlank{props.optString("street")}.ifBlank{query}
+    val city=listOf("city","town","village","municipality","county","district").map{props.optString(it)}.firstOrNull{it.isNotBlank()} ?: ""
+    val label=listOf(name,city,props.optString("state"),props.optString("country")).filter{it.isNotBlank()}.distinct().joinToString(", ")
+    JSONObject().put("label",label).put("name",name).put("city",city).put("lat",coords.optDouble(1)).put("lng",coords.optDouble(0)).put("airport",props.optString("osm_value").contains("airport",true)||props.optString("type").contains("airport",true)||name.contains("airport",true))
+   }
+  } finally { connection.disconnect() }
+ }
+ LaunchedEffect(ssOrigin,ssOriginFocused) { ssOriginSuggestions=emptyList(); if(ssOriginFocused && ssOrigin.trim().length>=2){ kotlinx.coroutines.delay(350); runCatching{qorzSeatSharePlaceSearch(ssOrigin.trim())}.onSuccess{ssOriginSuggestions=it} } }
+ LaunchedEffect(ssDestination,ssDestinationFocused) { ssDestinationSuggestions=emptyList(); if(ssDestinationFocused && ssDestination.trim().length>=2){ kotlinx.coroutines.delay(350); runCatching{qorzSeatSharePlaceSearch(ssDestination.trim())}.onSuccess{ssDestinationSuggestions=it} } }
+ fun inferSeatShareTripType(){ if(ssOriginCity.isNotBlank() && ssDestinationCity.isNotBlank()){ ssRouteKind=if(ssOriginAirport||ssDestinationAirport||ssOriginCity.equals(ssDestinationCity,true)) "city_airport" else "outstation"; ssRouteOptions=emptyList();ssStops=emptyList() } }
  LaunchedEffect(ssRouteOptions,ssSelectedRoute,ssRouteKind,ssAcPreference,ssDeparture) {
    val selected=ssRouteOptions.getOrNull(ssSelectedRoute)
    val distance=selected?.optDouble("distance_km",0.0) ?: 0.0
