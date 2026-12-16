@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
       const { data: existing, error: existingError } = await admin.from("seat_share_trips").select("id,departure_at,status,total_seats,available_seats").eq("id", id).eq("driver_user_id", user.id).maybeSingle();
       if (existingError) throw existingError;
       if (!existing || existing.status !== "published") return NextResponse.json({ error: "Only your published announcements can be edited." }, { status: 404 });
-      const deadline = new Date(existing.departure_at).getTime() - 2 * 60 * 60 * 1000;
+      const deadline = new Date(existing.departure_at).getTime() - 30 * 60 * 1000;
       if (!Number.isFinite(deadline) || Date.now() >= deadline) return NextResponse.json({ error: "Announcements can only be edited until 2 hours before departure." }, { status: 409 });
       const pickup = String(body.pickup || "").trim(), dropoff = String(body.dropoff || "").trim();
       const routeKind = body.route_kind === "city_airport" ? "city_airport" : body.route_kind === "outstation" ? "outstation" : "";
@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
       const ac = body.ac_preference === "AC" ? "AC" : "Non-AC";
       const olat = Number(body.origin_lat), olng = Number(body.origin_lng), dlat = Number(body.destination_lat), dlng = Number(body.destination_lng);
       if (!pickup || !dropoff || !routeKind) return NextResponse.json({ error: "Select valid start and destination locations." }, { status: 400 });
-      if (!Number.isFinite(departure.getTime()) || departure.getTime() <= Date.now() + 2 * 60 * 60 * 1000) return NextResponse.json({ error: "Edited announcements must remain at least 2 hours before departure." }, { status: 400 });
+      if (!Number.isFinite(departure.getTime()) || departure.getTime() <= Date.now() + 30 * 60 * 1000) return NextResponse.json({ error: "Edited announcements must remain at least 2 hours before departure." }, { status: 400 });
       if (!Number.isFinite(arrival.getTime()) || arrival.getTime() <= departure.getTime()) return NextResponse.json({ error: "Arrival time must be after departure." }, { status: 400 });
       if (!Number.isInteger(seats) || seats < 1 || seats > capacity) return NextResponse.json({ error: "Choose a valid available seat count." }, { status: 400 });
       const alreadyBooked = Math.max(0, Number(existing.total_seats || 0) - Number(existing.available_seats || 0));
@@ -104,13 +104,19 @@ export async function POST(request: NextRequest) {
       if (error) throw error;
       return NextResponse.json({ trip: data, success: true });
     }
-    if (body.action === "cancel") {
+    if (body.action === "cancel" || body.action === "delete") {
       const id = String(body.trip_id || "");
+      const { data: existing, error: existingError } = await admin.from("seat_share_trips")
+        .select("id,departure_at,status").eq("id", id).eq("driver_user_id", user.id).maybeSingle();
+      if (existingError) throw existingError;
+      if (!existing || existing.status !== "published") return NextResponse.json({ error: "This announcement is no longer active." }, { status: 404 });
+      const cutoff = new Date(existing.departure_at).getTime() - 30 * 60 * 1000;
+      if (!Number.isFinite(cutoff) || Date.now() >= cutoff) return NextResponse.json({ error: "Trips can only be edited or deleted until 30 minutes before departure." }, { status: 409 });
       const { data, error } = await admin.from("seat_share_trips").update({ status: "cancelled" })
         .eq("id", id).eq("driver_user_id", user.id).eq("status", "published").select("id").maybeSingle();
       if (error) throw error;
-      if (!data) return NextResponse.json({ error: "Trip could not be cancelled. It may already have bookings or be inactive." }, { status: 409 });
-      return NextResponse.json({ success: true });
+      if (!data) return NextResponse.json({ error: "Trip could not be deleted. It may already be booked or inactive." }, { status: 409 });
+      return NextResponse.json({ success: true, deleted: true });
     }
 
     const pickup = String(body.pickup || "").trim();
