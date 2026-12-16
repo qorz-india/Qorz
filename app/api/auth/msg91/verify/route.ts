@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     const anon = createClient(supabaseUrl, anonKey, {
       auth: { autoRefreshToken: false, persistSession: false }
     });
-    const phone = \`+91\${digits}\`;
+    const phone = `+91${digits}`;
 
     let user: any = null;
     for (let page = 1; page <= 10; page++) {
