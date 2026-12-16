@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json() as Record<string, unknown>;
     if (body.action === "edit") {
       const id = String(body.trip_id || "");
-      const { data: existing, error: existingError } = await admin.from("seat_share_trips").select("id,departure_at,status").eq("id", id).eq("driver_user_id", user.id).maybeSingle();
+      const { data: existing, error: existingError } = await admin.from("seat_share_trips").select("id,departure_at,status,total_seats,available_seats").eq("id", id).eq("driver_user_id", user.id).maybeSingle();
       if (existingError) throw existingError;
       if (!existing || existing.status !== "published") return NextResponse.json({ error: "Only your published announcements can be edited." }, { status: 404 });
       const deadline = new Date(existing.departure_at).getTime() - 2 * 60 * 60 * 1000;
@@ -92,13 +92,15 @@ export async function POST(request: NextRequest) {
       if (!Number.isFinite(departure.getTime()) || departure.getTime() <= Date.now() + 2 * 60 * 60 * 1000) return NextResponse.json({ error: "Edited announcements must remain at least 2 hours before departure." }, { status: 400 });
       if (!Number.isFinite(arrival.getTime()) || arrival.getTime() <= departure.getTime()) return NextResponse.json({ error: "Arrival time must be after departure." }, { status: 400 });
       if (!Number.isInteger(seats) || seats < 1 || seats > capacity) return NextResponse.json({ error: "Choose a valid available seat count." }, { status: 400 });
+      const alreadyBooked = Math.max(0, Number(existing.total_seats || 0) - Number(existing.available_seats || 0));
+      if (seats < alreadyBooked) return NextResponse.json({ error: `At least ${alreadyBooked} seats are already booked. Do not reduce total seats below this number.` }, { status: 409 });
       if (!Number.isFinite(distance) || distance <= 0 || distance > 5000) return NextResponse.json({ error: "A valid route distance is required." }, { status: 400 });
       const rate = seatShareRate(profile.vehicle_type || "", routeKind, ac, departure);
       const baseFare = Math.round((distance * rate / capacity) * 100) / 100;
       if (!Number.isFinite(fare) || fare <= 0 || fare > baseFare + 50.001) return NextResponse.json({ error: "Fare increase is limited to five ₹10 steps per seat." }, { status: 400 });
       if (![olat,olng,dlat,dlng].every(Number.isFinite)) return NextResponse.json({ error: "Select both locations from map suggestions." }, { status: 400 });
       if (!Array.isArray(body.route_geometry) || body.route_geometry.length < 2 || !Array.isArray(body.route_options) || !Array.isArray(body.pickup_stops) || body.pickup_stops.length > 4) return NextResponse.json({ error: "Choose a route and add no more than four stops." }, { status: 400 });
-      const { data, error } = await admin.from("seat_share_trips").update({ pickup, dropoff, departure_at: departure.toISOString(), arrival_at: arrival.toISOString(), route_kind: routeKind, total_seats: seats, available_seats: seats, fare_per_seat: Math.round(fare * 100) / 100, origin_lat: olat, origin_lng: olng, destination_lat: dlat, destination_lng: dlng, route_geometry: body.route_geometry, route_options: body.route_options, pickup_stops: body.pickup_stops, route_city: typeof body.route_city === "string" ? body.route_city.slice(0,100) : null }).eq("id", id).eq("driver_user_id", user.id).eq("status", "published").select("id,pickup,dropoff,departure_at,arrival_at,route_kind,total_seats,available_seats,fare_per_seat,status").single();
+      const { data, error } = await admin.from("seat_share_trips").update({ pickup, dropoff, departure_at: departure.toISOString(), arrival_at: arrival.toISOString(), route_kind: routeKind, total_seats: seats, available_seats: seats - alreadyBooked, fare_per_seat: Math.round(fare * 100) / 100, origin_lat: olat, origin_lng: olng, destination_lat: dlat, destination_lng: dlng, route_geometry: body.route_geometry, route_options: body.route_options, pickup_stops: body.pickup_stops, route_city: typeof body.route_city === "string" ? body.route_city.slice(0,100) : null }).eq("id", id).eq("driver_user_id", user.id).eq("status", "published").select("id,pickup,dropoff,departure_at,arrival_at,route_kind,total_seats,available_seats,fare_per_seat,status").single();
       if (error) throw error;
       return NextResponse.json({ trip: data, success: true });
     }
