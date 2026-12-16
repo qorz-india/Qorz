@@ -2411,7 +2411,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var ssDeparture by remember { mutableStateOf("") }
  var ssArrival by remember { mutableStateOf("") }
  var ssFare by remember { mutableStateOf("") }
-  var ssAcPreference by remember { mutableStateOf("Non-AC") }
+  var ssAcPreference by remember { mutableStateOf("Non-AC") } // Seat Sharing fare defaults to Non-AC
   var ssPlusSteps by remember { mutableIntStateOf(0) }
  var ssSeats by remember { mutableIntStateOf(1) }
  var ssRouteOptions by remember { mutableStateOf(listOf<JSONObject>()) }
