@@ -1487,7 +1487,6 @@ private fun CustomerMainContent(activity: CustomerMainActivity, onLogout: () -> 
                             ProfileInfoRow("Customer ID",customer?.optString("customer_code")?.takeIf{it.isNotBlank()} ?: "Loading…")
                         }
                     }
-                    TextButton(onClick={activity.clearCustomerSession();page="Signed out";message="You have been signed out."},modifier=Modifier.fillMaxWidth()){Text("Sign out",color=Color(0xFFB23A32),fontWeight=FontWeight.Bold)}
                 }
                 if(profileEditOpen) {
                     AlertDialog(
