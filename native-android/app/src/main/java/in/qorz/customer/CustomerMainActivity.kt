@@ -23,7 +23,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
-import com.msg91.lib.sendotp.OTPWidget
+import com.msg91.sendotp.OTPWidget
 import java.util.concurrent.TimeUnit
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
