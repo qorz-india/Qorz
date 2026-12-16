@@ -2550,7 +2550,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
       }catch(e:Exception){ssMessage=e.message?: "Could not find route options."}
       ssBusy=false
      }
-    },enabled=!ssBusy&&ssOrigin.isNotBlank()&&ssDestination.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(ssBusy)"SEARCHING…" else "SHOW MAIN-ROAD ROUTES",color=Color.White)}
+    },enabled=!ssBusy&&ssOrigin.isNotBlank()&&ssDestination.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(ssBusy)"SEARCHING…" else "SELECT ROUTES",color=Color.White)}
     ssRouteOptions.forEachIndexed{idx,r->
      Surface(Modifier.fillMaxWidth().clickable{ssSelectedRoute=idx},shape=RoundedCornerShape(14.dp),color=if(ssSelectedRoute==idx)Color(0xFFFFF0E2) else Color.White,border=androidx.compose.foundation.BorderStroke(if(ssSelectedRoute==idx)2.dp else 1.dp,if(ssSelectedRoute==idx)Orange else Line)){
       Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -2637,15 +2637,15 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
          }
          val options=org.json.JSONArray().apply{ssRouteOptions.forEachIndexed{index,item->put(JSONObject().put("route_number",index+1).put("distance_km",item.optDouble("distance_km")).put("duration_min",item.optDouble("duration_min")).put("geometry",item.optJSONArray("geometry")))}}
          val payload=JSONObject().put("pickup",ssOrigin).put("dropoff",ssDestination).put("route_kind",ssRouteKind).put("departure_at",dateTime).put("arrival_at",arrival).put("total_seats",ssSeats).put("fare_per_seat",ssFare.toDouble()).put("route_distance_km",route.optDouble("distance_km")).put("ac_preference",ssAcPreference).put("origin_lat",ssOriginLat).put("origin_lng",ssOriginLng).put("destination_lat",ssDestinationLat).put("destination_lng",ssDestinationLng).put("route_geometry",route.optJSONArray("geometry")).put("route_options",options).put("pickup_stops",org.json.JSONArray(sortedStops)).put("route_city",ssOrigin.substringAfterLast(",").trim())
-         val confirm=android.app.AlertDialog.Builder(context).setTitle("Confirm Seat Sharing").setMessage("Publish ${ssOrigin} → ${ssDestination}?\n${ssSeats} passenger seats · ₹${ssFare} per seat\nDeparture $ssDeparture · Arrival $ssArrival\n${ssStops.size} pickup stop(s)").setNegativeButton("Review",null).setPositiveButton("Confirm & Publish"){_,_->scope.launch{val result=activity.authenticatedPost("/api/partner/native-seat-share",payload);if(result.ok){ssMessage="Trip published successfully.";val list=activity.authenticatedGet("/api/partner/native-seat-share");val rows=list.body.optJSONArray("trips");ssTrips=(0 until (rows?.length()?:0)).mapNotNull{rows?.optJSONObject(it)}}else ssMessage=result.message;ssBusy=false}}.create()
+         val confirm=android.app.AlertDialog.Builder(context).setTitle("Confirm Announcement").setMessage("Announce ${ssOrigin} → ${ssDestination}?\n${ssSeats} passenger seats · ₹${ssFare} per seat\nDeparture $ssDeparture · Arrival $ssArrival\n${ssStops.size} pickup stop(s)").setNegativeButton("Review",null).setPositiveButton("Confirm & Announce"){_,_->scope.launch{val result=activity.authenticatedPost("/api/partner/native-seat-share",payload);if(result.ok){ssMessage="Trip announced successfully.";val list=activity.authenticatedGet("/api/partner/native-seat-share");val rows=list.body.optJSONArray("trips");ssTrips=(0 until (rows?.length()?:0)).mapNotNull{rows?.optJSONObject(it)}}else ssMessage=result.message;ssBusy=false}}.create()
          confirm.show()
         }catch(e:Exception){ssMessage=e.message?:"Could not prepare trip.";ssBusy=false}
        }
       }
      }
-    },enabled=!ssBusy&&vehicleCapacity>0,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(ssBusy)"PUBLISHING…" else "PUBLISH TRIP",color=Color.White,fontWeight=FontWeight.Bold)}
+    },enabled=!ssBusy&&vehicleCapacity>0,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(ssBusy)"SAVING…" else "ANNOUNCE TRIP",color=Color.White,fontWeight=FontWeight.Bold)}
     if(ssMessage.isNotBlank())Text(ssMessage,color=Muted,fontSize=12.sp)
-    Text("MY PUBLISHED TRIPS",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
+    Text("MY ANNOUNCES",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     ssTrips.forEach{trip->
      Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),color=Color.White,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){
       Column(Modifier.padding(12.dp)){
