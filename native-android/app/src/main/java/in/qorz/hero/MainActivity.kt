@@ -2545,7 +2545,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
         Triple(a,b,options)
        }
        ssOriginLat=geo.first.optDouble("lat");ssOriginLng=geo.first.optDouble("lng");ssDestinationLat=geo.second.optDouble("lat");ssDestinationLng=geo.second.optDouble("lng")
-       ssRouteOptions=geo.third;ssSelectedRoute=0
+       ssRouteOptions=geo.third;ssSelectedRoute=0;ssShowRouteDialog=ssRouteOptions.isNotEmpty()
        ssMessage=if(ssRouteOptions.isEmpty())"No route option found. Check both locations." else "${ssRouteOptions.size} main-road route option(s) found. Select the route you prefer."
       }catch(e:Exception){ssMessage=e.message?: "Could not find route options."}
       ssBusy=false
