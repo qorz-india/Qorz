@@ -2436,10 +2436,14 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var ssMessage by remember { mutableStateOf("") }
  val vehicleCapacity=when { p.optString("vehicleType").contains("auto",true)->3; p.optString("vehicleType").contains("hatch",true)||p.optString("vehicleType").contains("sedan",true)->4; listOf("ertiga","innova","suv","crysta").any{p.optString("vehicleType").contains(it,true)}->6; else->0 }
  suspend fun qorzSeatSharePlaceSearch(query:String):List<JSONObject> = withContext(Dispatchers.IO) {
-  val url="https://photon.komoot.io/api/?q="+URLEncoder.encode(query,"UTF-8")+"&limit=6&lang=en"
+  val url="https://photon.komoot.io/api/?q="+URLEncoder.encode(query,"UTF-8")+"&limit=8&lang=en"
   val connection=URL(url).openConnection() as HttpURLConnection
-  connection.connectTimeout=8000;connection.readTimeout=8000
+  connection.requestMethod="GET"
+  connection.connectTimeout=12000;connection.readTimeout=15000
+  connection.setRequestProperty("User-Agent","QORZ-Hero-Android/1.0 (support@qorz.in)")
   try {
+   val code=connection.responseCode
+   if(code !in 200..299) throw IllegalStateException("Place search service returned HTTP $code.")
    val features=JSONObject(connection.inputStream.bufferedReader().use{it.readText()}).optJSONArray("features") ?: org.json.JSONArray()
    (0 until features.length()).mapNotNull { i ->
     val feature=features.optJSONObject(i) ?: return@mapNotNull null
@@ -2522,21 +2526,38 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
       try{
        val geo=withContext(Dispatchers.IO){
         fun find(q:String,lat:Double,lng:Double):JSONObject {
-         if(lat.isFinite() && lng.isFinite()) return JSONObject().put("label",q).put("lng",lng).put("lat",lat)
-         val url="https://photon.komoot.io/api/?q="+java.net.URLEncoder.encode(q,"UTF-8")+"&limit=1&lang=en"
-         val response=java.net.URL(url).readText()
-         val feature=JSONObject(response).optJSONArray("features")?.optJSONObject(0)?:error("Location not found: $q")
-         val coords=feature.getJSONObject("geometry").getJSONArray("coordinates")
-         return JSONObject().put("label",q).put("lng",coords.getDouble(0)).put("lat",coords.getDouble(1))
+         if(lat.isFinite() && lng.isFinite() && lat in -90.0..90.0 && lng in -180.0..180.0 && (lat!=0.0 || lng!=0.0)) return JSONObject().put("label",q).put("lng",lng).put("lat",lat)
+         val match=qorzSeatSharePlaceSearch(q).firstOrNull() ?: error("No map suggestion found for \"$q\". Choose a location from the suggestions.")
+         val foundLat=match.optDouble("lat",Double.NaN);val foundLng=match.optDouble("lng",Double.NaN)
+         if(!foundLat.isFinite()||!foundLng.isFinite()||(foundLat==0.0&&foundLng==0.0)) error("Could not get map coordinates for \"$q\". Choose another suggestion.")
+         return JSONObject().put("label",match.optString("label",q)).put("lng",foundLng).put("lat",foundLat)
         }
         val a=find(ssOrigin,ssOriginLat,ssOriginLng);val b=find(ssDestination,ssDestinationLat,ssDestinationLng)
-        val url="https://router.project-osrm.org/route/v1/driving/${a.getDouble("lng")},${a.getDouble("lat")};${b.getDouble("lng")},${b.getDouble("lat")}?alternatives=3&overview=full&geometries=geojson&steps=false"
-        val root=JSONObject(java.net.URL(url).readText())
-        val routes=root.optJSONArray("routes")?:org.json.JSONArray()
-        val options=(0 until routes.length()).map{idx->
-         val r=routes.getJSONObject(idx)
-         JSONObject().put("distance_km",r.optDouble("distance")/1000.0).put("duration_min",r.optDouble("duration")/60.0).put("geometry",r.getJSONObject("geometry").getJSONArray("coordinates"))
+        val coord=java.util.Locale.US
+        val url="https://router.project-osrm.org/route/v1/driving/"+String.format(coord,"%.6f,%.6f;%.6f,%.6f",a.getDouble("lng"),a.getDouble("lat"),b.getDouble("lng"),b.getDouble("lat"))+"?alternatives=3&overview=full&geometries=geojson&steps=false"
+        val connection=(java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+         requestMethod="GET";connectTimeout=12000;readTimeout=20000
+         setRequestProperty("User-Agent","QORZ-Hero-Android/1.0 (support@qorz.in)")
+         setRequestProperty("Accept","application/json")
         }
+        val root=try {
+         val code=connection.responseCode
+         val stream=if(code in 200..299) connection.inputStream else connection.errorStream
+         val body=stream?.bufferedReader()?.use{it.readText()} ?: ""
+         if(code !in 200..299) error("Route service returned HTTP $code. Please try again.")
+         JSONObject(body)
+        } finally { connection.disconnect() }
+        val routeCode=root.optString("code")
+        if(routeCode!="Ok") error(root.optString("message").ifBlank{"No drivable route found between these locations. Check the selected map locations."})
+        val routes=root.optJSONArray("routes")?:org.json.JSONArray()
+        if(routes.length()==0) error("No drivable route found. Select a nearby map suggestion and try again.")
+        val options=(0 until routes.length()).mapNotNull{idx->
+         val r=routes.optJSONObject(idx) ?: return@mapNotNull null
+         val geometry=r.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return@mapNotNull null
+         if(geometry.length()<2) return@mapNotNull null
+         JSONObject().put("distance_km",r.optDouble("distance")/1000.0).put("duration_min",r.optDouble("duration")/60.0).put("geometry",geometry)
+        }
+        if(options.isEmpty()) error("Route service returned no usable route geometry. Please try again.")
         Triple(a,b,options)
        }
        ssOriginLat=geo.first.optDouble("lat");ssOriginLng=geo.first.optDouble("lng");ssDestinationLat=geo.second.optDouble("lat");ssDestinationLng=geo.second.optDouble("lng")
@@ -2546,6 +2567,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
       ssBusy=false
      }
     },enabled=!ssBusy&&ssOrigin.isNotBlank()&&ssDestination.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(ssBusy)"SEARCHING…" else "SELECT ROUTES",color=Color.White)}
+     if(ssMessage.isNotBlank()) Text(ssMessage,color=if(ssMessage.contains("found",true)||ssMessage.contains("route option",true))Color(0xFF2E7D32) else Color(0xFFB3261E),fontSize=12.sp,lineHeight=16.sp)
     }
     if(ssShowRouteDialog) androidx.compose.ui.window.Dialog(onDismissRequest={ssShowRouteDialog=false}){
      Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White),elevation=CardDefaults.cardElevation(16.dp)){
