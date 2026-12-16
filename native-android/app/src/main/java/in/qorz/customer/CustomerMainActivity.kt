@@ -386,6 +386,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
 
     fun sendOtp() {
         if (busy || phone.length != 10) return
+        otpChannel = "whatsapp"
         scope.launch {
             busy = true; message = ""
             val result = activity.sendCustomerWhatsAppOtp(phone)
