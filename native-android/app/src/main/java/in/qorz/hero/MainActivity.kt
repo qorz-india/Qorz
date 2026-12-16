@@ -2596,7 +2596,6 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
      }
     }
     }
-    }
     card {
      Text("DEPARTURE DATE & TIME",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
