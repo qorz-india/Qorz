@@ -2587,7 +2587,8 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     }
     Text("Base rate uses Book a Cab per-km pricing divided by full vehicle capacity. Plus: maximum 5 × ₹10. Minus: unlimited ₹10 steps.",color=Muted,fontSize=11.sp,lineHeight=15.sp)
     Text("PLANNED PICKUP STOPS",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
-    OutlinedTextField(value=ssStopDraft,onValueChange={ssStopDraft=it},modifier=Modifier.fillMaxWidth(),label={Text("Enter pickup area / stop name")},singleLine=true)
+    OutlinedTextField(value=ssStopDraft,onValueChange={ssStopDraft=it;ssStopSelected=null},modifier=Modifier.fillMaxWidth(),label={Text("Enter stop location")},singleLine=true)
+    if(ssStopSuggestions.isNotEmpty()&&ssStops.size<4) Surface(shape=RoundedCornerShape(14.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){Column{ssStopSuggestions.forEach{item->Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssStopSelected=JSONObject(item.toString());ssStopDraft=item.optString("label");ssStopSuggestions=emptyList()}.padding(13.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line)}}}
     Button(onClick={
      val query=ssStopDraft.trim()
      if(query.isNotBlank()) scope.launch{
@@ -2603,7 +2604,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
       }catch(e:Exception){ssMessage=e.message?:"Could not find this pickup area."}
       ssBusy=false
      }
-    },enabled=ssStopDraft.isNotBlank()&&!ssBusy,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("ADD PICKUP STOP")}
+    },enabled=ssStopDraft.isNotBlank()&&!ssBusy,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(ssStops.size>=4)"MAX 4 STOPS" else "ADD STOP")}
     ssStops.forEachIndexed{idx,stop->
      Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
       Text("Stop ${idx+1} · ${stop.optString("label")}",Modifier.weight(1f),color=Ink,fontSize=13.sp)
