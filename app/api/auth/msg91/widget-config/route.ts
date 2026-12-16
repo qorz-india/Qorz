@@ -5,7 +5,7 @@ export const preferredRegion = "bom1";
 
 // Only the OTP Widget client token is returned. The MSG91 account Authkey
 // remains server-side and is used exclusively by the verify endpoint.
-export async function GET() {
+async function getWidgetConfig() {
   const widgetId = process.env.MSG91_WIDGET_ID?.trim();
   const tokenAuth = process.env.MSG91_WIDGET_TOKEN_AUTH?.trim();
   if (!widgetId || !tokenAuth) {
@@ -15,3 +15,6 @@ export async function GET() {
     headers: { "Cache-Control": "no-store, private" }
   });
 }
+
+export async function GET() { return getWidgetConfig(); }
+export async function POST() { return getWidgetConfig(); }
