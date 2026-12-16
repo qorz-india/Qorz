@@ -244,6 +244,8 @@ class CustomerMainActivity : ComponentActivity() {
     }
     suspend fun sendCustomerWhatsAppOtp(phone: String): CustomerApiResult =
         customerAuthPost("/api/auth/whatsapp-verification/send", JSONObject().put("phone", phone))
+    suspend fun sendCustomerSmsOtp(phone: String): CustomerApiResult =
+        customerAuthPost("/api/auth/sms-fallback/send", JSONObject().put("phone", phone))
     suspend fun verifyCustomerWhatsAppOtp(phone: String, otp: String): CustomerApiResult =
         customerAuthPost("/api/auth/whatsapp-verification/verify", JSONObject().put("phone", phone).put("otp", otp))
     private suspend fun customerAuthPost(path: String, payload: JSONObject): CustomerApiResult = withContext(Dispatchers.IO) {
@@ -460,6 +462,25 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
                         )
                     }
                     if (otpVisible) {
+                        TextButton(
+                            onClick = {
+                                if (!busy && resendSeconds == 0) scope.launch {
+                                    busy = true; message = ""
+                                    val result = activity.sendCustomerSmsOtp(phone)
+                                    busy = false
+                                    if (result.ok) {
+                                        otp = ""
+                                        autoVerifyAttempted = false
+                                        resendSeconds = 60
+                                        message = "SMS OTP request accepted. Indian delivery requires DLT-verified template approval."
+                                    } else message = result.message.ifBlank { "Could not send SMS OTP." }
+                                }
+                            },
+                            enabled = !busy && resendSeconds == 0,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (resendSeconds > 0) "SMS fallback in ${resendSeconds}s" else "SEND OTP VIA SMS", color = QorzOrange, fontWeight = FontWeight.Bold)
+                        }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = {
                                 if (!busy) {
