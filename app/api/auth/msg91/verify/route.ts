@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
       ? suppliedPhone.slice(2) : suppliedPhone;
     const accessToken = String(body.accessToken || "").trim();
 
-    const phoneIsValid = /^[6-9]\\d{9}$/.test(digits);
+    const phoneIsValid = /^[6-9]\d{9}$/.test(digits);
     const tokenParts = accessToken.split(".");
     const tokenIsJwt = tokenParts.length === 3 && tokenParts.every((part) => part.length > 0);
 
