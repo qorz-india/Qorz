@@ -1,4 +1,10 @@
 package `in`.qorz.customer
+import androidx.activity.result.IntentSenderRequest
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import com.google.android.gms.auth.api.phone.SmsRetriever
+import com.google.android.gms.common.api.CommonStatusCodes
+import com.google.android.gms.common.api.Status
 
 import android.os.Bundle
 import android.location.Geocoder
@@ -398,6 +404,51 @@ private fun CustomerSplashScreen() {
     }
 }
 
+
+@Composable
+private fun rememberSmsOtpConsent(onOtpReceived: (String) -> Unit): () -> Unit {
+    val activity = LocalContext.current as ComponentActivity
+    val latestOnOtpReceived by rememberUpdatedState(onOtpReceived)
+    val consentLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val sms = result.data?.getStringExtra(com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_SMS_MESSAGE).orEmpty()
+            Regex("(?<!\\d)\\d{6}(?!\\d)").find(sms)?.value?.let(latestOnOtpReceived)
+        }
+    }
+    DisposableEffect(activity) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+                if (intent.action != com.google.android.gms.auth.api.phone.SmsRetriever.SMS_RETRIEVED_ACTION) return
+                val extras = intent.extras ?: return
+                val status = extras.get(com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_STATUS) as? com.google.android.gms.common.api.Status
+                if (status?.statusCode == com.google.android.gms.auth.api.phone.CommonStatusCodes.SUCCESS) {
+                    @Suppress("DEPRECATION")
+                    val consentIntent = extras.getParcelable<android.content.Intent>(
+                        com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_CONSENT_INTENT
+                    )
+                    consentIntent?.let {
+                        consentLauncher.launch(
+                            androidx.activity.result.IntentSenderRequest.Builder(it.intentSender).build()
+                        )
+                    }
+                }
+            }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            activity, receiver,
+            android.content.IntentFilter(com.google.android.gms.auth.api.phone.SmsRetriever.SMS_RETRIEVED_ACTION),
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+        )
+        onDispose { runCatching { activity.unregisterReceiver(receiver) } }
+    }
+    return {
+        com.google.android.gms.auth.api.phone.SmsRetriever.getClient(activity)
+            .startSmsUserConsent(null)
+    }
+}
+
 @Composable
 private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: () -> Unit) {
     var phone by remember { mutableStateOf("") }
@@ -406,27 +457,30 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var autoVerifyAttempted by remember { mutableStateOf(false) }
-    var otpChannel by remember { mutableStateOf("whatsapp") }
+    var otpChannel by remember { mutableStateOf("sms") }
     var msg91ReqId by remember { mutableStateOf("") }
     var resendSeconds by remember { mutableIntStateOf(0) }
     LaunchedEffect(resendSeconds) { if (resendSeconds > 0) { delay(1000); resendSeconds -= 1 } }
     val scope = rememberCoroutineScope()
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val startSmsConsent = rememberSmsOtpConsent { code -> otp = code }
 
     LaunchedEffect(otpVisible) { if (otpVisible) { delay(180); focusRequester.requestFocus(); keyboard?.show() } }
 
     fun sendOtp() {
         if (busy || phone.length != 10) return
-        otpChannel = "whatsapp"
+        startSmsConsent()
         scope.launch {
             busy = true; message = ""
-            val result = activity.sendCustomerWhatsAppOtp(phone)
+            val result = activity.sendCustomerSmsOtp(phone)
             busy = false
             if (result.ok) {
+                msg91ReqId = result.body.optString("reqId")
+                otpChannel = "sms"
                 otp = ""; otpVisible = true; resendSeconds = 60
-                message = "WhatsApp OTP sent. Check your WhatsApp and enter the 6-digit code."
-            } else message = result.message.ifBlank { "Could not send WhatsApp OTP. Please try again." }
+                message = "SMS OTP sent. Enter the 6-digit code."
+            } else message = result.message.ifBlank { "Could not send SMS OTP. Please try again." }
         }
     }
     fun verifyOtp() {
@@ -434,8 +488,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
         autoVerifyAttempted = true
         scope.launch {
             busy = true; message = ""
-            val result = if (otpChannel == "sms") activity.verifyCustomerSmsOtp(phone, msg91ReqId, otp)
-                else activity.verifyCustomerWhatsAppOtp(phone, otp)
+            val result = activity.verifyCustomerSmsOtp(phone, msg91ReqId, otp)
             busy = false
             if (result.ok) {
                 val session = result.body.optJSONObject("session")
@@ -526,7 +579,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
                         colors = ButtonDefaults.buttonColors(containerColor = QorzOrange)
                     ) {
                         if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                        else Text(if (otpVisible) "VERIFY & CONTINUE" else "SEND WHATSAPP OTP", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp)
+                        else Text(if (otpVisible) "VERIFY & CONTINUE" else "SEND SMS OTP", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp)
                     }
                     if (message.isNotBlank()) {
                         Text(
@@ -537,27 +590,6 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
                         )
                     }
                     if (otpVisible) {
-                        TextButton(
-                            onClick = {
-                                if (!busy && resendSeconds == 0) scope.launch {
-                                    busy = true; message = ""
-                                    val result = activity.sendCustomerSmsOtp(phone)
-                                    busy = false
-                                    if (result.ok) {
-                                        msg91ReqId = result.body.optString("reqId")
-                                        otpChannel = "sms"
-                                        otp = ""
-                                        autoVerifyAttempted = false
-                                        resendSeconds = 30
-                                        message = "SMS OTP sent. Enter the 6-digit code."
-                                    } else message = result.message.ifBlank { "Could not send SMS OTP." }
-                                }
-                            },
-                            enabled = !busy && resendSeconds == 0,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(if (resendSeconds > 0) "SMS fallback in ${resendSeconds}s" else "SEND OTP VIA SMS", color = QorzOrange, fontWeight = FontWeight.Bold)
-                        }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = {
                                 if (!busy) {
