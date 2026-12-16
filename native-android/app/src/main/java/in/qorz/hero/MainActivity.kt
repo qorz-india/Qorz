@@ -2868,6 +2868,16 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
         }
     }
 
+    fun sendSmsOtp() {
+        if (busy || phone.length != 10) return
+        request("/api/auth/sms-fallback/send", JSONObject().put("phone", phone)) {
+            otp = ""
+            autoVerifyAttempted = false
+            otpSent = true
+            error = "SMS OTP request accepted. Indian delivery requires DLT-verified template approval."
+        }
+    }
+
     fun verifyOtp() {
         if (busy || otp.length != 6) return
         autoVerifyAttempted = true
@@ -2963,6 +2973,9 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     }
                     AnimatedVisibility(otpSent) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { sendSmsOtp() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                Text("SEND OTP VIA SMS", color = Orange, fontWeight = FontWeight.Bold)
+                            }
                             Text(QorzI18n.t("Enter the 6-digit WhatsApp OTP"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                             OutlinedTextField(
                                 value = otp,
