@@ -2496,15 +2496,6 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     card {
      Text("YOUR VEHICLE",color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
      Text("${p.optString("vehicleType")}  ·  ${p.optString("vehicleNumber")}",color=Ink,fontSize=17.sp,fontWeight=FontWeight.Bold)
-     Spacer(Modifier.height(8.dp))
-     Text("Seats you want to offer on QORZ",color=Ink,fontWeight=FontWeight.Bold,fontSize=13.sp)
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-     Text("Available seats",Modifier.weight(1f),color=Ink,fontWeight=FontWeight.SemiBold)
-     OutlinedButton(onClick={ssSeats=(ssSeats-1).coerceAtLeast(1)},enabled=ssSeats>1){Text("−")}
-     OutlinedTextField(value=ssSeats.toString(),onValueChange={v->v.toIntOrNull()?.let{ssSeats=it.coerceIn(1,vehicleCapacity.coerceAtLeast(1))}},modifier=Modifier.width(72.dp),singleLine=true)
-     OutlinedButton(onClick={ssSeats=(ssSeats+1).coerceAtMost(vehicleCapacity)},enabled=ssSeats<vehicleCapacity){Text("+")}
-    }
-    Text("Driver seat excluded. Select only the seats you want customers to book.",color=Muted,fontSize=11.sp,lineHeight=15.sp)
     }
     card {
      Text("TRIP LOCATIONS",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
@@ -2577,6 +2568,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
       Text("✓",color=Color(0xFFB85A20),fontSize=22.sp,fontWeight=FontWeight.ExtraBold)
      }
     }
+        }
     card {
      Text("Seats you want to offer on QORZ",color=Ink,fontWeight=FontWeight.Bold,fontSize=13.sp)
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
@@ -2628,6 +2620,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     }
     Text("Base rate uses Book a Cab per-km pricing divided by full vehicle capacity. Plus: maximum 5 × ₹10. Minus: unlimited ₹10 steps.",color=Muted,fontSize=11.sp,lineHeight=15.sp)
     }
+     Button(onClick={
      val route=ssRouteOptions.getOrNull(ssSelectedRoute)
      val dateTime=runCatching{java.time.LocalDateTime.parse(ssDate+"T"+ssDeparture).atZone(java.time.ZoneId.systemDefault()).toInstant().toString()}.getOrNull()
      val arrival=runCatching{java.time.LocalDateTime.parse(ssDate+"T"+ssArrival).atZone(java.time.ZoneId.systemDefault()).toInstant().toString()}.getOrNull()
