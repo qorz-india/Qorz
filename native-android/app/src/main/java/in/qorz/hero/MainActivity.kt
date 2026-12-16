@@ -2411,6 +2411,8 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var ssDeparture by remember { mutableStateOf("") }
  var ssArrival by remember { mutableStateOf("") }
  var ssFare by remember { mutableStateOf("") }
+  var ssAcPreference by remember { mutableStateOf("Non-AC") }
+  var ssPlusSteps by remember { mutableIntStateOf(0) }
  var ssSeats by remember { mutableIntStateOf(1) }
  var ssRouteOptions by remember { mutableStateOf(listOf<JSONObject>()) }
  var ssSelectedRoute by remember { mutableIntStateOf(0) }
@@ -2419,8 +2421,26 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var ssTrips by remember { mutableStateOf(listOf<JSONObject>()) }
  var ssBusy by remember { mutableStateOf(false) }
  var ssMessage by remember { mutableStateOf("") }
- val vehicleCapacity=when { p.optString("vehicleType").contains("auto",true)->3; p.optString("vehicleType").contains("hatch",true)||p.optString("vehicleType").contains("sedan",true)->4; listOf("ertiga","innova","suv","crysta").any{p.optString("vehicleType").contains(it,true)}->7; else->0 }
- LaunchedEffect(page) {
+ val vehicleCapacity=when { p.optString("vehicleType").contains("auto",true)->3; p.optString("vehicleType").contains("hatch",true)||p.optString("vehicleType").contains("sedan",true)->4; listOf("ertiga","innova","suv","crysta").any{p.optString("vehicleType").contains(it,true)}->6; else->0 }
+ LaunchedEffect(ssRouteOptions,ssSelectedRoute,ssRouteKind,ssAcPreference,ssDeparture) {
+   val selected=ssRouteOptions.getOrNull(ssSelectedRoute)
+   val distance=selected?.optDouble("distance_km",0.0) ?: 0.0
+   val vehicle=p.optString("vehicleType").lowercase()
+   val rate=when {
+    ssRouteKind=="outstation" -> when { vehicle.contains("hatch")->15.0; vehicle.contains("sedan")->16.0; vehicle.contains("ertiga")||vehicle.contains("mpv")->18.0; vehicle.contains("crysta")||vehicle.contains("innova")||vehicle.contains("suv")->25.0; else->16.0 }
+    vehicle.contains("auto") -> { val hour=ssDeparture.substringBefore(":").toIntOrNull() ?: 12; if(hour>=22||hour<5)27.0 else 18.0 }
+    vehicle.contains("hatch")->if(ssAcPreference=="AC")22.0 else 18.0
+    vehicle.contains("sedan")->if(ssAcPreference=="AC")24.0 else 20.0
+    vehicle.contains("ertiga")||vehicle.contains("mpv")->if(ssAcPreference=="AC")25.0 else 22.0
+    vehicle.contains("crysta")||vehicle.contains("innova")||vehicle.contains("suv")->if(ssAcPreference=="AC")28.0 else 26.0
+    else->if(ssAcPreference=="AC")24.0 else 20.0
+   }
+   if(distance>0 && vehicleCapacity>0) {
+    ssFare=String.format(java.util.Locale.US,"%.2f",distance*rate/vehicleCapacity)
+    ssPlusSteps=0
+   } else { ssFare=""; ssPlusSteps=0 }
+  }
+  LaunchedEffect(page) {
   if(page=="seat_share"){
    ssBusy=true
    val result=activity.authenticatedGet("/api/partner/native-seat-share")
@@ -2496,7 +2516,20 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
      OutlinedButton(onClick={val now=java.util.Calendar.getInstance();android.app.TimePickerDialog(context,{_,h,m->ssDeparture="%02d:%02d".format(h,m)},now.get(11),now.get(12),false).show()},modifier=Modifier.weight(1f)){Text(if(ssDeparture.isBlank())"Departure" else ssDeparture,maxLines=1)}
     }
     OutlinedButton(onClick={val now=java.util.Calendar.getInstance();android.app.TimePickerDialog(context,{_,h,m->ssArrival="%02d:%02d".format(h,m)},now.get(11),now.get(12),false).show()},modifier=Modifier.fillMaxWidth()){Text(if(ssArrival.isBlank())"Estimated arrival time" else "Arrival · $ssArrival")}
-    OutlinedTextField(value=ssFare,onValueChange={ssFare=it.filter{ch->ch.isDigit()||ch=='.'}.take(8)},modifier=Modifier.fillMaxWidth(),label={Text("Fare per seat (₹)")},singleLine=true)
+    if(ssRouteKind=="city_airport") {
+     Text("AC PREFERENCE",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+      listOf("Non-AC","AC").forEach { choice -> FilterChip(selected=ssAcPreference==choice,onClick={ssAcPreference=choice},label={Text(choice)}) }
+     }
+    }
+    val fareValue=ssFare.toDoubleOrNull() ?: 0.0
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+     Text("Fare / seat",color=Ink,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+     OutlinedButton(onClick={ssFare=String.format(java.util.Locale.US,"%.2f",(fareValue-10.0).coerceAtLeast(0.01))},enabled=fareValue>0.01){Text("− ₹10")}
+     Text("₹\${ssFare.ifBlank{"—"}}",color=Ink,fontWeight=FontWeight.Bold,fontSize=17.sp)
+     OutlinedButton(onClick={if(ssPlusSteps<5 && fareValue>0){ssFare=String.format(java.util.Locale.US,"%.2f",fareValue+10.0);ssPlusSteps++}},enabled=fareValue>0 && ssPlusSteps<5){Text("+ ₹10")}
+    }
+    Text("Base rate uses Book a Cab per-km pricing divided by full vehicle capacity. Plus: maximum 5 × ₹10. Minus: unlimited ₹10 steps.",color=Muted,fontSize=11.sp,lineHeight=15.sp)
     Text("PLANNED PICKUP STOPS",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     OutlinedTextField(value=ssStopDraft,onValueChange={ssStopDraft=it},modifier=Modifier.fillMaxWidth(),label={Text("Enter pickup area / stop name")},singleLine=true)
     Button(onClick={
@@ -2529,7 +2562,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
       vehicleCapacity==0->ssMessage="Your registered vehicle is not eligible for Seat Sharing."
       route==null->ssMessage="Select a main-road route first."
       dateTime==null||arrival==null||arrival<=dateTime->ssMessage="Select valid departure and arrival times."
-      ssFare.toDoubleOrNull()==null||ssFare.toDouble()<=0->ssMessage="Enter fare per seat."
+      ssFare.toDoubleOrNull()==null||ssFare.toDouble()<=0->ssMessage="Select a route to calculate the fare per seat."
       ssRouteKind=="outstation"&&ssStops.isEmpty()->ssMessage="Add at least one planned pickup area."
       else->{
        ssBusy=true
@@ -2550,7 +2583,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
           }
          }
          val options=org.json.JSONArray().apply{ssRouteOptions.forEachIndexed{index,item->put(JSONObject().put("route_number",index+1).put("distance_km",item.optDouble("distance_km")).put("duration_min",item.optDouble("duration_min")).put("geometry",item.optJSONArray("geometry")))}}
-         val payload=JSONObject().put("pickup",ssOrigin).put("dropoff",ssDestination).put("route_kind",ssRouteKind).put("departure_at",dateTime).put("arrival_at",arrival).put("total_seats",ssSeats).put("fare_per_seat",ssFare.toDouble()).put("origin_lat",ssOriginLat).put("origin_lng",ssOriginLng).put("destination_lat",ssDestinationLat).put("destination_lng",ssDestinationLng).put("route_geometry",route.optJSONArray("geometry")).put("route_options",options).put("pickup_stops",org.json.JSONArray(sortedStops)).put("route_city",ssOrigin.substringAfterLast(",").trim())
+         val payload=JSONObject().put("pickup",ssOrigin).put("dropoff",ssDestination).put("route_kind",ssRouteKind).put("departure_at",dateTime).put("arrival_at",arrival).put("total_seats",ssSeats).put("fare_per_seat",ssFare.toDouble()).put("route_distance_km",route.optDouble("distance_km")).put("ac_preference",ssAcPreference).put("origin_lat",ssOriginLat).put("origin_lng",ssOriginLng).put("destination_lat",ssDestinationLat).put("destination_lng",ssDestinationLng).put("route_geometry",route.optJSONArray("geometry")).put("route_options",options).put("pickup_stops",org.json.JSONArray(sortedStops)).put("route_city",ssOrigin.substringAfterLast(",").trim())
          val confirm=android.app.AlertDialog.Builder(context).setTitle("Confirm Seat Sharing").setMessage("Publish ${ssOrigin} → ${ssDestination}?\n${ssSeats} passenger seats · ₹${ssFare} per seat\nDeparture $ssDeparture · Arrival $ssArrival\n${ssStops.size} pickup stop(s)").setNegativeButton("Review",null).setPositiveButton("Confirm & Publish"){_,_->scope.launch{val result=activity.authenticatedPost("/api/partner/native-seat-share",payload);if(result.ok){ssMessage="Trip published successfully.";val list=activity.authenticatedGet("/api/partner/native-seat-share");val rows=list.body.optJSONArray("trips");ssTrips=(0 until (rows?.length()?:0)).mapNotNull{rows?.optJSONObject(it)}}else ssMessage=result.message;ssBusy=false}}.create()
          confirm.show()
         }catch(e:Exception){ssMessage=e.message?:"Could not prepare trip.";ssBusy=false}
