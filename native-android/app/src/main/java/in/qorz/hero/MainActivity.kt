@@ -501,24 +501,27 @@ private suspend fun getQorz(path: String, accessToken: String): ApiResult = with
 }
 
 private suspend fun postQorz(path: String, payload: JSONObject, accessToken: String? = null, baseUrl: String = QORZ_API): ApiResult = withContext(Dispatchers.IO) {
-    val connection = (URL("$baseUrl$path").openConnection() as HttpURLConnection).apply {
-        requestMethod = "POST"
-        connectTimeout = 15000
-        readTimeout = 20000
-        doOutput = true
-        setRequestProperty("Content-Type", "application/json")
-        setRequestProperty("Accept", "application/json")
-        setRequestProperty("Cache-Control", "no-store")
-        if (!accessToken.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $accessToken")
-    }
-    try {
-        connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-        val code = connection.responseCode
-        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-        val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+    // OkHttp follows HTTP 308 redirects for POST requests and preserves the request body.
+    // HttpURLConnection did not follow the production domain's POST redirect in the prior implementation.
+    val client = okhttp3.OkHttpClient.Builder()
+        .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .build()
+    val mediaType = okhttp3.MediaType.parse("application/json; charset=utf-8")
+    val requestBody = okhttp3.RequestBody.create(mediaType, payload.toString())
+    val builder = okhttp3.Request.Builder()
+        .url("$baseUrl$path")
+        .post(requestBody)
+        .header("Accept", "application/json")
+        .header("Cache-Control", "no-store")
+    if (!accessToken.isNullOrBlank()) builder.header("Authorization", "Bearer $accessToken")
+    client.newCall(builder.build()).execute().use { response ->
+        val raw = response.body()?.string().orEmpty()
         val json = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
-        ApiResult(code in 200..299, json, json.optString("error").ifBlank { "Request failed ($code)." })
-    } finally { connection.disconnect() }
+        ApiResult(response.isSuccessful, json, json.optString("error").ifBlank { "Request failed (${response.code()})." })
+    }
 }
 
 @Composable
