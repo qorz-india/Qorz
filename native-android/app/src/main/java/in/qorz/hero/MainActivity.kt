@@ -2980,7 +2980,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                 }
                 otpStage = "calling MSG91 SDK sendOTP"
                 Log.i("QORZ_HERO_AUTH", "Calling MSG91 sendOTP (phone masked)")
-                val sent = OTPWidget.sendOTP(widgetId, tokenAuth, "91$phone")
+                val sent = withContext(Dispatchers.IO) { OTPWidget.sendOTP(widgetId, tokenAuth, "91$phone") }
                 val rawSent = sent.toString()
                 val parsed = try { JSONObject(rawSent) } catch (_: Exception) { JSONObject().put("message", rawSent) }
                 Log.i("QORZ_HERO_AUTH", "MSG91 sendOTP returned; type=${parsed.optString("type")}, responseKeys=${parsed.keys().asSequence().toList()}")
@@ -3014,7 +3014,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                 }
                 val widgetId = config.body.optString("widgetId")
                 val tokenAuth = config.body.optString("tokenAuth")
-                val verified = OTPWidget.verifyOTP(widgetId, tokenAuth, msg91ReqId, otp)
+                val verified = withContext(Dispatchers.IO) { OTPWidget.verifyOTP(widgetId, tokenAuth, msg91ReqId, otp) }
                 val parsed = try { JSONObject(verified.toString()) } catch (_: Exception) { JSONObject().put("message", verified.toString()) }
                 val accessToken = listOf(
                     parsed.optString("access-token"),
