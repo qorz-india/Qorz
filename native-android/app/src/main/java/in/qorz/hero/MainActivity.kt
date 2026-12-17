@@ -98,6 +98,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.runtime.DisposableEffect
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -3037,7 +3038,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     }
 
     fun verifyOtp() {
-        if (busy || otp.length != 6 || msg91ReqId.isBlank()) return
+        if (busy || otp.length != 6 || (otpChannel == "sms" && msg91ReqId.isBlank())) return
         autoVerifyAttempted = true
         scope.launch {
             busy = true
@@ -3239,7 +3240,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     }
                     if (!registerMode && !otpSent) {
                         TextButton(onClick = { sendWhatsAppOtp() }, enabled = !busy && phone.length == 10, modifier = Modifier.height(42.dp).physicalButtonFeedback()) {
-                            Text("●", color = Color(0xFF25D366), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Icon(Icons.Filled.Chat, contentDescription = "WhatsApp", tint = Color(0xFF25D366), modifier = Modifier.size(19.dp))
                             Spacer(Modifier.width(7.dp))
                             Text("Login with WhatsApp", color = Color(0xFF218838), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
