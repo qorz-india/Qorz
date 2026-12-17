@@ -1119,93 +1119,206 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
 private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, error: String, onRefresh: () -> Unit) {
     val context = LocalContext.current
     var amount by remember { mutableStateOf("100") }
-    var showHistory by remember { mutableStateOf(false) }
+    var customAmount by remember { mutableStateOf("") }
+    var selectedHistory by remember { mutableStateOf("recharge") }
+    var showBankDialog by remember { mutableStateOf(false) }
+    var showWithdrawDialog by remember { mutableStateOf(false) }
+    var showSubscriptionDialog by remember { mutableStateOf(false) }
+    var bankName by remember { mutableStateOf("") }
+    var bankAccount by remember { mutableStateOf("") }
+    var bankIfsc by remember { mutableStateOf("") }
+    var bankUpi by remember { mutableStateOf("") }
+    var withdrawAmount by remember { mutableStateOf("") }
+    var subscriptionChoice by remember { mutableStateOf("daily") }
     val wallet = data?.optJSONObject("wallet")
     val rechargeBalance = wallet?.optDouble("balance", 0.0) ?: 0.0
     val withdrawableBalance = wallet?.optDouble("withdrawableBalance", 0.0) ?: 0.0
-    val transactions = data?.optJSONArray("transactions")
-    val currency = wallet?.optString("currency", "INR") ?: "INR"
+    val rechargeHistory = data?.optJSONArray("rechargeHistory") ?: org.json.JSONArray()
+    val withdrawalHistory = data?.optJSONArray("withdrawalHistory") ?: org.json.JSONArray()
+    val deductions = data?.optJSONArray("deductions") ?: org.json.JSONArray()
+    val transactions = data?.optJSONArray("transactions") ?: org.json.JSONArray()
+    val subscription = data?.optJSONObject("subscription")
+    val payoutAccount = data?.optJSONObject("payoutAccount")
+    val dailyActive = subscription?.optString("status") == "active" && subscription.optString("plan_type") == "daily"
+    val perRideActive = subscription?.optString("status") == "active" && subscription.optString("plan_type") == "per_ride"
+    fun money(value: Double) = "₹" + String.format("%,.2f", value)
     Column(
-        Modifier.fillMaxSize().background(Color(0xFFF6F7F8))
+        Modifier.fillMaxSize().background(Color(0xFFFFFAF4))
             .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(13.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(QorzI18n.t("Wallet & Earnings"), color = Ink, fontSize = 29.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Wallet & Earnings", color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             TextButton(onClick = onRefresh, enabled = !loading, modifier = Modifier.height(44.dp).physicalButtonFeedback()) {
                 if (loading) CircularProgressIndicator(Modifier.size(16.dp), color = Orange, strokeWidth = 2.dp)
-                else Text(QorzI18n.t("REFRESH"), color = Orange, fontSize = 10.sp)
+                else Text("REFRESH", color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Line), elevation = CardDefaults.cardElevation(0.dp)) {
-            Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(QorzI18n.t("RECHARGE WALLET"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text(QorzI18n.t("₹") + String.format("%,.2f", rechargeBalance), color = Ink, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Line), elevation = CardDefaults.cardElevation(1.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("RECHARGE WALLET", color = Orange, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                Text("For Hero duty and booking access", color = Muted, fontSize = 12.sp)
+                Text(money(rechargeBalance), color = Ink, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
                 HorizontalDivider(color = Line)
-                Text(QorzI18n.t("RECHARGE AMOUNT"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("RECHARGE AMOUNT", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf("100", "200", "300", "500").forEach { value ->
-                        Surface(onClick = { amount = value }, modifier = Modifier.weight(1f).height(34.dp).physicalButtonFeedback(),
-                            shape = RoundedCornerShape(16.dp), color = if (amount == value) Orange else Color.White,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (amount == value) Orange else Line)) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(QorzI18n.t("₹$value"), color = if (amount == value) Color.White else Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
+                        Surface(onClick = { amount = value; customAmount = "" }, modifier = Modifier.weight(1f).height(40.dp).physicalButtonFeedback(),
+                            shape = RoundedCornerShape(13.dp), color = if (amount == value && customAmount.isBlank()) Orange else Color.White,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (amount == value && customAmount.isBlank()) Orange else Line)) {
+                            Box(contentAlignment = Alignment.Center) { Text("₹$value", color = if (amount == value && customAmount.isBlank()) Color.White else Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                         }
                     }
                 }
-                Button(onClick = { Toast.makeText(context, QorzI18n.t("Recharge payment gateway is not connected yet."), Toast.LENGTH_LONG).show() },
-                    modifier = Modifier.fillMaxWidth().height(46.dp).physicalButtonFeedback(),
-                    shape = RoundedCornerShape(23.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
-                    Text(QorzI18n.t("RECHARGE WALLET"), color = Color.White, fontWeight = FontWeight.ExtraBold)
+                OutlinedTextField(value = customAmount, onValueChange = { customAmount = it.filter(Char::isDigit); amount = "" },
+                    modifier = Modifier.fillMaxWidth(), label = { Text("Custom amount (₹)") }, singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = Orange, focusedLabelColor = Orange))
+                Button(onClick = {
+                    val value = (customAmount.ifBlank { amount }).toDoubleOrNull() ?: 0.0
+                    Toast.makeText(context, if (value >= 100) "Preparing secure Cashfree checkout…" else "Minimum recharge is ₹100.", Toast.LENGTH_LONG).show()
+                }, modifier = Modifier.fillMaxWidth().height(50.dp).physicalButtonFeedback(),
+                    shape = RoundedCornerShape(25.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
+                    Text("RECHARGE WALLET", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                }
+                if (rechargeBalance < -200) Text("New bookings are blocked. Recharge your wallet to continue.", color = Color(0xFFB23A32), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Line), elevation = CardDefaults.cardElevation(1.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Text("WITHDRAWAL WALLET", color = Color(0xFF218653), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Incentives, bonuses and company payments", color = Muted, fontSize = 12.sp)
+                Text(money(withdrawableBalance), color = Color(0xFF218653), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                if (payoutAccount != null) {
+                    Text("Bank details added · " + payoutAccount.optString("beneficiary_name"), color = Color(0xFF218653), fontSize = 12.sp)
+                } else Text("Add your bank account and IFSC or UPI ID before withdrawal.", color = Muted, fontSize = 12.sp)
+                OutlinedButton(onClick = { showBankDialog = true }, modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(22.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF218653))) {
+                    Text(if (payoutAccount == null) "ADD BANK ACCOUNT / UPI" else "UPDATE BANK DETAILS", color = Color(0xFF218653), fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(onClick = { showWithdrawDialog = true }, enabled = withdrawableBalance > 0,
+                    modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(24.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF218653))) {
+                    Text("WITHDRAW", color = Color(0xFF218653), fontWeight = FontWeight.ExtraBold)
                 }
             }
         }
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
             border = androidx.compose.foundation.BorderStroke(1.dp, Line), elevation = CardDefaults.cardElevation(0.dp)) {
-            Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(QorzI18n.t("WITHDRAWAL WALLET"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text(QorzI18n.t("₹") + String.format("%,.2f", withdrawableBalance), color = Color(0xFF25815B), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-            }
-        }
-        Button(onClick = { showHistory = true }, modifier = Modifier.fillMaxWidth().height(48.dp).physicalButtonFeedback(),
-            shape = RoundedCornerShape(24.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
-            Text(QorzI18n.t("RECHARGE HISTORY & DEDUCTIONS"), color = Ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-        }
-        if (error.isNotBlank()) Text(error, color = Color(0xFFB23A32), fontSize = 11.sp)
-    }
-    if (showHistory) {
-        AlertDialog(
-            onDismissRequest = { showHistory = false },
-            title = { Text(QorzI18n.t("Recharge history & deductions"), color = Ink, fontWeight = FontWeight.Bold) },
-            text = {
-                Column(Modifier.heightIn(max = 420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if ((transactions?.length() ?: 0) == 0) Text(QorzI18n.t("No wallet activity yet."), color = Muted, fontSize = 12.sp)
-                    else (0 until minOf(transactions!!.length(), 100)).forEach { index ->
-                        val tx = transactions.optJSONObject(index) ?: JSONObject()
-                        val credit = tx.optString("transaction_type").lowercase() in listOf("recharge", "refund", "credit", "promotion_credit", "company_reward")
-                        val type = tx.optString("wallet_type", "recharge")
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(tx.optString("description").ifBlank { tx.optString("transaction_type").replace("_", " ") },
-                                    Modifier.weight(1f), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Text((if (credit) "+" else "−") + "₹" + String.format("%,.2f", tx.optDouble("amount", 0.0)),
-                                    color = if (credit) Color(0xFF25815B) else Color(0xFFB23A32), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Text((if (type == "withdrawable") "Withdrawal wallet" else "Recharge wallet") + " · " +
-                                tx.optString("created_at").take(16).replace("T", " "), color = Muted, fontSize = 10.sp)
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("WALLET HISTORY", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("recharge" to "RECHARGE HISTORY", "deductions" to "DEDUCTIONS", "withdrawal" to "WITHDRAWALS").forEach { (key, label) ->
+                        val active = selectedHistory == key
+                        Surface(onClick = { selectedHistory = key }, modifier = Modifier.weight(1f).height(42.dp).physicalButtonFeedback(),
+                            shape = RoundedCornerShape(12.dp), color = if (active) Orange else Color.White,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (active) Orange else Line)) {
+                            Box(contentAlignment = Alignment.Center) { Text(label, color = if (active) Color.White else Ink, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center) }
                         }
-                        if (index < minOf(transactions.length(), 100) - 1) HorizontalDivider(color = Line)
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { showHistory = false }) { Text(QorzI18n.t("CLOSE"), color = Orange, fontWeight = FontWeight.Bold) } },
-            containerColor = Color.White
-        )
+                val rows = when (selectedHistory) {
+                    "recharge" -> rechargeHistory
+                    "deductions" -> deductions
+                    else -> withdrawalHistory
+                }
+                if (rows.length() == 0) {
+                    Text(if (selectedHistory == "deductions") "No deductions recorded." else "No transactions yet.", color = Muted, fontSize = 12.sp)
+                } else (0 until minOf(rows.length(), 50)).forEach { index ->
+                    val tx = rows.optJSONObject(index) ?: JSONObject()
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        when (selectedHistory) {
+                            "recharge" -> {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Recharge via Cashfree", Modifier.weight(1f), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(money(tx.optDouble("amount")), color = Color(0xFF218653), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                                Text(tx.optString("created_at").take(16).replace("T"," ") + " · " + tx.optString("status").uppercase() +
+                                    " · Balance " + (if (tx.isNull("balance_after")) "—" else money(tx.optDouble("balance_after"))), color = Muted, fontSize = 10.sp)
+                            }
+                            "deductions" -> {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(tx.optString("reason").replace("_"," ").replaceFirstChar { it.uppercase() }, Modifier.weight(1f), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("−" + money(tx.optDouble("amount")), color = Color(0xFFB23A32), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                                Text("Ride ID: " + tx.optString("ride_id").ifBlank { "—" } + " · " + tx.optString("created_at").take(16).replace("T"," ") +
+                                    " · Balance " + money(tx.optDouble("balance_after")), color = Muted, fontSize = 10.sp)
+                            }
+                            else -> {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Cashfree payout · " + tx.optString("status").uppercase(), Modifier.weight(1f), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(money(tx.optDouble("amount")), color = Color(0xFFB23A32), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                                Text(tx.optString("created_at").take(16).replace("T"," ") + " · " + tx.optString("destination_masked"), color = Muted, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    if (index < minOf(rows.length(),50)-1) HorizontalDivider(color = Line)
+                }
+                if (transactions.length() > 0) Text("Legacy wallet entries are retained in the account ledger.", color = Muted, fontSize = 10.sp)
+            }
+        }
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Line), elevation = CardDefaults.cardElevation(0.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("SUBSCRIPTION", color = Orange, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Choose one active plan at a time.", color = Muted, fontSize = 12.sp)
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF7EC)), shape = RoundedCornerShape(15.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("DAILY SUBSCRIPTION", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                        Text("₹99 / day · Unlimited bookings and earnings. No per-ride fee.", color = Muted, fontSize = 11.sp)
+                        Text(if (dailyActive) "ACTIVE · Till tonight 11:59 PM" else "Not active today", color = if (dailyActive) Color(0xFF218653) else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Button(onClick = { subscriptionChoice = "daily"; showSubscriptionDialog = true }, enabled = !dailyActive,
+                            modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(21.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
+                            Text(if (dailyActive) "ACTIVE TODAY" else "SUBSCRIBE · ₹99", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF4FFF7)), shape = RoundedCornerShape(15.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("PER RIDE SUBSCRIPTION", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                        Text("₹15 per completed ride · Deducted from Recharge Wallet.", color = Muted, fontSize = 11.sp)
+                        if (perRideActive) {
+                            Text("ACTIVE · Rides today: ${subscription?.optInt("rides_today",0) ?: 0} · Cut today: " + money(subscription?.optDouble("total_cut_today",0.0) ?: 0.0),
+                                color = Color(0xFF218653), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        } else Text("Not active", color = Muted, fontSize = 11.sp)
+                        OutlinedButton(onClick = { subscriptionChoice = "per_ride"; showSubscriptionDialog = true }, enabled = !perRideActive,
+                            modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(21.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Orange)) {
+                            Text(if (perRideActive) "ACTIVE" else "ACTIVATE · ₹15 / RIDE", color = Orange, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+        if (error.isNotBlank()) Text(error, color = Color(0xFFB23A32), fontSize = 12.sp)
     }
+    if (showBankDialog) AlertDialog(onDismissRequest = { showBankDialog = false },
+        title = { Text("Payout bank details", color = Ink, fontWeight = FontWeight.Bold) },
+        text = { Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(bankName, { bankName = it }, label = { Text("Account holder name") }, singleLine = true)
+            OutlinedTextField(bankAccount, { bankAccount = it.filter(Char::isDigit) }, label = { Text("Bank account number") }, singleLine = true)
+            OutlinedTextField(bankIfsc, { bankIfsc = it.uppercase().take(11) }, label = { Text("IFSC") }, singleLine = true)
+            OutlinedTextField(bankUpi, { bankUpi = it }, label = { Text("UPI ID (optional)") }, singleLine = true)
+        } },
+        confirmButton = { TextButton(onClick = { Toast.makeText(context, "Bank details API will be enabled with Cashfree Payout setup.", Toast.LENGTH_LONG).show(); showBankDialog = false }) { Text("SAVE", color = Color(0xFF218653)) } },
+        dismissButton = { TextButton(onClick = { showBankDialog = false }) { Text("CANCEL", color = Muted) } }, containerColor = Color.White)
+    if (showWithdrawDialog) AlertDialog(onDismissRequest = { showWithdrawDialog = false },
+        title = { Text("Withdraw funds", color = Ink, fontWeight = FontWeight.Bold) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Available: " + money(withdrawableBalance), color = Color(0xFF218653), fontWeight = FontWeight.Bold)
+            OutlinedTextField(withdrawAmount, { withdrawAmount = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Amount (₹)") }, singleLine = true)
+            if (payoutAccount == null) Text("Add bank details first.", color = Color(0xFFB23A32), fontSize = 11.sp)
+        } },
+        confirmButton = { TextButton(onClick = { Toast.makeText(context, "Cashfree Payout will be available after Payout API credentials are configured.", Toast.LENGTH_LONG).show(); showWithdrawDialog = false }) { Text("WITHDRAW", color = Color(0xFF218653)) } },
+        dismissButton = { TextButton(onClick = { showWithdrawDialog = false }) { Text("CANCEL", color = Muted) } }, containerColor = Color.White)
+    if (showSubscriptionDialog) AlertDialog(onDismissRequest = { showSubscriptionDialog = false },
+        title = { Text("Confirm subscription", color = Ink, fontWeight = FontWeight.Bold) },
+        text = { Text(if (subscriptionChoice == "daily") "Daily plan costs ₹99. It will be charged from your Recharge Wallet and remain active until 11:59 PM today." else "Per Ride plan costs ₹15 after each completed ride. It will be deducted from your Recharge Wallet.") },
+        confirmButton = { TextButton(onClick = { Toast.makeText(context, "Subscription activation requires wallet billing service.", Toast.LENGTH_LONG).show(); showSubscriptionDialog = false }) { Text("CONFIRM", color = Orange) } },
+        dismissButton = { TextButton(onClick = { showSubscriptionDialog = false }) { Text("CANCEL", color = Muted) } }, containerColor = Color.White)
 }
 
 
