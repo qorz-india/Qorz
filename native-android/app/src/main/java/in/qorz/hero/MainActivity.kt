@@ -525,6 +525,36 @@ private suspend fun postQorz(path: String, payload: JSONObject, accessToken: Str
     }
 }
 
+
+// Match the working Customer app's longer authentication request window.
+private suspend fun postQorzAuth(path: String, payload: JSONObject, baseUrl: String = QORZ_AUTH_API): ApiResult = withContext(Dispatchers.IO) {
+    val client = okhttp3.OkHttpClient.Builder()
+        .connectTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(90, java.util.concurrent.TimeUnit.SECONDS)
+        .callTimeout(100, java.util.concurrent.TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .build()
+    val requestBody = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+    val request = okhttp3.Request.Builder()
+        .url("$baseUrl$path")
+        .post(requestBody)
+        .header("Accept", "application/json")
+        .header("Cache-Control", "no-store")
+        .build()
+    try {
+        client.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            val json = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+            Log.i("QORZ_HERO_AUTH", "Auth POST $path -> HTTP ${response.code}; responseKeys=${json.keys().asSequence().toList()}")
+            ApiResult(response.isSuccessful, json, json.optString("error").ifBlank { json.optString("message").ifBlank { "Request failed (${response.code})." } })
+        }
+    } catch (e: Exception) {
+        Log.e("QORZ_HERO_AUTH", "Auth POST failed: $path", e)
+        throw e
+    }
+}
+
 @Composable
 private fun QorzHeroApp() {
     val activity = LocalContext.current as MainActivity
@@ -2933,7 +2963,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
             busy = true
             error = ""
             try {
-                val config = postQorz("/api/auth/msg91/widget-config", JSONObject(), baseUrl = QORZ_AUTH_API)
+                val config = postQorzAuth("/api/auth/msg91/widget-config", JSONObject())
                 if (!config.ok) {
                     error = config.message.ifBlank { "MSG91 OTP service is unavailable." }
                     return@launch
@@ -2969,7 +2999,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
             busy = true
             error = ""
             try {
-                val config = postQorz("/api/auth/msg91/widget-config", JSONObject(), baseUrl = QORZ_AUTH_API)
+                val config = postQorzAuth("/api/auth/msg91/widget-config", JSONObject())
                 if (!config.ok) {
                     error = config.message
                     return@launch
@@ -2991,10 +3021,9 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     error = "MSG91 could not verify this OTP. Please try again."
                     return@launch
                 }
-                val result = postQorz(
+                val result = postQorzAuth(
                     "/api/auth/msg91-widget/verify",
-                    JSONObject().put("phone", phone).put("accessToken", accessToken).put("accountType", "partner"),
-                    baseUrl = QORZ_AUTH_API
+                    JSONObject().put("phone", phone).put("accessToken", accessToken).put("accountType", "partner")
                 )
                 if (!result.ok) {
                     error = result.message.ifBlank { "Unable to create the Hero session." }
