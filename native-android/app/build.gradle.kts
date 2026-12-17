@@ -88,6 +88,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("com.google.android.gms:play-services-auth-api-phone:18.2.0")
     implementation("com.msg91.lib:sendotp:1.0.0")
+    implementation("com.cashfree.pg:api:2.4.0")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
