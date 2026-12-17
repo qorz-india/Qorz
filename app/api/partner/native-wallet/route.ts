@@ -28,14 +28,24 @@ export async function GET(request: NextRequest) {
     }
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: timedFetch } });
-    const [walletResult, transactionsResult, bookingsResult, profileResult] = await Promise.all([
+    const [legacyWallet, rechargeWallet, withdrawalWallet, transactionsResult, rechargeHistory, withdrawalHistory, deductionsResult, subscriptionResult, payoutAccountResult, bookingsResult, profileResult] = await Promise.all([
       admin.from("driver_wallets").select("balance,withdrawable_balance,currency,is_online_blocked,updated_at").eq("driver_user_id", user.id).maybeSingle(),
+      admin.from("recharge_wallet").select("balance,currency,updated_at").eq("hero_user_id", user.id).maybeSingle(),
+      admin.from("withdrawal_wallet").select("balance,currency,updated_at").eq("hero_user_id", user.id).maybeSingle(),
       admin.from("wallet_transactions").select("id,transaction_type,wallet_type,amount,balance_after,description,payment_status,created_at,reference_id,reference_type").eq("driver_user_id", user.id).order("created_at", { ascending: false }).limit(100),
+      admin.from("recharge_history").select("id,amount,provider,provider_order_id,provider_payment_id,status,balance_after,created_at,completed_at").eq("hero_user_id", user.id).order("created_at", { ascending: false }).limit(100),
+      admin.from("withdrawal_history").select("id,amount,status,destination_type,destination_masked,failure_reason,balance_after,created_at,completed_at").eq("hero_user_id", user.id).order("created_at", { ascending: false }).limit(100),
+      admin.from("deductions").select("id,ride_id,reason,amount,balance_after,reference_id,created_at").eq("hero_user_id", user.id).order("created_at", { ascending: false }).limit(100),
+      admin.from("subscriptions").select("plan_type,daily_amount,per_ride_amount,active_date,status,rides_today,total_cut_today,updated_at").eq("hero_user_id", user.id).maybeSingle(),
+      admin.from("hero_payout_accounts").select("beneficiary_name,account_type,ifsc,upi_id,created_at").eq("hero_user_id", user.id).maybeSingle(),
       admin.from("bookings").select("id,booking_code,user_id,created_at,payment_amount,payment_method,payment_status,booking_details,pickup,dropoff").eq("assigned_driver_id", user.id).eq("status", "completed").order("created_at", { ascending: false }).limit(500),
       admin.from("driver_profiles").select("is_online,is_active,is_blocked,approval_status").eq("user_id", user.id).maybeSingle()
     ]);
-    if (walletResult.error) throw walletResult.error;
+    if (legacyWallet.error) throw legacyWallet.error;
+    if (rechargeWallet.error && rechargeWallet.error.code !== "42P01") throw rechargeWallet.error;
+    if (withdrawalWallet.error && withdrawalWallet.error.code !== "42P01") throw withdrawalWallet.error;
     if (transactionsResult.error) throw transactionsResult.error;
+    for (const result of [rechargeHistory, withdrawalHistory, deductionsResult, subscriptionResult, payoutAccountResult]) if (result.error && result.error.code !== "42P01") throw result.error;
     if (bookingsResult.error) throw bookingsResult.error;
     if (profileResult.error) throw profileResult.error;
 
@@ -86,11 +96,11 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       wallet: {
-        balance: Number(walletResult.data?.balance || 0),
-        withdrawableBalance: Number(walletResult.data?.withdrawable_balance || 0),
-        currency: walletResult.data?.currency || "INR",
-        isOnlineBlocked: walletResult.data?.is_online_blocked === true || Number(walletResult.data?.balance || 0) < -200,
-        updatedAt: walletResult.data?.updated_at || null
+        balance: Number(rechargeWallet.data?.balance ?? legacyWallet.data?.balance ?? 0),
+        withdrawableBalance: Number(withdrawalWallet.data?.balance ?? legacyWallet.data?.withdrawable_balance ?? 0),
+        currency: rechargeWallet.data?.currency || legacyWallet.data?.currency || "INR",
+        isOnlineBlocked: legacyWallet.data?.is_online_blocked === true || Number(rechargeWallet.data?.balance ?? legacyWallet.data?.balance ?? 0) < -200,
+        updatedAt: rechargeWallet.data?.updated_at || legacyWallet.data?.updated_at || null
       },
       profile: {
         isOnline: profileResult.data?.is_online === true,
@@ -99,6 +109,11 @@ export async function GET(request: NextRequest) {
         approvalStatus: profileResult.data?.approval_status || "pending"
       },
       transactions: transactionsResult.data ?? [],
+      rechargeHistory: rechargeHistory.data ?? [],
+      withdrawalHistory: withdrawalHistory.data ?? [],
+      deductions: deductionsResult.data ?? [],
+      subscription: subscriptionResult.data ?? null,
+      payoutAccount: payoutAccountResult.data ?? null,
       completedBookings: bookings
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
