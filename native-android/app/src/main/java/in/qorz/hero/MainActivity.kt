@@ -110,6 +110,8 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 
 object QorzI18n {
     val language = androidx.compose.runtime.mutableStateOf("English")
@@ -509,8 +511,7 @@ private suspend fun postQorz(path: String, payload: JSONObject, accessToken: Str
         .followRedirects(true)
         .followSslRedirects(true)
         .build()
-    val mediaType = okhttp3.MediaType.parse("application/json; charset=utf-8")
-    val requestBody = okhttp3.RequestBody.create(mediaType, payload.toString())
+    val requestBody = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
     val builder = okhttp3.Request.Builder()
         .url("$baseUrl$path")
         .post(requestBody)
@@ -518,9 +519,9 @@ private suspend fun postQorz(path: String, payload: JSONObject, accessToken: Str
         .header("Cache-Control", "no-store")
     if (!accessToken.isNullOrBlank()) builder.header("Authorization", "Bearer $accessToken")
     client.newCall(builder.build()).execute().use { response ->
-        val raw = response.body()?.string().orEmpty()
+        val raw = response.body?.string().orEmpty()
         val json = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
-        ApiResult(response.isSuccessful, json, json.optString("error").ifBlank { "Request failed (${response.code()})." })
+        ApiResult(response.isSuccessful, json, json.optString("error").ifBlank { "Request failed (${response.code})." })
     }
 }
 
