@@ -1168,6 +1168,9 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
 @Composable
 private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, error: String, onRefresh: () -> Unit) {
     val context = LocalContext.current
+    val activity = context as? MainActivity
+    val scope = rememberCoroutineScope()
+    var rechargeBusy by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("100") }
     var customAmount by remember { mutableStateOf("") }
     var selectedHistory by remember { mutableStateOf("recharge") }
@@ -1227,10 +1230,27 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                     shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = Orange, focusedLabelColor = Orange))
                 Button(onClick = {
                     val value = (customAmount.ifBlank { amount }).toDoubleOrNull() ?: 0.0
-                    Toast.makeText(context, if (value >= 100) "Preparing secure Cashfree checkout…" else "Minimum recharge is ₹100.", Toast.LENGTH_LONG).show()
-                }, modifier = Modifier.fillMaxWidth().height(50.dp).physicalButtonFeedback(),
+                    if (value < 100 || value > 100000 || value % 1.0 != 0.0) {
+                        Toast.makeText(context, "Enter a whole amount between ₹100 and ₹1,00,000.", Toast.LENGTH_LONG).show()
+                    } else if (activity == null || rechargeBusy) {
+                        Toast.makeText(context, "Wallet payment is unavailable. Reopen the app and retry.", Toast.LENGTH_LONG).show()
+                    } else {
+                        scope.launch {
+                            rechargeBusy = true
+                            try {
+                                val result = activity.authenticatedPost("/api/partner/cashfree/recharge",
+                                    JSONObject().put("action", "create").put("amount", value))
+                                if (!result.ok) throw IllegalStateException(result.message)
+                                activity.startCashfreeCheckout(result.body.optString("orderId"),
+                                    result.body.optString("paymentSessionId"), result.body.optString("environment"))
+                            } catch (e: Exception) {
+                                Toast.makeText(context, e.message ?: "Could not start Cashfree checkout.", Toast.LENGTH_LONG).show()
+                            } finally { rechargeBusy = false }
+                        }
+                    }
+                }, enabled = !rechargeBusy, modifier = Modifier.fillMaxWidth().height(50.dp).physicalButtonFeedback(),
                     shape = RoundedCornerShape(25.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
-                    Text("RECHARGE WALLET", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                    Text(if (rechargeBusy) "OPENING CASHFREE…" else "RECHARGE WALLET", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                 }
                 if (rechargeBalance < -200) Text("New bookings are blocked. Recharge your wallet to continue.", color = Color(0xFFB23A32), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
