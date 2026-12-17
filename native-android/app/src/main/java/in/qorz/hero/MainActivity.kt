@@ -1130,7 +1130,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(QorzI18n.t("Wallet & Earnings"), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(QorzI18n.t("Wallet & Earnings"), color = Ink, fontSize = 29.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             TextButton(onClick = onRefresh, enabled = !loading, modifier = Modifier.height(44.dp).physicalButtonFeedback()) {
                 if (loading) CircularProgressIndicator(Modifier.size(16.dp), color = Orange, strokeWidth = 2.dp)
                 else Text(QorzI18n.t("REFRESH"), color = Orange, fontSize = 10.sp)
@@ -2540,7 +2540,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  val initials=name.trim().split(Regex("\\s+")).filter{it.isNotBlank()}.take(2).joinToString(""){it.take(1).uppercase()}.ifBlank{"Q"}
  fun dial(n:String){try{context.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:$n")))}catch(_:Exception){Toast.makeText(context,QorzI18n.t("Unable to open phone app."),Toast.LENGTH_SHORT).show()}}
  @Composable fun header(title:String){Row(Modifier.fillMaxWidth().height(54.dp),verticalAlignment=Alignment.CenterVertically){Text(QorzI18n.t("‹"),Modifier.padding(end=14.dp).clickable{page="home"},color=Orange,fontSize=30.sp);Text(QorzI18n.t(title),color=Ink,fontSize=21.sp,fontWeight=FontWeight.Bold)}}
- @Composable fun detail(label:String,value:String){Column(Modifier.fillMaxWidth().padding(vertical=10.dp)){Text(QorzI18n.t(label).uppercase(),color=Muted,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=.6.sp);Spacer(Modifier.height(4.dp));Text(QorzI18n.t(value.ifBlank{"Not provided"}),color=Ink,fontSize=15.sp,fontWeight=FontWeight.Medium)};HorizontalDivider(color=Line)}
+ @Composable fun detail(label:String,value:String){Column(Modifier.fillMaxWidth().padding(vertical=10.dp)){Text(QorzI18n.t(label).uppercase(),color=Muted,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=.6.sp);Spacer(Modifier.height(18.dp));Text(QorzI18n.t(value.ifBlank{"Not provided"}),color=Ink,fontSize=15.sp,fontWeight=FontWeight.Medium)};HorizontalDivider(color=Line)}
  @Composable fun option(title:String,detail:String="",action:()->Unit,enabled:Boolean=true){Surface(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth(),color=Color.White){Row(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(QorzI18n.t(title),color=if(enabled)Ink else Muted,fontSize=13.sp,fontWeight=FontWeight.SemiBold);if(detail.isNotBlank())Text(QorzI18n.t(detail),color=Muted,fontSize=11.sp)};Text(if(enabled)"›" else QorzI18n.t("PENDING"),color=if(enabled)Orange else Muted,fontSize=if(enabled)22.sp else 9.sp,fontWeight=FontWeight.Bold)}};HorizontalDivider(color=Line)}
  @Composable fun card(content:@Composable ColumnScope.()->Unit){Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE9EAF0)),elevation=CardDefaults.cardElevation(defaultElevation=7.dp)){Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=9.dp),content=content)}}
  Column(Modifier.fillMaxSize().background(Color(0xFFF6F7F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -2923,6 +2923,8 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     var phoneChecked by remember { mutableStateOf(false) }
     var isRegistered by remember { mutableStateOf<Boolean?>(null) }
     var msg91ReqId by remember { mutableStateOf("") }
+    var otpChannel by remember { mutableStateOf("sms") }
+    var statusMessage by remember { mutableStateOf("") }
 
     var autoVerifyAttempted by remember { mutableStateOf(false) }
     val otpFocusRequester = remember { FocusRequester() }
@@ -2933,6 +2935,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
         otp = ""
         autoVerifyAttempted = false
         error = ""
+        statusMessage = ""
         keyboardController?.hide()
     }
     LaunchedEffect(otpSent) {
@@ -2962,6 +2965,8 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
         scope.launch {
             busy = true
             error = ""
+            statusMessage = ""
+            otpChannel = "sms"
             var otpStage = "loading MSG91 widget configuration"
             try {
                 Log.i("QORZ_HERO_AUTH", "Starting Hero SMS OTP request")
@@ -2991,11 +2996,42 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     otp = ""
                     autoVerifyAttempted = false
                     otpSent = true
-                    error = "SMS OTP sent. Enter the 6-digit code."
+                    statusMessage = "SMS OTP sent. Check your inbox."
                 }
             } catch (e: Exception) {
                 Log.e("QORZ_HERO_AUTH", "Hero SMS OTP failed at stage: $otpStage; exception=${e.javaClass.name}; message=${e.message}", e)
                 error = "Unable to send SMS OTP (${if (otpStage.contains("SDK")) "MSG91 SDK" else "widget config"}: ${e.javaClass.simpleName})."
+            } finally { busy = false }
+        }
+    }
+
+    fun sendWhatsAppOtp() {
+        if (busy || phone.length != 10 || registerMode) return
+        scope.launch {
+            busy = true
+            error = ""
+            statusMessage = ""
+            try {
+                if (!phoneChecked) {
+                    val lookup = postQorzAuth("/api/auth/phone-lookup", JSONObject().put("phone", phone).put("accountType", "partner"))
+                    if (!lookup.ok || !lookup.body.optBoolean("registered", false)) {
+                        error = if (lookup.ok) "This number is not registered. Create a Hero account first." else lookup.message
+                        return@launch
+                    }
+                    phoneChecked = true
+                    isRegistered = true
+                }
+                val sent = postQorzAuth("/api/partner/whatsapp-otp/send", JSONObject().put("phone", phone))
+                if (!sent.ok) { error = sent.message.ifBlank { "Unable to send WhatsApp OTP." }; return@launch }
+                otpChannel = "whatsapp"
+                otp = ""
+                msg91ReqId = ""
+                autoVerifyAttempted = false
+                otpSent = true
+                statusMessage = "WhatsApp OTP sent. Check your WhatsApp."
+            } catch (e: Exception) {
+                Log.e("QORZ_HERO_AUTH", "WhatsApp OTP send failed", e)
+                error = e.message ?: "Unable to send WhatsApp OTP."
             } finally { busy = false }
         }
     }
@@ -3007,32 +3043,22 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
             busy = true
             error = ""
             try {
-                val config = postQorzAuth("/api/auth/msg91/widget-config", JSONObject())
-                if (!config.ok) {
-                    error = config.message
-                    return@launch
+                val result = if (otpChannel == "whatsapp") {
+                    postQorzAuth("/api/partner/whatsapp-otp/verify", JSONObject().put("phone", phone).put("otp", otp))
+                } else {
+                    val config = postQorzAuth("/api/auth/msg91/widget-config", JSONObject())
+                    if (!config.ok) { error = config.message; return@launch }
+                    val widgetId = config.body.optString("widgetId")
+                    val tokenAuth = config.body.optString("tokenAuth")
+                    val verified = withContext(Dispatchers.IO) { OTPWidget.verifyOTP(widgetId, tokenAuth, msg91ReqId, otp) }
+                    val parsed = try { JSONObject(verified.toString()) } catch (_: Exception) { JSONObject().put("message", verified.toString()) }
+                    val accessToken = listOf(parsed.optString("access-token"), parsed.optString("accessToken"), parsed.optString("token"), parsed.optString("message")).firstOrNull { candidate ->
+                        val parts = candidate.split(".")
+                        candidate.length in 20..4096 && parts.size == 3 && parts.all { it.isNotBlank() }
+                    }.orEmpty()
+                    if (!parsed.optString("type").equals("success", true) || accessToken.isBlank()) { error = "MSG91 could not verify this OTP. Please try again."; return@launch }
+                    postQorzAuth("/api/auth/msg91-widget/verify", JSONObject().put("phone", phone).put("accessToken", accessToken).put("accountType", "partner"))
                 }
-                val widgetId = config.body.optString("widgetId")
-                val tokenAuth = config.body.optString("tokenAuth")
-                val verified = withContext(Dispatchers.IO) { OTPWidget.verifyOTP(widgetId, tokenAuth, msg91ReqId, otp) }
-                val parsed = try { JSONObject(verified.toString()) } catch (_: Exception) { JSONObject().put("message", verified.toString()) }
-                val accessToken = listOf(
-                    parsed.optString("access-token"),
-                    parsed.optString("accessToken"),
-                    parsed.optString("token"),
-                    parsed.optString("message")
-                ).firstOrNull { candidate ->
-                    val parts = candidate.split(".")
-                    candidate.length in 20..4096 && parts.size == 3 && parts.all { it.isNotBlank() }
-                }.orEmpty()
-                if (!parsed.optString("type").equals("success", true) || accessToken.isBlank()) {
-                    error = "MSG91 could not verify this OTP. Please try again."
-                    return@launch
-                }
-                val result = postQorzAuth(
-                    "/api/auth/msg91-widget/verify",
-                    JSONObject().put("phone", phone).put("accessToken", accessToken).put("accountType", "partner")
-                )
                 if (!result.ok) {
                     error = result.message.ifBlank { "Unable to create the Hero session." }
                     return@launch
@@ -3053,6 +3079,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                 msg91ReqId = ""
                 otpSent = false
                 error = ""
+                statusMessage = ""
                 onLoginSuccess()
             } catch (e: Exception) {
                 Log.e("QORZ_HERO_AUTH", "MSG91 Widget verifyOTP failed", e)
@@ -3071,14 +3098,14 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState())
-                .padding(vertical = 12.dp),
+            Modifier.fillMaxWidth().fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .padding(vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             // Keep the login card centered on screen; position the brand mark above it.
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                BrandLogo(Modifier.width(76.dp).height(76.dp))
+                BrandLogo(Modifier.width(104.dp).height(104.dp))
             }
             Spacer(Modifier.height(4.dp))
             Card(
@@ -3089,13 +3116,13 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                 elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
             ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(11.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 30.dp, vertical = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
                         if (registerMode) "Create Hero Account" else "Hero Login",
-                        fontSize = 27.sp, lineHeight = 32.sp,
+                        fontSize = 34.sp, lineHeight = 40.sp,
                         fontWeight = FontWeight.Bold, color = Ink
                     )
                     if (registerMode) {
@@ -3104,10 +3131,10 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             textAlign = TextAlign.Center
                         )
                     }
-                    Text(QorzI18n.t("Mobile number"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
+                    if (registerMode) Text(QorzI18n.t("Mobile number"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                     Row(
-                        Modifier.fillMaxWidth().height(52.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                        Modifier.fillMaxWidth().height(64.dp)
+                            .clip(RoundedCornerShape(16.dp))
                             .background(Color.White),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -3122,7 +3149,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                            textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontSize = 15.sp),
+                            textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontSize = 19.sp),
                             decorationBox = { inner ->
                                 if (phone.isEmpty()) Text(QorzI18n.t("10-digit mobile number"), color = Muted, fontSize = 14.sp)
                                 inner()
@@ -3131,15 +3158,15 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     }
                     AnimatedVisibility(otpSent) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("SMS OTP sent. Check your messages.", color = Orange, fontWeight = FontWeight.Bold)
-                            Text(QorzI18n.t("Enter the 6-digit SMS OTP"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
+                            Text(if (otpChannel == "whatsapp") "WhatsApp OTP sent. Check your WhatsApp." else "SMS OTP sent. Check your inbox.", color = Color(0xFF218838), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                            Text("Enter the OTP", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                             OutlinedTextField(
                                 value = otp,
                                 onValueChange = {
                                     otp = it.filter(Char::isDigit).take(6)
                                     if (it.filter(Char::isDigit).length < 6) autoVerifyAttempted = false
                                 },
-                                modifier = Modifier.fillMaxWidth().height(66.dp).focusRequester(otpFocusRequester),
+                                modifier = Modifier.fillMaxWidth().height(78.dp).focusRequester(otpFocusRequester),
                                 singleLine = true,
                                 placeholder = { Text(QorzI18n.t("•  •  •  •  •  •"), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -3188,7 +3215,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                         },
                         enabled = !busy && phone.length == 10 &&
                             if (!phoneChecked) true else if (!otpSent) true else otp.length == 6,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal=16.dp).height(44.dp).physicalButtonFeedback(),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal=16.dp).height(56.dp).physicalButtonFeedback(),
                         shape = RoundedCornerShape(22.dp),
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Orange)
@@ -3201,7 +3228,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                                 !otpSent -> if (registerMode) "SEND SIGN-UP OTP" else "SEND LOGIN OTP"
                                 else -> "VERIFY & LOGIN"
                             },
-                            fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp
+                            fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp
                         )
                     }
                     if (phoneChecked && !otpSent) {
@@ -3209,6 +3236,13 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             onClick = { phoneChecked = false; isRegistered = null; registerMode = false; error = "" },
                             modifier = Modifier.fillMaxWidth().height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)
                         ) { Text(QorzI18n.t("Change mobile number"), color = Orange, fontWeight = FontWeight.Bold) }
+                    }
+                    if (!registerMode && !otpSent) {
+                        TextButton(onClick = { sendWhatsAppOtp() }, enabled = !busy && phone.length == 10, modifier = Modifier.height(42.dp).physicalButtonFeedback()) {
+                            Text("●", color = Color(0xFF25D366), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.width(7.dp))
+                            Text("Login with WhatsApp", color = Color(0xFF218838), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                     TextButton(
                         onClick = {
@@ -3219,18 +3253,17 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             otp = ""
                             error = ""
                         },
-                        modifier = Modifier.fillMaxWidth().height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)
+                        modifier = Modifier.fillMaxWidth().height(50.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)
                     ) {
                         Text(
                             if (registerMode) "Already have an account? Login" else "Create Hero Account",
                             color = Orange,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
+                            fontSize = 17.sp
                         )
                     }
-                    if (error.isNotBlank()) {
-                        Text(error, color = if (error.startsWith("Welcome") || error.startsWith("6-digit") || error.startsWith("Phone verified")) Color(0xFF287A43) else Color(0xFFB23A32), fontSize = 12.sp, lineHeight = 17.sp)
-                    }
+                    if (statusMessage.isNotBlank()) Text(statusMessage, color = Color(0xFF218838), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp)
+                    if (error.isNotBlank()) Text(error, color = Color(0xFFB23A32), fontSize = 15.sp, lineHeight = 21.sp)
                 }
             }
         }
