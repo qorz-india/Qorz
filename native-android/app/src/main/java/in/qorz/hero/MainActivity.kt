@@ -326,10 +326,12 @@ object QorzBookingEvents {
     val openTripBookingId = MutableStateFlow<String?>(null)
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
     private val sessionRefreshMutex = Mutex()
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try { CFPaymentGatewayService.getInstance().setCheckoutCallback(this) }
+        catch (e: CFException) { Log.e("QORZ_CASHFREE", "Could not register checkout callback", e) }
         QorzI18n.language.value = getSharedPreferences("qorz_partner_preferences", MODE_PRIVATE).getString("language", "English") ?: "English"
         window.statusBarColor = android.graphics.Color.WHITE
         window.navigationBarColor = android.graphics.Color.WHITE
@@ -342,6 +344,54 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra("qorz_open_trip_booking_id")?.let { QorzBookingEvents.openTripBookingId.value = it }
         setContent { QorzHeroApp() }
         registerNativePushToken()
+    }
+
+    fun startCashfreeCheckout(orderId: String, paymentSessionId: String, environment: String) {
+        try {
+            val session = CFSession.CFSessionBuilder()
+                .setEnvironment(if (environment.equals("production", true)) CFSession.Environment.PRODUCTION else CFSession.Environment.SANDBOX)
+                .setPaymentSessionID(paymentSessionId)
+                .setOrderId(orderId)
+                .build()
+            val theme = CFWebCheckoutThemeBuilder()
+                .setNavigationBarBackgroundColor("#F06A21")
+                .setNavigationBarTextColor("#FFFFFF")
+                .build()
+            val checkout = CFWebCheckoutPaymentBuilder()
+                .setSession(session)
+                .setCFWebCheckoutUITheme(theme)
+                .build()
+            CFPaymentGatewayService.getInstance().doPayment(this, checkout)
+        } catch (e: Exception) {
+            Log.e("QORZ_CASHFREE", "Could not start Cashfree checkout", e)
+            Toast.makeText(this, "Unable to open Cashfree checkout.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onPaymentVerify(orderID: String) {
+        lifecycleScope.launch {
+            try {
+                val result = authenticatedPost("/api/partner/cashfree/recharge", JSONObject().put("action", "verify").put("orderId", orderID))
+                if (result.ok && result.body.optString("status") == "SUCCESS") {
+                    Toast.makeText(this@MainActivity, "Recharge successful. Wallet updated.", Toast.LENGTH_LONG).show()
+                } else if (result.ok && result.body.optString("status") == "PENDING") {
+                    Toast.makeText(this@MainActivity, "Payment is processing. Wallet will update after confirmation.", Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(this@MainActivity, result.message.ifBlank { "Payment could not be confirmed." }, Toast.LENGTH_LONG).show()
+                }
+            } catch (e: Exception) {
+                Log.e("QORZ_CASHFREE", "Payment verification failed", e)
+                Toast.makeText(this@MainActivity, "Payment verification pending. Refresh wallet shortly.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    override fun onPaymentFailure(cfErrorResponse: CFErrorResponse, orderID: String) {
+        lifecycleScope.launch {
+            try { authenticatedPost("/api/partner/cashfree/recharge", JSONObject().put("action", "verify").put("orderId", orderID)) }
+            catch (_: Exception) { }
+            Toast.makeText(this@MainActivity, cfErrorResponse.message.ifBlank { "Payment was not completed." }, Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
