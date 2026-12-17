@@ -38,7 +38,16 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Install WebP encoder
-        run: sudo apt-get update && sudo apt-get install -y webp
+        run: |
+          # The hosted runner's Microsoft package feed can intermittently return HTTP 403.
+          # It is not needed for the WebP encoder; disable only that feed for this ephemeral job.
+          for source in /etc/apt/sources.list.d/*; do
+            if [ -f "$source" ] && sudo grep -q "packages.microsoft.com" "$source"; then
+              sudo mv "$source" "$source.disabled"
+            fi
+          done
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get install -y webp
       - name: Build minimized ARM64 Hero release APK
         run: gradle --no-daemon clean assembleRelease
       - name: Report APK file size
