@@ -2962,20 +2962,28 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
         scope.launch {
             busy = true
             error = ""
+            var otpStage = "loading MSG91 widget configuration"
             try {
+                Log.i("QORZ_HERO_AUTH", "Starting Hero SMS OTP request")
                 val config = postQorzAuth("/api/auth/msg91/widget-config", JSONObject())
                 if (!config.ok) {
+                    Log.e("QORZ_HERO_AUTH", "Widget config failed: ${config.message}")
                     error = config.message.ifBlank { "MSG91 OTP service is unavailable." }
                     return@launch
                 }
                 val widgetId = config.body.optString("widgetId")
                 val tokenAuth = config.body.optString("tokenAuth")
+                Log.i("QORZ_HERO_AUTH", "Widget config loaded; widgetIdPresent=${widgetId.isNotBlank()}, tokenPresent=${tokenAuth.isNotBlank()}")
                 if (widgetId.isBlank() || tokenAuth.isBlank()) {
                     error = "MSG91 OTP Widget is not configured on QORZ server."
                     return@launch
                 }
+                otpStage = "calling MSG91 SDK sendOTP"
+                Log.i("QORZ_HERO_AUTH", "Calling MSG91 sendOTP (phone masked)")
                 val sent = OTPWidget.sendOTP(widgetId, tokenAuth, "91$phone")
-                val parsed = try { JSONObject(sent.toString()) } catch (_: Exception) { JSONObject().put("message", sent.toString()) }
+                val rawSent = sent.toString()
+                val parsed = try { JSONObject(rawSent) } catch (_: Exception) { JSONObject().put("message", rawSent) }
+                Log.i("QORZ_HERO_AUTH", "MSG91 sendOTP returned; type=${parsed.optString("type")}, responseKeys=${parsed.keys().asSequence().toList()}")
                 msg91ReqId = parsed.optString("message").ifBlank { parsed.optString("reqId") }.ifBlank { parsed.optString("request_id") }
                 if (parsed.optString("type").equals("error", true) || msg91ReqId.isBlank()) {
                     error = parsed.optString("message").ifBlank { "MSG91 could not send the SMS OTP." }
@@ -2986,8 +2994,8 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     error = "SMS OTP sent. Enter the 6-digit code."
                 }
             } catch (e: Exception) {
-                Log.e("QORZ_HERO_AUTH", "MSG91 Widget sendOTP failed", e)
-                error = e.message ?: "Unable to send SMS OTP."
+                Log.e("QORZ_HERO_AUTH", "Hero SMS OTP failed at stage: $otpStage; exception=${e.javaClass.name}; message=${e.message}", e)
+                error = "Unable to send SMS OTP (${if (otpStage.contains("SDK")) "MSG91 SDK" else "widget config"}: ${e.javaClass.simpleName})."
             } finally { busy = false }
         }
     }
