@@ -1,18 +1,6 @@
 name: QORZ Hero Native Android Build
 
 on:
-  push:
-    branches:
-      - native-android-partner
-    paths:
-      - "native-android/**"
-      - ".github/workflows/native-android-partner.yml"
-  pull_request:
-    branches:
-      - native-android-partner
-    paths:
-      - "native-android/**"
-      - ".github/workflows/native-android-partner.yml"
   workflow_dispatch:
 
 permissions:
