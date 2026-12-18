@@ -2715,6 +2715,12 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var otpSent by remember { mutableStateOf(false) }
  var contactBusy by remember { mutableStateOf(false) }
  var contactMessage by remember { mutableStateOf("") }
+ var bankHolder by remember(p.optString("bankAccountHolder")) { mutableStateOf(p.optString("bankAccountHolder")) }
+ var bankAccountDraft by remember { mutableStateOf("") }
+ var bankIfscDraft by remember(p.optString("bankIfsc")) { mutableStateOf(p.optString("bankIfsc")) }
+ var bankBusy by remember { mutableStateOf(false) }
+ var bankMessage by remember { mutableStateOf("") }
+ val isSpareDriver = p.optString("partnerType").equals("spare_driver", true)
  val scope = rememberCoroutineScope()
  val status=p.optString("approvalStatus","pending")
  val approved=status.equals("approved",true)||status.equals("verified",true)
@@ -3075,12 +3081,33 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
    "documents"->{
     header("My Documents")
     Text(QorzI18n.t("IDENTITY DOCUMENTS"),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
+    Text("Upload only masked Aadhaar. The first eight digits must be hidden; do not upload an unmasked Aadhaar image.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
     card {
-     QorzDocumentUploadButton("aadhaar_front","Aadhaar card · Front",documentPaths.optString("aadhaar_front"),documentFields.optString("aadhaar_front"))
-     QorzDocumentUploadButton("aadhaar_back","Aadhaar card · Back",documentPaths.optString("aadhaar_back"),documentFields.optString("aadhaar_back"))
-     QorzDocumentUploadButton("pan_card","PAN card",documentPaths.optString("pan_card"),documentFields.optString("pan_card"))
-     QorzDocumentUploadButton("license_front","Driving licence · Front",p.optString("licenseFrontPath"),documentFields.optString("license_front"))
-     QorzDocumentUploadButton("license_back","Driving licence · Back",p.optString("licenseBackPath"),documentFields.optString("license_back"))
+     QorzDocumentUploadButton("aadhaar_front","Masked Aadhaar · Front",documentPaths.optString("aadhaar_front"),documentFields.optString("aadhaarFront"))
+     QorzDocumentUploadButton("aadhaar_back","Masked Aadhaar · Back",documentPaths.optString("aadhaar_back"),documentFields.optString("aadhaarBack"))
+     QorzDocumentUploadButton("pan_card","PAN card",documentPaths.optString("pan_card"),documentFields.optString("panCard"))
+     QorzDocumentUploadButton("license_front","Driving licence · Front",p.optString("licenseFrontPath"),documentFields.optString("licenseFront"))
+     QorzDocumentUploadButton("license_back","Driving licence · Back",p.optString("licenseBackPath"),documentFields.optString("licenseBack"))
+    }
+    Text("BANK ACCOUNT DETAILS",color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
+    card {
+     if(p.optString("bankAccountLast4").isNotBlank()) Text("Saved account ending •••• "+p.optString("bankAccountLast4"),color=Muted,fontSize=12.sp)
+     OutlinedTextField(value=bankHolder,onValueChange={bankHolder=it;bankMessage=""},modifier=Modifier.fillMaxWidth(),label={Text("Account holder name")},singleLine=true,enabled=!bankBusy)
+     OutlinedTextField(value=bankAccountDraft,onValueChange={bankAccountDraft=it.filter(Char::isDigit).take(18);bankMessage=""},modifier=Modifier.fillMaxWidth(),label={Text("Bank account number")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!bankBusy)
+     OutlinedTextField(value=bankIfscDraft,onValueChange={bankIfscDraft=it.filter(Char::isLetterOrDigit).uppercase().take(11);bankMessage=""},modifier=Modifier.fillMaxWidth(),label={Text("IFSC code")},singleLine=true,enabled=!bankBusy)
+     Button(onClick={scope.launch{
+      bankBusy=true
+      try {
+       val result=activity.authenticatedPost("/api/partner/native-kyc-details",JSONObject().put("account_holder",bankHolder.trim()).put("account_number",bankAccountDraft).put("ifsc",bankIfscDraft.trim()))
+       if(!result.ok) throw IllegalStateException(result.message)
+       bankMessage="Bank details saved. Admin verification pending."
+       bankAccountDraft=""
+      } catch(e:Exception) { bankMessage=e.message ?: "Could not save bank details." }
+      finally { bankBusy=false }
+     }},modifier=Modifier.fillMaxWidth(),enabled=!bankBusy&&bankHolder.trim().length>=2&&bankAccountDraft.length>=9&&bankIfscDraft.length==11,colors=ButtonDefaults.buttonColors(containerColor=Orange)){
+      Text(if(bankBusy)"SAVING…" else "SAVE BANK DETAILS",color=Color.White)
+     }
+     if(bankMessage.isNotBlank()) Text(bankMessage,color=if(bankMessage.contains("saved",true))Color(0xFF27834A) else Color(0xFFB23A32),fontSize=11.sp)
     }
     Text(QorzI18n.t("Uploaded images remain private and show Verification Pending until Admin review."),color=Muted,fontSize=11.sp,lineHeight=16.sp)
    }
@@ -3092,15 +3119,19 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
      detail("Gear type",p.optString("gearType"))
      detail("Driving Licence number",p.optString("licenseNumber"))
     }
-    Text(QorzI18n.t("VEHICLE DOCUMENTS"),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
-    card {
-     QorzDocumentUploadButton("rc","Registration Certificate (RC)",p.optString("rcDocumentPath"),documentFields.optString("rc"))
-     QorzDocumentUploadButton("insurance","Vehicle Insurance",documentPaths.optString("insurance"),documentFields.optString("insurance"))
-     QorzDocumentUploadButton("fc","Fitness Certificate (FC)",documentPaths.optString("fc"),documentFields.optString("fc"))
-     QorzDocumentUploadButton("road_tax","Road Tax",documentPaths.optString("road_tax"),documentFields.optString("road_tax"))
-     QorzDocumentUploadButton("permit","Permit",documentPaths.optString("permit"),documentFields.optString("permit"))
+    if(isSpareDriver) {
+     Text("Spare Driver accounts do not require vehicle documents.",color=Muted,fontSize=12.sp)
+    } else {
+     Text(QorzI18n.t("VEHICLE DOCUMENTS"),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
+     card {
+      QorzDocumentUploadButton("rc","Registration Certificate (RC)",p.optString("rcDocumentPath"),documentFields.optString("rcDocument"))
+      QorzDocumentUploadButton("insurance","Vehicle Insurance",documentPaths.optString("insurance"),documentFields.optString("vehicleInsurance"))
+      QorzDocumentUploadButton("fc","Fitness Certificate (FC)",documentPaths.optString("fc"),documentFields.optString("fitnessCertificate"))
+      QorzDocumentUploadButton("road_tax","Road Tax",documentPaths.optString("road_tax"),documentFields.optString("roadTax"))
+      QorzDocumentUploadButton("permit","Permit",documentPaths.optString("permit"),documentFields.optString("vehiclePermit"))
+     }
+     Text(QorzI18n.t("Each vehicle document remains Verification Pending until Admin review."),color=Muted,fontSize=11.sp,lineHeight=16.sp)
     }
-    Text(QorzI18n.t("Each vehicle document remains Verification Pending until Admin review."),color=Muted,fontSize=11.sp,lineHeight=16.sp)
    }
    "language"->{
     header("Language")
