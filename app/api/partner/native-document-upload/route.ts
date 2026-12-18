@@ -12,10 +12,10 @@ const DOCS: Record<string, { bucket: string; column?: string; label: string }> =
   license_front: { bucket: "partner-documents", column: "license_front_path", label: "Driving licence front" },
   license_back: { bucket: "partner-documents", column: "license_back_path", label: "Driving licence back" },
   rc: { bucket: "partner-documents", column: "rc_document_path", label: "Vehicle RC" },
-  insurance: { bucket: "partner-documents", label: "Vehicle insurance" },
-  fc: { bucket: "partner-documents", label: "Fitness certificate" },
-  road_tax: { bucket: "partner-documents", label: "Road tax" },
-  permit: { bucket: "partner-documents", label: "Vehicle permit" }
+  insurance: { bucket: "partner-documents", column: "insurance_document_path", label: "Vehicle insurance" },
+  fc: { bucket: "partner-documents", column: "fc_document_path", label: "Fitness certificate" },
+  road_tax: { bucket: "partner-documents", column: "road_tax_document_path", label: "Road tax" },
+  permit: { bucket: "partner-documents", column: "permit_document_path", label: "Vehicle permit" }
 };
 
 export async function POST(request: NextRequest) {
@@ -70,7 +70,8 @@ export async function POST(request: NextRequest) {
     const patch: Record<string, unknown> = {
       profile_details: { ...details, document_paths: docPaths },
       document_review: { ...review, fields, updated_at: new Date().toISOString() },
-      kyc_status: "identity_pending"
+      kyc_status: "identity_pending",
+      kyc_submitted_at: new Date().toISOString()
     };
     if (spec.column) patch[spec.column] = path;
     const { error: updateError } = await admin.from("driver_profiles").update(patch).eq("user_id", user.id);
