@@ -91,6 +91,11 @@ export async function POST(request: NextRequest) {
       await admin.storage.from(spec.bucket).remove([path]);
       throw updateError;
     }
+    if (!vehicleOnly.includes(docType)) {
+      const { error: applicationError } = await admin.from("partner_applications")
+        .update({ approval_status: "pending", updated_at: new Date().toISOString() }).eq("user_id", user.id);
+      if (applicationError) throw applicationError;
+    }
     return NextResponse.json({ ok: true, doc_type: docType, status: "pending", message: `${spec.label} uploaded. Admin verification pending.` });
   } catch (error) {
     console.error("QORZ Hero document upload failed", error instanceof Error ? error.message : "Unknown error");
