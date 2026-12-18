@@ -2736,8 +2736,6 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var activationBusy by remember { mutableStateOf(false) }
  var activationMessage by remember { mutableStateOf("") }
  val activationDepositStatus = p.optString("firstActivationDepositStatus", "not_paid")
- val activationAllowed = approved && p.optString("identityVerificationStatus") == "auto_approved" &&
-   (p.optString("partnerType") == "spare_driver" || p.optString("vehicleDocumentsStatus") == "approved")
  val isSpareDriver = p.optString("partnerType").equals("spare_driver", true)
  val scope = rememberCoroutineScope()
  LaunchedEffect(Unit) {
@@ -2750,6 +2748,8 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  }
  val status=p.optString("approvalStatus","pending")
  val approved=status.equals("approved",true)||status.equals("verified",true)
+ val activationAllowed = approved && p.optString("identityVerificationStatus") == "auto_approved" &&
+   (isSpareDriver || p.optString("vehicleDocumentsStatus") == "approved")
  val profileDetails=p.optJSONObject("profileDetails") ?: JSONObject()
  val documentPaths=profileDetails.optJSONObject("document_paths") ?: JSONObject()
  val documentFields=(p.optJSONObject("documentReview") ?: JSONObject()).optJSONObject("fields") ?: JSONObject()
