@@ -32,10 +32,14 @@ export async function POST(request: NextRequest) {
     if (!validUserId(userId)) return NextResponse.json({ error: "Invalid Hero account." }, { status: 400 });
     const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: profile, error } = await admin.from("driver_profiles")
-      .select("user_id,driver_type,approval_status,full_name,profile_photo_path,license_front_path,license_back_path,rc_document_path,bank_account_holder,bank_account_number,bank_ifsc,document_review,profile_details,insurance_document_path,fc_document_path,road_tax_document_path,permit_document_path,insurance_expiry_date,fitness_expiry_date,road_tax_expiry_date,permit_expiry_date,identity_name_match_status,identity_face_match_status,identity_face_match_score,identity_verification_status,vehicle_documents_status")
+      .select("user_id,driver_type,approval_status,full_name,profile_photo_path,license_front_path,license_back_path,rc_document_path,bank_account_holder,bank_account_last4,bank_ifsc,document_review,profile_details,insurance_document_path,fc_document_path,road_tax_document_path,permit_document_path,insurance_expiry_date,fitness_expiry_date,road_tax_expiry_date,permit_expiry_date,identity_name_match_status,identity_face_match_status,identity_face_match_score,identity_verification_status,vehicle_documents_status")
       .eq("user_id", userId).maybeSingle();
     if (error) throw error;
     if (!profile) return NextResponse.json({ error: "Hero profile not found." }, { status: 404 });
+    const { data: bankDetails, error: bankDetailsError } = await admin.from("hero_bank_details")
+      .select("account_holder,account_number,account_last4,ifsc")
+      .eq("hero_user_id", userId).maybeSingle();
+    if (bankDetailsError) throw bankDetailsError;
 
     const details = (profile.profile_details && typeof profile.profile_details === "object" ? profile.profile_details : {}) as Record<string, any>;
     const review = (profile.document_review && typeof profile.document_review === "object" ? profile.document_review : {}) as Record<string, any>;
@@ -166,7 +170,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Identity requires completed Admin Review and exact name matching before final approval." }, { status: 409 });
       }
       if (missingIdentity.length || missingFiles.length) return NextResponse.json({ error: "Mandatory identity/bank checks incomplete. Missing review: " + missingIdentity.join(", ") + ". Missing uploads: " + missingFiles.join(", ") }, { status: 409 });
-      if (!profile.bank_account_holder || !profile.bank_account_number || !profile.bank_ifsc) {
+      if (!bankDetails?.account_holder || !bankDetails?.account_number || !bankDetails?.ifsc) {
         return NextResponse.json({ error: "Complete bank account holder name, account number and IFSC before approval." }, { status: 409 });
       }
       if (profile.driver_type !== "spare_driver") {
