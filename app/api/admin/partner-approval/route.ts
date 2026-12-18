@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 export const preferredRegion = "bom1";
 
 const ADMIN_ROLES = ["admin", "super_admin", "support_admin"];
-const today = () => new Date().toISOString().slice(0,10);
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 export async function POST(request: NextRequest) {
   try {
