@@ -6,6 +6,10 @@ on:
     branches:
       - native-android-partner
 
+concurrency:
+  group: qorz-hero-native-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
