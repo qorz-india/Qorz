@@ -54,6 +54,17 @@ export async function POST(request: NextRequest) {
       if (profile.driver_type !== "spare_driver" && profile.vehicle_documents_status !== "approved") {
         return NextResponse.json({ error: "All required vehicle documents must be approved before activation." }, { status: 403 });
       }
+      const { data: openOrders, error: openOrderError } = await admin.from("cashfree_payment_orders")
+        .select("order_id,payment_session_id,created_at,status")
+        .eq("hero_user_id", user.id).like("order_id", "qorz_activation_%")
+        .eq("status", "created").order("created_at", { ascending: false }).limit(1);
+      if (openOrderError) throw openOrderError;
+      const existingOrder = openOrders?.[0];
+      if (existingOrder?.payment_session_id) {
+        return NextResponse.json({ orderId: existingOrder.order_id, paymentSessionId: existingOrder.payment_session_id,
+          amount: 350, currency: "INR", environment: cfg.base.includes("sandbox") ? "sandbox" : "production" },
+          { headers: { "Cache-Control": "no-store" } });
+      }
       const orderId = "qorz_activation_" + randomUUID().replace(/-/g, "");
       const phone = (user.phone || user.user_metadata?.phone || "").replace(/\D/g, "").slice(-10);
       if (phone.length !== 10) return NextResponse.json({ error: "A verified 10-digit Hero mobile number is required." }, { status: 400 });
