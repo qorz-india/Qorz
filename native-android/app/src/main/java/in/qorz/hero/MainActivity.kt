@@ -3297,7 +3297,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
             error = ""
             statusMessage = ""
             try {
-                if (!phoneChecked) {
+                if (!phoneChecked && !registerMode) {
                     val lookup = postQorzAuth("/api/auth/phone-lookup", JSONObject().put("phone", phone).put("accountType", "partner"))
                     if (!lookup.ok || !lookup.body.optBoolean("registered", false)) {
                         error = if (lookup.ok) "This number is not registered. Create a Hero account first." else lookup.message
