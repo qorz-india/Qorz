@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: dashboardFetch } });
     const [profileResult, applicationResult, walletResult, activeBookingResult, completedResult] = await Promise.all([
       admin.from("driver_profiles")
-        .select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active,profile_photo_path,profile_details,document_review,license_front_path,license_back_path,rc_document_path")
+        .select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active,profile_photo_path,profile_details,document_review,license_front_path,license_back_path,rc_document_path,bank_account_holder,bank_account_last4,bank_ifsc,kyc_status,identity_verification_status,identity_name_match_status,identity_face_match_status,identity_face_match_score,vehicle_documents_status,duty_eligibility_status,first_activation_deposit_status,first_activation_deposit_refund_due_at,aadhaar_masked_last4,pan_masked,insurance_expiry_date,fitness_expiry_date,road_tax_expiry_date,permit_expiry_date")
         .eq("user_id", user.id).maybeSingle(),
       admin.from("partner_applications")
         .select("full_name,phone,email,partner_type,application_status,approval_status")
@@ -137,7 +137,7 @@ export async function GET(request: NextRequest) {
         profilePhotoPath: profilePhotoResolvedPath || profilePhotoPath,
         profilePhotoUrl,
         profileDetails: profile?.profile_details || {},
-        documentReview: profile?.document_review || {},
+        documentReview: profile?.document_review || {},\n        kycStatus: profile?.kyc_status || "not_submitted",\n        identityVerificationStatus: profile?.identity_verification_status || "pending",\n        identityNameMatchStatus: profile?.identity_name_match_status || "pending",\n        identityFaceMatchStatus: profile?.identity_face_match_status || "pending",\n        identityFaceMatchScore: profile?.identity_face_match_score ?? null,\n        vehicleDocumentsStatus: profile?.vehicle_documents_status || "not_required",\n        dutyEligibilityStatus: profile?.duty_eligibility_status || "blocked",\n        firstActivationDepositStatus: profile?.first_activation_deposit_status || "not_paid",\n        activationDepositRefundDueAt: profile?.first_activation_deposit_refund_due_at || null,\n        aadhaarMaskedLast4: profile?.aadhaar_masked_last4 || "",\n        panMasked: profile?.pan_masked || "",\n        bankAccountHolder: profile?.bank_account_holder || "",\n        bankAccountLast4: profile?.bank_account_last4 || "",\n        bankIfsc: profile?.bank_ifsc || "",\n        vehicleDocumentExpiries: { insurance: profile?.insurance_expiry_date || null, fitness: profile?.fitness_expiry_date || null, roadTax: profile?.road_tax_expiry_date || null, permit: profile?.permit_expiry_date || null },
         licenseFrontPath: profile?.license_front_path || "",
         licenseBackPath: profile?.license_back_path || "",
         rcDocumentPath: profile?.rc_document_path || "",
