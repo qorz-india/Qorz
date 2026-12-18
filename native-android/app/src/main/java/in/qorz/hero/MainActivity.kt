@@ -1365,9 +1365,18 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                         Text("DAILY SUBSCRIPTION", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                         Text("₹25 / day · Unlimited bookings and earnings. No per-ride fee.", color = Muted, fontSize = 11.sp)
                         Text(
-                            when { dailyActive -> "ACTIVE · Until " + (activePlan?.optString("ends_at")?.take(16)?.replace("T"," ") ?: "24 hours from purchase")
+                            when {
+                                dailyActive -> {
+                                    val rawExpiry = activePlan?.optString("ends_at").orEmpty()
+                                    val localExpiry = runCatching {
+                                        Instant.parse(rawExpiry).atZone(ZoneId.of("Asia/Kolkata"))
+                                            .format(DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a"))
+                                    }.getOrElse { "24 hours from purchase" }
+                                    "ACTIVE · Until $localExpiry"
+                                }
                                 dailyQueued -> "QUEUED · Starts after current plan"
-                                else -> "Not active" },
+                                else -> "Not active"
+                            },
                             color = if (dailyActive) Color(0xFF218653) else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         if (dailyActive) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Auto-renew every 24 hours", color = Ink, fontSize = 11.sp)
