@@ -66,13 +66,13 @@ begin
     cashfree_payment_id, paid_at, refund_due_at
   ) values (
     v_order.hero_user_id, 350, 'paid', p_order_id, p_order_id,
-    p_cf_payment_id, now(), now() + interval '15 days'
+    p_cf_payment_id, now(), now() + interval '14 days 23 hours 59 minutes'
   );
 
   update public.driver_profiles
   set first_activation_deposit_status = 'paid',
       first_activation_deposit_paid_at = now(),
-      first_activation_deposit_refund_due_at = now() + interval '15 days',
+      first_activation_deposit_refund_due_at = now() + interval '14 days 23 hours 59 minutes',
       duty_eligibility_status = case
         when identity_verification_status = 'auto_approved'
           and approval_status in ('approved','verified')
@@ -85,7 +85,7 @@ begin
   where order_id = p_order_id;
 
   return jsonb_build_object('success',true,'already_recorded',false,
-    'status','paid','refund_due_at',now() + interval '15 days');
+    'status','paid','refund_due_at',now() + interval '14 days 23 hours 59 minutes');
 end;
 $$;
 
@@ -159,7 +159,7 @@ begin
       where exists (select 1 from cron.job where jobname = 'qorz-hero-activation-refunds');
     perform cron.schedule(
       'qorz-hero-activation-refunds',
-      '*/5 * * * *',
+      '*/1 * * * *',
       'select public.qorz_process_hero_activation_refunds();'
     );
   end if;
