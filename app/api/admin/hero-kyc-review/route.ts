@@ -53,9 +53,26 @@ export async function POST(request: NextRequest) {
       if (!allowed.includes(key) || !["verified","rejected","pending"].includes(status))
         return NextResponse.json({ error: "Invalid document review status." }, { status: 400 });
       fields[key] = status;
-      const { error: saveError } = await admin.from("driver_profiles").update({
-        document_review: { ...review, fields, updated_at: new Date().toISOString(), last_reviewed_at: new Date().toISOString(), reviewed_by: adminUser.id }
-      }).eq("user_id", userId);
+      const vehicleKeys = ["rcDocument","vehicleInsurance","fitnessCertificate","roadTax","vehiclePermit"];
+      const identityKeys = ["profilePhoto","aadhaarFront","aadhaarBack","panCard","licenseFront","licenseBack","bankAccount"];
+      const patch: Record<string, unknown> = {
+        document_review: { ...review, fields, updated_at: new Date().toISOString(), last_reviewed_at: new Date().toISOString(), reviewed_by: adminUser.id },
+        is_online: false
+      };
+      if (vehicleKeys.includes(key)) {
+        patch.vehicle_documents_status = "admin_review";
+        patch.duty_eligibility_status = "blocked";
+        patch.kyc_status = "vehicle_pending";
+      } else if (identityKeys.includes(key)) {
+        patch.identity_verification_status = "pending";
+        patch.identity_name_match_status = "pending";
+        patch.identity_face_match_status = "pending";
+        patch.identity_face_match_score = null;
+        patch.identity_review_reason = "Identity or bank document review changed; Admin verification required.";
+        patch.approval_status = "pending";
+        patch.kyc_status = "identity_pending";
+      }
+      const { error: saveError } = await admin.from("driver_profiles").update(patch).eq("user_id", userId);
       if (saveError) throw saveError;
       return NextResponse.json({ ok: true, document_key: key, status });
     }
