@@ -9,6 +9,7 @@ const ADMIN_ROLES = ["admin", "super_admin", "support_admin"];
 function normalizeName(value: unknown) {
   return String(value || "").normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleUpperCase("en-IN");
 }
+function indiaToday() { return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }); }
 function validUserId(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
@@ -106,6 +107,7 @@ export async function POST(request: NextRequest) {
         identity_face_match_status: "admin_approved",
         identity_verification_status: "auto_approved",
         identity_review_reason: "Admin manually reviewed unclear or below-threshold face match; names matched exactly.",
+        document_review: { ...review, identity_names: { aadhaar: String(body.aadhaar_name).trim(), pan: String(body.pan_name).trim(), driving_licence: String(body.driving_licence_name).trim() }, fields, updated_at: new Date().toISOString(), last_reviewed_at: new Date().toISOString(), reviewed_by: adminUser.id },
         kyc_status: "vehicle_pending",
         kyc_reviewed_at: new Date().toISOString(),
         kyc_reviewed_by: adminUser.id
@@ -129,7 +131,7 @@ export async function POST(request: NextRequest) {
       const required = ["rcDocument","vehicleInsurance","fitnessCertificate","roadTax","vehiclePermit"];
       const missing = required.filter(key => !fields[key] || fields[key] !== "verified");
       const dateMissing = Object.entries(expiry).filter(([,value]) => !/^\d{4}-\d{2}-\d{2}$/.test(value)).map(([key])=>key);
-      const expired = Object.entries(expiry).filter(([,value]) => value && value < new Date().toISOString().slice(0,10)).map(([key])=>key);
+      const expired = Object.entries(expiry).filter(([,value]) => value && value < indiaToday()).map(([key])=>key);
       if (missing.length || dateMissing.length || expired.length) {
         await admin.from("driver_profiles").update({
           vehicle_documents_status: expired.length ? "expired" : "admin_review",
