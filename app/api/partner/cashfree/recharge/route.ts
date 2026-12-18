@@ -109,7 +109,11 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ error: "Unsupported wallet action." }, { status: 400 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Wallet payment failed.";
+    const detail = error && typeof error === "object"
+      ? { message: "message" in error ? String((error as any).message) : "", code: "code" in error ? String((error as any).code) : "", details: "details" in error ? String((error as any).details) : "", hint: "hint" in error ? String((error as any).hint) : "" }
+      : { message: String(error) };
+    const message = detail.message || "Wallet payment failed.";
+    console.error("QORZ Cashfree recharge error", JSON.stringify(detail));
     return NextResponse.json({ error: message }, { status: message.includes("sign-in") || message.includes("Session expired") ? 401 : 500 });
   }
 }
