@@ -1372,9 +1372,14 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                         if (dailyActive) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Auto-renew every 24 hours", color = Ink, fontSize = 11.sp)
                             Switch(checked = dailyAutoRenew, onCheckedChange = { enabled ->
-                                scope.launch {
-                                    val response = activity.authenticatedPost("/api/partner/native-subscription", JSONObject().put("action","auto_renew").put("autoRenew",enabled))
-                                    if (response.ok) onRefresh() else Toast.makeText(context,response.message,Toast.LENGTH_LONG).show()
+                                val client = activity
+                                if (client == null) {
+                                    Toast.makeText(context, "Please reopen the Hero app and try again.", Toast.LENGTH_LONG).show()
+                                } else {
+                                    scope.launch {
+                                        val response = client.authenticatedPost("/api/partner/native-subscription", JSONObject().put("action","auto_renew").put("autoRenew",enabled))
+                                        if (response.ok) onRefresh() else Toast.makeText(context,response.message,Toast.LENGTH_LONG).show()
+                                    }
                                 }
                             })
                         }
