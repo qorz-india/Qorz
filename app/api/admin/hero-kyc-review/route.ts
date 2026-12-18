@@ -84,6 +84,7 @@ export async function POST(request: NextRequest) {
         identity_face_match_score: faceScore,
         identity_verification_status: identityStatus,
         identity_review_reason: reason,
+        document_review: { ...review, identity_names: { aadhaar: String(body.aadhaar_name).trim(), pan: String(body.pan_name).trim(), driving_licence: String(body.driving_licence_name).trim() }, fields, updated_at: new Date().toISOString(), last_reviewed_at: new Date().toISOString(), reviewed_by: adminUser.id },
         kyc_status: identityStatus === "auto_approved" ? "vehicle_pending" : "admin_review",
         kyc_reviewed_at: new Date().toISOString(),
         kyc_reviewed_by: adminUser.id
@@ -133,6 +134,7 @@ export async function POST(request: NextRequest) {
         await admin.from("driver_profiles").update({
           vehicle_documents_status: expired.length ? "expired" : "admin_review",
           kyc_status: "vehicle_pending",
+          rc_expiry_date: expiry.rc || null,
           insurance_expiry_date: expiry.insurance || null,
           fitness_expiry_date: expiry.fitness || null,
           road_tax_expiry_date: expiry.roadTax || null,
