@@ -31,9 +31,11 @@ export async function POST(request: NextRequest) {
     }
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
-    const { data: result, error: billingError } = await admin.rpc("qorz_activate_hero_subscription", {
+    const { data: result, error: billingError } = await admin.rpc("qorz_process_hero_subscription", {
       p_hero_user_id: user.id,
-      p_plan_type: planType
+      p_action: "purchase",
+      p_plan_type: planType,
+      p_auto_renew: null
     });
     if (billingError) {
       console.error("QORZ subscription activation failed", JSON.stringify({
