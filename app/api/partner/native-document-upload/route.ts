@@ -71,8 +71,20 @@ export async function POST(request: NextRequest) {
       profile_details: { ...details, document_paths: docPaths },
       document_review: { ...review, fields, updated_at: new Date().toISOString() },
       kyc_status: "identity_pending",
-      kyc_submitted_at: new Date().toISOString()
+      kyc_submitted_at: new Date().toISOString(),
+      is_online: false
     };
+    if (vehicleOnly.includes(docType)) {
+      patch.vehicle_documents_status = "pending";
+      patch.duty_eligibility_status = "blocked";
+    } else {
+      patch.identity_verification_status = "pending";
+      patch.identity_name_match_status = "pending";
+      patch.identity_face_match_status = "pending";
+      patch.identity_face_match_score = null;
+      patch.identity_review_reason = null;
+      patch.approval_status = "pending";
+    }
     if (spec.column) patch[spec.column] = path;
     const { error: updateError } = await admin.from("driver_profiles").update(patch).eq("user_id", user.id);
     if (updateError) {
