@@ -16,15 +16,15 @@ export const metadata: Metadata = {
 
 const platforms = [
   { number: "01", title: "QORZ Customer", description: "A straightforward way to discover mobility services, plan a journey and manage bookings.", href: "https://customer.qorz.in", label: "Explore customer app", icon: Smartphone },
-  { number: "02", title: "QORZ Hero", description: "A dedicated experience for professional drivers and mobility partners to manage availability, trips and earnings.", href: "https://hero.qorz.in", label: "Hero platform", icon: CarFront },
-  { number: "03", title: "QORZ Operations", description: "An operations platform supporting service oversight, partner coordination and platform administration.", href: "https://admin.qorz.in", label: "Operations portal", icon: ShieldCheck }
+  { number: "02", title: "QORZ Hero", description: "A dedicated experience for professional Heroes to manage availability, trips and earnings.", href: "https://hero.qorz.in", label: "Hero platform", icon: CarFront },
+  { number: "03", title: "QORZ Operations", description: "An operations platform supporting service oversight, Hero coordination and platform administration.", href: "https://admin.qorz.in", label: "Operations portal", icon: ShieldCheck }
 ];
 
 export default function CompanyHome() {
   return (
     <main className="company-site">
       <header className="co-header">
-        <a href="/" className="co-brand" aria-label="QORZ Technologies home"><img src="/qorz_logo_vertical_new.png" alt="QORZ Technologies" /></a>
+        <a href="/" className="co-brand" aria-label="QORZ Technologies home"><img src="/qorz_main_logo.png" alt="QORZ Technologies" /></a>
         <nav aria-label="Main navigation"><a href="#about">About</a><a href="#platform">Our platform</a><a href="#principles">Our approach</a></nav>
         <a className="co-header-cta" href="#contact">Get in touch <ArrowRight size={16}/></a>
       </header>
@@ -71,7 +71,7 @@ export default function CompanyHome() {
 
       <section className="co-contact" id="contact"><div className="co-contact-inner"><div className="co-label">04 — START A CONVERSATION</div><h2>Let's move<br/><em>forward together.</em></h2><p>Interested in QORZ, our platform or a business collaboration? Connect with the QORZ team.</p><a className="co-button co-button-light" href="https://customer.qorz.in">Visit QORZ <ArrowRight size={17}/></a><span className="co-contact-mark" aria-hidden="true">Q</span></div></section>
 
-      <footer className="co-footer"><div className="co-footer-top"><a className="co-footer-brand" href="/"><img src="/qorz_logo_vertical_new.png" alt="QORZ Technologies"/></a><p>Mobility, connected.</p><div><a href="#about">About</a><a href="#platform">Platform</a><a href="#contact">Contact</a></div></div><div className="co-footer-bottom"><span>© {new Date().getFullYear()} QORZ Technologies. All rights reserved.</span><span>Made for journeys that matter.</span></div></footer>
+      <footer className="co-footer"><div className="co-footer-top"><a className="co-footer-brand" href="/"><img src="/qorz_main_logo.png" alt="QORZ Technologies"/></a><p>Mobility, connected.</p><div><a href="#about">About</a><a href="#platform">Platform</a><a href="#contact">Contact</a></div></div><div className="co-footer-bottom"><span>© {new Date().getFullYear()} QORZ Technologies. All rights reserved.</span><span>Made for journeys that matter.</span></div></footer>
     </main>
   );
 }
