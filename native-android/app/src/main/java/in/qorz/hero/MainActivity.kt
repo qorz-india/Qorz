@@ -335,6 +335,9 @@ object QorzBookingEvents {
     val current = MutableStateFlow<JSONObject?>(null)
     val openTripBookingId = MutableStateFlow<String?>(null)
 }
+object QorzActivationEvents {
+    val verifiedOrder = MutableStateFlow<String?>(null)
+}
 
 class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
     private val sessionRefreshMutex = Mutex()
@@ -381,25 +384,34 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
     override fun onPaymentVerify(orderID: String) {
         lifecycleScope.launch {
             try {
-                val result = authenticatedPost("/api/partner/cashfree/recharge", JSONObject().put("action", "verify").put("orderId", orderID))
+                val activation = orderID.startsWith("qorz_activation_")
+                val endpoint = if (activation) "/api/partner/activation-deposit" else "/api/partner/cashfree/recharge"
+                val result = authenticatedPost(endpoint, JSONObject().put("action", "verify").put("orderId", orderID))
                 if (result.ok && result.body.optString("status") == "SUCCESS") {
-                    Toast.makeText(this@MainActivity, "Recharge successful. Wallet updated.", Toast.LENGTH_LONG).show()
+                    if (activation) {
+                        QorzActivationEvents.verifiedOrder.value = orderID
+                        Toast.makeText(this@MainActivity, "₹350 activation deposit paid. Refund to your Hero wallet is due within 15 days.", Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(this@MainActivity, "Recharge successful. Wallet updated.", Toast.LENGTH_LONG).show()
+                    }
                 } else if (result.ok && result.body.optString("status") == "PENDING") {
-                    Toast.makeText(this@MainActivity, "Payment is processing. Wallet will update after confirmation.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, "Payment is processing. Check again shortly.", Toast.LENGTH_LONG).show()
                 } else {
                     Toast.makeText(this@MainActivity, result.message.ifBlank { "Payment could not be confirmed." }, Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
                 Log.e("QORZ_CASHFREE", "Payment verification failed", e)
-                Toast.makeText(this@MainActivity, "Payment verification pending. Refresh wallet shortly.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@MainActivity, "Payment verification pending. Refresh shortly.", Toast.LENGTH_LONG).show()
             }
         }
     }
 
     override fun onPaymentFailure(cfErrorResponse: CFErrorResponse, orderID: String) {
         lifecycleScope.launch {
-            try { authenticatedPost("/api/partner/cashfree/recharge", JSONObject().put("action", "verify").put("orderId", orderID)) }
-            catch (_: Exception) { }
+            try {
+                val endpoint = if (orderID.startsWith("qorz_activation_")) "/api/partner/activation-deposit" else "/api/partner/cashfree/recharge"
+                authenticatedPost(endpoint, JSONObject().put("action", "verify").put("orderId", orderID))
+            } catch (_: Exception) { }
             Toast.makeText(this@MainActivity, cfErrorResponse.message.ifBlank { "Payment was not completed." }, Toast.LENGTH_LONG).show()
         }
     }
@@ -2720,8 +2732,21 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var bankIfscDraft by remember(p.optString("bankIfsc")) { mutableStateOf(p.optString("bankIfsc")) }
  var bankBusy by remember { mutableStateOf(false) }
  var bankMessage by remember { mutableStateOf("") }
+ var activationBusy by remember { mutableStateOf(false) }
+ var activationMessage by remember { mutableStateOf("") }
+ val activationDepositStatus = p.optString("firstActivationDepositStatus", "not_paid")
+ val activationAllowed = approved && p.optString("identityVerificationStatus") == "auto_approved" &&
+   (p.optString("partnerType") == "spare_driver" || p.optString("vehicleDocumentsStatus") == "approved")
  val isSpareDriver = p.optString("partnerType").equals("spare_driver", true)
  val scope = rememberCoroutineScope()
+ LaunchedEffect(Unit) {
+  QorzActivationEvents.verifiedOrder.collect {
+   if (!it.isNullOrBlank()) {
+    activationMessage = "Activation deposit paid. Refund will be credited to your Hero wallet within 15 days."
+    onProfilePhotoUploaded()
+   }
+  }
+ }
  val status=p.optString("approvalStatus","pending")
  val approved=status.equals("approved",true)||status.equals("verified",true)
  val profileDetails=p.optJSONObject("profileDetails") ?: JSONObject()
@@ -3080,6 +3105,34 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
    }
    "documents"->{
     header("My Documents")
+    card {
+     Text("KYC STATUS",color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
+     Text("Identity: "+p.optString("identityVerificationStatus","pending").replace("_"," ").uppercase(),color=Ink,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+     Text("Vehicle documents: "+p.optString("vehicleDocumentsStatus","not_required").replace("_"," ").uppercase(),color=Muted,fontSize=12.sp)
+     Text("Admin approval: "+p.optString("approvalStatus","pending").uppercase(),color=Muted,fontSize=12.sp)
+     Text("First Online activation deposit: "+activationDepositStatus.replace("_"," ").uppercase(),color=Muted,fontSize=12.sp)
+     if(activationDepositStatus == "paid" || activationDepositStatus == "refund_due") {
+      Text("₹350 refund is due within 15 days of payment.",color=Color(0xFF27834A),fontSize=12.sp)
+     } else if(activationDepositStatus == "refunded") {
+      Text("₹350 has been credited to your Hero wallet.",color=Color(0xFF27834A),fontSize=12.sp)
+     }
+     if(activationAllowed && activationDepositStatus == "not_paid") {
+      Text("One-time refundable deposit required before first Online duty. It will be credited to your Hero wallet within 15 days.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
+      Button(onClick={scope.launch{
+       activationBusy=true
+       activationMessage=""
+       try {
+        val result=activity.authenticatedPost("/api/partner/activation-deposit",JSONObject().put("action","create"))
+        if(!result.ok) throw IllegalStateException(result.message)
+        activity.startCashfreeCheckout(result.body.optString("orderId"),result.body.optString("paymentSessionId"),result.body.optString("environment"))
+       } catch(e:Exception) { activationMessage=e.message ?: "Could not start activation payment." }
+       finally { activationBusy=false }
+      }},modifier=Modifier.fillMaxWidth(),enabled=!activationBusy,colors=ButtonDefaults.buttonColors(containerColor=Orange)){
+       Text(if(activationBusy)"OPENING CASHFREE…" else "PAY ₹350 ACTIVATION DEPOSIT",color=Color.White,fontWeight=FontWeight.Bold)
+      }
+     }
+     if(activationMessage.isNotBlank()) Text(activationMessage,color=if(activationMessage.contains("paid",true))Color(0xFF27834A) else Color(0xFFB23A32),fontSize=11.sp)
+    }
     Text(QorzI18n.t("IDENTITY DOCUMENTS"),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
     Text("Upload only masked Aadhaar. The first eight digits must be hidden; do not upload an unmasked Aadhaar image.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
     card {
