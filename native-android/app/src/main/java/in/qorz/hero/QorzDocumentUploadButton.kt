@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -39,22 +40,36 @@ fun QorzDocumentUploadButton(
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scope.launch {
             busy = true
             message = "Preparing image…"
             try {
-                val kind = if (docType == "selfie") QorzImageKind.SELFIE else QorzImageKind.DOCUMENT
                 val image = withContext(Dispatchers.IO) {
-                    QorzImageCompressor.compress(context.contentResolver, uri, kind)
+                    QorzImageCompressor.compress(context.contentResolver, uri, QorzImageKind.DOCUMENT)
                 }
                 previewBytes = image.bytes
                 message = QorzI18n.t("Image prepared · ") + (image.compressedBytes / 1024) + " KB"
             } catch (e: Exception) {
                 message = e.message ?: "Could not prepare image."
-            } finally {
-                busy = false
-            }
+            } finally { busy = false }
+        }
+    }
+    val selfieCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+        if (bitmap != null) scope.launch {
+            busy = true
+            message = "Preparing selfie…"
+            try {
+                val image = withContext(Dispatchers.IO) {
+                    val output = java.io.ByteArrayOutputStream()
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, output)
+                    QorzImageCompressor.compressBytes(output.toByteArray(), QorzImageKind.SELFIE)
+                }
+                previewBytes = image.bytes
+                message = QorzI18n.t("Selfie captured · ") + (image.compressedBytes / 1024) + " KB"
+            } catch (e: Exception) {
+                message = e.message ?: "Could not prepare selfie."
+            } finally { busy = false }
         }
     }
 
@@ -68,7 +83,7 @@ fun QorzDocumentUploadButton(
         Text(QorzI18n.t(label.uppercase()), color = QorzUploadMuted, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(QorzI18n.t(statusText), Modifier.weight(1f), color = if (reviewStatus == "verified") Color(0xFF27834A) else Color(0xFF303438), fontSize = 14.sp)
-            OutlinedButton(onClick = { picker.launch("image/*") }, enabled = !busy) {
+            OutlinedButton(onClick = { if (docType == "selfie") selfieCamera.launch(null) else documentPicker.launch("image/*") }, enabled = !busy) {
                 Text(QorzI18n.t(if (uploadedPath.isNotBlank()) "REPLACE" else "UPLOAD"), color = QorzUploadOrange, fontSize = 12.sp)
             }
         }
@@ -85,9 +100,9 @@ fun QorzDocumentUploadButton(
             title = { Text(QorzI18n.t("Review image before upload")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (bitmap != null) Image(bitmap, null, Modifier.fillMaxWidth().heightIn(max = 280.dp))
+                    if (bitmap != null) Image(bitmap, null, if (docType == "selfie") Modifier.size(220.dp).clip(CircleShape) else Modifier.fillMaxWidth().heightIn(max = 280.dp))
                     Text(QorzI18n.t(label.uppercase()) + " · " + (bytes.size / 1024) + " KB", fontSize = 13.sp)
-                    Text(QorzI18n.t("Check that the text and document details are clear. Admin verification is required after upload."), fontSize = 11.sp)
+                    Text(QorzI18n.t("Check that the text and document details are clear. Your selfie is captured directly from the camera. Identity verification will continue after all documents are submitted."), fontSize = 11.sp)
                 }
             },
             confirmButton = {
