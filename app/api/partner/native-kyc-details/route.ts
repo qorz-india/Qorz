@@ -28,16 +28,21 @@ export async function POST(request: NextRequest) {
 
     const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: profile, error: profileError } = await admin.from("driver_profiles")
-      .select("user_id,bank_account_number,bank_account_holder,bank_ifsc,document_review")
+      .select("user_id,document_review")
       .eq("user_id", data.user.id).maybeSingle();
     if (profileError) throw profileError;
     if (!profile) return NextResponse.json({ error: "Hero profile not found." }, { status: 404 });
 
+    const { error: bankError } = await admin.from("hero_bank_details").upsert({
+      hero_user_id: data.user.id, account_holder: holder, account_number: account,
+      account_last4: account.slice(-4), ifsc, updated_at: new Date().toISOString()
+    }, { onConflict: "hero_user_id" });
+    if (bankError) throw bankError;
     const review = (profile.document_review && typeof profile.document_review === "object" ? profile.document_review : {}) as Record<string, any>;
     const fields = { ...(review.fields || {}), bankAccount: "pending" };
     const { error: updateError } = await admin.from("driver_profiles").update({
       bank_account_holder: holder,
-      bank_account_number: account,
+      bank_account_number: null,
       bank_account_last4: account.slice(-4),
       bank_ifsc: ifsc,
       document_review: { ...review, fields, updated_at: new Date().toISOString() },
