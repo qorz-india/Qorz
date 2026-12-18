@@ -12,10 +12,10 @@ const DOCS: Record<string, { bucket: string; column?: string; label: string }> =
   license_front: { bucket: "partner-documents", column: "license_front_path", label: "Driving licence front" },
   license_back: { bucket: "partner-documents", column: "license_back_path", label: "Driving licence back" },
   rc: { bucket: "partner-documents", column: "rc_document_path", label: "Vehicle RC" },
-  insurance: { bucket: "partner-documents", label: "Vehicle insurance" },
-  fc: { bucket: "partner-documents", label: "Fitness certificate" },
-  road_tax: { bucket: "partner-documents", label: "Road tax" },
-  permit: { bucket: "partner-documents", label: "Vehicle permit" }
+  insurance: { bucket: "partner-documents", column: "insurance_document_path", label: "Vehicle insurance" },
+  fc: { bucket: "partner-documents", column: "fc_document_path", label: "Fitness certificate" },
+  road_tax: { bucket: "partner-documents", column: "road_tax_document_path", label: "Road tax" },
+  permit: { bucket: "partner-documents", column: "permit_document_path", label: "Vehicle permit" }
 };
 
 export async function POST(request: NextRequest) {
@@ -44,9 +44,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "This account is not a QORZ Hero account." }, { status: 403 });
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: profile, error: profileError } = await admin.from("driver_profiles")
-      .select("user_id,profile_details,document_review").eq("user_id", user.id).maybeSingle();
+      .select("user_id,driver_type,profile_details,document_review,kyc_status").eq("user_id", user.id).maybeSingle();
     if (profileError) throw profileError;
     if (!profile) return NextResponse.json({ error: "Hero profile was not found." }, { status: 404 });
+    const role = profile.driver_type || "cab_driver";
+    const vehicleOnly = ["rc", "insurance", "fc", "road_tax", "permit"];
+    if (role === "spare_driver" && vehicleOnly.includes(docType)) {
+      return NextResponse.json({ error: "Spare Driver accounts do not require vehicle documents." }, { status: 400 });
+    }
 
     const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
     const path = `${user.id}/${docType}/${Date.now()}.${ext}`;
@@ -61,10 +66,12 @@ export async function POST(request: NextRequest) {
     const review = (profile.document_review && typeof profile.document_review === "object" ? profile.document_review : {}) as Record<string, unknown>;
     const fields = (review.fields && typeof review.fields === "object" ? review.fields : {}) as Record<string, string>;
     const reviewKey: Record<string, string> = { selfie: "profilePhoto", aadhaar_front: "aadhaarFront", aadhaar_back: "aadhaarBack", pan_card: "panCard", license_front: "licenseFront", license_back: "licenseBack", rc: "rcDocument", insurance: "vehicleInsurance", fc: "fitnessCertificate", road_tax: "roadTax", permit: "vehiclePermit" };
-    fields[reviewKey[docType] || docType] = "pending";
+    fields[reviewKey[docType] || docType] = docType === "selfie" ? "captured" : "pending";
     const patch: Record<string, unknown> = {
       profile_details: { ...details, document_paths: docPaths },
-      document_review: { ...review, fields, updated_at: new Date().toISOString() }
+      document_review: { ...review, fields, updated_at: new Date().toISOString() },
+      kyc_status: "identity_pending",
+      kyc_submitted_at: new Date().toISOString()
     };
     if (spec.column) patch[spec.column] = path;
     const { error: updateError } = await admin.from("driver_profiles").update(patch).eq("user_id", user.id);
