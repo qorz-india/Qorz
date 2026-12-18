@@ -3656,6 +3656,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             when {
                                 !phoneChecked -> if (registerMode) "CREATE ACCOUNT" else "LOGIN"
                                 !otpSent -> if (registerMode) "SEND SIGN-UP OTP" else "SEND LOGIN OTP"
+                                registerMode -> "VERIFY PHONE NUMBER"
                                 else -> "VERIFY & LOGIN"
                             },
                             fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp
