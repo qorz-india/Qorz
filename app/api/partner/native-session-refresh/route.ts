@@ -16,6 +16,11 @@ export async function POST(request: NextRequest) {
     const supabase = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await supabase.auth.refreshSession({ refresh_token });
     if (error || !data.session || !data.user) {
+      console.warn("QORZ native session refresh rejected", JSON.stringify({
+        status: error?.status ?? null,
+        code: error?.code ?? null,
+        message: error?.message ?? "No refreshed session returned"
+      }));
       return NextResponse.json({ error: "Session expired. Please sign in again." }, { status: 401 });
     }
     return NextResponse.json({
