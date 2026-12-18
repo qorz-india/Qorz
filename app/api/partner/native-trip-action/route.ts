@@ -131,7 +131,15 @@ export async function POST(request: NextRequest) {
       if (updateError) throw updateError;
       if (!updated) return NextResponse.json({ error: "Trip status changed before completion. Refresh and try again." }, { status: 409 });
       if (details.route_deviated) await admin.rpc("qorz_report_route_deviation", { p_booking_id: booking_id, p_actual_km: actualKm, p_estimated_km: estimatedKm });
-      return NextResponse.json({ ok: true, booking: updated, bill: { actualKm, estimatedKm, baseFare, billableKm, rate, perKmRate: rate, kmFare, waitingMinutes, waitingCharge, totalFare, paymentMode: details.payment_mode, routeDeviated: details.route_deviated, travelDurationMinutes, pickupLocation: booking.pickup || d.pickup || d.pickup_address || "", dropLocation: booking.drop || d.drop || d.drop_address || "" } });
+      const { data: subscriptionCharge, error: subscriptionChargeError } = await admin.rpc("qorz_charge_hero_per_ride", {
+        p_hero_user_id: userId, p_booking_id: booking_id
+      });
+      if (subscriptionChargeError) {
+        console.error("QORZ completed-trip subscription billing failed", JSON.stringify({
+          bookingId: booking_id, code: subscriptionChargeError.code, message: subscriptionChargeError.message
+        }));
+      }
+      return NextResponse.json({ ok: true, booking: updated, subscriptionCharge: subscriptionChargeError ? null : subscriptionCharge, subscriptionBillingPending: !!subscriptionChargeError, bill: { actualKm, estimatedKm, baseFare, billableKm, rate, perKmRate: rate, kmFare, waitingMinutes, waitingCharge, totalFare, paymentMode: details.payment_mode, routeDeviated: details.route_deviated, travelDurationMinutes, pickupLocation: booking.pickup || d.pickup || d.pickup_address || "", dropLocation: booking.drop || d.drop || d.drop_address || "" } });
     }
     if (action === "cancel") {
       if (!["accepted", "driver_arrived", "in_progress"].includes(String(booking.status))) return NextResponse.json({ error: "This booking can no longer be cancelled by Hero." }, { status: 409 });
