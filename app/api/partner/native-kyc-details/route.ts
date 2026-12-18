@@ -6,7 +6,7 @@ export const preferredRegion = "bom1";
 
 export async function POST(request: NextRequest) {
   try {
-    const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+    const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
     if (!token) return NextResponse.json({ error: "Hero sign-in required." }, { status: 401 });
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -19,11 +19,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "QORZ Hero account required." }, { status: 403 });
 
     const body = await request.json().catch(() => ({}));
-    const holder = String(body.account_holder || "").trim().replace(/\\s+/g, " ");
-    const account = String(body.account_number || "").replace(/\\s/g, "");
+    const holder = String(body.account_holder || "").trim().replace(/\s+/g, " ");
+    const account = String(body.account_number || "").replace(/\s/g, "");
     const ifsc = String(body.ifsc || "").trim().toUpperCase();
     if (holder.length < 2 || holder.length > 80) return NextResponse.json({ error: "Enter the bank account holder name." }, { status: 400 });
-    if (!/^\\d{9,18}$/.test(account)) return NextResponse.json({ error: "Bank account number must contain 9 to 18 digits." }, { status: 400 });
+    if (!/^\d{9,18}$/.test(account)) return NextResponse.json({ error: "Bank account number must contain 9 to 18 digits." }, { status: 400 });
     if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) return NextResponse.json({ error: "Enter a valid 11-character IFSC code." }, { status: 400 });
 
     const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
