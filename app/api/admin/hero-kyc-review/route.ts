@@ -5,17 +5,16 @@ export const runtime = "nodejs";
 export const preferredRegion = "bom1";
 
 const ADMIN_ROLES = ["admin", "super_admin", "support_admin"];
-const NAME_KEYS = ["aadhaar_name", "pan_name", "driving_licence_name"];
 
 function normalizeName(value: unknown) {
-  return String(value || "").normalize("NFKC").trim().replace(/\\s+/g, " ").toLocaleUpperCase("en-IN");
+  return String(value || "").normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleUpperCase("en-IN");
 }
 function validUserId(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 export async function POST(request: NextRequest) {
   try {
-    const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+    const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
     if (!token) return NextResponse.json({ error: "Admin sign-in required." }, { status: 401 });
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -39,7 +38,6 @@ export async function POST(request: NextRequest) {
     if (!profile) return NextResponse.json({ error: "Hero profile not found." }, { status: 404 });
 
     const details = (profile.profile_details && typeof profile.profile_details === "object" ? profile.profile_details : {}) as Record<string, any>;
-    const paths = (details.document_paths && typeof details.document_paths === "object" ? details.document_paths : {}) as Record<string, string>;
     const review = (profile.document_review && typeof profile.document_review === "object" ? profile.document_review : {}) as Record<string, any>;
     const fields = { ...(review.fields || {}) };
 
@@ -125,7 +123,7 @@ export async function POST(request: NextRequest) {
       };
       const required = ["rcDocument","vehicleInsurance","fitnessCertificate","roadTax","vehiclePermit"];
       const missing = required.filter(key => !fields[key] || fields[key] !== "verified");
-      const dateMissing = Object.entries(expiry).filter(([,value]) => !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)).map(([key])=>key);
+      const dateMissing = Object.entries(expiry).filter(([,value]) => !/^\d{4}-\d{2}-\d{2}$/.test(value)).map(([key])=>key);
       const expired = Object.entries(expiry).filter(([,value]) => value && value < new Date().toISOString().slice(0,10)).map(([key])=>key);
       if (missing.length || dateMissing.length || expired.length) {
         await admin.from("driver_profiles").update({
