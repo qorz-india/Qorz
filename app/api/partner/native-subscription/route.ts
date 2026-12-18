@@ -25,17 +25,24 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
+    const action = String(body.action || "purchase");
     const planType = String(body.planType || "");
-    if (!["daily", "per_ride"].includes(planType)) {
+    if (!["purchase", "auto_renew"].includes(action)) {
+      return NextResponse.json({ error: "Choose a valid subscription action." }, { status: 400 });
+    }
+    if (action === "purchase" && !["daily", "per_ride"].includes(planType)) {
       return NextResponse.json({ error: "Choose a valid subscription plan." }, { status: 400 });
+    }
+    if (action === "auto_renew" && typeof body.autoRenew !== "boolean") {
+      return NextResponse.json({ error: "Auto-renew setting is required." }, { status: 400 });
     }
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: result, error: billingError } = await admin.rpc("qorz_process_hero_subscription", {
       p_hero_user_id: user.id,
-      p_action: "purchase",
-      p_plan_type: planType,
-      p_auto_renew: null
+      p_action: action,
+      p_plan_type: action === "purchase" ? planType : null,
+      p_auto_renew: action === "auto_renew" ? body.autoRenew : null
     });
     if (billingError) {
       console.error("QORZ subscription activation failed", JSON.stringify({
