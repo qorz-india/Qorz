@@ -74,6 +74,11 @@ export async function POST(request: NextRequest) {
       }
       const { error: saveError } = await admin.from("driver_profiles").update(patch).eq("user_id", userId);
       if (saveError) throw saveError;
+      if (identityKeys.includes(key)) {
+        const { error: applicationError } = await admin.from("partner_applications")
+          .update({ approval_status: "pending", updated_at: new Date().toISOString() }).eq("user_id", userId);
+        if (applicationError) throw applicationError;
+      }
       return NextResponse.json({ ok: true, document_key: key, status });
     }
 
