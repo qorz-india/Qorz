@@ -3136,11 +3136,11 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     Text(QorzI18n.t("IDENTITY DOCUMENTS"),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
     Text("Upload only masked Aadhaar. The first eight digits must be hidden; do not upload an unmasked Aadhaar image.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
     card {
-     QorzDocumentUploadButton("aadhaar_front","Masked Aadhaar · Front",documentPaths.optString("aadhaar_front"),documentFields.optString("aadhaarFront"))
-     QorzDocumentUploadButton("aadhaar_back","Masked Aadhaar · Back",documentPaths.optString("aadhaar_back"),documentFields.optString("aadhaarBack"))
-     QorzDocumentUploadButton("pan_card","PAN card",documentPaths.optString("pan_card"),documentFields.optString("panCard"))
-     QorzDocumentUploadButton("license_front","Driving licence · Front",p.optString("licenseFrontPath"),documentFields.optString("licenseFront"))
-     QorzDocumentUploadButton("license_back","Driving licence · Back",p.optString("licenseBackPath"),documentFields.optString("licenseBack"))
+     QorzDocumentUploadButton("aadhaar_front","Masked Aadhaar · Front",documentPaths.optString("aadhaar_front"),documentFields.optString("aadhaarFront"),onProfilePhotoUploaded)
+     QorzDocumentUploadButton("aadhaar_back","Masked Aadhaar · Back",documentPaths.optString("aadhaar_back"),documentFields.optString("aadhaarBack"),onProfilePhotoUploaded)
+     QorzDocumentUploadButton("pan_card","PAN card",documentPaths.optString("pan_card"),documentFields.optString("panCard"),onProfilePhotoUploaded)
+     QorzDocumentUploadButton("license_front","Driving licence · Front",p.optString("licenseFrontPath"),documentFields.optString("licenseFront"),onProfilePhotoUploaded)
+     QorzDocumentUploadButton("license_back","Driving licence · Back",p.optString("licenseBackPath"),documentFields.optString("licenseBack"),onProfilePhotoUploaded)
     }
     Text("BANK ACCOUNT DETAILS",color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
     card {
@@ -3177,11 +3177,11 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     } else {
      Text(QorzI18n.t("VEHICLE DOCUMENTS"),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
      card {
-      QorzDocumentUploadButton("rc","Registration Certificate (RC)",p.optString("rcDocumentPath"),documentFields.optString("rcDocument"))
-      QorzDocumentUploadButton("insurance","Vehicle Insurance",documentPaths.optString("insurance"),documentFields.optString("vehicleInsurance"))
-      QorzDocumentUploadButton("fc","Fitness Certificate (FC)",documentPaths.optString("fc"),documentFields.optString("fitnessCertificate"))
-      QorzDocumentUploadButton("road_tax","Road Tax",documentPaths.optString("road_tax"),documentFields.optString("roadTax"))
-      QorzDocumentUploadButton("permit","Permit",documentPaths.optString("permit"),documentFields.optString("vehiclePermit"))
+      QorzDocumentUploadButton("rc","Registration Certificate (RC)",p.optString("rcDocumentPath"),documentFields.optString("rcDocument"),onProfilePhotoUploaded)
+      QorzDocumentUploadButton("insurance","Vehicle Insurance",documentPaths.optString("insurance"),documentFields.optString("vehicleInsurance"),onProfilePhotoUploaded)
+      QorzDocumentUploadButton("fc","Fitness Certificate (FC)",documentPaths.optString("fc"),documentFields.optString("fitnessCertificate"),onProfilePhotoUploaded)
+      QorzDocumentUploadButton("road_tax","Road Tax",documentPaths.optString("road_tax"),documentFields.optString("roadTax"),onProfilePhotoUploaded)
+      QorzDocumentUploadButton("permit","Permit",documentPaths.optString("permit"),documentFields.optString("vehiclePermit"),onProfilePhotoUploaded)
      }
      Text(QorzI18n.t("Each vehicle document remains Verification Pending until Admin review."),color=Muted,fontSize=11.sp,lineHeight=16.sp)
     }
