@@ -4,9 +4,16 @@ export function middleware(request: NextRequest) {
   const host = (request.headers.get("host") || "").split(":")[0].toLowerCase();
   const pathname = request.nextUrl.pathname;
 
+  // The corporate homepage is served only on the apex/www hostnames.
+  // Dedicated Customer, Hero and Admin hostnames keep their existing routing.
+  if ((host === "qorz.in" || host === "www.qorz.in") && pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/company";
+    return NextResponse.rewrite(url);
+  }
+
   // The standalone Kotlin/Jetpack QORZ Hero app is the supported Partner client.
   // Retire the public Hero web UI, but keep every native Partner API available.
-  // The native app also uses the shared phone lookup endpoint before requesting OTP.
   const nativePartnerApi =
     pathname === "/api/auth/phone-lookup" ||
     pathname.startsWith("/api/partner/");
@@ -35,7 +42,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.rewrite(url);
   }
 
-  // Keep the apex domain on the Customer app.
+  // The Customer app continues to serve customer.qorz.in without changes.
   return NextResponse.next();
 }
 
