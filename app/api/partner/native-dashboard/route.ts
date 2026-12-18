@@ -92,6 +92,14 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Partner profile was not found. Please contact QORZ support." }, { status: 404 });
     }
 
+    const vehicleExpiryDates = [profile?.rc_expiry_date,profile?.insurance_expiry_date,profile?.fitness_expiry_date,profile?.road_tax_expiry_date,profile?.permit_expiry_date];
+    const vehicleExpired = vehicleExpiryDates.some(value => value && String(value) < todayKey);
+    const vehicleExpiryMissing = vehicleExpiryDates.some(value => !value);
+    const computedVehicleDocumentsStatus = profile?.driver_type === "spare_driver" ? "not_required"
+      : vehicleExpired ? "expired"
+      : profile?.vehicle_documents_status === "approved" && vehicleExpiryMissing ? "admin_review"
+      : profile?.vehicle_documents_status || "not_required";
+
     const profileDetails = (profile?.profile_details && typeof profile.profile_details === "object")
       ? profile.profile_details as Record<string, unknown>
       : {};
@@ -140,7 +148,7 @@ export async function GET(request: NextRequest) {
         profilePhotoPath: profilePhotoResolvedPath || profilePhotoPath,
         profilePhotoUrl,
         profileDetails: profile?.profile_details || {},
-        documentReview: profile?.document_review || {},\n        kycStatus: profile?.kyc_status || "not_submitted",\n        identityVerificationStatus: profile?.identity_verification_status || "pending",\n        identityNameMatchStatus: profile?.identity_name_match_status || "pending",\n        identityFaceMatchStatus: profile?.identity_face_match_status || "pending",\n        identityFaceMatchScore: profile?.identity_face_match_score ?? null,\n        vehicleDocumentsStatus: profile?.vehicle_documents_status || "not_required",\n        dutyEligibilityStatus: profile?.duty_eligibility_status || "blocked",\n        firstActivationDepositStatus: profile?.first_activation_deposit_status || "not_paid",\n        activationDepositRefundDueAt: profile?.first_activation_deposit_refund_due_at || null,\n        aadhaarMaskedLast4: profile?.aadhaar_masked_last4 || "",\n        panMasked: profile?.pan_masked || "",\n        bankAccountHolder: profile?.bank_account_holder || "",\n        bankAccountLast4: profile?.bank_account_last4 || "",\n        bankIfsc: profile?.bank_ifsc || "",\n        vehicleDocumentExpiries: { insurance: profile?.insurance_expiry_date || null, fitness: profile?.fitness_expiry_date || null, roadTax: profile?.road_tax_expiry_date || null, permit: profile?.permit_expiry_date || null },
+        documentReview: profile?.document_review || {},\n        kycStatus: profile?.kyc_status || "not_submitted",\n        identityVerificationStatus: profile?.identity_verification_status || "pending",\n        identityNameMatchStatus: profile?.identity_name_match_status || "pending",\n        identityFaceMatchStatus: profile?.identity_face_match_status || "pending",\n        identityFaceMatchScore: profile?.identity_face_match_score ?? null,\n        vehicleDocumentsStatus: computedVehicleDocumentsStatus,\n        dutyEligibilityStatus: profile?.duty_eligibility_status || "blocked",\n        firstActivationDepositStatus: profile?.first_activation_deposit_status || "not_paid",\n        activationDepositRefundDueAt: profile?.first_activation_deposit_refund_due_at || null,\n        aadhaarMaskedLast4: profile?.aadhaar_masked_last4 || "",\n        panMasked: profile?.pan_masked || "",\n        bankAccountHolder: profile?.bank_account_holder || "",\n        bankAccountLast4: profile?.bank_account_last4 || "",\n        bankIfsc: profile?.bank_ifsc || "",\n        vehicleDocumentExpiries: { insurance: profile?.insurance_expiry_date || null, fitness: profile?.fitness_expiry_date || null, roadTax: profile?.road_tax_expiry_date || null, permit: profile?.permit_expiry_date || null },
         licenseFrontPath: profile?.license_front_path || "",
         licenseBackPath: profile?.license_back_path || "",
         rcDocumentPath: profile?.rc_document_path || "",
