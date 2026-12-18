@@ -2,6 +2,9 @@ name: QORZ Hero Native Android Build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - native-android-partner
 
 permissions:
   contents: read
