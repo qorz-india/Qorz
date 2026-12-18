@@ -57,6 +57,9 @@ export async function POST(request: NextRequest) {
       kyc_submitted_at: new Date().toISOString()
     }).eq("user_id", data.user.id);
     if (updateError) throw updateError;
+    const { error: applicationError } = await admin.from("partner_applications")
+      .update({ approval_status: "pending", updated_at: new Date().toISOString() }).eq("user_id", data.user.id);
+    if (applicationError) throw applicationError;
     return NextResponse.json({ ok: true, bank_account_holder: holder, bank_account_last4: account.slice(-4), bank_ifsc: ifsc,
       message: "Bank details saved securely. Admin verification pending." });
   } catch (error) {
