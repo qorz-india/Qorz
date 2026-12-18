@@ -3204,6 +3204,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var registerMode by remember { mutableStateOf(false) }
+    var selectedPartnerType by remember { mutableStateOf("cab_driver") }
     var phoneChecked by remember { mutableStateOf(false) }
     var isRegistered by remember { mutableStateOf<Boolean?>(null) }
     var msg91ReqId by remember { mutableStateOf("") }
@@ -3290,7 +3291,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     }
 
     fun sendWhatsAppOtp() {
-        if (busy || phone.length != 10 || registerMode) return
+        if (busy || phone.length != 10) return
         scope.launch {
             busy = true
             error = ""
@@ -3328,7 +3329,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
             error = ""
             try {
                 val result = if (otpChannel == "whatsapp") {
-                    postQorzAuth("/api/partner/whatsapp-otp/verify", JSONObject().put("phone", phone).put("otp", otp))
+                    postQorzAuth("/api/partner/whatsapp-otp/verify", JSONObject().put("phone", phone).put("otp", otp).put("partnerType", selectedPartnerType))
                 } else {
                     val config = postQorzAuth("/api/auth/msg91/widget-config", JSONObject())
                     if (!config.ok) { error = config.message; return@launch }
@@ -3414,6 +3415,23 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             fontSize = 13.sp, lineHeight = 18.sp, color = Muted,
                             textAlign = TextAlign.Center
                         )
+                    }
+                    if (registerMode) {
+                        Text("Choose your Hero role", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("cab_driver" to "Cab Driver", "spare_driver" to "Spare Driver").forEach { (role, title) ->
+                                val chosen = selectedPartnerType == role
+                                OutlinedButton(
+                                    onClick = { selectedPartnerType = role },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = if (chosen) Color(0xFFFFF0E6) else Color.White,
+                                        contentColor = if (chosen) Orange else Ink
+                                    ),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (chosen) Orange else Line)
+                                ) { Text(title, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal) }
+                            }
+                        }
                     }
                     if (registerMode) Text(QorzI18n.t("Mobile number"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                     Row(
