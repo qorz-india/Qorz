@@ -1330,7 +1330,11 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                                     Text("Recharge via Cashfree", Modifier.weight(1f), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text(money(tx.optDouble("amount")), color = Color(0xFF218653), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
-                                Text(tx.optString("created_at").take(16).replace("T"," ") + " · " + tx.optString("status").uppercase() +
+                                val rechargeTime = runCatching {
+                                    Instant.parse(tx.optString("created_at")).atZone(ZoneId.of("Asia/Kolkata"))
+                                        .format(DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a"))
+                                }.getOrElse { tx.optString("created_at") }
+                                Text(rechargeTime + " · " + tx.optString("status").uppercase() +
                                     " · Balance " + (if (tx.isNull("balance_after")) "—" else money(tx.optDouble("balance_after"))), color = Muted, fontSize = 10.sp)
                             }
                             "deductions" -> {
@@ -1338,7 +1342,11 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                                     Text(tx.optString("reason").replace("_"," ").replaceFirstChar { it.uppercase() }, Modifier.weight(1f), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text("−" + money(tx.optDouble("amount")), color = Color(0xFFB23A32), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
-                                Text("Ride ID: " + tx.optString("ride_id").ifBlank { "—" } + " · " + tx.optString("created_at").take(16).replace("T"," ") +
+                                val deductionTime = runCatching {
+                                    Instant.parse(tx.optString("created_at")).atZone(ZoneId.of("Asia/Kolkata"))
+                                        .format(DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a"))
+                                }.getOrElse { tx.optString("created_at") }
+                                Text("Ride ID: " + tx.optString("ride_id").ifBlank { "—" } + " · " + deductionTime +
                                     " · Balance " + money(tx.optDouble("balance_after")), color = Muted, fontSize = 10.sp)
                             }
                             else -> {
@@ -1346,7 +1354,11 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                                     Text("Cashfree payout · " + tx.optString("status").uppercase(), Modifier.weight(1f), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text(money(tx.optDouble("amount")), color = Color(0xFFB23A32), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
-                                Text(tx.optString("created_at").take(16).replace("T"," ") + " · " + tx.optString("destination_masked"), color = Muted, fontSize = 10.sp)
+                                val withdrawalTime = runCatching {
+                                    Instant.parse(tx.optString("created_at")).atZone(ZoneId.of("Asia/Kolkata"))
+                                        .format(DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a"))
+                                }.getOrElse { tx.optString("created_at") }
+                                Text(withdrawalTime + " · " + tx.optString("destination_masked"), color = Muted, fontSize = 10.sp)
                             }
                         }
                     }
