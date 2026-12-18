@@ -233,7 +233,7 @@ export default function PartnerManagement() {
       if (panName === null) return;
       const licenceName = window.prompt("Enter the exact name printed on Driving Licence:");
       if (licenceName === null) return;
-      const faceRaw = window.prompt("Enter face-match score from 0 to 100. Leave blank if the image is unclear and needs Admin Review.", "");
+      const faceRaw = window.prompt("Enter face-match score from 0 to 100. 50% or higher passes the threshold. Leave blank if the image is unclear and needs Admin Review.", "");
       if (faceRaw === null) return;
       const faceScore = faceRaw.trim() === "" ? null : Number(faceRaw);
       if (faceScore !== null && (!Number.isFinite(faceScore) || faceScore < 0 || faceScore > 100)) {
