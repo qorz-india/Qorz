@@ -13,6 +13,8 @@ export async function POST(request: NextRequest) {
       ? suppliedPhone.slice(2)
       : suppliedPhone;
     const otp = String(body.otp || body.code || "").replace(/\D/g, "");
+    const requestedRole = String(body.partnerType || "cab_driver").toLowerCase();
+    if (!["cab_driver", "spare_driver"].includes(requestedRole)) return NextResponse.json({ error: "Choose Cab Driver or Spare Driver." }, { status: 400 });
 
     if (!/^[6-9]\d{9}$/.test(digits) || !/^\d{6}$/.test(otp)) {
       return NextResponse.json({ error: "Please enter a valid phone number and 6-digit OTP." }, { status: 400 });
@@ -112,7 +114,7 @@ export async function POST(request: NextRequest) {
     // Vehicle, licence, address and document fields remain optional until KYC is completed.
     const { error: profileError } = await admin.from("driver_profiles").upsert({
       user_id: user.id,
-      driver_type: "cab_driver",
+      driver_type: requestedRole,
       approval_status: "pending",
       phone,
       is_online: false,
@@ -123,7 +125,7 @@ export async function POST(request: NextRequest) {
     const { error: applicationError } = await admin.from("partner_applications").upsert({
       user_id: user.id,
       phone,
-      partner_type: "cab_driver",
+      partner_type: requestedRole,
       application_status: "account_created",
       approval_status: "pending"
     }, { onConflict: "user_id", ignoreDuplicates: true });
