@@ -461,10 +461,13 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
     suspend fun refreshPartnerSession(): Boolean = sessionRefreshMutex.withLock {
         val prefs = securePrefs()
         val refresh = prefs.getString("refresh_token", "").orEmpty()
-        if (refresh.isBlank()) return@withLock false
+        if (refresh.isBlank()) {
+            Log.e("QORZ_AUTH", "Session refresh unavailable: encrypted refresh token is missing")
+            return@withLock false
+        }
         val result = postQorz("/api/partner/native-session-refresh", JSONObject().put("refresh_token", refresh))
         if (!result.ok) {
-            Log.w("QORZ_AUTH", "Session refresh rejected: " + result.message)
+            Log.e("QORZ_AUTH", "Session refresh rejected: " + result.message + "; HTTP response was unsuccessful")
             return@withLock false
         }
         val session = result.body.optJSONObject("session") ?: return@withLock false
@@ -472,7 +475,12 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
         val nextRefresh = session.optString("refresh_token")
         val userId = session.optString("user_id")
         if (access.isBlank() || nextRefresh.isBlank() || userId.isBlank()) return@withLock false
-        prefs.edit().putString("access_token", access).putString("refresh_token", nextRefresh).putString("user_id", userId).commit()
+        val saved = prefs.edit().putString("access_token", access).putString("refresh_token", nextRefresh).putString("user_id", userId).commit()
+        if (!saved) {
+            Log.e("QORZ_AUTH", "Refreshed Hero session could not be persisted")
+            return@withLock false
+        }
+        Log.i("QORZ_AUTH", "Hero session refreshed and securely persisted")
         registerNativePushToken()
         true
     }
