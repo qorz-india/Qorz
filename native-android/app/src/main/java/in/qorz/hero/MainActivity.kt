@@ -316,7 +316,7 @@ object QorzI18n {
 
 
 private const val QORZ_API = "https://hero.qorz.in"
-private const val QORZ_AUTH_API = "https://qorz-git-native-android-partner-qorz-technologies.vercel.app"
+private const val QORZ_AUTH_API = "https://hero-staging.qorz.in"
 private val QorzSoftBackground = androidx.compose.ui.graphics.Brush.verticalGradient(
     colors = listOf(Color(0xFFFFFDF2), Color(0xFFFFFAF6), Color(0xFFFFF3F2))
 )
