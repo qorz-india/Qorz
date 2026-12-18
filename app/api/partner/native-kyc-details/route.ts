@@ -47,6 +47,13 @@ export async function POST(request: NextRequest) {
       bank_ifsc: ifsc,
       document_review: { ...review, fields, updated_at: new Date().toISOString() },
       kyc_status: "identity_pending",
+      identity_verification_status: "pending",
+      identity_name_match_status: "pending",
+      identity_face_match_status: "pending",
+      identity_face_match_score: null,
+      identity_review_reason: "Bank details changed; Admin verification required.",
+      approval_status: "pending",
+      is_online: false,
       kyc_submitted_at: new Date().toISOString()
     }).eq("user_id", data.user.id);
     if (updateError) throw updateError;
