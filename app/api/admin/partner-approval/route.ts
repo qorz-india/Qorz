@@ -36,10 +36,14 @@ export async function POST(request: NextRequest) {
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: profile, error: profileError } = await admin.from("driver_profiles")
-      .select("user_id,driver_type,approval_status,profile_photo_path,license_front_path,license_back_path,rc_document_path,bank_account_holder,bank_account_number,bank_ifsc,document_review,profile_details,identity_name_match_status,identity_verification_status,vehicle_documents_status,insurance_expiry_date,fitness_expiry_date,road_tax_expiry_date,permit_expiry_date,rc_expiry_date")
+      .select("user_id,driver_type,approval_status,profile_photo_path,license_front_path,license_back_path,rc_document_path,bank_account_holder,bank_account_last4,bank_ifsc,document_review,profile_details,identity_name_match_status,identity_verification_status,vehicle_documents_status,insurance_expiry_date,fitness_expiry_date,road_tax_expiry_date,permit_expiry_date,rc_expiry_date")
       .eq("user_id", userId).maybeSingle();
     if (profileError) throw profileError;
     if (!profile) return NextResponse.json({ error: "Hero KYC profile not found." }, { status: 404 });
+    const { data: bankDetails, error: bankDetailsError } = await admin.from("hero_bank_details")
+      .select("account_holder,account_number,ifsc")
+      .eq("hero_user_id", userId).maybeSingle();
+    if (bankDetailsError) throw bankDetailsError;
 
     if (status === "approved") {
       const fields = (profile.document_review as any)?.fields || {};
@@ -50,7 +54,7 @@ export async function POST(request: NextRequest) {
       if (profile.identity_verification_status !== "auto_approved" || profile.identity_name_match_status !== "matched") {
         return NextResponse.json({ error: "Identity verification is not approved. Exact Aadhaar, PAN and Driving Licence name matching is required." }, { status: 409 });
       }
-      if (!profile.bank_account_holder || !profile.bank_account_number || !profile.bank_ifsc) {
+      if (!bankDetails?.account_holder || !bankDetails?.account_number || !bankDetails?.ifsc) {
         return NextResponse.json({ error: "Bank account holder, account number and IFSC are required." }, { status: 409 });
       }
       if (profile.driver_type !== "spare_driver") {
