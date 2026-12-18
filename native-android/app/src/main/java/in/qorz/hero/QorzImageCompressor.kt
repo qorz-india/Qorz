@@ -26,6 +26,34 @@ data class QorzCompressedImage(
 )
 
 object QorzImageCompressor {
+    fun compressBytes(source: ByteArray, kind: QorzImageKind): QorzCompressedImage {
+        require(source.isNotEmpty()) { "Selfie image is empty." }
+        val bitmap = BitmapFactory.decodeByteArray(source, 0, source.size)
+            ?: error("Could not process the camera selfie.")
+        var working = bitmap
+        if (max(working.width, working.height) > kind.maxDimension) {
+            val scale = kind.maxDimension.toFloat() / max(working.width, working.height)
+            val resized = Bitmap.createScaledBitmap(working,
+                (working.width * scale).roundToInt().coerceAtLeast(1),
+                (working.height * scale).roundToInt().coerceAtLeast(1), true)
+            if (resized !== working) working.recycle()
+            working = resized
+        }
+        var quality = 92
+        var encoded: ByteArray
+        do {
+            val output = ByteArrayOutputStream()
+            working.compress(Bitmap.CompressFormat.JPEG, quality, output)
+            encoded = output.toByteArray()
+            if (encoded.size <= kind.targetBytes || quality <= kind.minQuality) break
+            quality -= 4
+        } while (quality >= kind.minQuality)
+        val result = QorzCompressedImage(encoded, width = working.width, height = working.height,
+            originalBytes = source.size.toLong(), compressedBytes = encoded.size)
+        working.recycle()
+        return result
+    }
+
     fun compress(resolver: ContentResolver, uri: Uri, kind: QorzImageKind): QorzCompressedImage {
         // Read the provider URI exactly once. Some Android Photo Picker and cloud
         // document providers return a one-shot stream or reject repeated opens.
