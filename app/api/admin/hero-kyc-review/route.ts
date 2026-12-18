@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
     if (!validUserId(userId)) return NextResponse.json({ error: "Invalid Hero account." }, { status: 400 });
     const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: profile, error } = await admin.from("driver_profiles")
-      .select("user_id,driver_type,approval_status,full_name,profile_photo_path,license_front_path,license_back_path,rc_document_path,bank_account_holder,bank_account_number,bank_ifsc,document_review,profile_details,insurance_expiry_date,fitness_expiry_date,road_tax_expiry_date,permit_expiry_date,identity_name_match_status,identity_face_match_status,identity_face_match_score,identity_verification_status,vehicle_documents_status")
+      .select("user_id,driver_type,approval_status,full_name,profile_photo_path,license_front_path,license_back_path,rc_document_path,bank_account_holder,bank_account_number,bank_ifsc,document_review,profile_details,insurance_document_path,fc_document_path,road_tax_document_path,permit_document_path,insurance_expiry_date,fitness_expiry_date,road_tax_expiry_date,permit_expiry_date,identity_name_match_status,identity_face_match_status,identity_face_match_score,identity_verification_status,vehicle_documents_status")
       .eq("user_id", userId).maybeSingle();
     if (error) throw error;
     if (!profile) return NextResponse.json({ error: "Hero profile not found." }, { status: 404 });
@@ -90,6 +90,27 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, identity_status: identityStatus, names_match: namesMatch, face_status: faceDecision, face_score: faceScore, review_reason: reason });
     }
 
+    if (action === "identity_admin_decision") {
+      if (String(body.decision || "") !== "approve") return NextResponse.json({ error: "Unsupported manual identity decision." }, { status: 400 });
+      const aadhaar = normalizeName(body.aadhaar_name);
+      const pan = normalizeName(body.pan_name);
+      const licence = normalizeName(body.driving_licence_name);
+      if (!aadhaar || aadhaar !== pan || pan !== licence) {
+        return NextResponse.json({ error: "Names on Aadhaar, PAN and Driving Licence must match exactly. Manual approval is not permitted while names differ." }, { status: 409 });
+      }
+      const { error: saveError } = await admin.from("driver_profiles").update({
+        identity_name_match_status: "matched",
+        identity_face_match_status: "admin_approved",
+        identity_verification_status: "auto_approved",
+        identity_review_reason: "Admin manually reviewed unclear or below-threshold face match; names matched exactly.",
+        kyc_status: "vehicle_pending",
+        kyc_reviewed_at: new Date().toISOString(),
+        kyc_reviewed_by: adminUser.id
+      }).eq("user_id", userId);
+      if (saveError) throw saveError;
+      return NextResponse.json({ ok: true, identity_status: "auto_approved", manually_reviewed: true });
+    }
+
     if (action === "vehicle") {
       if (profile.driver_type === "spare_driver") {
         await admin.from("driver_profiles").update({ vehicle_documents_status: "not_required", kyc_status: profile.identity_verification_status === "auto_approved" ? "approved" : "admin_review" }).eq("user_id", userId);
@@ -133,12 +154,29 @@ export async function POST(request: NextRequest) {
     if (action === "approve") {
       const requiredIdentity = ["profilePhoto","aadhaarFront","aadhaarBack","panCard","licenseFront","licenseBack","bankAccount"];
       const missingIdentity = requiredIdentity.filter(key => fields[key] !== "verified");
-      if (profile.identity_verification_status !== "auto_approved") {
-        return NextResponse.json({ error: "Identity is not automatically approved. Complete Admin Review before final approval." }, { status: 409 });
+      const uploadedPaths = (details.document_paths && typeof details.document_paths === "object" ? details.document_paths : {}) as Record<string,string>;
+      const identityPaths: Record<string, string | null> = {
+        profilePhoto: profile.profile_photo_path || uploadedPaths.selfie || null,
+        aadhaarFront: uploadedPaths.aadhaar_front || null,
+        aadhaarBack: uploadedPaths.aadhaar_back || null,
+        panCard: uploadedPaths.pan_card || null,
+        licenseFront: profile.license_front_path || null,
+        licenseBack: profile.license_back_path || null
+      };
+      const missingFiles = Object.entries(identityPaths).filter(([,value]) => !value).map(([key]) => key);
+      if (profile.identity_verification_status !== "auto_approved" || profile.identity_name_match_status !== "matched") {
+        return NextResponse.json({ error: "Identity requires completed Admin Review and exact name matching before final approval." }, { status: 409 });
       }
-      if (missingIdentity.length) return NextResponse.json({ error: "Verify all identity and bank details first: " + missingIdentity.join(", ") }, { status: 409 });
-      if (profile.driver_type !== "spare_driver" && profile.vehicle_documents_status !== "approved")
-        return NextResponse.json({ error: "All five vehicle documents and future expiry dates must be approved before final approval." }, { status: 409 });
+      if (missingIdentity.length || missingFiles.length) return NextResponse.json({ error: "Mandatory identity/bank checks incomplete. Missing review: " + missingIdentity.join(", ") + ". Missing uploads: " + missingFiles.join(", ") }, { status: 409 });
+      if (!profile.bank_account_holder || !profile.bank_account_number || !profile.bank_ifsc) {
+        return NextResponse.json({ error: "Complete bank account holder name, account number and IFSC before approval." }, { status: 409 });
+      }
+      if (profile.driver_type !== "spare_driver") {
+        const vehicleFiles = [profile.rc_document_path, profile.insurance_document_path || uploadedPaths.insurance, profile.fc_document_path || uploadedPaths.fc, profile.road_tax_document_path || uploadedPaths.road_tax, profile.permit_document_path || uploadedPaths.permit];
+        if (profile.vehicle_documents_status !== "approved" || vehicleFiles.some(value => !value)) {
+          return NextResponse.json({ error: "All five vehicle documents must be uploaded, verified and have future expiry dates before final approval." }, { status: 409 });
+        }
+      }
       const { error: saveError } = await admin.from("driver_profiles").update({
         approval_status: "approved", is_active: true, is_online: false, deactivation_reason: null,
         kyc_status: "approved", kyc_reviewed_at: new Date().toISOString(), kyc_reviewed_by: adminUser.id
