@@ -29,3 +29,16 @@ Initial native project scaffold and first Splash/Login Compose screens are in pl
 
 ## Branch isolation and native API routes
 This branch contains the QORZ Hero native Android application only (`in.qorz.hero`, `com.qorz.hero`). The Hero native API routes used by the app are kept on this branch and synchronized from the latest `main` implementations where applicable. Customer native Kotlin code belongs only to `native-android-customer`.
+
+## Hero KYC and first-activation deposit
+- Spare Drivers submit a camera-captured selfie, masked Aadhaar front/back, PAN, Driving Licence front/back, and bank account + IFSC.
+- Cab Drivers submit the same identity set plus RC, insurance, Fitness Certificate, Road Tax and Permit.
+- Full bank account numbers are stored in the private `hero_bank_details` table with RLS enabled and no anon/authenticated grants. The profile row and app expose only the account holder, IFSC and last four digits.
+- Admin KYC review checks the Aadhaar, PAN and Driving Licence names after the Admin reads them from the documents. Names are normalized for case/spacing and must otherwise match exactly.
+- Face score threshold is 50%. A score below 50% or an unclear image is sent to Admin Review, not automatically rejected. Admin can manually approve only after confirming the names match exactly and reviewing the identity.
+- Vehicle document expiry dates are checked before Online duty. Expired or pending vehicle documents do not block Dashboard access; they block Online duty.
+- The first Online activation requires one Cashfree payment of ₹350. The database enforces one deposit per Hero. The deposit is refunded into the Hero recharge wallet after 15 days by an active Supabase pg_cron job that runs every five minutes.
+- Cashfree activation payment uses the existing `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET`, and `CASHFREE_ENVIRONMENT` Vercel variables.
+- Admin endpoints: `/api/admin/partner-documents` and `/api/admin/hero-kyc-review`. Hero endpoints: `/api/partner/native-document-upload`, `/api/partner/native-kyc-details`, and `/api/partner/activation-deposit`.
+
+**Verification note:** The current Admin flow applies the 50% threshold to a face-match score entered by an authorised Admin. It does not perform unattended biometric comparison or OCR itself; an approved face/OCR verification provider and credentials are required before that part can be automated.
