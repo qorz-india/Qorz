@@ -1348,18 +1348,18 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF7EC)), shape = RoundedCornerShape(15.dp)) {
                     Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("DAILY SUBSCRIPTION", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-                        Text("₹99 / day · Unlimited bookings and earnings. No per-ride fee.", color = Muted, fontSize = 11.sp)
+                        Text("₹25 / day · Unlimited bookings and earnings. No per-ride fee.", color = Muted, fontSize = 11.sp)
                         Text(if (dailyActive) "ACTIVE · Till tonight 11:59 PM" else "Not active today", color = if (dailyActive) Color(0xFF218653) else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Button(onClick = { subscriptionChoice = "daily"; showSubscriptionDialog = true }, enabled = !dailyActive,
                             modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(21.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
-                            Text(if (dailyActive) "ACTIVE TODAY" else "SUBSCRIBE · ₹99", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(if (dailyActive) "ACTIVE TODAY" else "SUBSCRIBE · ₹25", color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF4FFF7)), shape = RoundedCornerShape(15.dp)) {
                     Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("PER RIDE SUBSCRIPTION", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-                        Text("₹15 per completed ride · Deducted from Recharge Wallet.", color = Muted, fontSize = 11.sp)
+                        Text("₹10 per completed ride · Deducted from Recharge Wallet.", color = Muted, fontSize = 11.sp)
                         if (perRideActive) {
                             Text("ACTIVE · Rides today: ${subscription?.optInt("rides_today",0) ?: 0} · Cut today: " + money(subscription?.optDouble("total_cut_today",0.0) ?: 0.0),
                                 color = Color(0xFF218653), fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -1367,7 +1367,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                         OutlinedButton(onClick = { subscriptionChoice = "per_ride"; showSubscriptionDialog = true }, enabled = !perRideActive,
                             modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(21.dp),
                             border = androidx.compose.foundation.BorderStroke(1.dp, Orange)) {
-                            Text(if (perRideActive) "ACTIVE" else "ACTIVATE · ₹15 / RIDE", color = Orange, fontWeight = FontWeight.Bold)
+                            Text(if (perRideActive) "ACTIVE" else "ACTIVATE · ₹10 / RIDE", color = Orange, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1396,7 +1396,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
         dismissButton = { TextButton(onClick = { showWithdrawDialog = false }) { Text("CANCEL", color = Muted) } }, containerColor = Color.White)
     if (showSubscriptionDialog) AlertDialog(onDismissRequest = { showSubscriptionDialog = false },
         title = { Text("Confirm subscription", color = Ink, fontWeight = FontWeight.Bold) },
-        text = { Text(if (subscriptionChoice == "daily") "Daily plan costs ₹99. It will be charged from your Recharge Wallet and remain active until 11:59 PM today." else "Per Ride plan costs ₹15 after each completed ride. It will be deducted from your Recharge Wallet.") },
+        text = { Text(if (subscriptionChoice == "daily") "Daily plan costs ₹25. It will be charged from your Recharge Wallet and remain active until 11:59 PM today." else "Per Ride plan costs ₹10 after each completed ride. It will be deducted from your Recharge Wallet.") },
         confirmButton = { TextButton(onClick = { Toast.makeText(context, "Subscription activation requires wallet billing service.", Toast.LENGTH_LONG).show(); showSubscriptionDialog = false }) { Text("CONFIRM", color = Orange) } },
         dismissButton = { TextButton(onClick = { showSubscriptionDialog = false }) { Text("CANCEL", color = Muted) } }, containerColor = Color.White)
 }
