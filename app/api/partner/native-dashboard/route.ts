@@ -28,14 +28,16 @@ export async function GET(request: NextRequest) {
     }
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: dashboardFetch } });
-    const [profileResult, applicationResult, walletResult, activeBookingResult, completedResult] = await Promise.all([
+    const [profileResult, applicationResult, walletResult, legacyWalletResult, activeBookingResult, completedResult] = await Promise.all([
       admin.from("driver_profiles")
         .select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active,profile_photo_path,profile_details,document_review,license_front_path,license_back_path,rc_document_path,bank_account_holder,bank_account_last4,bank_ifsc,kyc_status,identity_verification_status,identity_name_match_status,identity_face_match_status,identity_face_match_score,vehicle_documents_status,duty_eligibility_status,first_activation_deposit_status,first_activation_deposit_refund_due_at,aadhaar_masked_last4,pan_masked,insurance_expiry_date,fitness_expiry_date,road_tax_expiry_date,permit_expiry_date")
         .eq("user_id", user.id).maybeSingle(),
       admin.from("partner_applications")
         .select("full_name,phone,email,partner_type,application_status,approval_status")
         .eq("user_id", user.id).maybeSingle(),
-      admin.from("driver_wallets").select("balance,currency,is_online_blocked")
+      admin.from("recharge_wallet").select("balance,currency,updated_at")
+        .eq("hero_user_id", user.id).maybeSingle(),
+      admin.from("driver_wallets").select("balance,is_online_blocked")
         .eq("driver_user_id", user.id).maybeSingle(),
       admin.from("bookings")
         .select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,payment_amount,status,created_at,booking_details")
@@ -55,6 +57,7 @@ export async function GET(request: NextRequest) {
     if (profileResult.error) throw profileResult.error;
     if (applicationResult.error) throw applicationResult.error;
     if (walletResult.error) throw walletResult.error;
+    if (legacyWalletResult.error) throw legacyWalletResult.error;
     if (activeBookingResult.error) throw activeBookingResult.error;
     if (completedResult.error) throw completedResult.error;
 
@@ -146,7 +149,7 @@ export async function GET(request: NextRequest) {
         isBlocked: profile?.is_blocked === true,
         walletBalance: Number(walletResult.data?.balance || 0),
         walletCurrency: walletResult.data?.currency || "INR",
-        walletOnlineBlocked: walletResult.data?.is_online_blocked === true,
+        walletOnlineBlocked: legacyWalletResult.data?.is_online_blocked === true,
         todayTrips: todayBookings.length,
         todayEarnings
       },
