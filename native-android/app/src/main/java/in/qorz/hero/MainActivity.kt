@@ -3137,6 +3137,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     Text(QorzI18n.t("IDENTITY DOCUMENTS"),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
     Text("Upload only masked Aadhaar. The first eight digits must be hidden; do not upload an unmasked Aadhaar image.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
     card {
+     QorzDocumentUploadButton("selfie","Camera selfie",p.optString("profilePhotoPath"),documentFields.optString("profilePhoto"),onProfilePhotoUploaded)
      QorzDocumentUploadButton("aadhaar_front","Masked Aadhaar · Front",documentPaths.optString("aadhaar_front"),documentFields.optString("aadhaarFront"),onProfilePhotoUploaded)
      QorzDocumentUploadButton("aadhaar_back","Masked Aadhaar · Back",documentPaths.optString("aadhaar_back"),documentFields.optString("aadhaarBack"),onProfilePhotoUploaded)
      QorzDocumentUploadButton("pan_card","PAN card",documentPaths.optString("pan_card"),documentFields.optString("panCard"),onProfilePhotoUploaded)
