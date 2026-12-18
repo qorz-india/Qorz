@@ -146,7 +146,10 @@ grant execute on function public.qorz_record_hero_activation_deposit(text,text) 
 revoke all on function public.qorz_process_hero_activation_refunds() from public, anon, authenticated;
 grant execute on function public.qorz_process_hero_activation_refunds() to service_role, postgres;
 
--- Run the refund worker hourly. If pg_cron is not enabled in this project,
+-- Run the refund worker every five minutes so wallet credits are issued promptly after day 15.
+create extension if not exists pg_cron with schema pg_catalog;
+
+-- If pg_cron is not enabled in this project,
 -- the migration still installs the idempotent worker and it can be scheduled
 -- from Supabase Scheduled Jobs after enabling pg_cron.
 do $$
@@ -156,7 +159,7 @@ begin
       where exists (select 1 from cron.job where jobname = 'qorz-hero-activation-refunds');
     perform cron.schedule(
       'qorz-hero-activation-refunds',
-      '0 * * * *',
+      '*/5 * * * *',
       'select public.qorz_process_hero_activation_refunds();'
     );
   end if;
