@@ -1187,6 +1187,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
     var showBankDialog by remember { mutableStateOf(false) }
     var showWithdrawDialog by remember { mutableStateOf(false) }
     var showSubscriptionDialog by remember { mutableStateOf(false) }
+    var subscriptionBusy by remember { mutableStateOf(false) }
     var bankName by remember { mutableStateOf("") }
     var bankAccount by remember { mutableStateOf("") }
     var bankIfsc by remember { mutableStateOf("") }
@@ -1397,7 +1398,43 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
     if (showSubscriptionDialog) AlertDialog(onDismissRequest = { showSubscriptionDialog = false },
         title = { Text("Confirm subscription", color = Ink, fontWeight = FontWeight.Bold) },
         text = { Text(if (subscriptionChoice == "daily") "Daily plan costs ₹25. It will be charged from your Recharge Wallet and remain active until 11:59 PM today." else "Per Ride plan costs ₹10 after each completed ride. It will be deducted from your Recharge Wallet.") },
-        confirmButton = { TextButton(onClick = { Toast.makeText(context, "Subscription activation requires wallet billing service.", Toast.LENGTH_LONG).show(); showSubscriptionDialog = false }) { Text("CONFIRM", color = Orange) } },
+        confirmButton = { TextButton(
+            enabled = !subscriptionBusy,
+            onClick = {
+                val client = activity
+                if (client == null) {
+                    Toast.makeText(context, "Please reopen the Hero app and try again.", Toast.LENGTH_LONG).show()
+                } else {
+                    scope.launch {
+                        subscriptionBusy = true
+                        try {
+                            val result = client.authenticatedPost(
+                                "/api/partner/native-subscription",
+                                JSONObject().put("planType", subscriptionChoice)
+                            )
+                            if (result.ok) {
+                                val charged = result.body.optDouble("charged", 0.0)
+                                Toast.makeText(
+                                    context,
+                                    if (result.body.optBoolean("already_active")) "This subscription is already active."
+                                    else if (subscriptionChoice == "daily") "Daily subscription activated. ₹25 deducted."
+                                    else "Per Ride subscription activated. ₹10 will be deducted after each completed ride.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                showSubscriptionDialog = false
+                                onRefresh()
+                            } else {
+                                Toast.makeText(context, result.message.ifBlank { "Subscription activation failed." }, Toast.LENGTH_LONG).show()
+                            }
+                        } catch (e: Exception) {
+                            Toast.makeText(context, e.message ?: "Subscription activation failed.", Toast.LENGTH_LONG).show()
+                        } finally {
+                            subscriptionBusy = false
+                        }
+                    }
+                }
+            }
+        ) { Text(if (subscriptionBusy) "PLEASE WAIT…" else "CONFIRM", color = Orange) } },
         dismissButton = { TextButton(onClick = { showSubscriptionDialog = false }) { Text("CANCEL", color = Muted) } }, containerColor = Color.White)
 }
 
