@@ -52,11 +52,13 @@ export async function POST(request: NextRequest) {
     if (user?.user_metadata?.account_type && user.user_metadata.account_type !== accountType) {
       return NextResponse.json({ error: "This mobile number belongs to a different QORZ account type." }, { status: 403 });
     }
-    if (accountType === "partner" && (!user || user.user_metadata?.account_type !== "partner")) {
-      return NextResponse.json({ error: "This mobile number is not registered as a QORZ Partner." }, { status: 404 });
+    const partnerType = String(body.partnerType || "");
+    if (accountType === "partner" && !user && !["cab_driver", "spare_driver"].includes(partnerType)) {
+      return NextResponse.json({ error: "Choose Cab Driver or Spare Driver to create your Hero account." }, { status: 400 });
     }
 
     const temporaryPassword = randomBytes(32).toString("hex");
+    const isNewPartner = accountType === "partner" && !user;
     if (user) {
       const { data, error } = await admin.auth.admin.updateUserById(user.id, {
         password: temporaryPassword,
@@ -68,10 +70,34 @@ export async function POST(request: NextRequest) {
     } else {
       const { data, error } = await admin.auth.admin.createUser({
         phone, phone_confirm: true, password: temporaryPassword,
-        user_metadata: { account_type: accountType, phone, phone_verified: true }
+        user_metadata: {
+          account_type: accountType, phone, phone_verified: true,
+          ...(accountType === "partner" ? { partner_type: partnerType } : {})
+        }
       });
       if (error) throw error;
       user = data.user;
+    }
+
+    if (isNewPartner) {
+      const { error: profileError } = await admin.from("driver_profiles").upsert({
+        user_id: user.id,
+        driver_type: partnerType,
+        approval_status: "pending",
+        phone,
+        is_online: false,
+        is_active: true
+      }, { onConflict: "user_id", ignoreDuplicates: true });
+      if (profileError) throw profileError;
+
+      const { error: applicationError } = await admin.from("partner_applications").upsert({
+        user_id: user.id,
+        phone,
+        partner_type: partnerType,
+        application_status: "account_created",
+        approval_status: "pending"
+      }, { onConflict: "user_id", ignoreDuplicates: true });
+      if (applicationError) throw applicationError;
     }
 
     const { data: signedIn, error: signInError } = await publicAuth.auth.signInWithPassword({ phone, password: temporaryPassword });
