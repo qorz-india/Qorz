@@ -52,6 +52,9 @@ export async function POST(request: NextRequest) {
     if (user?.user_metadata?.account_type && user.user_metadata.account_type !== accountType) {
       return NextResponse.json({ error: "This mobile number belongs to a different QORZ account type." }, { status: 403 });
     }
+    if (accountType === "partner" && user && user.user_metadata?.account_type !== "partner") {
+      return NextResponse.json({ error: "This mobile number is already used by another QORZ account type." }, { status: 403 });
+    }
     const partnerType = String(body.partnerType || "");
     if (accountType === "partner" && !user && !["cab_driver", "spare_driver"].includes(partnerType)) {
       return NextResponse.json({ error: "Choose Cab Driver or Spare Driver to create your Hero account." }, { status: 400 });
