@@ -174,7 +174,7 @@ export default function PartnerManagement() {
       if (!response.ok) throw new Error(result.error || "Could not load KYC documents.");
       const p = result.profile || {};
       const docs = result.documents || {};
-      const labels: Record<string,string> = { profilePhoto:"Profile photo", licenseFront:"DL front", licenseBack:"DL back", rcDocument:"RC / mParivahan", bankProof:"Bank proof", policeVerification:"Police verification (optional)", medicalFitness:"Medical fitness (optional)" };
+      const labels: Record<string,string> = { profilePhoto:"Camera selfie", aadhaarFront:"Masked Aadhaar front", aadhaarBack:"Masked Aadhaar back", panCard:"PAN card", licenseFront:"Driving Licence front", licenseBack:"Driving Licence back", bankAccount:"Bank account and IFSC", rcDocument:"Vehicle RC", vehicleInsurance:"Vehicle insurance", fitnessCertificate:"Fitness certificate", roadTax:"Road tax", vehiclePermit:"Permit", policeVerification:"Police verification (optional)", medicalFitness:"Medical fitness (optional)" };
       const htmlEscapes: Record<string, string> = { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" };
       const escapeHtml = (value: unknown) => String(value ?? "—").replace(/[&<>"']/g, char => htmlEscapes[char] || char);
       const details = [
@@ -182,10 +182,21 @@ export default function PartnerManagement() {
         ["DL number", p.license_number], ["DL classes", (p.license_classes || []).join(", ")],
         ["Address", p.present_address], ["PIN", p.address_pincode],
         ["Family contacts", JSON.stringify(p.family_contacts || [])],
-        ["Vehicle / gear", p.vehicle_type || p.gear_type], ["Vehicle number", p.vehicle_number]
+        ["Vehicle / gear", p.vehicle_type || p.gear_type], ["Vehicle number", p.vehicle_number],
+        ["Masked Aadhaar", p.aadhaar_masked_last4 ? "XXXX XXXX " + p.aadhaar_masked_last4 : "Not recorded"],
+        ["PAN", p.pan_masked || "Not recorded"],
+        ["Bank account holder", p.bank_account_holder || "Not recorded"],
+        ["Bank account", p.bank_account_last4 ? "•••• " + p.bank_account_last4 : "Not recorded"],
+        ["IFSC", p.bank_ifsc || "Not recorded"],
+        ["Identity verification", p.identity_verification_status || "pending"],
+        ["Name match", p.identity_name_match_status || "pending"],
+        ["Face match", (p.identity_face_match_status || "pending") + (p.identity_face_match_score == null ? "" : " · " + p.identity_face_match_score + "%")],
+        ["Vehicle documents", p.vehicle_documents_status || "not_required"],
+        ["Activation deposit", p.first_activation_deposit_status || "not_paid"]
       ];
       const detailRows = details.map(([label,value]) => `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join("");
       const documentRows = Object.entries(labels).map(([key,label]) => {
+        if (key === "bankAccount") return `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(p.bank_account_holder || "Name missing")} · ${escapeHtml(p.bank_account_last4 ? "•••• " + p.bank_account_last4 : "Account missing")} · ${escapeHtml(p.bank_ifsc || "IFSC missing")}</td></tr>`;
         const href = docs[key];
         return `<tr><th>${escapeHtml(label)}</th><td>${href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">Open document</a>` : "Not uploaded"}</td></tr>`;
       }).join("");
@@ -196,18 +207,90 @@ export default function PartnerManagement() {
         setMessage("Your browser blocked the KYC review tab. Allow pop-ups for the QORZ Admin site and try again.");
         return;
       }
-      const review: Record<string, any> = { ...(p.document_review || {}), fields: { ...((p.document_review || {}).fields || {}) }, last_reviewed_at: new Date().toISOString() };
+      const review: Record<string, any> = { ...(p.document_review || {}), fields: { ...((p.document_review || {}).fields || {}) } };
+      const cabDriver = p.driver_type !== "spare_driver";
+      const vehicleKeys = new Set(["rcDocument","vehicleInsurance","fitnessCertificate","roadTax","vehiclePermit"]);
+      const optionalKeys = new Set(["policeVerification","medicalFitness"]);
       for (const [key,label] of Object.entries(labels)) {
-        if (key.startsWith("police") || key.startsWith("medical")) continue;
+        if (optionalKeys.has(key) || (!cabDriver && vehicleKeys.has(key))) continue;
         const choice = window.prompt(`${label}: enter verified, rejected, or pending`, review.fields[key] || "pending");
         if (choice === null) return;
         const normalized = choice.trim().toLowerCase();
         if (!["verified","rejected","pending"].includes(normalized)) { setMessage("Use only verified, rejected, or pending."); return; }
+        const saveResponse = await fetch("/api/admin/hero-kyc-review", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session?.access_token || ""}` },
+          body: JSON.stringify({ userId: driver.user_id, action: "document", document_key: key, status: normalized })
+        });
+        const saveResult = await saveResponse.json();
+        if (!saveResponse.ok) throw new Error(saveResult.error || "Could not save document review.");
         review.fields[key] = normalized;
       }
-      const { error } = await supabase.from("driver_profiles").update({ document_review: review }).eq("user_id", driver.user_id);
-      if (error) throw error;
-      setMessage("KYC review statuses saved. Use standard Approve after verification, or Admin Direct Approve for an authorised exception.");
+
+      const aadhaarName = window.prompt("Enter the exact name printed on Aadhaar:");
+      if (aadhaarName === null) return;
+      const panName = window.prompt("Enter the exact name printed on PAN:");
+      if (panName === null) return;
+      const licenceName = window.prompt("Enter the exact name printed on Driving Licence:");
+      if (licenceName === null) return;
+      const faceRaw = window.prompt("Enter face-match score from 0 to 100. Leave blank if the image is unclear and needs Admin Review.", "");
+      if (faceRaw === null) return;
+      const faceScore = faceRaw.trim() === "" ? null : Number(faceRaw);
+      if (faceScore !== null && (!Number.isFinite(faceScore) || faceScore < 0 || faceScore > 100)) {
+        setMessage("Face-match score must be between 0 and 100.");
+        return;
+      }
+      const identityResponse = await fetch("/api/admin/hero-kyc-review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session?.access_token || ""}` },
+        body: JSON.stringify({ userId: driver.user_id, action: "identity", aadhaar_name: aadhaarName, pan_name: panName, driving_licence_name: licenceName, face_match_score: faceScore })
+      });
+      const identityResult = await identityResponse.json();
+      if (!identityResponse.ok) throw new Error(identityResult.error || "Identity review failed.");
+
+      if (identityResult.identity_status === "admin_review") {
+        const manualApprove = window.confirm("Identity needs Admin Review. This is NOT an automatic rejection. Have you manually confirmed the Hero's identity and that the three document names match exactly?");
+        if (!manualApprove) {
+          setMessage(identityResult.review_reason || "Identity is waiting for Admin Review.");
+          await refresh();
+          return;
+        }
+        const manualResponse = await fetch("/api/admin/hero-kyc-review", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session?.access_token || ""}` },
+          body: JSON.stringify({ userId: driver.user_id, action: "identity_admin_decision", decision: "approve", aadhaar_name: aadhaarName, pan_name: panName, driving_licence_name: licenceName })
+        });
+        const manualResult = await manualResponse.json();
+        if (!manualResponse.ok) throw new Error(manualResult.error || "Manual identity review failed.");
+      }
+
+      if (cabDriver) {
+        const rcExpiry = window.prompt("RC expiry date (YYYY-MM-DD):", p.rc_expiry_date || "");
+        if (rcExpiry === null) return;
+        const insuranceExpiry = window.prompt("Insurance expiry date (YYYY-MM-DD):", p.insurance_expiry_date || "");
+        if (insuranceExpiry === null) return;
+        const fitnessExpiry = window.prompt("Fitness Certificate expiry date (YYYY-MM-DD):", p.fitness_expiry_date || "");
+        if (fitnessExpiry === null) return;
+        const roadTaxExpiry = window.prompt("Road Tax expiry date (YYYY-MM-DD):", p.road_tax_expiry_date || "");
+        if (roadTaxExpiry === null) return;
+        const permitExpiry = window.prompt("Permit expiry date (YYYY-MM-DD):", p.permit_expiry_date || "");
+        if (permitExpiry === null) return;
+        const vehicleResponse = await fetch("/api/admin/hero-kyc-review", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session?.access_token || ""}` },
+          body: JSON.stringify({ userId: driver.user_id, action: "vehicle", rc_expiry_date: rcExpiry, insurance_expiry_date: insuranceExpiry, fitness_expiry_date: fitnessExpiry, road_tax_expiry_date: roadTaxExpiry, permit_expiry_date: permitExpiry })
+        });
+        const vehicleResult = await vehicleResponse.json();
+        if (!vehicleResponse.ok) throw new Error(vehicleResult.error || "Vehicle document review failed.");
+      }
+      const approveResponse = await fetch("/api/admin/hero-kyc-review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session?.access_token || ""}` },
+        body: JSON.stringify({ userId: driver.user_id, action: "approve" })
+      });
+      const approveResult = await approveResponse.json();
+      if (!approveResponse.ok) throw new Error(approveResult.error || "KYC approval failed.");
+      setMessage(approveResult.message || "Hero KYC approved.");
       await refresh();
     } catch (e) {
       if (reviewWindow && !reviewWindow.closed) reviewWindow.close();
