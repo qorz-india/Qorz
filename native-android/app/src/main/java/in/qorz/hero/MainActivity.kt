@@ -3290,6 +3290,8 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var registerMode by remember { mutableStateOf(false) }
+    var registrationOtpVerified by remember { mutableStateOf(false) }
+    var pendingRegistrationAccessToken by remember { mutableStateOf("") }
     var selectedPartnerType by remember { mutableStateOf("cab_driver") }
     var phoneChecked by remember { mutableStateOf(false) }
     var isRegistered by remember { mutableStateOf<Boolean?>(null) }
@@ -3428,6 +3430,15 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                         candidate.length in 20..4096 && parts.size == 3 && parts.all { it.isNotBlank() }
                     }.orEmpty()
                     if (!parsed.optString("type").equals("success", true) || accessToken.isBlank()) { error = "MSG91 could not verify this OTP. Please try again."; return@launch }
+                    if (registerMode) {
+                        pendingRegistrationAccessToken = accessToken
+                        registrationOtpVerified = true
+                        otp = ""
+                        otpSent = false
+                        statusMessage = "Phone number verified. Choose your Hero type to continue."
+                        keyboardController?.hide()
+                        return@launch
+                    }
                     postQorzAuth("/api/auth/msg91-widget/verify", JSONObject().put("phone", phone).put("accessToken", accessToken).put("accountType", "partner"))
                 }
                 if (!result.ok) {
@@ -3456,6 +3467,31 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                 Log.e("QORZ_HERO_AUTH", "MSG91 Widget verifyOTP failed", e)
                 error = e.message ?: "Unable to verify SMS OTP."
             } finally { busy = false }
+        }
+    }
+
+    fun completeHeroRegistration() {
+        if (busy || !registrationOtpVerified || pendingRegistrationAccessToken.isBlank()) return
+        scope.launch {
+            busy = true
+            error = ""
+            try {
+                val result = postQorzAuth("/api/auth/msg91-widget/verify", JSONObject()
+                    .put("phone", phone).put("accessToken", pendingRegistrationAccessToken)
+                    .put("accountType", "partner").put("partnerType", selectedPartnerType))
+                if (!result.ok) { error = result.message.ifBlank { "Could not create your Hero account." }; return@launch }
+                val session = result.body.optJSONObject("session")
+                val access = session?.optString("access_token").orEmpty()
+                val refresh = session?.optString("refresh_token").orEmpty()
+                val userId = result.body.optString("userId")
+                if (access.isBlank() || refresh.isBlank() || userId.isBlank()) { error = "Account created but the secure session was incomplete. Please try again."; return@launch }
+                if (!activity.savePartnerSession(access, refresh, userId)) { error = "Could not securely save your session. Please try again."; return@launch }
+                pendingRegistrationAccessToken = ""
+                registrationOtpVerified = false
+                otp = ""; msg91ReqId = ""; otpSent = false; statusMessage = ""
+                onLoginSuccess()
+            } catch (e: Exception) { error = e.message ?: "Unable to finish Hero registration." }
+            finally { busy = false }
         }
     }
 
@@ -3502,25 +3538,26 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             textAlign = TextAlign.Center
                         )
                     }
-                    if (registerMode) {
-                        Text("Choose your Hero role", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    if (registrationOtpVerified) {
+                        Text("Phone number verified", color = Color(0xFF218838), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("+91 $phone", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Choose your Hero type", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("cab_driver" to "Cab Driver", "spare_driver" to "Spare Driver").forEach { (role, title) ->
+                            listOf("spare_driver" to "Spare Driver", "cab_driver" to "Cab Driver").forEach { (role, title) ->
                                 val chosen = selectedPartnerType == role
-                                OutlinedButton(
-                                    onClick = { selectedPartnerType = role },
-                                    modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = if (chosen) Color(0xFFFFF0E6) else Color.White,
-                                        contentColor = if (chosen) Orange else Ink
-                                    ),
+                                OutlinedButton(onClick = { selectedPartnerType = role }, modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.outlinedButtonColors(containerColor = if (chosen) Color(0xFFFFF0E6) else Color.White, contentColor = if (chosen) Orange else Ink),
                                     border = androidx.compose.foundation.BorderStroke(1.dp, if (chosen) Orange else Line)
                                 ) { Text(title, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal) }
                             }
                         }
+                        Button(onClick = { completeHeroRegistration() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(54.dp),
+                            shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
+                            Text(if (busy) "PLEASE WAIT…" else "CONTINUE", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                        }
                     }
-                    if (registerMode) Text(QorzI18n.t("Mobile number"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
-                    Row(
+                    if (!registrationOtpVerified && registerMode) Text(QorzI18n.t("Mobile number"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
+                    if (!registrationOtpVerified) Row(
                         Modifier.fillMaxWidth().height(64.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(Color.White),
@@ -3544,7 +3581,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             }
                         )
                     }
-                    AnimatedVisibility(otpSent) {
+                    AnimatedVisibility(otpSent && !registrationOtpVerified) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(if (otpChannel == "whatsapp") "WhatsApp OTP sent. Check your WhatsApp." else "SMS OTP sent. Check your inbox.", color = Color(0xFF218838), fontWeight = FontWeight.Bold, fontSize = 17.sp)
                             Text("Enter the OTP", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
@@ -3571,7 +3608,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             )
                         }
                     }
-                    Button(
+                    if (!registrationOtpVerified) Button(
                         onClick = {
                             when {
                                 !phoneChecked -> request(
@@ -3582,10 +3619,15 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                                     phoneChecked = true
                                     val canContinue = if (registerMode) isRegistered == false else isRegistered == true
                                     if (!canContinue) {
-                                        error = if (registerMode)
-                                            "This number is already registered. Please use Hero Login."
-                                        else
-                                            "This number is not registered. Tap Create Hero Account below to sign up."
+                                        if (!registerMode && isRegistered == false) {
+                                            registerMode = true
+                                            error = ""
+                                            statusMessage = "This number is not registered. Verify your phone number to create a Hero account."
+                                            scope.launch { kotlinx.coroutines.yield(); sendSmsOtp() }
+                                        } else {
+                                            error = if (registerMode) "This number is already registered. Please use Hero Login."
+                                                else "This number is not registered. Tap Create Hero Account below to sign up."
+                                        }
                                     } else {
                                         scope.launch { kotlinx.coroutines.yield(); sendSmsOtp() }
                                     }
@@ -3632,9 +3674,11 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             Text("Login with WhatsApp", color = Color(0xFF218838), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    TextButton(
+                    if (!registrationOtpVerified) TextButton(
                         onClick = {
                             registerMode = !registerMode
+                            registrationOtpVerified = false
+                            pendingRegistrationAccessToken = ""
                             phoneChecked = false
                             isRegistered = null
                             otpSent = false
