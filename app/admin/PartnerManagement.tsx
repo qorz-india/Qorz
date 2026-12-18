@@ -43,14 +43,12 @@ export default function PartnerManagement() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  async function decide(driver: Driver, status: "approved" | "rejected", directOverride = false) {
+  async function decide(driver: Driver, status: "approved" | "rejected") {
     let reason: string | null = null;
     if (status === "rejected") {
       const entered = window.prompt("Reason for rejecting this application (optional):", "");
       if (entered === null) return;
       reason = entered.trim() || null;
-    } else if (directOverride) {
-      if (!window.confirm("ADMIN DIRECT APPROVAL\n\nApprove this partner even if documents are missing or not verified? Their account will become ACTIVE and eligible to receive bookings. This override is recorded as an admin decision.")) return;
     } else {
       const { data: kyc, error: kycError } = await supabase.from("driver_profiles")
         .select("driver_type,profile_photo_path,license_front_path,license_back_path,rc_document_path,bank_proof_path,document_review")
@@ -72,7 +70,7 @@ export default function PartnerManagement() {
       const response = await fetch("/api/admin/partner-approval", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session?.access_token || ""}` },
-        body: JSON.stringify({ userId: driver.user_id, status, reason, directOverride })
+        body: JSON.stringify({ userId: driver.user_id, status, reason })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Partner approval update failed.");
