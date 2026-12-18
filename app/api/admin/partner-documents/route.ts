@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid partner account." }, { status: 400 });
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: profile, error } = await admin.from("driver_profiles")
-      .select("user_id,full_name,phone,driver_type,date_of_birth,license_name,license_number,license_classes,present_address,address_pincode,family_contacts,vehicle_type,vehicle_number,gear_type,rc_expiry_date,profile_photo_path,license_front_path,license_back_path,rc_document_path,bank_proof_path,police_verification_path,medical_fitness_path,document_review,profile_details")
+      .select("user_id,full_name,phone,driver_type,date_of_birth,license_name,license_number,license_classes,present_address,address_pincode,family_contacts,vehicle_type,vehicle_number,gear_type,rc_expiry_date,profile_photo_path,license_front_path,license_back_path,rc_document_path,bank_proof_path,bank_account_holder,bank_account_last4,bank_ifsc,aadhaar_masked_last4,pan_masked,identity_name_match_status,identity_face_match_status,identity_face_match_score,identity_verification_status,vehicle_documents_status,first_activation_deposit_status,first_activation_deposit_refund_due_at,insurance_expiry_date,fitness_expiry_date,road_tax_expiry_date,permit_expiry_date,document_review,profile_details")
       .eq("user_id", userId).maybeSingle();
     if (error) throw error;
     if (!profile) return NextResponse.json({ error: "Partner profile not found." }, { status: 404 });
