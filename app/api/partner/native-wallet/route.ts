@@ -28,6 +28,10 @@ export async function GET(request: NextRequest) {
     }
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: timedFetch } });
+    const { error: advanceError } = await admin.rpc("qorz_process_hero_subscription", {
+      p_hero_user_id: user.id, p_action: "advance", p_plan_type: null, p_auto_renew: null
+    });
+    if (advanceError) throw advanceError;
     const [legacyWallet, rechargeWallet, withdrawalWallet, transactionsResult, rechargeHistory, withdrawalHistory, deductionsResult, subscriptionResult, payoutAccountResult, bookingsResult, profileResult] = await Promise.all([
       admin.from("driver_wallets").select("balance,withdrawable_balance,currency,is_online_blocked,updated_at").eq("driver_user_id", user.id).maybeSingle(),
       admin.from("recharge_wallet").select("balance,currency,updated_at").eq("hero_user_id", user.id).maybeSingle(),
@@ -46,6 +50,8 @@ export async function GET(request: NextRequest) {
     if (withdrawalWallet.error && withdrawalWallet.error.code !== "42P01") throw withdrawalWallet.error;
     if (transactionsResult.error) throw transactionsResult.error;
     for (const result of [rechargeHistory, withdrawalHistory, deductionsResult, subscriptionResult, payoutAccountResult]) if (result.error && result.error.code !== "42P01") throw result.error;
+    const subscriptionPlansResult = (await admin.from("hero_subscription_plans").select("id,plan_type,status,starts_at,ends_at,auto_renew,amount,created_at").eq("hero_user_id", user.id).in("status", ["active","queued"]).order("created_at", { ascending: true }));
+    if (subscriptionPlansResult.error) throw subscriptionPlansResult.error;
     if (bookingsResult.error) throw bookingsResult.error;
     if (profileResult.error) throw profileResult.error;
 
@@ -113,6 +119,7 @@ export async function GET(request: NextRequest) {
       withdrawalHistory: withdrawalHistory.data ?? [],
       deductions: deductionsResult.data ?? [],
       subscription: subscriptionResult.data ?? null,
+      subscriptionPlans: subscriptionPlansResult.data ?? [],
       payoutAccount: payoutAccountResult.data ?? null,
       completedBookings: bookings
     }, { headers: { "Cache-Control": "no-store" } });
