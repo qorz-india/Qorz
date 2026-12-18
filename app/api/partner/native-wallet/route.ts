@@ -117,7 +117,10 @@ export async function GET(request: NextRequest) {
       completedBookings: bookings
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    console.error("QORZ native Hero wallet error", error instanceof Error ? error.message : "Unknown error");
+    const detail = error && typeof error === "object"
+      ? { message: "message" in error ? String((error as any).message) : "", code: "code" in error ? String((error as any).code) : "", details: "details" in error ? String((error as any).details) : "", hint: "hint" in error ? String((error as any).hint) : "" }
+      : { message: String(error) };
+    console.error("QORZ native Hero wallet error", JSON.stringify(detail));
     return NextResponse.json({ error: "Could not load Earnings & Wallet. Please try again." }, { status: 500 });
   }
 }
