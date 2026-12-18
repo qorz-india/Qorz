@@ -4,11 +4,9 @@ export const runtime = "nodejs";
 export const preferredRegion = "bom1";
 
 function getWidgetConfig() {
-  const widgetId = (
-    process.env.NEXT_PUBLIC_MSG91_WIDGET_ID ||
-    process.env.MSG91_WIDGET_ID ||
-    ""
-  ).trim();
+  // Native OTPWidget must use the dedicated MSG91 widget ID.
+  // NEXT_PUBLIC_MSG91_WIDGET_ID belongs to the web integration and is a different widget.
+  const widgetId = (process.env.MSG91_WIDGET_ID || "").trim();
 
   const tokenAuth = (
     process.env.MSG91_TOKEN_AUTH ||
