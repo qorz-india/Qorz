@@ -1210,9 +1210,15 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
     val deductions = data?.optJSONArray("deductions") ?: org.json.JSONArray()
     val transactions = data?.optJSONArray("transactions") ?: org.json.JSONArray()
     val subscription = data?.optJSONObject("subscription")
+    val subscriptionPlans = data?.optJSONArray("subscriptionPlans") ?: org.json.JSONArray()
+    val activePlan = (0 until subscriptionPlans.length()).mapNotNull { subscriptionPlans.optJSONObject(it) }.firstOrNull { it.optString("status") == "active" }
+    val queuedPlan = (0 until subscriptionPlans.length()).mapNotNull { subscriptionPlans.optJSONObject(it) }.firstOrNull { it.optString("status") == "queued" }
     val payoutAccount = data?.optJSONObject("payoutAccount")
-    val dailyActive = subscription?.optString("status") == "active" && subscription.optString("plan_type") == "daily"
-    val perRideActive = subscription?.optString("status") == "active" && subscription.optString("plan_type") == "per_ride"
+    val dailyActive = activePlan?.optString("plan_type") == "daily" || (activePlan == null && subscription?.optString("status") == "active" && subscription.optString("plan_type") == "daily")
+    val perRideActive = activePlan?.optString("plan_type") == "per_ride" || (activePlan == null && subscription?.optString("status") == "active" && subscription.optString("plan_type") == "per_ride")
+    val dailyQueued = queuedPlan?.optString("plan_type") == "daily"
+    val perRideQueued = queuedPlan?.optString("plan_type") == "per_ride"
+    val dailyAutoRenew = dailyActive && activePlan?.optBoolean("auto_renew", false) == true
     fun money(value: Double) = "₹" + String.format("%,.2f", value)
     Column(
         Modifier.fillMaxSize().background(Color(0xFFFFFAF4))
@@ -1358,10 +1364,23 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                     Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("DAILY SUBSCRIPTION", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                         Text("₹25 / day · Unlimited bookings and earnings. No per-ride fee.", color = Muted, fontSize = 11.sp)
-                        Text(if (dailyActive) "ACTIVE · Till tonight 11:59 PM" else "Not active today", color = if (dailyActive) Color(0xFF218653) else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Button(onClick = { subscriptionChoice = "daily"; showSubscriptionDialog = true }, enabled = !dailyActive,
+                        Text(
+                            when { dailyActive -> "ACTIVE · Until " + (activePlan?.optString("ends_at")?.take(16)?.replace("T"," ") ?: "24 hours from purchase")
+                                dailyQueued -> "QUEUED · Starts after current plan"
+                                else -> "Not active" },
+                            color = if (dailyActive) Color(0xFF218653) else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        if (dailyActive) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Auto-renew every 24 hours", color = Ink, fontSize = 11.sp)
+                            Switch(checked = dailyAutoRenew, onCheckedChange = { enabled ->
+                                scope.launch {
+                                    val response = activity.authenticatedPost("/api/partner/native-subscription", JSONObject().put("action","auto_renew").put("autoRenew",enabled))
+                                    if (response.ok) onRefresh() else Toast.makeText(context,response.message,Toast.LENGTH_LONG).show()
+                                }
+                            })
+                        }
+                        Button(onClick = { subscriptionChoice = "daily"; showSubscriptionDialog = true }, enabled = !dailyActive && !dailyQueued,
                             modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(21.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
-                            Text(if (dailyActive) "ACTIVE TODAY" else "SUBSCRIBE · ₹25", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(when { dailyActive -> "ACTIVE"; dailyQueued -> "QUEUED"; else -> "SUBSCRIBE · ₹25" }, color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1372,11 +1391,11 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                         if (perRideActive) {
                             Text("ACTIVE · Rides today: ${subscription?.optInt("rides_today",0) ?: 0} · Cut today: " + money(subscription?.optDouble("total_cut_today",0.0) ?: 0.0),
                                 color = Color(0xFF218653), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        } else Text("Not active", color = Muted, fontSize = 11.sp)
-                        OutlinedButton(onClick = { subscriptionChoice = "per_ride"; showSubscriptionDialog = true }, enabled = !perRideActive,
+                        } else Text(when { perRideQueued -> "QUEUED · Starts after Daily ends"; else -> "Not active" }, color = Muted, fontSize = 11.sp)
+                        OutlinedButton(onClick = { subscriptionChoice = "per_ride"; showSubscriptionDialog = true }, enabled = !perRideActive && !perRideQueued,
                             modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(21.dp),
                             border = androidx.compose.foundation.BorderStroke(1.dp, Orange)) {
-                            Text(if (perRideActive) "ACTIVE" else "ACTIVATE · ₹10 / RIDE", color = Orange, fontWeight = FontWeight.Bold)
+                            Text(when { perRideActive -> "ACTIVE"; perRideQueued -> "QUEUED"; else -> "ACTIVATE · ₹10 / RIDE" }, color = Orange, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1405,7 +1424,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
         dismissButton = { TextButton(onClick = { showWithdrawDialog = false }) { Text("CANCEL", color = Muted) } }, containerColor = Color.White)
     if (showSubscriptionDialog) AlertDialog(onDismissRequest = { showSubscriptionDialog = false },
         title = { Text("Confirm subscription", color = Ink, fontWeight = FontWeight.Bold) },
-        text = { Text(if (subscriptionChoice == "daily") "Daily plan costs ₹25. It will be charged from your Recharge Wallet and remain active until 11:59 PM today." else "Per Ride plan costs ₹10 after each completed ride. It will be deducted from your Recharge Wallet.") },
+        text = { Text(if (subscriptionChoice == "daily") "Daily plan costs ₹25. It starts immediately and runs for 24 hours. Any active Per Ride plan will be queued and resume after the Daily plan ends." else "Per Ride costs ₹10 per completed ride. If a Daily plan is active, Per Ride will be queued and start automatically when the 24-hour Daily plan ends.") },
         confirmButton = { TextButton(
             enabled = !subscriptionBusy,
             onClick = {
