@@ -14,8 +14,8 @@ export async function POST(request: NextRequest) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const widgetId = (process.env.MSG91_WIDGET_ID || "").trim();
     const tokenAuth = (
-      process.env.MSG91_TOKEN_AUTH ||
       process.env.MSG91_WIDGET_TOKEN_AUTH ||
+    process.env.MSG91_TOKEN_AUTH ||
       process.env.NEXT_PUBLIC_MSG91_TOKEN_AUTH ||
       process.env.MSG91_OTP_WIDGET_TOKEN ||
       ""
