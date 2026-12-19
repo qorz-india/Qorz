@@ -15,9 +15,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Enter a valid mobile number and 6-digit OTP." }, { status: 400 });
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const service = process.env.SUPABASE_SERVICE_ROLE_KEY, widgetId = process.env.MSG91_WIDGET_ID?.trim();
-    const tokenAuth = process.env.MSG91_OTP_WIDGET_TOKEN?.trim(), authkey = (process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY)?.trim();
+    const tokenAuth = (
+      process.env.MSG91_TOKEN_AUTH ||
+      process.env.MSG91_WIDGET_TOKEN_AUTH ||
+      process.env.NEXT_PUBLIC_MSG91_TOKEN_AUTH ||
+      process.env.MSG91_OTP_WIDGET_TOKEN ||
+      ""
+    ).trim();
+    const authkey = (process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY || "").trim();
     if (!url || !anon || !service || !widgetId || !tokenAuth || !authkey)
-      return NextResponse.json({ error: "WhatsApp OTP verification service is not configured." }, { status: 503 });
+      return NextResponse.json({ error: "MSG91 OTP verification service is not configured." }, { status: 503 });
     const auth = createClient(url, anon, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data, error } = await auth.auth.getUser(token);
     const user = data.user;
