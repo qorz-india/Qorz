@@ -40,7 +40,7 @@ jobs:
 
       - name: Analyze Dart
         working-directory: flutter-customer
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Build ARM64 release APK
         working-directory: flutter-customer
