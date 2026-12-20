@@ -1,0 +1,55 @@
+name: QORZ Customer Flutter Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - native-android-customer
+    paths:
+      - 'flutter-customer/**'
+      - '.github/workflows/flutter-customer.yml'
+
+concurrency:
+  group: qorz-customer-flutter-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  flutter-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform files
+        working-directory: flutter-customer
+        run: flutter create --platforms=android --org com.qorz --project-name customer .
+
+      - name: Resolve packages
+        working-directory: flutter-customer
+        run: flutter pub get
+
+      - name: Analyze Dart
+        working-directory: flutter-customer
+        run: flutter analyze
+
+      - name: Build ARM64 release APK
+        working-directory: flutter-customer
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Upload Flutter Customer APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: qorz-customer-flutter-arm64
+          path: flutter-customer/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
