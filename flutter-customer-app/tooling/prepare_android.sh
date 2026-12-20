@@ -12,6 +12,7 @@ needle = "dependencies {"
 if needle not in s:
     raise SystemExit("Gradle dependencies block not found")
 s = s.replace(needle, needle + '\n    implementation("com.msg91.lib:sendotp:1.0.0")\n    implementation("com.google.android.gms:play-services-auth-api-phone:18.2.0")', 1)
+s = s.replace('namespace = "com.qorz.customer"', 'namespace = "in.qorz.customer"')
 p.write_text(s)
 p = Path("android/app/src/main/AndroidManifest.xml")
 s = p.read_text().replace('android:label="customer"', 'android:label="QORZ"')
