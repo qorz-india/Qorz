@@ -8,10 +8,17 @@ python3 - <<'PY'
 from pathlib import Path
 p = Path("android/app/build.gradle.kts")
 s = p.read_text()
+deps = """
+dependencies {
+    implementation("com.msg91.lib:sendotp:1.0.0")
+    implementation("com.google.android.gms:play-services-auth-api-phone:18.2.0")
+}
+"""
 needle = "dependencies {"
-if needle not in s:
-    raise SystemExit("Gradle dependencies block not found")
-s = s.replace(needle, needle + '\n    implementation("com.msg91.lib:sendotp:1.0.0")\n    implementation("com.google.android.gms:play-services-auth-api-phone:18.2.0")', 1)
+if needle in s:
+    s = s.replace(needle, needle + '\n    implementation("com.msg91.lib:sendotp:1.0.0")\n    implementation("com.google.android.gms:play-services-auth-api-phone:18.2.0")', 1)
+else:
+    s = s.rstrip() + "\n\n" + deps
 s = s.replace('namespace = "com.qorz.customer"', 'namespace = "in.qorz.customer"')
 p.write_text(s)
 p = Path("android/app/src/main/AndroidManifest.xml")
