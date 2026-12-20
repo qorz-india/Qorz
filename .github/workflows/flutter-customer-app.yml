@@ -1,0 +1,43 @@
+name: QORZ Flutter Customer App
+
+on:
+  push:
+    branches:
+      - flutter-customer-app
+    paths:
+      - 'flutter-customer-app/**'
+      - '.github/workflows/flutter-customer-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter-customer-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android project and install native MSG91 bridge
+        run: bash tooling/prepare_android.sh
+      - name: Resolve Flutter packages
+        run: flutter pub get
+      - name: Analyze Dart
+        run: flutter analyze --no-fatal-infos
+      - name: Run Flutter tests
+        run: flutter test
+      - name: Build ARM64 release APK
+        run: flutter build apk --release --target-platform android-arm64
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: qorz-flutter-customer-arm64
+          path: flutter-customer-app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
