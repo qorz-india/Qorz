@@ -192,7 +192,7 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
   }
 
   Future<void> _sendOtp() async {
-    final phone = phoneController.text.replaceAll(RegExp(r'\\D'), '');
+    final phone = phoneController.text.replaceAll(RegExp(r'\D'), '');
     if (!RegExp(r'^[6-9][0-9]{9}$').hasMatch(phone)) {
       setState(() => error = 'Enter a valid 10-digit Indian mobile number.');
       return;
@@ -210,8 +210,8 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
   }
 
   Future<void> _verify() async {
-    final phone = phoneController.text.replaceAll(RegExp(r'\\D'), '');
-    final otp = otpController.text.replaceAll(RegExp(r'\\D'), '');
+    final phone = phoneController.text.replaceAll(RegExp(r'\D'), '');
+    final otp = otpController.text.replaceAll(RegExp(r'\D'), '');
     if (otp.length != 6) {
       setState(() => error = 'Enter the 6-digit OTP.');
       return;
