@@ -174,6 +174,9 @@ class CustomerDataService {
     final headers=await _headers();
     final verify=await http.post(Uri.parse('$_url/auth/v1/verify'),headers:{...headers,'apikey':_key},body:jsonEncode({'type':'phone_change','phone':'+91$phoneDigits','token':otp})).timeout(const Duration(seconds:25));
     if(verify.statusCode<200||verify.statusCode>=300) throw Exception(_error(verify));
+    final authResult=jsonDecode(verify.body) as Map<String,dynamic>;
+    if(authResult['access_token'] is String) await _storage.write(key:'customer_access_token',value:authResult['access_token'] as String);
+    if(authResult['refresh_token'] is String) await _storage.write(key:'customer_refresh_token',value:authResult['refresh_token'] as String);
     final uid=await _storage.read(key:'customer_user_id');
     final patch=await http.patch(Uri.parse('$_url/rest/v1/customers').replace(queryParameters:{'id':'eq.$uid','select':'id,full_name,gender,phone,phone_verified,email'}),headers:{...headers,'Prefer':'return=representation'},body:jsonEncode({'phone':'+91$phoneDigits','phone_verified':true})).timeout(const Duration(seconds:20));
     if(patch.statusCode<200||patch.statusCode>=300) throw Exception(_error(patch));
