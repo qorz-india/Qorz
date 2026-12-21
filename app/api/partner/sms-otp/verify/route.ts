@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
     const digits = String(body.phone || "").replace(/\D/g, "").slice(-10);
     const otp = String(body.otp || "").trim();
     if (!/^[6-9]\d{9}$/.test(digits) || !/^\d{6}$/.test(otp)) {
-      return NextResponse.json({ error: "Enter your 10-digit mobile number and 6-digit SMS OTP." }, { status: 400 });
+      return NextResponse.json({ error: "Enter your 10-digit mobile number and 4-digit SMS OTP." }, { status: 400 });
     }
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
