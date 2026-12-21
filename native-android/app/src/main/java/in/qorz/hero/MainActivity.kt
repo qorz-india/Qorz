@@ -3248,7 +3248,7 @@ private fun rememberSmsOtpRetriever(onOtpReceived: (String) -> Unit): () -> Unit
                 val status = extras.get(com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_STATUS) as? com.google.android.gms.common.api.Status
                 if (status?.statusCode == com.google.android.gms.common.api.CommonStatusCodes.SUCCESS) {
                     val sms = extras.getString(com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_SMS_MESSAGE).orEmpty()
-                    Regex("(?<!\\\\d)\\\\d{4}(?!\\\\d)").find(sms)?.value?.let(latestOnOtpReceived)
+                    Regex("(?<!\\d)\\d{4}(?!\\d)").find(sms)?.value?.let(latestOnOtpReceived)
                 }
             }
         }
@@ -3569,7 +3569,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                                 value = otp,
                                 onValueChange = {
                                     otp = it.filter(Char::isDigit).take(4)
-                                    if (it.filter(Char::isDigit).length < 6) autoVerifyAttempted = false
+                                    if (it.filter(Char::isDigit).length < 4) autoVerifyAttempted = false
                                 },
                                 modifier = Modifier.fillMaxWidth().height(78.dp).focusRequester(otpFocusRequester),
                                 singleLine = true,
