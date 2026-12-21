@@ -163,8 +163,6 @@ class _HomeScreenState extends State<HomeScreen> {
               sliver: SliverList(delegate: SliverChildListDelegate([
                 const Text('Hello there,', style: TextStyle(color: Color(0xFF786F66), fontSize: 15)),
                 const Text('Where are you going?', style: TextStyle(color: qorzInk, fontSize: 27, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 8),
-                const Text('Your next journey is just a few taps away.', style: TextStyle(color: Color(0xFF786F66), fontSize: 13)),
                 const SizedBox(height: 24),
                 Container(
                   padding: const EdgeInsets.all(20),
@@ -174,8 +172,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .10), blurRadius: 26, offset: const Offset(0, 12))],
                   ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('BOOK YOUR RIDE', style: TextStyle(color: qorzOrange, fontSize: 11, letterSpacing: 1.5, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 16),
                     const Text('Choose a service', style: TextStyle(color: qorzInk, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 10),
                     Row(children: [
@@ -201,22 +197,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: bookingBusy ? const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)) : const Text('REQUEST RIDE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
                       ),
                     ),
-                  ]),
-                ),
-                const SizedBox(height: 24),
-                const Text('Your QORZ journeys', style: TextStyle(color: qorzInk, fontSize: 19, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
-                  child: const Row(children: [
-                    Icon(Icons.receipt_long_rounded, color: qorzOrange, size: 30),
-                    SizedBox(width: 14),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Your trips will appear here', style: TextStyle(color: qorzInk, fontWeight: FontWeight.w700)),
-                      SizedBox(height: 4),
-                      Text('Once you book a ride, you can follow its status here.', style: TextStyle(color: Color(0xFF786F66), fontSize: 12)),
-                    ])),
                   ]),
                 ),
               ])),
