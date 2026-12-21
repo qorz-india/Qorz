@@ -67,7 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       key: scaffoldKey,
-      backgroundColor: qorzCream,
+      backgroundColor: qorzOrange,
       drawer: Drawer(
         backgroundColor: Colors.white,
         child: SafeArea(
@@ -124,20 +124,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     onTap: () => scaffoldKey.currentState?.openDrawer(),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('QORZ', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 1.2, color: qorzInk)),
-                    Text('YOUR JOURNEY STARTS HERE', style: TextStyle(fontSize: 8, letterSpacing: 1.3, fontWeight: FontWeight.w800, color: qorzOrange)),
-                  ])),
-                  _headerBubble(
-                    icon: Icons.notifications_none_rounded,
-                    tooltip: 'Notifications',
-                    onTap: _showNotifications,
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    tooltip: 'Logout',
-                    onPressed: logout,
-                    icon: const Icon(Icons.logout_rounded, color: qorzInk),
+                  const Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Image(
+                        image: AssetImage('assets/qorz_uploaded_logo.png'),
+                        height: 58,
+                        fit: BoxFit.contain,
+                        alignment: Alignment.centerLeft,
+                      ),
+                    ),
                   ),
                 ]),
                 const SizedBox(height: 30),
@@ -209,17 +205,17 @@ class _HomeScreenState extends State<HomeScreen> {
         top: false,
         child: Padding(
           padding: EdgeInsets.fromLTRB(
-            MediaQuery.of(context).size.width * .15,
+            MediaQuery.of(context).size.width * .05,
             0,
-            MediaQuery.of(context).size.width * .15,
-            9,
+            MediaQuery.of(context).size.width * .05,
+            8,
           ),
           child: Container(
-            height: 76,
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
+            height: 70,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
             decoration: BoxDecoration(
               color: const Color(0xFFFFD9B8),
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(30),
               border: Border.all(color: Colors.white.withValues(alpha: .9), width: 1.2),
               boxShadow: [
                 BoxShadow(color: qorzOrange.withValues(alpha: .22), blurRadius: 20, offset: const Offset(0, 8)),
@@ -234,6 +230,8 @@ class _HomeScreenState extends State<HomeScreen> {
               }),
               _bottomItem(2, 'Support', Icons.support_agent_rounded, _showSupport),
               _bottomItem(3, 'Profile', Icons.person_rounded, _showProfile),
+              _bottomItem(4, 'Logout', Icons.logout_rounded, logout),
+              _bottomItem(5, 'Notifications', Icons.notifications_none_rounded, _showNotifications),
             ]),
           ),
         ),
@@ -241,27 +239,29 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _bottomItem(int index, String label, IconData icon, VoidCallback onTap) {
+  Widget _bottomItem(int index, String tooltip, IconData icon, VoidCallback onTap) {
     final selected = tab == index;
+    final pressed = pressedNavIndex == index;
     return Expanded(
-      child: GestureDetector(
-        onTapDown: (_) => setState(() => pressedNavIndex = index),
-        onTapUp: (_) {
-          setState(() => pressedNavIndex = null);
-          onTap();
-        },
-        onTapCancel: () => setState(() => pressedNavIndex = null),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 130),
-          curve: Curves.easeOutBack,
-          transform: Matrix4.identity()..scale(pressedNavIndex == index ? .86 : (selected ? 1.0 : .94)),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                width: selected ? 39 : 35,
-                height: selected ? 39 : 35,
+      child: Tooltip(
+        message: tooltip,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => setState(() => pressedNavIndex = index),
+          onTapUp: (_) {
+            setState(() => pressedNavIndex = null);
+            onTap();
+          },
+          onTapCancel: () => setState(() => pressedNavIndex = null),
+          child: Center(
+            child: AnimatedScale(
+              scale: pressed ? .82 : 1,
+              duration: const Duration(milliseconds: 120),
+              curve: Curves.easeOutBack,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 43,
+                height: 43,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: const LinearGradient(
@@ -271,20 +271,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   border: Border.all(color: Colors.white, width: 1.2),
                   boxShadow: [
-                    BoxShadow(color: qorzOrange.withValues(alpha: selected ? .28 : .15), blurRadius: selected ? 10 : 6, offset: const Offset(0, 4)),
+                    BoxShadow(
+                      color: qorzOrange.withValues(alpha: selected ? .30 : .16),
+                      blurRadius: selected ? 10 : 6,
+                      offset: const Offset(0, 4),
+                    ),
                     const BoxShadow(color: Colors.white, blurRadius: 2, offset: Offset(-1, -1)),
                   ],
                 ),
-                child: Icon(icon, size: 20, color: selected ? qorzOrange : qorzInk),
+                child: Icon(icon, size: 21, color: selected ? qorzOrange : qorzInk),
               ),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.clip,
-                style: TextStyle(fontSize: 9, fontWeight: selected ? FontWeight.w900 : FontWeight.w700, color: qorzInk),
-              ),
-            ],
+            ),
           ),
         ),
       ),
