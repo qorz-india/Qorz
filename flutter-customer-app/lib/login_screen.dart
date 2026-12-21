@@ -164,6 +164,6 @@ class _LoginButtonState extends State<_LoginButton> {
           borderRadius: BorderRadius.circular(17), boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .28), blurRadius: 16, offset: const Offset(0, 8))]),
         child: Material(color: Colors.transparent, child: InkWell(borderRadius: BorderRadius.circular(17), onTap: widget.onPressed,
           child: Center(child: widget.loading ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-            : Text(widget.label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .8))))))),
+            : Text(widget.label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .8)))))))),
   );
 }
