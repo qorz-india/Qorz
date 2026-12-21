@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'main.dart';
+import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -64,7 +65,12 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
       await storage.write(key: 'customer_refresh_token', value: refresh);
       await storage.write(key: 'customer_user_id', value: userId);
       verified = true;
-      if (mounted) showMessage('Login successful.');
+      if (mounted) {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const HomeScreen()),
+          (_) => false,
+        );
+      }
     } on PlatformException catch (e) { showMessage(e.message ?? 'OTP verification failed.', error: true); }
       catch (e) { showMessage(e.toString().replaceFirst('Exception: ', ''), error: true); }
     finally { if (mounted) setState(() => busy = false); }
