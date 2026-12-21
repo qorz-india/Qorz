@@ -17,6 +17,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final destination = TextEditingController();
   String service = 'Cab';
   int tab = 0;
+  int? pressedNavIndex;
   final data = CustomerDataService();
   bool bookingBusy = false, tripsBusy = false;
   List<CustomerBooking> bookings = [];
@@ -244,11 +245,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final selected = tab == index;
     return Expanded(
       child: GestureDetector(
-        onTap: onTap,
+        onTapDown: (_) => setState(() => pressedNavIndex = index),
+        onTapUp: (_) {
+          setState(() => pressedNavIndex = null);
+          onTap();
+        },
+        onTapCancel: () => setState(() => pressedNavIndex = null),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+          duration: const Duration(milliseconds: 130),
           curve: Curves.easeOutBack,
-          transform: Matrix4.identity()..scale(selected ? 1.0 : .94),
+          transform: Matrix4.identity()..scale(pressedNavIndex == index ? .86 : (selected ? 1.0 : .94)),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
