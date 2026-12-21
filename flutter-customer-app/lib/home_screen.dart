@@ -27,9 +27,32 @@ class _HomeScreenState extends State<HomeScreen> {
   bool bookingBusy = false, tripsBusy = false;
   List<CustomerBooking> bookings = [];
   String? tripsError;
+  String profileGender = '';
 
   @override
-  void initState() { super.initState(); _loadBookings(); }
+  void initState() { super.initState(); _loadBookings(); _loadProfileAvatar(); }
+
+  Future<void> _loadProfileAvatar() async {
+    try {
+      final profile = await data.loadProfile();
+      if (mounted) setState(() => profileGender = profile.gender.toLowerCase());
+    } catch (_) {
+      // Keep the neutral fallback icon when profile data is not available.
+    }
+  }
+
+  Widget _profileAvatarImage() {
+    final url = profileGender == 'male'
+        ? 'https://raw.githubusercontent.com/qorz-india/Qorz/native-android-customer/public/qorz-assets/man_profile_icon.png'
+        : profileGender == 'female'
+            ? 'https://raw.githubusercontent.com/qorz-india/Qorz/native-android-customer/public/qorz-assets/woman_profile_icon.png'
+            : null;
+    if (url == null) return const Icon(Icons.person_rounded, size: 21, color: qorzInk);
+    return ClipOval(
+      child: Image.network(url, width: 27, height: 27, fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => const Icon(Icons.person_rounded, size: 21, color: qorzInk)),
+    );
+  }
   Future<void> _loadBookings() async {
     setState(() { tripsBusy = true; tripsError = null; });
     try { final rows = await data.loadMyBookings(); if (mounted) setState(() => bookings = rows); }
@@ -117,45 +140,6 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Stack(children: [
         const QorzBackdrop(),
         SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 18, 22, 0),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: SizedBox(
-                height: 46,
-                child: Row(children: [
-                  _headerBubble(
-                    icon: Icons.menu_rounded,
-                    tooltip: 'Menu',
-                    onTap: () => scaffoldKey.currentState?.openDrawer(),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(left: 2, right: 8),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Image(
-                          image: AssetImage('assets/qorz_uploaded_logo.png'),
-                          height: 48,
-                          width: 205,
-                          fit: BoxFit.contain,
-                          alignment: Alignment.centerLeft,
-                        ),
-                      ),
-                    ),
-                  ),
-                  _headerBubble(
-                    icon: Icons.notifications_none_rounded,
-                    tooltip: 'Notifications',
-                    onTap: _showNotifications,
-                  ),
-                ]),
-              ),
-            ),
-          ),
-        ),
-        SafeArea(
           child: CustomScrollView(
           slivers: [
             SliverPadding(
@@ -203,6 +187,45 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
+        ),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 18, 22, 0),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                height: 46,
+                child: Row(children: [
+                  _headerBubble(
+                    icon: Icons.menu_rounded,
+                    tooltip: 'Menu',
+                    onTap: () => scaffoldKey.currentState?.openDrawer(),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(left: 2, right: 8),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Image(
+                          image: AssetImage('assets/qorz_uploaded_logo.png'),
+                          height: 48,
+                          width: 205,
+                          fit: BoxFit.contain,
+                          alignment: Alignment.centerLeft,
+                        ),
+                      ),
+                    ),
+                  ),
+                  _headerBubble(
+                    icon: Icons.notifications_none_rounded,
+                    tooltip: 'Notifications',
+                    onTap: _showNotifications,
+                  ),
+                ]),
+              ),
+            ),
+          ),
         ),
         Positioned(
           left: MediaQuery.of(context).size.width * .05,
@@ -275,7 +298,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const BoxShadow(color: Colors.white, blurRadius: 2, offset: Offset(-1, -1)),
                   ],
                 ),
-                child: Icon(icon, size: 21, color: selected ? qorzOrange : qorzInk),
+                child: index == 3 ? _profileAvatarImage() : Icon(icon, size: 21, color: selected ? qorzOrange : qorzInk),
               ),
             ),
           ),
@@ -414,6 +437,11 @@ class _HomeScreenState extends State<HomeScreen> {
     try { profile = await data.loadProfile(); }
     catch (e) { error = e.toString().replaceFirst('Exception: ', ''); }
     if (!mounted) return;
+    if (profile != null) setState(() => profileGender = profile!.gender.toLowerCase());
+    void applyProfile(CustomerProfile p) {
+      applyProfile(p);
+      if (mounted) setState(() => profileGender = p.gender.toLowerCase());
+    }
     await showModalBottomSheet<void>(
       context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
@@ -440,7 +468,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _profileRow('Name', profile!.name.isEmpty ? 'Not added' : profile!.name, () async {
                   final value = await _profileInput('Edit name', profile!.name);
                   if (value == null || value.trim().isEmpty) return;
-                  try { final p = await data.updateProfile(name: value.trim(), gender: profile!.gender, email: profile!.email); refresh(() => profile = p); }
+                  try { final p = await data.updateProfile(name: value.trim(), gender: profile!.gender, email: profile!.email); applyProfile(p); }
                   catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
                 }),
                 _profileRow('Gender', profile!.gender.isEmpty ? 'Select gender' : profile!.gender.toUpperCase(), () async {
@@ -449,7 +477,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ListTile(leading: const Icon(Icons.female), title: const Text('Female'), onTap: () => Navigator.pop(c, 'female')),
                   ])));
                   if (choice == null) return;
-                  try { final p = await data.updateProfile(name: profile!.name, gender: choice, email: profile!.email); refresh(() => profile = p); }
+                  try { final p = await data.updateProfile(name: profile!.name, gender: choice, email: profile!.email); applyProfile(p); }
                   catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
                 }),
                 _profileRow('Phone number', profile!.phone, () async {
@@ -464,7 +492,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     final otp = await _profileInput('Enter 6-digit OTP sent to +91 $digits', '', keyboard: TextInputType.number);
                     if (otp == null) return;
                     final p = await data.verifyPhoneChange(phoneDigits: digits, otp: otp.trim());
-                    refresh(() => profile = p);
+                    applyProfile(p);
                     _notice('Phone number verified successfully.');
                   } catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
                 }, trailing: profile!.phoneVerified ? const Text('VERIFIED', style: TextStyle(color: Colors.green, fontWeight: FontWeight.w800)) : const Text('NOT VERIFIED', style: TextStyle(color: qorzRed, fontWeight: FontWeight.w800))),
@@ -473,7 +501,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (input == null) return;
                   final email = input.trim();
                   if (email.isNotEmpty && !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) { _notice('Enter a valid email address.', error: true); return; }
-                  try { final p = await data.updateProfile(name: profile!.name, gender: profile!.gender, email: email); refresh(() => profile = p); }
+                  try { final p = await data.updateProfile(name: profile!.name, gender: profile!.gender, email: email); applyProfile(p); }
                   catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
                 }),
               ],
@@ -539,35 +567,53 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _showNotifications() {
+  Future<void> _showNotifications() async {
+    await _loadBookings();
+    if (!mounted) return;
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.fromLTRB(22, 22, 22, 30),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-        ),
-        child: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Notifications', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: qorzInk)),
-            SizedBox(height: 18),
-            Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 22),
+      builder: (sheetContext) => DraggableScrollableSheet(
+        initialChildSize: .62, minChildSize: .4, maxChildSize: .9,
+        builder: (context, controller) => Container(
+          decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+          child: ListView(controller: controller, padding: const EdgeInsets.fromLTRB(22, 22, 22, 30), children: [
+            const Text('Notifications', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: qorzInk)),
+            const SizedBox(height: 6),
+            const Text('Your latest ride updates', style: TextStyle(fontSize: 12, color: Color(0xFF786F66))),
+            const SizedBox(height: 16),
+            if (tripsError != null)
+              Text(tripsError!, style: const TextStyle(color: qorzRed))
+            else if (bookings.isEmpty)
+              const Center(child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 28),
                 child: Column(children: [
                   Icon(Icons.notifications_none_rounded, size: 42, color: qorzOrange),
                   SizedBox(height: 10),
                   Text("You're all caught up", style: TextStyle(color: qorzInk, fontWeight: FontWeight.w700)),
                   SizedBox(height: 4),
-                  Text('New ride updates and alerts will appear here.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF786F66), fontSize: 12)),
+                  Text('New booking updates will appear here.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF786F66), fontSize: 12)),
                 ]),
-              ),
-            ),
-          ],
+              ))
+            else
+              ...bookings.map((b) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  backgroundColor: b.isCancelled ? const Color(0xFFFFEEEE) : const Color(0xFFFFE8D4),
+                  child: Icon(b.isCancelled ? Icons.cancel_outlined : b.isCompleted ? Icons.check_circle_outline : Icons.directions_car_rounded,
+                    color: b.isCancelled ? qorzRed : qorzOrange),
+                ),
+                title: Text('Booking ${b.code.isEmpty ? b.id : b.code} • ${_bookingStatus(b.status)}',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk)),
+                subtitle: Text('${b.pickup} → ${b.dropoff}\n${_dateTime(b.createdAt)}',
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _showBookingDetails(b);
+                },
+              )),
+          ]),
         ),
       ),
     );
