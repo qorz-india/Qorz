@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Scale the complete QORZ Customer artwork to a centered, launcher-safe size. -->
+<!-- Keep the complete artwork large while leaving a launcher-mask safety margin. -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@mipmap/qorz_customer_native"
-    android:insetLeft="22dp"
-    android:insetTop="22dp"
-    android:insetRight="22dp"
-    android:insetBottom="22dp" />
+    android:insetLeft="14dp"
+    android:insetTop="14dp"
+    android:insetRight="14dp"
+    android:insetBottom="14dp" />
