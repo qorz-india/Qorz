@@ -1,4 +1,4 @@
-package in.qorz.customer
+package `in`.qorz.customer
 
 import android.app.Activity
 import android.content.BroadcastReceiver
@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.google.android.gms.auth.api.phone.SmsRetriever
 import com.google.android.gms.common.api.CommonStatusCodes
@@ -22,20 +21,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterActivity() {\n    companion object { private const val SMS_CONSENT_REQUEST = 701 }
     private val channelName = "in.qorz.customer/auth"
     private var channel: MethodChannel? = null
     private val client = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS).callTimeout(100, TimeUnit.SECONDS).build()
     private val jsonType = "application/json; charset=utf-8".toMediaType()
-    private val consentLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val sms = result.data?.getStringExtra(SmsRetriever.EXTRA_SMS_MESSAGE).orEmpty()
-            Regex("(?<!\\\\d)\\\\d{4}(?!\\\\d)").find(sms)?.value?.let { code ->
-                runOnUiThread { channel?.invokeMethod("otpReceived", code) }
-            }
-        }
-    }
     private val smsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != SmsRetriever.SMS_RETRIEVED_ACTION) return
@@ -43,7 +34,7 @@ class MainActivity : FlutterActivity() {
             if (status?.statusCode == CommonStatusCodes.SUCCESS) {
                 @Suppress("DEPRECATION")
                 val consentIntent = intent.extras?.getParcelable<Intent>(SmsRetriever.EXTRA_CONSENT_INTENT)
-                consentIntent?.let { consentLauncher.launch(it) }
+                consentIntent?.let { startActivityForResult(it, SMS_CONSENT_REQUEST) }
             }
         }
     }
@@ -99,6 +90,16 @@ class MainActivity : FlutterActivity() {
                     }
                 }.start()
                 else -> result.notImplemented()
+            }
+        }
+    }
+    @Deprecated("Deprecated in Android API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == SMS_CONSENT_REQUEST && resultCode == Activity.RESULT_OK) {
+            val sms = data?.getStringExtra(SmsRetriever.EXTRA_SMS_MESSAGE).orEmpty()
+            Regex("(?<!\\\\d)\\\\d{4}(?!\\\\d)").find(sms)?.value?.let { code ->
+                channel?.invokeMethod("otpReceived", code)
             }
         }
     }
