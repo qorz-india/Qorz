@@ -424,7 +424,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: ListView(controller: scroll, padding: const EdgeInsets.all(22), children: [
               const Text('My Profile', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: qorzInk)),
               const SizedBox(height: 18),
-              if (error != null) Text(error!, style: const TextStyle(color: qorzRed))
+              if (error != null) Text(error, style: const TextStyle(color: qorzRed))
               else if (profile == null) const Center(child: CircularProgressIndicator(color: qorzOrange))
               else ...[
                 Center(child: SizedBox(width: 84, height: 84, child: ClipOval(
