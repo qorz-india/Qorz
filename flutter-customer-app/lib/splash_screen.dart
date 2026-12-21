@@ -51,7 +51,31 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     return Scaffold(
       body: Stack(
         children: [
-          const QorzBackdrop(),
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFFFFFDF7), qorzCream, Color(0xFFFFEAD2)],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: -110,
+            right: -90,
+            child: Container(width: 280, height: 280,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: qorzGold.withValues(alpha: .22),
+                boxShadow: [BoxShadow(color: qorzGold.withValues(alpha: .22), blurRadius: 70, spreadRadius: 20)])),
+          ),
+          Positioned(
+            bottom: -130,
+            left: -100,
+            child: Container(width: 310, height: 310,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: qorzRed.withValues(alpha: .10),
+                boxShadow: [BoxShadow(color: qorzRed.withValues(alpha: .10), blurRadius: 70, spreadRadius: 20)])),
+          ),
           Center(
             child: AnimatedBuilder(
               animation: Listenable.merge([intro, orbit]),
