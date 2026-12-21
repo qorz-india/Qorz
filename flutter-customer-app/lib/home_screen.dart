@@ -12,6 +12,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   static const storage = FlutterSecureStorage();
+  final scaffoldKey = GlobalKey<ScaffoldState>();
   final pickup = TextEditingController();
   final destination = TextEditingController();
   String service = 'Cab';
@@ -64,7 +65,49 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      key: scaffoldKey,
       backgroundColor: qorzCream,
+      drawer: Drawer(
+        backgroundColor: Colors.white,
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 24, 22, 28),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('QORZ', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: qorzInk, letterSpacing: 1.2)),
+                  const SizedBox(height: 4),
+                  const Text('YOUR JOURNEY STARTS HERE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: qorzOrange)),
+                ]),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.home_rounded, color: qorzOrange),
+                title: const Text('Home'),
+                onTap: () { Navigator.pop(context); setState(() => tab = 0); },
+              ),
+              ListTile(
+                leading: const Icon(Icons.receipt_long_rounded, color: qorzOrange),
+                title: const Text('My Trips'),
+                onTap: () { Navigator.pop(context); setState(() => tab = 1); _showTrips(); },
+              ),
+              ListTile(
+                leading: const Icon(Icons.person_outline_rounded, color: qorzOrange),
+                title: const Text('Account'),
+                onTap: () { Navigator.pop(context); setState(() => tab = 2); },
+              ),
+              const Spacer(),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.logout_rounded, color: qorzRed),
+                title: const Text('Logout'),
+                onTap: logout,
+              ),
+            ],
+          ),
+        ),
+      ),
       body: Stack(children: [
         const QorzBackdrop(),
         SafeArea(
@@ -77,7 +120,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   _headerBubble(
                     icon: Icons.menu_rounded,
                     tooltip: 'Menu',
-                    onTap: () => Scaffold.of(context).openDrawer(),
+                    onTap: () => scaffoldKey.currentState?.openDrawer(),
                   ),
                   const SizedBox(width: 12),
                   const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
