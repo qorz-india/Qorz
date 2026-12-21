@@ -59,7 +59,8 @@ class QorzBackdrop extends StatelessWidget {
     );
   }
 }
-\nclass QorzApp extends StatelessWidget {
+
+class QorzApp extends StatelessWidget {
   const QorzApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
