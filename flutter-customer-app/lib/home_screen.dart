@@ -977,7 +977,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (from == null || to == null) return;
     setState(() { routeLoading = true; routeKm = null; routeMinutes = null; });
     try {
-      final coordinates = '\${from['lon']},\${from['lat']};\${to['lon']},\${to['lat']}';
+      final coordinates = '${from['lon']},${from['lat']};${to['lon']},${to['lat']}';
       final uri = Uri.https('router.project-osrm.org', '/route/v1/driving/$coordinates', {'overview': 'false', 'steps': 'false'});
       final response = await http.get(uri).timeout(const Duration(seconds: 15));
       if (response.statusCode != 200) throw Exception('Route service unavailable');
