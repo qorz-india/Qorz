@@ -102,7 +102,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
           const Text('Customer Login', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w900, color: qorzInk)),
           const SizedBox(height: 25),
           Container(padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: .88), borderRadius: BorderRadius.circular(30),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30),
               border: Border.all(color: Colors.white, width: 1.5),
               boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .13), blurRadius: 36, offset: const Offset(0, 18)),
                 const BoxShadow(color: Color(0x22A56A38), blurRadius: 18, offset: Offset(0, 7))]),
@@ -143,7 +143,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
   ]));
   InputDecoration _decoration(String label, {String? prefix}) => InputDecoration(
     labelText: label, prefixText: prefix == null ? null : '$prefix  ', filled: true,
-    fillColor: const Color(0xFFFFFBF5), contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+    fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFF0E2D3))),
     enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFF0E2D3))),
     focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: qorzOrange, width: 1.7)), counterText: '');
