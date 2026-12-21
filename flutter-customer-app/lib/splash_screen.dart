@@ -148,8 +148,8 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                               ),
                               Image.asset(
                                 'assets/qorz_uploaded_logo.png',
-                                width: 190,
-                                height: 190,
+                                width: 160,
+                                height: 160,
                                 fit: BoxFit.contain,
                                 errorBuilder: (_, __, ___) => const Text(
                                   'QORZ',
