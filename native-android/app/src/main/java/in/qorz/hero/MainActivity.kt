@@ -3237,17 +3237,9 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
 
 
 @Composable
-private fun rememberSmsOtpConsent(onOtpReceived: (String) -> Unit): () -> Unit {
+private fun rememberSmsOtpRetriever(onOtpReceived: (String) -> Unit): () -> Unit {
     val activity = LocalContext.current as ComponentActivity
     val latestOnOtpReceived by rememberUpdatedState(onOtpReceived)
-    val consentLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            val sms = result.data?.getStringExtra(com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_SMS_MESSAGE).orEmpty()
-            Regex("(?<!\\d)\\d{6}(?!\\d)").find(sms)?.value?.let(latestOnOtpReceived)
-        }
-    }
     DisposableEffect(activity) {
         val receiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
@@ -3255,29 +3247,17 @@ private fun rememberSmsOtpConsent(onOtpReceived: (String) -> Unit): () -> Unit {
                 val extras = intent.extras ?: return
                 val status = extras.get(com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_STATUS) as? com.google.android.gms.common.api.Status
                 if (status?.statusCode == com.google.android.gms.common.api.CommonStatusCodes.SUCCESS) {
-                    @Suppress("DEPRECATION")
-                    val consentIntent = extras.getParcelable<android.content.Intent>(
-                        com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_CONSENT_INTENT
-                    )
-                    consentIntent?.let {
-                        consentLauncher.launch(
-                            it
-                        )
-                    }
+                    val sms = extras.getString(com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_SMS_MESSAGE).orEmpty()
+                    Regex("(?<!\\\\d)\\\\d{4}(?!\\\\d)").find(sms)?.value?.let(latestOnOtpReceived)
                 }
             }
         }
-        androidx.core.content.ContextCompat.registerReceiver(
-            activity, receiver,
+        androidx.core.content.ContextCompat.registerReceiver(activity, receiver,
             android.content.IntentFilter(com.google.android.gms.auth.api.phone.SmsRetriever.SMS_RETRIEVED_ACTION),
-            androidx.core.content.ContextCompat.RECEIVER_EXPORTED
-        )
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
         onDispose { runCatching { activity.unregisterReceiver(receiver) } }
     }
-    return {
-        com.google.android.gms.auth.api.phone.SmsRetriever.getClient(activity)
-            .startSmsUserConsent(null)
-    }
+    return { com.google.android.gms.auth.api.phone.SmsRetriever.getClient(activity).startSmsRetriever() }
 }
 
 @Composable
@@ -3302,7 +3282,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     var autoVerifyAttempted by remember { mutableStateOf(false) }
     val otpFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    val startSmsConsent = rememberSmsOtpConsent { code -> otp = code }
+    val startSmsRetriever = rememberSmsOtpRetriever { code -> otp = code; autoVerifyAttempted = false }
     BackHandler(enabled = otpSent) {
         otpSent = false
         otp = ""
@@ -3334,7 +3314,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
 
     fun sendSmsOtp() {
         if (busy || phone.length != 10) return
-        startSmsConsent()
+        startSmsRetriever()
         scope.launch {
             busy = true
             error = ""
@@ -3410,7 +3390,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     }
 
     fun verifyOtp() {
-        if (busy || otp.length != 6 || (otpChannel == "sms" && msg91ReqId.isBlank())) return
+        if (busy || otp.length != 4 || (otpChannel == "sms" && msg91ReqId.isBlank())) return
         autoVerifyAttempted = true
         scope.launch {
             busy = true
@@ -3496,7 +3476,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     }
 
     LaunchedEffect(otp, otpSent, busy) {
-        if (otpSent && otp.length == 6 && !busy && !autoVerifyAttempted) verifyOtp()
+        if (otpSent && otp.length == 4 && !busy && !autoVerifyAttempted) verifyOtp()
         if (otp.length < 6) autoVerifyAttempted = false
     }
 
@@ -3588,12 +3568,12 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             OutlinedTextField(
                                 value = otp,
                                 onValueChange = {
-                                    otp = it.filter(Char::isDigit).take(6)
+                                    otp = it.filter(Char::isDigit).take(4)
                                     if (it.filter(Char::isDigit).length < 6) autoVerifyAttempted = false
                                 },
                                 modifier = Modifier.fillMaxWidth().height(78.dp).focusRequester(otpFocusRequester),
                                 singleLine = true,
-                                placeholder = { Text(QorzI18n.t("•  •  •  •  •  •"), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+                                placeholder = { Text(QorzI18n.t("•  •  •  •"), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 textStyle = androidx.compose.ui.text.TextStyle(
                                     color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold,
@@ -3644,7 +3624,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             }
                         },
                         enabled = !busy && phone.length == 10 &&
-                            if (!phoneChecked) true else if (!otpSent) true else otp.length == 6,
+                            if (!phoneChecked) true else if (!otpSent) true else otp.length == 4,
                         modifier = Modifier.fillMaxWidth().padding(horizontal=16.dp).height(56.dp).physicalButtonFeedback(),
                         shape = RoundedCornerShape(22.dp),
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp),
