@@ -146,8 +146,8 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                                   ],
                                 ),
                               ),
-                              Image.network(
-                                'https://qorz.in/qorz_logo_vertical_new.png',
+                              Image.asset(
+                                'assets/qorz_uploaded_logo.png',
                                 width: 190,
                                 height: 190,
                                 fit: BoxFit.contain,
