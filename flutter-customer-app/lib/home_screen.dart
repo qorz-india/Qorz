@@ -38,7 +38,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: qorzCream,
-      body: SafeArea(
+      body: Stack(children: [
+        const QorzBackdrop(),
+        SafeArea(
         child: CustomScrollView(
           slivers: [
             SliverPadding(
@@ -127,7 +129,11 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
+      ]),
       bottomNavigationBar: NavigationBar(
+        backgroundColor: Colors.white.withValues(alpha: .96),
+        elevation: 14,
+        indicatorColor: const Color(0xFFFFE8D4),
         selectedIndex: tab,
         onDestinationSelected: (value) {
           setState(() => tab = value);
