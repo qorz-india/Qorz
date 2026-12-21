@@ -21,7 +21,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-class MainActivity : FlutterActivity() {\n    companion object { private const val SMS_CONSENT_REQUEST = 701 }
+class MainActivity : FlutterActivity() {
+    companion object { private const val SMS_CONSENT_REQUEST = 701 }
     private val channelName = "in.qorz.customer/auth"
     private var channel: MethodChannel? = null
     private val client = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS)
