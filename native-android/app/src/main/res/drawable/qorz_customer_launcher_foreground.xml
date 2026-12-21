@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 14dp inset keeps the complete QORZ artwork large while protecting it from launcher masks. -->
+<!-- 4dp inset keeps the QORZ artwork nearly full-size while preserving mask clearance. -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@mipmap/qorz_customer_native"
-    android:insetLeft="14dp"
-    android:insetTop="14dp"
-    android:insetRight="14dp"
-    android:insetBottom="14dp" />
+    android:insetLeft="4dp"
+    android:insetTop="4dp"
+    android:insetRight="4dp"
+    android:insetBottom="4dp" />
