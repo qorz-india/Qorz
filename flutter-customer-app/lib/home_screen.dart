@@ -6,6 +6,7 @@ import 'package:file_saver/file_saver.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:convert';
 import 'dart:async';
+import 'package:http/http.dart' as http;
 import 'main.dart';
 import 'login_screen.dart';
 import 'customer_data_service.dart';
@@ -24,6 +25,11 @@ class _HomeScreenState extends State<HomeScreen> {
   final PageController _promotionController = PageController(viewportFraction: 1);
   Timer? _promotionTimer;
   int _promotionIndex = 0;
+  Timer? _pickupSearchTimer, _dropSearchTimer;
+  List<Map<String, dynamic>> pickupSuggestions = [], dropSuggestions = [];
+  Map<String, dynamic>? selectedPickup, selectedDrop;
+  double? routeKm, routeMinutes;
+  bool routeLoading = false;
   String service = 'Cab';
   bool rentalPackage = false;
   int tab = 0;
@@ -95,6 +101,8 @@ class _HomeScreenState extends State<HomeScreen> {
     pickup.dispose();
     destination.dispose();
     _promotionTimer?.cancel();
+    _pickupSearchTimer?.cancel();
+    _dropSearchTimer?.cancel();
     _promotionController.dispose();
     super.dispose();
   }
@@ -224,9 +232,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ],
                           const SizedBox(height: 14),
-                          _locationField('Pickup location', Icons.my_location_rounded, pickup),
+                          _locationField('Pickup location', Icons.my_location_rounded, pickup, true),
                           const SizedBox(height: 12),
-                          _locationField('Where to?', Icons.location_on_rounded, destination),
+                          _locationField('Where to?', Icons.location_on_rounded, destination, false),
+                          if (routeKm != null) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [const Icon(Icons.route_rounded, size: 16, color: qorzOrange), const SizedBox(width: 6), Text('${routeKm!.toStringAsFixed(1)} km • ${routeMinutes!.round()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))])) else if (routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Calculating road route…', style: TextStyle(fontSize: 11, color: Color(0xFF786F66)))),
                           const SizedBox(height: 16),
                           SizedBox(
                             width: double.infinity, height: 54,
@@ -880,19 +889,107 @@ class _HomeScreenState extends State<HomeScreen> {
     ));
   }
 
-  Widget _locationField(String label, IconData icon, TextEditingController controller) {
-    return TextField(
-      controller: controller,
-      textInputAction: TextInputAction.next,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon, color: qorzOrange, size: 20),
-        filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xFFECE2D7))),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xFFECE2D7))),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: qorzOrange, width: 1.5)),
+  Widget _locationField(String label, IconData icon, TextEditingController controller, bool isPickup) {
+    final suggestions = isPickup ? pickupSuggestions : dropSuggestions;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      TextField(
+        controller: controller, textInputAction: TextInputAction.next,
+        onChanged: (value) {
+          if (isPickup) {
+            selectedPickup = null; _pickupSearchTimer?.cancel();
+            if (value.trim().length < 3) { setState(() => pickupSuggestions = []); }
+            else { _pickupSearchTimer = Timer(const Duration(milliseconds: 350), () => _searchPlaces(value, true)); }
+          } else {
+            selectedDrop = null; _dropSearchTimer?.cancel();
+            if (value.trim().length < 3) { setState(() => dropSuggestions = []); }
+            else { _dropSearchTimer = Timer(const Duration(milliseconds: 350), () => _searchPlaces(value, false)); }
+          }
+          routeKm = null;
+        },
+        decoration: InputDecoration(
+          labelText: label, prefixIcon: Icon(icon, color: qorzOrange, size: 20),
+          filled: true, fillColor: Colors.white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xFFECE2D7))),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xFFECE2D7))),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: qorzOrange, width: 1.5)),
+        ),
       ),
-    );
+      if (suggestions.isNotEmpty) Container(
+        margin: const EdgeInsets.only(top: 5), constraints: const BoxConstraints(maxHeight: 180),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFECE2D7))),
+        child: ListView.separated(
+          shrinkWrap: true, padding: EdgeInsets.zero, itemCount: suggestions.length,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (context, index) {
+            final place = suggestions[index];
+            return ListTile(
+              dense: true, leading: const Icon(Icons.location_on_outlined, color: qorzOrange, size: 19),
+              title: Text(place['label'] as String, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              onTap: () {
+                controller.text = place['label'] as String;
+                setState(() {
+                  if (isPickup) { selectedPickup = place; pickupSuggestions = []; }
+                  else { selectedDrop = place; dropSuggestions = []; }
+                });
+                _calculateRoadRoute();
+              },
+            );
+          },
+        ),
+      ),
+    ]);
   }
-}
+
+  Future<void> _searchPlaces(String query, bool isPickup) async {
+    try {
+      final uri = Uri.https('photon.komoot.io', '/api/', {'q': query.trim(), 'limit': '8', 'lang': 'en'});
+      final response = await http.get(uri, headers: {'Accept': 'application/json', 'User-Agent': 'QORZ-Customer-App/1.0'}).timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) return;
+      final features = (jsonDecode(response.body) as Map<String, dynamic>)['features'] as List<dynamic>? ?? [];
+      final places = <Map<String, dynamic>>[];
+      for (final feature in features) {
+        if (feature is! Map) continue;
+        final properties = Map<String, dynamic>.from(feature['properties'] as Map? ?? {});
+        final country = (properties['country'] ?? '').toString();
+        if (country.isNotEmpty && country.toLowerCase() != 'india') continue;
+        final coordinates = (feature['geometry'] as Map?)?['coordinates'] as List<dynamic>?;
+        if (coordinates == null || coordinates.length < 2) continue;
+        final name = (properties['name'] ?? properties['street'] ?? '').toString();
+        final city = (properties['city'] ?? properties['district'] ?? properties['county'] ?? '').toString();
+        final state = (properties['state'] ?? '').toString();
+        final label = [name, city, state].where((v) => v.trim().isNotEmpty).toSet().join(', ');
+        if (label.isEmpty) continue;
+        places.add({'label': label, 'lat': (coordinates[1] as num).toDouble(), 'lon': (coordinates[0] as num).toDouble(), 'city': city, 'state': state});
+      }
+      if (!mounted) return;
+      setState(() {
+        if (isPickup && pickup.text.trim() == query.trim()) pickupSuggestions = places;
+        if (!isPickup && destination.text.trim() == query.trim()) dropSuggestions = places;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() { if (isPickup) pickupSuggestions = []; else dropSuggestions = []; });
+    }
+  }
+
+  Future<void> _calculateRoadRoute() async {
+    final from = selectedPickup; final to = selectedDrop;
+    if (from == null || to == null) return;
+    setState(() { routeLoading = true; routeKm = null; routeMinutes = null; });
+    try {
+      final coordinates = '\${from['lon']},\${from['lat']};\${to['lon']},\${to['lat']}';
+      final uri = Uri.https('router.project-osrm.org', '/route/v1/driving/$coordinates', {'overview': 'false', 'steps': 'false'});
+      final response = await http.get(uri).timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) throw Exception('Route service unavailable');
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      final routes = body['routes'] as List<dynamic>? ?? [];
+      if (routes.isEmpty) throw Exception('No road route found');
+      final route = routes.first as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() { routeKm = (route['distance'] as num).toDouble() / 1000; routeMinutes = (route['duration'] as num).toDouble() / 60; });
+    } catch (_) {
+      if (mounted) _notice('Could not calculate the road route. Please try again.', error: true);
+    } finally {
+      if (mounted) setState(() => routeLoading = false);
+    }
+  }}
