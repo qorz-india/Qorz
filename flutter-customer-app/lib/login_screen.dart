@@ -88,11 +88,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
   }
   @override
   Widget build(BuildContext context) => Scaffold(body: Stack(children: [
-    const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
-      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-        colors: [Color(0xFFFFFDF8), qorzCream, Color(0xFFFFE9D5)])))),
-    Positioned(top: -100, right: -90, child: _ambient(270, qorzGold.withValues(alpha: .20))),
-    Positioned(bottom: -130, left: -90, child: _ambient(300, qorzRed.withValues(alpha: .09))),
+    const QorzBackdrop(),
     SafeArea(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440),
         child: AnimatedBuilder(animation: floatController, builder: (context, child) {
