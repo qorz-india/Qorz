@@ -234,20 +234,77 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: qorzOrange, width: 1.7)), counterText: '');
 }
 class _LoginButton extends StatefulWidget {
-  const _LoginButton({required this.label, required this.loading, required this.onPressed});
-  final String label; final bool loading; final VoidCallback? onPressed;
+  const _LoginButton({
+    required this.label,
+    required this.loading,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool loading;
+  final VoidCallback? onPressed;
+
   @override
   State<_LoginButton> createState() => _LoginButtonState();
 }
+
 class _LoginButtonState extends State<_LoginButton> {
   bool pressed = false;
+
   @override
-  Widget build(BuildContext context) => GestureDetector(onTapDown: (_) => setState(() => pressed = true), onTapCancel: () => setState(() => pressed = false), onTapUp: (_) => setState(() => pressed = false),
-    child: AnimatedScale(scale: pressed ? .975 : 1, duration: const Duration(milliseconds: 110),
-      child: SizedBox(height: 56, child: DecoratedBox(decoration: BoxDecoration(gradient: const LinearGradient(colors: [qorzOrange, Color(0xFFFF8A24)]),
-        borderRadius: BorderRadius.circular(17), boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .28), blurRadius: 16, offset: const Offset(0, 8))]),
-        child: Material(color: Colors.transparent, child: InkWell(borderRadius: BorderRadius.circular(17), onTap: widget.onPressed,
-          child: Center(child: widget.loading ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-            : Text(widget.label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .8))))))),
-  );
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => setState(() => pressed = true),
+      onTapCancel: () => setState(() => pressed = false),
+      onTapUp: (_) => setState(() => pressed = false),
+      child: AnimatedScale(
+        scale: pressed ? 0.975 : 1,
+        duration: const Duration(milliseconds: 110),
+        child: SizedBox(
+          height: 56,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [qorzOrange, Color(0xFFFF8A24)],
+              ),
+              borderRadius: BorderRadius.circular(17),
+              boxShadow: [
+                BoxShadow(
+                  color: qorzOrange.withValues(alpha: 0.28),
+                  blurRadius: 16,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(17),
+                onTap: widget.onPressed,
+                child: Center(
+                  child: widget.loading
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          widget.label,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
