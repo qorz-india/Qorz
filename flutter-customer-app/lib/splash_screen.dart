@@ -64,7 +64,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
           SizedBox(width: 34, height: 3, child: ClipRRect(borderRadius: BorderRadius.circular(5),
             child: const LinearProgressIndicator(color: qorzOrange, backgroundColor: Color(0xFFFFE1C5)))),
         ])))),
-  ]));
+  ])));
   Widget _glow(double size, Color color) => Container(width: size, height: size,
     decoration: BoxDecoration(shape: BoxShape.circle, color: color,
       boxShadow: [BoxShadow(color: color, blurRadius: 70, spreadRadius: 20)]));
