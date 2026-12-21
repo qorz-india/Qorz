@@ -67,7 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       key: scaffoldKey,
-      backgroundColor: qorzOrange,
+      backgroundColor: qorzCream,
       drawer: Drawer(
         backgroundColor: Colors.white,
         child: SafeArea(
@@ -115,7 +115,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: CustomScrollView(
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(22, 18, 22, 28),
+              padding: const EdgeInsets.fromLTRB(22, 18, 22, 112),
               sliver: SliverList(delegate: SliverChildListDelegate([
                 Row(children: [
                   _headerBubble(
@@ -199,17 +199,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-      ),
-      ]),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            MediaQuery.of(context).size.width * .05,
-            0,
-            MediaQuery.of(context).size.width * .05,
-            8,
-          ),
+        Positioned(
+          left: MediaQuery.of(context).size.width * .05,
+          right: MediaQuery.of(context).size.width * .05,
+          bottom: MediaQuery.of(context).padding.bottom + 8,
           child: Container(
             height: 70,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
@@ -235,7 +228,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ]),
           ),
         ),
-      ),
+      ]),
     );
   }
 
