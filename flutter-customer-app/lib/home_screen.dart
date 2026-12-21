@@ -112,7 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Stack(children: [
         const QorzBackdrop(),
         SafeArea(
-        child: CustomScrollView(
+          child: CustomScrollView(
           slivers: [
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(22, 18, 22, 112),
@@ -207,6 +207,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ])),
             ),
           ],
+        ),
         ),
         Positioned(
           left: MediaQuery.of(context).size.width * .05,
