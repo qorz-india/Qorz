@@ -32,39 +32,155 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   @override
   void dispose() { intro.dispose(); orbit.dispose(); super.dispose(); }
   @override
-  Widget build(BuildContext context) => Scaffold(body: Stack(children: [
-    const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
-      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-        colors: [Color(0xFFFFFDF7), qorzCream, Color(0xFFFFEAD2)])))),
-    Positioned(top: -110, right: -90, child: _glow(280, qorzGold.withValues(alpha: .22))),
-    Positioned(bottom: -130, left: -100, child: _glow(310, qorzRed.withValues(alpha: .10))),
-    Center(child: AnimatedBuilder(animation: Listenable.merge([intro, orbit]), builder: (context, _) =>
-      Opacity(opacity: fade.value, child: Transform.scale(scale: scale.value,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox(width: 290, height: 270, child: Stack(alignment: Alignment.center, children: [
-            Transform.rotate(angle: orbit.value * 2 * math.pi, child: Container(width: 248, height: 248,
-              decoration: BoxDecoration(shape: BoxShape.circle,
-                border: Border.all(color: qorzOrange.withValues(alpha: .18), width: 1.4),
-                boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .10), blurRadius: 35, spreadRadius: 5)]))),
-            Transform.rotate(angle: -orbit.value * 2 * math.pi, child: Container(width: 212, height: 212,
-              decoration: BoxDecoration(shape: BoxShape.circle,
-                border: Border.all(color: qorzGold.withValues(alpha: .45), width: 2),
-                gradient: SweepGradient(colors: [Colors.transparent, qorzGold.withValues(alpha: .45), Colors.transparent])))),
-            Container(width: 178, height: 178, decoration: BoxDecoration(shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: .55),
-              boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .16), blurRadius: 42, spreadRadius: 3)])),
-            Image.network('https://qorz.in/qorz_logo_vertical_new.png', width: 190, height: 190, fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Text('QORZ',
-                style: TextStyle(fontSize: 48, fontWeight: FontWeight.w900, color: qorzOrange))),
-          ])),
-          const SizedBox(height: 12),
-          const Text('Your Ride Your Fun, Just QORZ It',
-            style: TextStyle(color: qorzInk, fontSize: 14, letterSpacing: .35, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 34),
-          SizedBox(width: 34, height: 3, child: ClipRRect(borderRadius: BorderRadius.circular(5),
-            child: const LinearProgressIndicator(color: qorzOrange, backgroundColor: Color(0xFFFFE1C5)))),
-        ])))),
-  ])));
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Stack(
+        children: [
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFFFFFDF7), qorzCream, Color(0xFFFFEAD2)],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: -110,
+            right: -90,
+            child: _glow(280, qorzGold.withValues(alpha: .22)),
+          ),
+          Positioned(
+            bottom: -130,
+            left: -100,
+            child: _glow(310, qorzRed.withValues(alpha: .10)),
+          ),
+          Center(
+            child: AnimatedBuilder(
+              animation: Listenable.merge([intro, orbit]),
+              builder: (context, _) {
+                return Opacity(
+                  opacity: fade.value,
+                  child: Transform.scale(
+                    scale: scale.value,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 290,
+                          height: 270,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Transform.rotate(
+                                angle: orbit.value * 2 * math.pi,
+                                child: Container(
+                                  width: 248,
+                                  height: 248,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: qorzOrange.withValues(alpha: .18),
+                                      width: 1.4,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: qorzOrange.withValues(alpha: .10),
+                                        blurRadius: 35,
+                                        spreadRadius: 5,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              Transform.rotate(
+                                angle: -orbit.value * 2 * math.pi,
+                                child: Container(
+                                  width: 212,
+                                  height: 212,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: qorzGold.withValues(alpha: .45),
+                                      width: 2,
+                                    ),
+                                    gradient: SweepGradient(
+                                      colors: [
+                                        Colors.transparent,
+                                        qorzGold.withValues(alpha: .45),
+                                        Colors.transparent,
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                width: 178,
+                                height: 178,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white.withValues(alpha: .55),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: qorzOrange.withValues(alpha: .16),
+                                      blurRadius: 42,
+                                      spreadRadius: 3,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Image.network(
+                                'https://qorz.in/qorz_logo_vertical_new.png',
+                                width: 190,
+                                height: 190,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) => const Text(
+                                  'QORZ',
+                                  style: TextStyle(
+                                    fontSize: 48,
+                                    fontWeight: FontWeight.w900,
+                                    color: qorzOrange,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Your Ride Your Fun, Just QORZ It',
+                          style: TextStyle(
+                            color: qorzInk,
+                            fontSize: 14,
+                            letterSpacing: .35,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 34),
+                        SizedBox(
+                          width: 34,
+                          height: 3,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(5),
+                            child: const LinearProgressIndicator(
+                              color: qorzOrange,
+                              backgroundColor: Color(0xFFFFE1C5),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
   Widget _glow(double size, Color color) => Container(width: size, height: size,
     decoration: BoxDecoration(shape: BoxShape.circle, color: color,
       boxShadow: [BoxShadow(color: color, blurRadius: 70, spreadRadius: 20)]));
