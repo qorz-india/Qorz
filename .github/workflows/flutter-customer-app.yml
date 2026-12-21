@@ -26,8 +26,14 @@ jobs:
           cache: true
       - name: Generate Android project and install native MSG91 bridge
         run: bash tooling/prepare_android.sh
+      - name: Install image tooling and generate launcher artwork
+        run: |
+          python3 -m pip install --user Pillow
+          python3 tooling/generate_launcher_icon.py
       - name: Resolve Flutter packages
         run: flutter pub get
+      - name: Generate Android launcher icon resources
+        run: dart run flutter_launcher_icons
       - name: Analyze Dart
         run: flutter analyze --no-fatal-infos
       - name: Run Flutter tests
