@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:file_saver/file_saver.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:convert';
+import 'dart:async';
 import 'main.dart';
 import 'login_screen.dart';
 import 'customer_data_service.dart';
@@ -20,6 +21,9 @@ class _HomeScreenState extends State<HomeScreen> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
   final pickup = TextEditingController();
   final destination = TextEditingController();
+  final PageController _promotionController = PageController(viewportFraction: 1);
+  Timer? _promotionTimer;
+  int _promotionIndex = 0;
   String service = 'Cab';
   bool rentalPackage = false;
   int tab = 0;
@@ -31,7 +35,16 @@ class _HomeScreenState extends State<HomeScreen> {
   String profileGender = '';
 
   @override
-  void initState() { super.initState(); _loadBookings(); _loadProfileAvatar(); }
+  void initState() {
+    super.initState();
+    _loadBookings();
+    _loadProfileAvatar();
+    _promotionTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted || !_promotionController.hasClients) return;
+      _promotionIndex = (_promotionIndex + 1) % 5;
+      _promotionController.animateToPage(_promotionIndex, duration: const Duration(milliseconds: 550), curve: Curves.easeInOut);
+    });
+  }
 
   Future<void> _loadProfileAvatar() async {
     try {
@@ -81,6 +94,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     pickup.dispose();
     destination.dispose();
+    _promotionTimer?.cancel();
+    _promotionController.dispose();
     super.dispose();
   }
 
@@ -144,131 +159,158 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Stack(children: [
         const QorzBackdrop(),
         SafeArea(
-          child: CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(22, 94, 22, 112),
-              sliver: SliverList(delegate: SliverChildListDelegate([
-                const Text('Hello there,', style: TextStyle(color: Color(0xFF786F66), fontSize: 15)),
-                const Text('Where are you going?', style: TextStyle(color: qorzInk, fontSize: 27, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 24),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(26),
-                    boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .10), blurRadius: 26, offset: const Offset(0, 12))],
-                  ),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Choose a service', style: TextStyle(color: qorzInk, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 10),
-                    Row(children: [
-                      _serviceChoice('Cab', Icons.local_taxi_rounded),
-                      const SizedBox(width: 8),
-                      _serviceChoice('Driver', Icons.person_pin_circle_rounded),
-                      const SizedBox(width: 8),
-                      _serviceChoice('Seat Sharing', Icons.event_seat_rounded),
-                    ]),
-                    if (service == 'Cab') ...[
-                      const SizedBox(height: 10),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: () => setState(() => rentalPackage = !rentalPackage),
-                          icon: Icon(rentalPackage ? Icons.check_circle : Icons.car_rental_rounded, color: qorzOrange),
-                          label: Text(rentalPackage ? 'Cab Rentals Package selected' : 'Cab Rentals', style: const TextStyle(color: qorzOrange, fontWeight: FontWeight.w800)),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 14, 22, 8),
+                child: SizedBox(
+                  height: 54,
+                  child: Row(children: [
+                    _headerBubble(icon: Icons.menu_rounded, tooltip: 'Menu', onTap: () => scaffoldKey.currentState?.openDrawer()),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(left: 2, right: 8),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Image(
+                            image: AssetImage('assets/qorz_uploaded_logo.png'),
+                            height: 48, width: 205, fit: BoxFit.contain,
+                            alignment: Alignment.centerLeft,
+                          ),
                         ),
-                      ),
-                    ],
-                    const SizedBox(height: 20),
-                    _locationField('Pickup location', Icons.my_location_rounded, pickup),
-                    const SizedBox(height: 12),
-                    _locationField('Where to?', Icons.location_on_rounded, destination),
-                    const SizedBox(height: 18),
-                    SizedBox(
-                      width: double.infinity, height: 54,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: qorzOrange,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        ),
-                        onPressed: bookingBusy ? null : _requestRide,
-                        child: bookingBusy ? const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)) : Text(service == 'Seat Sharing' ? 'FIND SHARED SEATS' : 'REQUEST RIDE', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
                       ),
                     ),
+                    _headerBubble(icon: Icons.notifications_none_rounded, tooltip: 'Notifications', onTap: _showNotifications),
                   ]),
                 ),
-              ])),
-            ),
-          ],
-        ),
-        ),
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 18, 22, 0),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: SizedBox(
-                height: 46,
-                child: Row(children: [
-                  _headerBubble(
-                    icon: Icons.menu_rounded,
-                    tooltip: 'Menu',
-                    onTap: () => scaffoldKey.currentState?.openDrawer(),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(left: 2, right: 8),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Image(
-                          image: AssetImage('assets/qorz_uploaded_logo.png'),
-                          height: 48,
-                          width: 205,
-                          fit: BoxFit.contain,
-                          alignment: Alignment.centerLeft,
-                        ),
-                      ),
-                    ),
-                  ),
-                  _headerBubble(
-                    icon: Icons.notifications_none_rounded,
-                    tooltip: 'Notifications',
-                    onTap: _showNotifications,
-                  ),
-                ]),
               ),
-            ),
+              Expanded(
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(22, 12, 22, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Hello there,', style: TextStyle(color: Color(0xFF786F66), fontSize: 15)),
+                      const Text('Where are you going?', style: TextStyle(color: qorzInk, fontSize: 27, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 18),
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(26),
+                          boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .10), blurRadius: 26, offset: const Offset(0, 12))],
+                        ),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const Text('Choose a service', style: TextStyle(color: qorzInk, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 10),
+                          Row(children: [
+                            _serviceChoice('Cab', Icons.local_taxi_rounded),
+                            const SizedBox(width: 8),
+                            _serviceChoice('Driver', Icons.person_pin_circle_rounded),
+                            const SizedBox(width: 8),
+                            _serviceChoice('Seat Sharing', Icons.event_seat_rounded),
+                          ]),
+                          if (service == 'Cab') ...[
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: () => setState(() => rentalPackage = !rentalPackage),
+                                icon: Icon(rentalPackage ? Icons.check_circle : Icons.car_rental_rounded, color: qorzOrange),
+                                label: Text(rentalPackage ? 'Cab Rentals Package selected' : 'Cab Rentals', style: const TextStyle(color: qorzOrange, fontWeight: FontWeight.w800)),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 14),
+                          _locationField('Pickup location', Icons.my_location_rounded, pickup),
+                          const SizedBox(height: 12),
+                          _locationField('Where to?', Icons.location_on_rounded, destination),
+                          const SizedBox(height: 16),
+                          SizedBox(
+                            width: double.infinity, height: 54,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(backgroundColor: qorzOrange, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                              onPressed: bookingBusy ? null : _requestRide,
+                              child: bookingBusy
+                                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                  : Text(service == 'Seat Sharing' ? 'FIND SHARED SEATS' : 'REQUEST RIDE', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SizedBox(
+                height: 116,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 2, 22, 8),
+                  child: _homePromotions(),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(22, 0, 22, MediaQuery.of(context).padding.bottom > 0 ? 8 : 12),
+                child: Container(
+                  height: 70,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFD9B8),
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: Colors.white.withValues(alpha: .9), width: 1.2),
+                    boxShadow: [
+                      BoxShadow(color: qorzOrange.withValues(alpha: .22), blurRadius: 20, offset: const Offset(0, 8)),
+                      const BoxShadow(color: Colors.white, blurRadius: 4, offset: Offset(-2, -2)),
+                    ],
+                  ),
+                  child: Row(children: [
+                    _bottomItem(0, 'Home', Icons.home_rounded, () => setState(() => tab = 0)),
+                    _bottomItem(1, 'Bookings', Icons.receipt_long_rounded, () { setState(() => tab = 1); _showTrips(); }),
+                    _bottomItem(2, 'Support', Icons.support_agent_rounded, _showSupport),
+                    _bottomItem(3, 'Profile', Icons.person_rounded, _showProfile),
+                  ]),
+                ),
+              ),
+            ],
           ),
         ),
-        Positioned(
-          left: MediaQuery.of(context).size.width * .05,
-          right: MediaQuery.of(context).size.width * .05,
-          bottom: MediaQuery.of(context).padding.bottom + 8,
-          child: Container(
-            height: 70,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFD9B8),
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(color: Colors.white.withValues(alpha: .9), width: 1.2),
-              boxShadow: [
-                BoxShadow(color: qorzOrange.withValues(alpha: .22), blurRadius: 20, offset: const Offset(0, 8)),
-                const BoxShadow(color: Colors.white, blurRadius: 4, offset: Offset(-2, -2)),
-              ],
-            ),
-            child: Row(children: [
-              _bottomItem(0, 'Home', Icons.home_rounded, () => setState(() => tab = 0)),
-              _bottomItem(1, 'Bookings', Icons.receipt_long_rounded, () {
-                setState(() => tab = 1);
-                _showTrips();
-              }),
-              _bottomItem(2, 'Support', Icons.support_agent_rounded, _showSupport),
-              _bottomItem(3, 'Profile', Icons.person_rounded, _showProfile),
-            ]),
-          ),
-        ),
+      ]),
+    );
+  }
+
+  Widget _homePromotions() {
+    final posters = <Widget>[
+      _promotionPoster('QORZ OFFERS', 'Special fares on your next city ride', Icons.local_offer_rounded, const Color(0xFFFF7A00), const Color(0xFFFFB347)),
+      _promotionPoster('BOOK A CAB', 'Comfortable rides, right when you need them', Icons.local_taxi_rounded, const Color(0xFFE85D04), const Color(0xFFFFA94D)),
+      _promotionPoster('BOOK A DRIVER', 'A professional Hero for your own vehicle', Icons.person_pin_circle_rounded, const Color(0xFFB84A16), const Color(0xFFFFA65A)),
+      _promotionPoster('SEAT SHARING', 'Find available seats on eligible routes', Icons.event_seat_rounded, const Color(0xFFF07818), const Color(0xFFFFC56E)),
+      _promotionPoster('QORZ ACROSS INDIA', 'Your journey, made simpler with QORZ', Icons.location_on_rounded, const Color(0xFFD95722), const Color(0xFFFFB15C)),
+    ];
+    return PageView(
+      controller: _promotionController,
+      children: posters,
+    );
+  }
+
+  Widget _promotionPoster(String title, String subtitle, IconData icon, Color first, Color second) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [first, second]),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [BoxShadow(color: first.withValues(alpha: .18), blurRadius: 12, offset: const Offset(0, 5))],
+      ),
+      child: Row(children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: .7)),
+          const SizedBox(height: 4),
+          Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+        ])),
+        const SizedBox(width: 10),
+        Icon(icon, color: Colors.white.withValues(alpha: .95), size: 42),
       ]),
     );
   }
