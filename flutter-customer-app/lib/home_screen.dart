@@ -407,22 +407,106 @@ class _HomeScreenState extends State<HomeScreen> {
     onTap: onTap,
   );
 
-  void _showProfile() {
+  Future<void> _showProfile() async {
     setState(() => tab = 3);
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.fromLTRB(22, 22, 22, 30),
-        decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
-        child: const Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Profile', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: qorzInk)),
-          SizedBox(height: 12),
-          Text('Your customer profile will appear here.', style: TextStyle(color: Color(0xFF786F66))),
-        ]),
+    CustomerProfile? profile;
+    String? error;
+    try { profile = await data.loadProfile(); }
+    catch (e) { error = e.toString().replaceFirst('Exception: ', ''); }
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, refresh) => DraggableScrollableSheet(
+          initialChildSize: .8, minChildSize: .55, maxChildSize: .95,
+          builder: (ctx, scroll) => Container(
+            decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+            child: ListView(controller: scroll, padding: const EdgeInsets.all(22), children: [
+              const Text('My Profile', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: qorzInk)),
+              const SizedBox(height: 18),
+              if (error != null) Text(error!, style: const TextStyle(color: qorzRed))
+              else if (profile == null) const Center(child: CircularProgressIndicator(color: qorzOrange))
+              else ...[
+                Center(child: SizedBox(width: 84, height: 84, child: ClipOval(
+                  child: profile!.gender.toLowerCase() == 'male'
+                    ? Image.network('https://raw.githubusercontent.com/qorz-india/Qorz/native-android-customer/public/qorz-assets/man_profile_icon.png', fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 52))
+                    : profile!.gender.toLowerCase() == 'female'
+                      ? Image.network('https://raw.githubusercontent.com/qorz-india/Qorz/native-android-customer/public/qorz-assets/woman_profile_icon.png', fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 52))
+                      : const Icon(Icons.person, size: 52),
+                ))),
+                const SizedBox(height: 8),
+                Center(child: Text(profile!.name.isEmpty ? 'QORZ Customer' : profile!.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+                const SizedBox(height: 16),
+                _profileRow('Name', profile!.name.isEmpty ? 'Not added' : profile!.name, () async {
+                  final value = await _profileInput('Edit name', profile!.name);
+                  if (value == null || value.trim().isEmpty) return;
+                  try { final p = await data.updateProfile(name: value.trim(), gender: profile!.gender, email: profile!.email); refresh(() => profile = p); }
+                  catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
+                }),
+                _profileRow('Gender', profile!.gender.isEmpty ? 'Select gender' : profile!.gender.toUpperCase(), () async {
+                  final choice = await showModalBottomSheet<String>(context: ctx, builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    ListTile(leading: const Icon(Icons.male), title: const Text('Male'), onTap: () => Navigator.pop(c, 'male')),
+                    ListTile(leading: const Icon(Icons.female), title: const Text('Female'), onTap: () => Navigator.pop(c, 'female')),
+                  ])));
+                  if (choice == null) return;
+                  try { final p = await data.updateProfile(name: profile!.name, gender: choice, email: profile!.email); refresh(() => profile = p); }
+                  catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
+                }),
+                _profileRow('Phone number', profile!.phone, () async {
+                  final old = profile!.phone.replaceAll(RegExp(r'\D'), '');
+                  final input = await _profileInput('New mobile number', old.length >= 10 ? old.substring(old.length - 10) : '', keyboard: TextInputType.phone);
+                  if (input == null) return;
+                  final digits = input.replaceAll(RegExp(r'\D'), '');
+                  if (!RegExp(r'^[6-9][0-9]{9}$').hasMatch(digits)) { _notice('Enter a valid 10-digit Indian mobile number.', error: true); return; }
+                  if (digits == old || (old.length >= 10 && digits == old.substring(old.length - 10))) { _notice('This is already your registered number.'); return; }
+                  try {
+                    await data.requestPhoneChange(digits);
+                    final otp = await _profileInput('Enter 6-digit OTP sent to +91 $digits', '', keyboard: TextInputType.number);
+                    if (otp == null) return;
+                    final p = await data.verifyPhoneChange(phoneDigits: digits, otp: otp.trim());
+                    refresh(() => profile = p);
+                    _notice('Phone number verified successfully.');
+                  } catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
+                }, trailing: profile!.phoneVerified ? const Text('VERIFIED', style: TextStyle(color: Colors.green, fontWeight: FontWeight.w800)) : const Text('NOT VERIFIED', style: TextStyle(color: qorzRed, fontWeight: FontWeight.w800))),
+                _profileRow('Email ID', profile!.email ?? 'Not added', () async {
+                  final input = await _profileInput('Email address', profile!.email ?? '', keyboard: TextInputType.emailAddress);
+                  if (input == null) return;
+                  final email = input.trim();
+                  if (email.isNotEmpty && !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) { _notice('Enter a valid email address.', error: true); return; }
+                  try { final p = await data.updateProfile(name: profile!.name, gender: profile!.gender, email: email); refresh(() => profile = p); }
+                  catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
+                }),
+              ],
+            ]),
+          ),
+        ),
       ),
     );
   }
+
+  Future<String?> _profileInput(String title, String initial, {TextInputType keyboard = TextInputType.text}) async {
+    final controller = TextEditingController(text: initial);
+    final result = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: TextField(controller: controller, autofocus: true, keyboardType: keyboard, decoration: const InputDecoration(border: OutlineInputBorder())),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text), child: const Text('Continue')),
+      ],
+    ));
+    controller.dispose();
+    return result;
+  }
+
+  Widget _profileRow(String label, String value, VoidCallback edit, {Widget? trailing}) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
+    subtitle: Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: qorzInk)),
+    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+      if (trailing != null) trailing,
+      TextButton(onPressed: edit, child: const Text('EDIT', style: TextStyle(color: qorzOrange))),
+    ]),
+  );
 
   Widget _headerBubble({required IconData icon, required String tooltip, required VoidCallback onTap}) {
     return Tooltip(
