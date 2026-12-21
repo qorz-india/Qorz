@@ -98,7 +98,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
         child: AnimatedBuilder(animation: floatController, builder: (context, child) {
           final lift = (floatController.value * 2 - 1) * 4; return Transform.translate(offset: Offset(0, lift), child: child);
         }, child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Image.asset('assets/qorz_uploaded_logo.png', height: 118, width: 220, fit: BoxFit.contain,
+          Image.asset('assets/qorz_uploaded_logo.png', height: 96, width: 180, fit: BoxFit.contain,
             errorBuilder: (_, __, ___) => const Text('QORZ', style: TextStyle(fontSize: 48, fontWeight: FontWeight.w900, color: qorzOrange))),
           const SizedBox(height: 18),
           const Text('YOUR JOURNEY STARTS HERE', style: TextStyle(color: qorzOrange, fontSize: 10, letterSpacing: 2.4, fontWeight: FontWeight.w800)),
@@ -122,6 +122,8 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                   const Align(alignment: Alignment.centerLeft, child: Text('4-Digit SMS OTP', style: TextStyle(fontWeight: FontWeight.w700, color: qorzInk))),
                   const SizedBox(height: 10),
                   TextField(controller: otp, autofocus: true, keyboardType: TextInputType.number, maxLength: 4,
+                    textAlign: TextAlign.center,
+                    textAlignVertical: TextAlignVertical.center,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
                     onChanged: (value) { if (value.length == 4) verifyOtp(); },
                     decoration: _decoration('Enter 4-digit OTP'),
