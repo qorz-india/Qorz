@@ -2,9 +2,50 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 class CustomerBooking {
-  const CustomerBooking({required this.id,required this.code,required this.pickup,required this.dropoff,required this.status});
-  final String id,code,pickup,dropoff,status;
-  factory CustomerBooking.fromJson(Map<String,dynamic> j)=>CustomerBooking(id:j['id']?.toString()??'',code:j['booking_code']?.toString()??'',pickup:j['pickup']?.toString()??'',dropoff:j['dropoff']?.toString()??'',status:j['status']?.toString()??'requested');
+  const CustomerBooking({
+    required this.id,
+    required this.code,
+    required this.pickup,
+    required this.dropoff,
+    required this.status,
+    required this.createdAt,
+    required this.scheduledAt,
+    required this.estimatedFare,
+    required this.paymentAmount,
+    required this.paymentStatus,
+    required this.paymentMethod,
+    required this.details,
+  });
+
+  final String id, code, pickup, dropoff, status;
+  final DateTime? createdAt, scheduledAt;
+  final double estimatedFare, paymentAmount;
+  final String? paymentStatus, paymentMethod;
+  final Map<String, dynamic> details;
+
+  factory CustomerBooking.fromJson(Map<String, dynamic> j) {
+    DateTime? date(dynamic value) => value == null ? null : DateTime.tryParse(value.toString())?.toLocal();
+    double number(dynamic value) => value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '') ?? 0;
+    return CustomerBooking(
+      id: j['id']?.toString() ?? '',
+      code: j['booking_code']?.toString() ?? '',
+      pickup: j['pickup']?.toString() ?? '',
+      dropoff: j['dropoff']?.toString() ?? '',
+      status: j['status']?.toString() ?? 'requested',
+      createdAt: date(j['created_at']),
+      scheduledAt: date(j['scheduled_at']),
+      estimatedFare: number(j['estimated_fare']),
+      paymentAmount: number(j['payment_amount']),
+      paymentStatus: j['payment_status']?.toString(),
+      paymentMethod: j['payment_method']?.toString(),
+      details: j['booking_details'] is Map
+          ? Map<String, dynamic>.from(j['booking_details'] as Map)
+          : <String, dynamic>{},
+    );
+  }
+
+  bool get isCancelled => status.toLowerCase() == 'cancelled';
+  bool get isCompleted => status.toLowerCase() == 'completed';
 }
 class CustomerDataService {
   static const _url='https://wuoxlqhjguyvbehfhlot.supabase.co';
@@ -16,14 +57,14 @@ class CustomerDataService {
     return {'apikey':_key,'Authorization':'Bearer $token','Content-Type':'application/json','Accept':'application/json'};
   }
   Future<CustomerBooking> createBooking({required String userId,required String serviceType,required String pickup,required String dropoff}) async {
-    final r=await http.post(Uri.parse('$_url/rest/v1/bookings?select=id,booking_code,pickup,dropoff,status'),headers:{...await _headers(),'Prefer':'return=representation'},body:jsonEncode({'user_id':userId,'service_type':serviceType,'pickup':pickup.trim(),'dropoff':dropoff.trim(),'estimated_fare':0,'status':'requested','booking_details':{'source':'qorz_flutter_customer'}})).timeout(const Duration(seconds:25));
+    final r=await http.post(Uri.parse('$_url/rest/v1/bookings?select=id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,booking_details'),headers:{...await _headers(),'Prefer':'return=representation'},body:jsonEncode({'user_id':userId,'service_type':serviceType,'pickup':pickup.trim(),'dropoff':dropoff.trim(),'estimated_fare':0,'status':'requested','booking_details':{'source':'qorz_flutter_customer'}})).timeout(const Duration(seconds:25));
     if(r.statusCode<200||r.statusCode>=300) throw Exception(_error(r));
     final rows=jsonDecode(r.body) as List<dynamic>; if(rows.isEmpty) throw Exception('Server did not return the new booking.');
     return CustomerBooking.fromJson(Map<String,dynamic>.from(rows.first as Map));
   }
   Future<List<CustomerBooking>> loadMyBookings() async {
     final uid=await _storage.read(key:'customer_user_id'); if(uid==null||uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
-    final uri=Uri.parse('$_url/rest/v1/bookings').replace(queryParameters:{'select':'id,booking_code,pickup,dropoff,status,created_at','user_id':'eq.$uid','order':'created_at.desc','limit':'50'});
+    final uri=Uri.parse('$_url/rest/v1/bookings').replace(queryParameters:{'select':'id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,booking_details','user_id':'eq.$uid','order':'created_at.desc','limit':'50'});
     final r=await http.get(uri,headers:await _headers()).timeout(const Duration(seconds:20));
     if(r.statusCode<200||r.statusCode>=300) throw Exception(_error(r));
     return (jsonDecode(r.body) as List<dynamic>).map((e)=>CustomerBooking.fromJson(Map<String,dynamic>.from(e as Map))).toList();
