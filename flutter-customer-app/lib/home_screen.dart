@@ -204,20 +204,116 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       ]),
-      bottomNavigationBar: NavigationBar(
-        backgroundColor: Colors.white.withValues(alpha: .96),
-        elevation: 14,
-        indicatorColor: const Color(0xFFFFE8D4),
-        selectedIndex: tab,
-        onDestinationSelected: (value) {
-          setState(() => tab = value);
-          if (value == 1) _showTrips();
-        },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'My Trips'),
-          NavigationDestination(icon: Icon(Icons.person_outline_rounded), label: 'Account'),
-        ],
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            MediaQuery.of(context).size.width * .15,
+            0,
+            MediaQuery.of(context).size.width * .15,
+            9,
+          ),
+          child: Container(
+            height: 76,
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFD9B8),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: Colors.white.withValues(alpha: .9), width: 1.2),
+              boxShadow: [
+                BoxShadow(color: qorzOrange.withValues(alpha: .22), blurRadius: 20, offset: const Offset(0, 8)),
+                const BoxShadow(color: Colors.white, blurRadius: 4, offset: Offset(-2, -2)),
+              ],
+            ),
+            child: Row(children: [
+              _bottomItem(0, 'Home', Icons.home_rounded, () => setState(() => tab = 0)),
+              _bottomItem(1, 'Bookings', Icons.receipt_long_rounded, () {
+                setState(() => tab = 1);
+                _showTrips();
+              }),
+              _bottomItem(2, 'Support', Icons.support_agent_rounded, _showSupport),
+              _bottomItem(3, 'Profile', Icons.person_rounded, _showProfile),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bottomItem(int index, String label, IconData icon, VoidCallback onTap) {
+    final selected = tab == index;
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOutBack,
+          transform: Matrix4.identity()..scale(selected ? 1.0 : .94),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                width: selected ? 39 : 35,
+                height: selected ? 39 : 35,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Colors.white, Color(0xFFFFF7F0)],
+                  ),
+                  border: Border.all(color: Colors.white, width: 1.2),
+                  boxShadow: [
+                    BoxShadow(color: qorzOrange.withValues(alpha: selected ? .28 : .15), blurRadius: selected ? 10 : 6, offset: const Offset(0, 4)),
+                    const BoxShadow(color: Colors.white, blurRadius: 2, offset: Offset(-1, -1)),
+                  ],
+                ),
+                child: Icon(icon, size: 20, color: selected ? qorzOrange : qorzInk),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.clip,
+                style: TextStyle(fontSize: 9, fontWeight: selected ? FontWeight.w900 : FontWeight.w700, color: qorzInk),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showSupport() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.fromLTRB(22, 22, 22, 30),
+        decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+        child: const Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('QORZ Support', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: qorzInk)),
+          SizedBox(height: 12),
+          Text('Support options will be available here.', style: TextStyle(color: Color(0xFF786F66))),
+        ]),
+      ),
+    );
+  }
+
+  void _showProfile() {
+    setState(() => tab = 3);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.fromLTRB(22, 22, 22, 30),
+        decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+        child: const Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Profile', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: qorzInk)),
+          SizedBox(height: 12),
+          Text('Your customer profile will appear here.', style: TextStyle(color: Color(0xFF786F66))),
+        ]),
       ),
     );
   }
