@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Keep the complete artwork large while leaving a launcher-mask safety margin. -->
+<!-- 14dp inset keeps the complete QORZ artwork large while protecting it from launcher masks. -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@mipmap/qorz_customer_native"
     android:insetLeft="14dp"
