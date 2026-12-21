@@ -31,7 +31,7 @@ class QorzBackdrop extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                colors: [Color(0xFFFFB15A), Color(0xFFFF6B00)],
+                colors: [Color(0xFFFFC77F), Color(0xFFFF8A24)],
               ),
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(58),
