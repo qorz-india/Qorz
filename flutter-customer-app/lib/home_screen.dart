@@ -173,8 +173,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _showTrips() {
-    _loadBookings();
+  Future<void> _showTrips() async {
+    await _loadBookings();
+    if (!mounted) return;
     showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,builder:(ctx)=>DraggableScrollableSheet(initialChildSize:.65,maxChildSize:.92,minChildSize:.4,builder:(_,scroll)=>Container(decoration:const BoxDecoration(color:Colors.white,borderRadius:BorderRadius.vertical(top:Radius.circular(26))),child:ListView(controller:scroll,padding:const EdgeInsets.all(20),children:[const Text('My Trips',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:qorzInk)),const SizedBox(height:14),if(tripsBusy)const Center(child:CircularProgressIndicator(color:qorzOrange)) else if(tripsError!=null)Text(tripsError!,style:const TextStyle(color:qorzRed)) else if(bookings.isEmpty)const Text('No trips yet. Book your first QORZ ride.') else ...bookings.map((b)=>ListTile(leading:const Icon(Icons.route,color:qorzOrange),title:Text(b.code.isEmpty?'QORZ booking':b.code),subtitle:Text('${b.pickup} → ${b.dropoff}'),trailing:Text(b.status.toUpperCase(),style:const TextStyle(fontSize:9,color:qorzOrange,fontWeight:FontWeight.bold))))]))));
   }
 
