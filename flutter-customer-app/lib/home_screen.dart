@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'main.dart';
 import 'login_screen.dart';
+import 'customer_data_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -15,7 +16,33 @@ class _HomeScreenState extends State<HomeScreen> {
   final destination = TextEditingController();
   String service = 'Cab';
   int tab = 0;
+  final data = CustomerDataService();
+  bool bookingBusy = false, tripsBusy = false;
+  List<CustomerBooking> bookings = [];
+  String? tripsError;
 
+  @override
+  void initState() { super.initState(); _loadBookings(); }
+  Future<void> _loadBookings() async {
+    setState(() { tripsBusy = true; tripsError = null; });
+    try { final rows = await data.loadMyBookings(); if (mounted) setState(() => bookings = rows); }
+    catch (e) { if (mounted) setState(() => tripsError = e.toString().replaceFirst('Exception: ', '')); }
+    finally { if (mounted) setState(() => tripsBusy = false); }
+  }
+  Future<void> _requestRide() async {
+    final from=pickup.text.trim(), to=destination.text.trim();
+    if(from.isEmpty||to.isEmpty){_notice('Enter pickup and destination.',error:true);return;}
+    if(from.toLowerCase()==to.toLowerCase()){_notice('Pickup and destination must be different.',error:true);return;}
+    setState(()=>bookingBusy=true);
+    try {
+      final uid=await storage.read(key:'customer_user_id'); if(uid==null||uid.isEmpty) throw Exception('Customer session is missing. Please log in again.');
+      final type=service=='Driver'?'driver_city':service=='Rental'?'rental_city':'cab_city';
+      final item=await data.createBooking(userId:uid,serviceType:type,pickup:from,dropoff:to);
+      pickup.clear();destination.clear();await _loadBookings();if(!mounted)return;setState(()=>tab=1);
+      _notice('Ride request ${item.code.isEmpty?'submitted':item.code} successfully.');
+    } catch(e){_notice(e.toString().replaceFirst('Exception: ',''),error:true);} finally{if(mounted)setState(()=>bookingBusy=false);}
+  }
+  void _notice(String s,{bool error=false}){if(!mounted)return;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s),backgroundColor:error?qorzRed:const Color(0xFF287A43)));}
   @override
   void dispose() {
     pickup.dispose();
@@ -100,10 +127,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           backgroundColor: qorzOrange,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         ),
-                        onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Ride search will be enabled in the next booking-flow step.')),
-                        ),
-                        child: const Text('CONTINUE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+                        onPressed: bookingBusy ? null : _requestRide,
+                        child: bookingBusy ? const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)) : const Text('REQUEST RIDE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
                       ),
                     ),
                   ]),
@@ -137,11 +162,7 @@ class _HomeScreenState extends State<HomeScreen> {
         selectedIndex: tab,
         onDestinationSelected: (value) {
           setState(() => tab = value);
-          if (value != 0) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(value == 1 ? 'My Trips will be added in the next screen step.' : 'Account settings will be added in the next screen step.')),
-            );
-          }
+          if (value == 1) _showTrips();
         },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
@@ -150,6 +171,11 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
     );
+  }
+
+  void _showTrips() {
+    _loadBookings();
+    showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,builder:(ctx)=>DraggableScrollableSheet(initialChildSize:.65,maxChildSize:.92,minChildSize:.4,builder:(_,scroll)=>Container(decoration:const BoxDecoration(color:Colors.white,borderRadius:BorderRadius.vertical(top:Radius.circular(26))),child:ListView(controller:scroll,padding:const EdgeInsets.all(20),children:[const Text('My Trips',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:qorzInk)),const SizedBox(height:14),if(tripsBusy)const Center(child:CircularProgressIndicator(color:qorzOrange)) else if(tripsError!=null)Text(tripsError!,style:const TextStyle(color:qorzRed)) else if(bookings.isEmpty)const Text('No trips yet. Book your first QORZ ride.') else ...bookings.map((b)=>ListTile(leading:const Icon(Icons.route,color:qorzOrange),title:Text(b.code.isEmpty?'QORZ booking':b.code),subtitle:Text('${b.pickup} → ${b.dropoff}'),trailing:Text(b.status.toUpperCase(),style:const TextStyle(fontSize:9,color:qorzOrange,fontWeight:FontWeight.bold))))]))));
   }
 
   Widget _serviceChoice(String label, IconData icon) {
