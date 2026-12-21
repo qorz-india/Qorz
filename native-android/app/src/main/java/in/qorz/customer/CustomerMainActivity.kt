@@ -417,7 +417,7 @@ private fun rememberSmsOtpRetriever(onOtpReceived: (String) -> Unit): () -> Unit
                 val status = extras.get(com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_STATUS) as? com.google.android.gms.common.api.Status
                 if (status?.statusCode == com.google.android.gms.common.api.CommonStatusCodes.SUCCESS) {
                     val sms = extras.getString(com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_SMS_MESSAGE).orEmpty()
-                    Regex("(?<!\\\\d)\\\\d{4}(?!\\\\d)").find(sms)?.value?.let(latestOnOtpReceived)
+                    Regex("(?<!\\d)\\d{4}(?!\\d)").find(sms)?.value?.let(latestOnOtpReceived)
                 }
             }
         }
@@ -535,7 +535,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
                             Text("Enter the 4-digit OTP", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                             OutlinedTextField(
                                 value = otp,
-                                onValueChange = { otp = it.filter(Char::isDigit).take(4); if (it.filter(Char::isDigit).length < 6) autoVerifyAttempted = false },
+                                onValueChange = { otp = it.filter(Char::isDigit).take(4); if (it.filter(Char::isDigit).length < 4) autoVerifyAttempted = false },
                                 modifier = Modifier.fillMaxWidth().height(66.dp).focusRequester(focusRequester),
                                 singleLine = true,
                                 placeholder = { Text("•  •  •  •", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
