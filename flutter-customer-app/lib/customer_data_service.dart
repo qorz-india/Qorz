@@ -47,6 +47,21 @@ class CustomerBooking {
   bool get isCancelled => status.toLowerCase() == 'cancelled';
   bool get isCompleted => status.toLowerCase() == 'completed';
 }
+class CustomerProfile {
+  const CustomerProfile({required this.id, required this.name, required this.gender, required this.phone, required this.phoneVerified, required this.email});
+  final String id, name, gender, phone;
+  final bool phoneVerified;
+  final String? email;
+  factory CustomerProfile.fromJson(Map<String,dynamic> j) => CustomerProfile(
+    id: j['id']?.toString() ?? '',
+    name: j['full_name']?.toString() ?? '',
+    gender: j['gender']?.toString() ?? '',
+    phone: j['phone']?.toString() ?? '',
+    phoneVerified: j['phone_verified'] == true,
+    email: j['email']?.toString(),
+  );
+}
+
 class CustomerDataService {
   static const _url='https://wuoxlqhjguyvbehfhlot.supabase.co';
   static const _key='sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-';
@@ -55,6 +70,32 @@ class CustomerDataService {
     final token=await _storage.read(key:'customer_access_token');
     if(token==null||token.isEmpty) throw Exception('Login session expired. Please log in again.');
     return {'apikey':_key,'Authorization':'Bearer $token','Content-Type':'application/json','Accept':'application/json'};
+  }
+  Future<CustomerProfile> loadProfile() async {
+    final uid=await _storage.read(key:'customer_user_id');
+    if(uid==null||uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
+    final uri=Uri.parse('$_url/rest/v1/customers').replace(queryParameters:{
+      'select':'id,full_name,gender,phone,phone_verified,email',
+      'id':'eq.$uid',
+      'limit':'1',
+    });
+    final r=await http.get(uri,headers:await _headers()).timeout(const Duration(seconds:20));
+    if(r.statusCode<200||r.statusCode>=300) throw Exception(_error(r));
+    final rows=jsonDecode(r.body) as List<dynamic>;
+    if(rows.isEmpty) throw Exception('Customer profile was not found.');
+    return CustomerProfile.fromJson(Map<String,dynamic>.from(rows.first as Map));
+  }
+  Future<CustomerProfile> updateProfile({required String name, required String gender, required String? email}) async {
+    final uid=await _storage.read(key:'customer_user_id');
+    if(uid==null||uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
+    final uri=Uri.parse('$_url/rest/v1/customers').replace(queryParameters:{'id':'eq.$uid','select':'id,full_name,gender,phone,phone_verified,email'});
+    final r=await http.patch(uri,headers:{...await _headers(),'Prefer':'return=representation'},body:jsonEncode({
+      'full_name':name.trim(),'gender':gender,'email':(email==null||email.trim().isEmpty)?null:email.trim(),
+    })).timeout(const Duration(seconds:20));
+    if(r.statusCode<200||r.statusCode>=300) throw Exception(_error(r));
+    final rows=jsonDecode(r.body) as List<dynamic>;
+    if(rows.isEmpty) throw Exception('Profile was not updated. Check customer permissions.');
+    return CustomerProfile.fromJson(Map<String,dynamic>.from(rows.first as Map));
   }
   Future<CustomerBooking> createBooking({required String userId,required String serviceType,required String pickup,required String dropoff}) async {
     final r=await http.post(Uri.parse('$_url/rest/v1/bookings?select=id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,booking_details'),headers:{...await _headers(),'Prefer':'return=representation'},body:jsonEncode({'user_id':userId,'service_type':serviceType,'pickup':pickup.trim(),'dropoff':dropoff.trim(),'estimated_fare':0,'status':'requested','booking_details':{'source':'qorz_flutter_customer'}})).timeout(const Duration(seconds:25));
