@@ -125,15 +125,24 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(width: 12),
                   const Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Image(
-                        image: AssetImage('assets/qorz_uploaded_logo.png'),
-                        height: 58,
-                        fit: BoxFit.contain,
+                    child: Padding(
+                      padding: EdgeInsets.only(left: 2, right: 8),
+                      child: Align(
                         alignment: Alignment.centerLeft,
+                        child: Image(
+                          image: AssetImage('assets/qorz_uploaded_logo.png'),
+                          height: 48,
+                          width: 205,
+                          fit: BoxFit.contain,
+                          alignment: Alignment.centerLeft,
+                        ),
                       ),
                     ),
+                  ),
+                  _headerBubble(
+                    icon: Icons.notifications_none_rounded,
+                    tooltip: 'Notifications',
+                    onTap: _showNotifications,
                   ),
                 ]),
                 const SizedBox(height: 30),
@@ -223,8 +232,6 @@ class _HomeScreenState extends State<HomeScreen> {
               }),
               _bottomItem(2, 'Support', Icons.support_agent_rounded, _showSupport),
               _bottomItem(3, 'Profile', Icons.person_rounded, _showProfile),
-              _bottomItem(4, 'Logout', Icons.logout_rounded, logout),
-              _bottomItem(5, 'Notifications', Icons.notifications_none_rounded, _showNotifications),
             ]),
           ),
         ),
