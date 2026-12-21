@@ -113,7 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: .8), borderRadius: BorderRadius.circular(22)),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
                   child: const Row(children: [
                     Icon(Icons.receipt_long_rounded, color: qorzOrange, size: 30),
                     SizedBox(width: 14),
@@ -161,7 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFFFFF0E4) : const Color(0xFFF8F5EF),
+          color: Colors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: active ? qorzOrange : const Color(0xFFEDE5DA), width: active ? 1.4 : 1),
         ),
@@ -182,7 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
         labelText: label,
         prefixIcon: Icon(icon, color: qorzOrange, size: 20),
         filled: true,
-        fillColor: const Color(0xFFFFFBF5),
+        fillColor: Colors.white,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xFFECE2D7))),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xFFECE2D7))),
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: qorzOrange, width: 1.5)),
