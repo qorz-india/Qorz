@@ -52,9 +52,9 @@ android {
 }
 
 val generateCustomerLauncherIcon by tasks.registering(Copy::class) {
-    from(rootProject.file("../public/qorz_Customer_app_Icon.png"))
+    from(rootProject.file("../public/qorz_Customer_app_Icon.webp"))
     into(layout.buildDirectory.dir("generated/res/customerIcon/mipmap-nodpi"))
-    rename { "qorz_customer_native.png" }
+    rename { "qorz_customer_native.webp" }
 }
 
 val generateCustomerServiceIcons by tasks.registering(Copy::class) {
