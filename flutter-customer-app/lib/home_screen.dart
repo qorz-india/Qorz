@@ -117,12 +117,13 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Stack(children: [
         const QorzBackdrop(),
         SafeArea(
-          child: CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(22, 18, 22, 112),
-              sliver: SliverList(delegate: SliverChildListDelegate([
-                Row(children: [
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 18, 22, 0),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                height: 46,
+                child: Row(children: [
                   _headerBubble(
                     icon: Icons.menu_rounded,
                     tooltip: 'Menu',
@@ -150,7 +151,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     onTap: _showNotifications,
                   ),
                 ]),
-                const SizedBox(height: 30),
+              ),
+            ),
+          ),
+        ),
+        SafeArea(
+          child: CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(22, 94, 22, 112),
+              sliver: SliverList(delegate: SliverChildListDelegate([
                 const Text('Hello there,', style: TextStyle(color: Color(0xFF786F66), fontSize: 15)),
                 const Text('Where are you going?', style: TextStyle(color: qorzInk, fontSize: 27, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 8),
