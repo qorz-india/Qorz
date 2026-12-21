@@ -21,6 +21,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final pickup = TextEditingController();
   final destination = TextEditingController();
   String service = 'Cab';
+  bool rentalPackage = false;
   int tab = 0;
   int? pressedNavIndex;
   final data = CustomerDataService();
@@ -66,7 +67,10 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(()=>bookingBusy=true);
     try {
       final uid=await storage.read(key:'customer_user_id'); if(uid==null||uid.isEmpty) throw Exception('Customer session is missing. Please log in again.');
-      final type=service=='Driver'?'driver_city':service=='Rental'?'rental_city':'cab_city';
+      if (service == 'Seat Sharing') {
+        throw Exception('Seat Sharing requires a published Hero route search. It cannot be submitted as a normal cab request.');
+      }
+      final type=service=='Driver'?'driver_city':rentalPackage?'rental_city':'cab_city';
       final item=await data.createBooking(userId:uid,serviceType:type,pickup:from,dropoff:to);
       pickup.clear();destination.clear();await _loadBookings();if(!mounted)return;setState(()=>tab=1);
       _notice('Ride request ${item.code.isEmpty?'submitted':item.code} successfully.');
@@ -163,8 +167,19 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(width: 8),
                       _serviceChoice('Driver', Icons.person_pin_circle_rounded),
                       const SizedBox(width: 8),
-                      _serviceChoice('Rental', Icons.car_rental_rounded),
+                      _serviceChoice('Seat Sharing', Icons.event_seat_rounded),
                     ]),
+                    if (service == 'Cab') ...[
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () => setState(() => rentalPackage = !rentalPackage),
+                          icon: Icon(rentalPackage ? Icons.check_circle : Icons.car_rental_rounded, color: qorzOrange),
+                          label: Text(rentalPackage ? 'Cab Rentals Package selected' : 'Cab Rentals', style: const TextStyle(color: qorzOrange, fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 20),
                     _locationField('Pickup location', Icons.my_location_rounded, pickup),
                     const SizedBox(height: 12),
@@ -178,7 +193,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         ),
                         onPressed: bookingBusy ? null : _requestRide,
-                        child: bookingBusy ? const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)) : const Text('REQUEST RIDE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+                        child: bookingBusy ? const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)) : Text(service == 'Seat Sharing' ? 'FIND SHARED SEATS' : 'REQUEST RIDE', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
                       ),
                     ),
                   ]),
@@ -799,10 +814,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
 
   Widget _serviceChoice(String label, IconData icon) {
-    final active = service == label;
+    final active = label == 'Cab' ? service == 'Cab' : service == label;
     return Expanded(child: InkWell(
       borderRadius: BorderRadius.circular(14),
-      onTap: () => setState(() => service = label),
+      onTap: () => setState(() {
+        service = label;
+        if (label != 'Cab') rentalPackage = false;
+      }),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
