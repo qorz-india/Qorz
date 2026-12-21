@@ -406,17 +406,9 @@ private fun CustomerSplashScreen() {
 
 
 @Composable
-private fun rememberSmsOtpConsent(onOtpReceived: (String) -> Unit): () -> Unit {
+private fun rememberSmsOtpRetriever(onOtpReceived: (String) -> Unit): () -> Unit {
     val activity = LocalContext.current as ComponentActivity
     val latestOnOtpReceived by rememberUpdatedState(onOtpReceived)
-    val consentLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            val sms = result.data?.getStringExtra(com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_SMS_MESSAGE).orEmpty()
-            Regex("(?<!\\d)\\d{6}(?!\\d)").find(sms)?.value?.let(latestOnOtpReceived)
-        }
-    }
     DisposableEffect(activity) {
         val receiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
@@ -424,29 +416,17 @@ private fun rememberSmsOtpConsent(onOtpReceived: (String) -> Unit): () -> Unit {
                 val extras = intent.extras ?: return
                 val status = extras.get(com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_STATUS) as? com.google.android.gms.common.api.Status
                 if (status?.statusCode == com.google.android.gms.common.api.CommonStatusCodes.SUCCESS) {
-                    @Suppress("DEPRECATION")
-                    val consentIntent = extras.getParcelable<android.content.Intent>(
-                        com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_CONSENT_INTENT
-                    )
-                    consentIntent?.let {
-                        consentLauncher.launch(
-                            it
-                        )
-                    }
+                    val sms = extras.getString(com.google.android.gms.auth.api.phone.SmsRetriever.EXTRA_SMS_MESSAGE).orEmpty()
+                    Regex("(?<!\\\\d)\\\\d{4}(?!\\\\d)").find(sms)?.value?.let(latestOnOtpReceived)
                 }
             }
         }
-        androidx.core.content.ContextCompat.registerReceiver(
-            activity, receiver,
+        androidx.core.content.ContextCompat.registerReceiver(activity, receiver,
             android.content.IntentFilter(com.google.android.gms.auth.api.phone.SmsRetriever.SMS_RETRIEVED_ACTION),
-            androidx.core.content.ContextCompat.RECEIVER_EXPORTED
-        )
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
         onDispose { runCatching { activity.unregisterReceiver(receiver) } }
     }
-    return {
-        com.google.android.gms.auth.api.phone.SmsRetriever.getClient(activity)
-            .startSmsUserConsent(null)
-    }
+    return { com.google.android.gms.auth.api.phone.SmsRetriever.getClient(activity).startSmsRetriever() }
 }
 
 @Composable
@@ -464,13 +444,13 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
     val scope = rememberCoroutineScope()
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val startSmsConsent = rememberSmsOtpConsent { code -> otp = code }
+    val startSmsRetriever = rememberSmsOtpRetriever { code -> otp = code; autoVerifyAttempted = false }
 
     LaunchedEffect(otpVisible) { if (otpVisible) { delay(180); focusRequester.requestFocus(); keyboard?.show() } }
 
     fun sendOtp() {
         if (busy || phone.length != 10) return
-        startSmsConsent()
+        startSmsRetriever()
         scope.launch {
             busy = true; message = ""
             val result = activity.sendCustomerSmsOtp(phone)
@@ -479,12 +459,12 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
                 msg91ReqId = result.body.optString("reqId")
                 otpChannel = "sms"
                 otp = ""; otpVisible = true; resendSeconds = 60
-                message = "SMS OTP sent. Enter the 6-digit code."
+                message = "SMS OTP sent. Enter the 4-digit code."
             } else message = result.message.ifBlank { "Could not send SMS OTP. Please try again." }
         }
     }
     fun verifyOtp() {
-        if (busy || otp.length != 6 || autoVerifyAttempted) return
+        if (busy || otp.length != 4 || autoVerifyAttempted) return
         autoVerifyAttempted = true
         scope.launch {
             busy = true; message = ""
@@ -503,7 +483,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
     }
     LaunchedEffect(otp, otpVisible, busy) {
         if (otp.length < 6) autoVerifyAttempted = false
-        if (otpVisible && otp.length == 6 && !busy && !autoVerifyAttempted) verifyOtp()
+        if (otpVisible && otp.length == 4 && !busy && !autoVerifyAttempted) verifyOtp()
     }
 
     Box(
@@ -552,13 +532,13 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
                     }
                     AnimatedVisibility(otpVisible) {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Enter the 6-digit OTP", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
+                            Text("Enter the 4-digit OTP", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                             OutlinedTextField(
                                 value = otp,
-                                onValueChange = { otp = it.filter(Char::isDigit).take(6); if (it.filter(Char::isDigit).length < 6) autoVerifyAttempted = false },
+                                onValueChange = { otp = it.filter(Char::isDigit).take(4); if (it.filter(Char::isDigit).length < 6) autoVerifyAttempted = false },
                                 modifier = Modifier.fillMaxWidth().height(66.dp).focusRequester(focusRequester),
                                 singleLine = true,
-                                placeholder = { Text("•  •  •  •  •  •", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+                                placeholder = { Text("•  •  •  •", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 textStyle = androidx.compose.ui.text.TextStyle(
                                     color = QorzInk, fontSize = 24.sp, fontWeight = FontWeight.Bold,
@@ -573,7 +553,7 @@ private fun CustomerLoginScreen(activity: CustomerMainActivity, onLoginSuccess: 
                     }
                     Button(
                         onClick = { if (!otpVisible) sendOtp() else verifyOtp() },
-                        enabled = !busy && if (otpVisible) otp.length == 6 else phone.length == 10,
+                        enabled = !busy && if (otpVisible) otp.length == 4 else phone.length == 10,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(46.dp),
                         shape = RoundedCornerShape(22.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = QorzOrange)
