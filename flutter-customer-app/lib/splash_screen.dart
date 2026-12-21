@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'main.dart';
 import 'login_screen.dart';
+import 'home_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -21,10 +23,23 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: qorzCream,
       statusBarIconBrightness: Brightness.dark, systemNavigationBarColor: qorzCream,
       systemNavigationBarIconBrightness: Brightness.dark));
-    Timer(const Duration(milliseconds: 2600), () {
+    Timer(const Duration(milliseconds: 2600), () async {
+      if (!mounted) return;
+      const storage = FlutterSecureStorage();
+      var hasSession = false;
+      try {
+        final access = await storage.read(key: 'customer_access_token');
+        final refresh = await storage.read(key: 'customer_refresh_token');
+        final userId = await storage.read(key: 'customer_user_id');
+        hasSession = (access?.isNotEmpty ?? false) &&
+            (refresh?.isNotEmpty ?? false) &&
+            (userId?.isNotEmpty ?? false);
+      } catch (_) {
+        hasSession = false;
+      }
       if (!mounted) return;
       Navigator.of(context).pushReplacement(PageRouteBuilder(
-        pageBuilder: (_, animation, __) => const LoginScreen(),
+        pageBuilder: (_, animation, __) => hasSession ? const HomeScreen() : const LoginScreen(),
         transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
         transitionDuration: const Duration(milliseconds: 550)));
     });
