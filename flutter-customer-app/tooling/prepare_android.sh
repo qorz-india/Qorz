@@ -12,6 +12,7 @@ deps = """
 dependencies {
     implementation("com.msg91.lib:sendotp:1.0.0")
     implementation("com.google.android.gms:play-services-auth-api-phone:18.2.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }
 """
 needle = "dependencies {"
