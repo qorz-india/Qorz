@@ -437,47 +437,49 @@ class _HomeScreenState extends State<HomeScreen> {
     try { profile = await data.loadProfile(); }
     catch (e) { error = e.toString().replaceFirst('Exception: ', ''); }
     if (!mounted) return;
-    if (profile != null) setState(() => profileGender = profile.gender.toLowerCase());
+    if (profile != null) setState(() => profileGender = profile!.gender.toLowerCase());
     await showModalBottomSheet<void>(
       context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, refresh) => DraggableScrollableSheet(
           initialChildSize: .8, minChildSize: .55, maxChildSize: .95,
-          builder: (ctx, scroll) => Container(
+          builder: (ctx, scroll) {
+            final currentProfile = profile;
+            return Container(
             decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
             child: ListView(controller: scroll, padding: const EdgeInsets.all(22), children: [
               const Text('My Profile', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: qorzInk)),
               const SizedBox(height: 18),
               if (error != null) Text(error, style: const TextStyle(color: qorzRed))
-              else if (profile == null) const Center(child: CircularProgressIndicator(color: qorzOrange))
+              else if (currentProfile == null) const Center(child: CircularProgressIndicator(color: qorzOrange))
               else ...[
                 Center(child: SizedBox(width: 84, height: 84, child: ClipOval(
-                  child: profile.gender.toLowerCase() == 'male'
+                  child: currentProfile.gender.toLowerCase() == 'male'
                     ? Image.network('https://raw.githubusercontent.com/qorz-india/Qorz/native-android-customer/public/qorz-assets/man_profile_icon.png', fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 52))
-                    : profile.gender.toLowerCase() == 'female'
+                    : currentProfile.gender.toLowerCase() == 'female'
                       ? Image.network('https://raw.githubusercontent.com/qorz-india/Qorz/native-android-customer/public/qorz-assets/woman_profile_icon.png', fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 52))
                       : const Icon(Icons.person, size: 52),
                 ))),
                 const SizedBox(height: 8),
-                Center(child: Text(profile.name.isEmpty ? 'QORZ Customer' : profile.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+                Center(child: Text(currentProfile.name.isEmpty ? 'QORZ Customer' : currentProfile.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
                 const SizedBox(height: 16),
-                _profileRow('Name', profile.name.isEmpty ? 'Not added' : profile.name, () async {
-                  final value = await _profileInput('Edit name', profile.name);
+                _profileRow('Name', currentProfile.name.isEmpty ? 'Not added' : currentProfile.name, () async {
+                  final value = await _profileInput('Edit name', currentProfile.name);
                   if (value == null || value.trim().isEmpty) return;
-                  try { final p = await data.updateProfile(name: value.trim(), gender: profile.gender, email: profile.email); refresh(() => profile = p); if (mounted) setState(() => profileGender = p.gender.toLowerCase()); }
+                  try { final p = await data.updateProfile(name: value.trim(), gender: currentProfile.gender, email: currentProfile.email); refresh(() => profile = p); if (mounted) setState(() => profileGender = p.gender.toLowerCase()); }
                   catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
                 }),
-                _profileRow('Gender', profile.gender.isEmpty ? 'Select gender' : profile.gender.toUpperCase(), () async {
+                _profileRow('Gender', currentProfile.gender.isEmpty ? 'Select gender' : currentProfile.gender.toUpperCase(), () async {
                   final choice = await showModalBottomSheet<String>(context: ctx, builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
                     ListTile(leading: const Icon(Icons.male), title: const Text('Male'), onTap: () => Navigator.pop(c, 'male')),
                     ListTile(leading: const Icon(Icons.female), title: const Text('Female'), onTap: () => Navigator.pop(c, 'female')),
                   ])));
                   if (choice == null) return;
-                  try { final p = await data.updateProfile(name: profile.name, gender: choice, email: profile.email); refresh(() => profile = p); if (mounted) setState(() => profileGender = p.gender.toLowerCase()); }
+                  try { final p = await data.updateProfile(name: currentProfile.name, gender: choice, email: currentProfile.email); refresh(() => profile = p); if (mounted) setState(() => profileGender = p.gender.toLowerCase()); }
                   catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
                 }),
-                _profileRow('Phone number', profile.phone, () async {
-                  final old = profile.phone.replaceAll(RegExp(r'\D'), '');
+                _profileRow('Phone number', currentProfile.phone, () async {
+                  final old = currentProfile.phone.replaceAll(RegExp(r'\D'), '');
                   final input = await _profileInput('New mobile number', old.length >= 10 ? old.substring(old.length - 10) : '', keyboard: TextInputType.phone);
                   if (input == null) return;
                   final digits = input.replaceAll(RegExp(r'\D'), '');
@@ -491,13 +493,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     refresh(() => profile = p); if (mounted) setState(() => profileGender = p.gender.toLowerCase());
                     _notice('Phone number verified successfully.');
                   } catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
-                }, trailing: profile.phoneVerified ? const Text('VERIFIED', style: TextStyle(color: Colors.green, fontWeight: FontWeight.w800)) : const Text('NOT VERIFIED', style: TextStyle(color: qorzRed, fontWeight: FontWeight.w800))),
-                _profileRow('Email ID', profile.email ?? 'Not added', () async {
-                  final input = await _profileInput('Email address', profile.email ?? '', keyboard: TextInputType.emailAddress);
+                }, trailing: currentProfile.phoneVerified ? const Text('VERIFIED', style: TextStyle(color: Colors.green, fontWeight: FontWeight.w800)) : const Text('NOT VERIFIED', style: TextStyle(color: qorzRed, fontWeight: FontWeight.w800))),
+                _profileRow('Email ID', currentProfile.email ?? 'Not added', () async {
+                  final input = await _profileInput('Email address', currentProfile.email ?? '', keyboard: TextInputType.emailAddress);
                   if (input == null) return;
                   final email = input.trim();
                   if (email.isNotEmpty && !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) { _notice('Enter a valid email address.', error: true); return; }
-                  try { final p = await data.updateProfile(name: profile.name, gender: profile.gender, email: email); refresh(() => profile = p); if (mounted) setState(() => profileGender = p.gender.toLowerCase()); }
+                  try { final p = await data.updateProfile(name: currentProfile.name, gender: currentProfile.gender, email: email); refresh(() => profile = p); if (mounted) setState(() => profileGender = p.gender.toLowerCase()); }
                   catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
                 }),
               ],
