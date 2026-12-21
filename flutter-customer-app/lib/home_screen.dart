@@ -3,6 +3,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:file_saver/file_saver.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'dart:convert';
 import 'main.dart';
 import 'login_screen.dart';
 import 'customer_data_service.dart';
@@ -292,21 +294,128 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _showSupport() {
+  Future<List<Map<String, String>>> _readFamilyContacts() async {
+    final raw = await storage.read(key: 'qorz_family_contacts');
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      return (jsonDecode(raw) as List).map((item) => Map<String, String>.from(item as Map)).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _saveFamilyContacts(List<Map<String, String>> contacts) async {
+    await storage.write(key: 'qorz_family_contacts', value: jsonEncode(contacts));
+  }
+
+  Future<void> _callNumber(String number) async {
+    final uri = Uri(scheme: 'tel', path: number);
+    if (!await launchUrl(uri)) _notice('Unable to open the phone app.', error: true);
+  }
+
+  Future<void> _showSupport() async {
+    final contacts = await _readFamilyContacts();
+    if (!mounted) return;
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.fromLTRB(22, 22, 22, 30),
-        decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
-        child: const Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('QORZ Support', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: qorzInk)),
-          SizedBox(height: 12),
-          Text('Support options will be available here.', style: TextStyle(color: Color(0xFF786F66))),
-        ]),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => DraggableScrollableSheet(
+          initialChildSize: .82, maxChildSize: .95, minChildSize: .55,
+          builder: (context, controller) => Container(
+            decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+            child: ListView(controller: controller, padding: const EdgeInsets.fromLTRB(20, 22, 20, 28), children: [
+              const Text('QORZ Support', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: qorzInk)),
+              const SizedBox(height: 14),
+              const Text('CONTACT SUPPORT', style: TextStyle(color: qorzOrange, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+              _supportAction(Icons.chat_bubble_outline_rounded, 'Chat', 'Contact QORZ support', () async {
+                await launchUrl(Uri.parse('https://qorz.in'), mode: LaunchMode.externalApplication);
+              }),
+              _supportAction(Icons.email_outlined, 'Email', 'support@qorz.in', () async {
+                await launchUrl(Uri(scheme: 'mailto', path: 'support@qorz.in'));
+              }),
+              _supportAction(Icons.chat_rounded, 'WhatsApp', '8147004744', () async {
+                await launchUrl(Uri.parse('https://wa.me/918147004744'), mode: LaunchMode.externalApplication);
+              }),
+              _supportAction(Icons.call_outlined, 'Call QORZ', '8147004744', () => _callNumber('8147004744')),
+              const Divider(height: 26),
+              const Text('EMERGENCY CONTACTS', style: TextStyle(color: qorzRed, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+              _supportAction(Icons.emergency_rounded, 'Emergency', '112', () => _callNumber('112'), danger: true),
+              _supportAction(Icons.local_hospital_rounded, 'Ambulance', '108', () => _callNumber('108'), danger: true),
+              _supportAction(Icons.medical_services_rounded, 'Ambulance service', '102', () => _callNumber('102'), danger: true),
+              const Divider(height: 26),
+              Row(children: [
+                const Expanded(child: Text('FAMILY CONTACTS', style: TextStyle(color: qorzOrange, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
+                TextButton.icon(
+                  onPressed: () async {
+                    final name = TextEditingController();
+                    final phone = TextEditingController();
+                    final added = await showDialog<bool>(
+                      context: sheetContext,
+                      builder: (dialogContext) => AlertDialog(
+                        title: const Text('Add family contact'),
+                        content: Column(mainAxisSize: MainAxisSize.min, children: [
+                          TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Name')),
+                          TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone number')),
+                        ]),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+                          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save')),
+                        ],
+                      ),
+                    );
+                    final n = name.text.trim();
+                    final p = phone.text.trim();
+                    name.dispose();
+                    phone.dispose();
+                    if (added == true && n.isNotEmpty && RegExp(r'^\+?[0-9]{10,15}$').hasMatch(p)) {
+                      contacts.add({'name': n, 'phone': p});
+                      await _saveFamilyContacts(contacts);
+                      setSheetState(() {});
+                    } else if (added == true && mounted) {
+                      _notice('Enter a name and valid phone number.', error: true);
+                    }
+                  },
+                  icon: const Icon(Icons.add_circle_outline_rounded),
+                  label: const Text('Add'),
+                ),
+              ]),
+              if (contacts.isEmpty)
+                const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Text('Save trusted family numbers here for one-tap calls.', style: TextStyle(color: Color(0xFF786F66), fontSize: 12)))
+              else
+                ...contacts.asMap().entries.map((entry) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const CircleAvatar(backgroundColor: Color(0xFFFFE8D4), child: Icon(Icons.person_rounded, color: qorzOrange)),
+                  title: Text(entry.value['name'] ?? ''),
+                  subtitle: Text(entry.value['phone'] ?? ''),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(onPressed: () => _callNumber(entry.value['phone'] ?? ''), icon: const Icon(Icons.call_rounded, color: Color(0xFF23834A))),
+                    IconButton(onPressed: () async {
+                      contacts.removeAt(entry.key);
+                      await _saveFamilyContacts(contacts);
+                      setSheetState(() {});
+                    }, icon: const Icon(Icons.delete_outline_rounded, color: qorzRed)),
+                  ]),
+                )),
+            ]),
+          ),
+        ),
       ),
     );
   }
+
+  Widget _supportAction(IconData icon, String title, String subtitle, VoidCallback onTap, {bool danger = false}) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: CircleAvatar(
+      backgroundColor: danger ? const Color(0xFFFFEEEE) : const Color(0xFFFFE8D4),
+      child: Icon(icon, color: danger ? qorzRed : qorzOrange),
+    ),
+    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, color: qorzInk)),
+    subtitle: Text(subtitle, style: const TextStyle(fontSize: 11)),
+    trailing: Icon(danger ? Icons.call_rounded : Icons.arrow_forward_ios_rounded, size: 17, color: danger ? qorzRed : qorzOrange),
+    onTap: onTap,
+  );
 
   void _showProfile() {
     setState(() => tab = 3);
