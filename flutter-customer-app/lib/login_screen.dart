@@ -147,8 +147,6 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFF0E2D3))),
     enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFF0E2D3))),
     focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: qorzOrange, width: 1.7)), counterText: '');
-  Widget _ambient(double size, Color color) => Container(width: size, height: size,
-    decoration: BoxDecoration(shape: BoxShape.circle, color: color, boxShadow: [BoxShadow(color: color, blurRadius: 70, spreadRadius: 20)]));
 }
 class _LoginButton extends StatefulWidget {
   const _LoginButton({required this.label, required this.loading, required this.onPressed});
