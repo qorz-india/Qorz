@@ -24,5 +24,11 @@ s = s.replace('namespace = "com.qorz.customer"', 'namespace = "in.qorz.customer"
 p.write_text(s)
 p = Path("android/app/src/main/AndroidManifest.xml")
 s = p.read_text().replace('android:label="customer"', 'android:label="QORZ"')
+permission = '    <uses-permission android:name="android.permission.INTERNET" />\\n'
+if "android.permission.INTERNET" not in s:
+    marker = "    <application"
+    if marker not in s:
+        raise SystemExit("AndroidManifest.xml is missing the application element")
+    s = s.replace(marker, permission + marker, 1)
 p.write_text(s)
 PY
