@@ -671,7 +671,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ));
       final bytes = await pdf.save();
       final code = (b.code.isEmpty ? b.id : b.code).replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
-      await FileSaver.instance.saveFile(name: 'QORZ_Receipt_' + code, bytes: bytes, ext: 'pdf', mimeType: MimeType.pdf);
+      await FileSaver.instance.saveFile(name: 'QORZ_Receipt_' + code, bytes: bytes, fileExtension: 'pdf', mimeType: MimeType.pdf);
       if (mounted) _notice('Receipt PDF saved successfully.');
     } catch (e) {
       if (mounted) _notice('Could not save receipt: ' + e.toString(), error: true);
