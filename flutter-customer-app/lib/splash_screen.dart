@@ -176,7 +176,4 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
       ),
     );
   }
-  Widget _glow(double size, Color color) => Container(width: size, height: size,
-    decoration: BoxDecoration(shape: BoxShape.circle, color: color,
-      boxShadow: [BoxShadow(color: color, blurRadius: 70, spreadRadius: 20)]));
 }
