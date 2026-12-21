@@ -74,16 +74,22 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: const EdgeInsets.fromLTRB(22, 18, 22, 28),
               sliver: SliverList(delegate: SliverChildListDelegate([
                 Row(children: [
-                  Container(
-                    width: 46, height: 46,
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15)),
-                    child: const Icon(Icons.route_rounded, color: qorzOrange, size: 27),
+                  _headerBubble(
+                    icon: Icons.menu_rounded,
+                    tooltip: 'Menu',
+                    onTap: () => Scaffold.of(context).openDrawer(),
                   ),
                   const SizedBox(width: 12),
                   const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('QORZ', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 1.2, color: qorzInk)),
                     Text('YOUR JOURNEY STARTS HERE', style: TextStyle(fontSize: 8, letterSpacing: 1.3, fontWeight: FontWeight.w800, color: qorzOrange)),
                   ])),
+                  _headerBubble(
+                    icon: Icons.notifications_none_rounded,
+                    tooltip: 'Notifications',
+                    onTap: _showNotifications,
+                  ),
+                  const SizedBox(width: 8),
                   IconButton(
                     tooltip: 'Logout',
                     onPressed: logout,
@@ -169,6 +175,71 @@ class _HomeScreenState extends State<HomeScreen> {
           NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'My Trips'),
           NavigationDestination(icon: Icon(Icons.person_outline_rounded), label: 'Account'),
         ],
+      ),
+    );
+  }
+
+  Widget _headerBubble({required IconData icon, required String tooltip, required VoidCallback onTap}) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Colors.white, Color(0xFFFFE6CF), Color(0xFFF5A45D)],
+              ),
+              border: Border.all(color: Colors.white.withValues(alpha: .95), width: 1.4),
+              boxShadow: [
+                BoxShadow(color: qorzOrange.withValues(alpha: .28), blurRadius: 13, offset: const Offset(0, 6)),
+                const BoxShadow(color: Colors.white, blurRadius: 3, offset: Offset(-2, -2)),
+              ],
+            ),
+            child: Icon(icon, color: qorzInk, size: 23),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showNotifications() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.fromLTRB(22, 22, 22, 30),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        child: const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Notifications', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: qorzInk)),
+            SizedBox(height: 18),
+            Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 22),
+                child: Column(children: [
+                  Icon(Icons.notifications_none_rounded, size: 42, color: qorzOrange),
+                  SizedBox(height: 10),
+                  Text("You're all caught up", style: TextStyle(color: qorzInk, fontWeight: FontWeight.w700)),
+                  SizedBox(height: 4),
+                  Text('New ride updates and alerts will appear here.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF786F66), fontSize: 12)),
+                ]),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
