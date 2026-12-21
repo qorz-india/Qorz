@@ -85,50 +85,148 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
   }
   void showMessage(String text, {bool error = false}) { if (!mounted) return; setState(() { message = text; messageError = error; }); }
   @override
-  Widget build(BuildContext context) => Scaffold(body: Stack(children: [
-    const QorzBackdrop(),
-    SafeArea(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440),
-        child: AnimatedBuilder(animation: floatController, builder: (context, child) {
-          final lift = (floatController.value * 2 - 1) * 4; return Transform.translate(offset: Offset(0, lift), child: child);
-        }, child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Image.asset('assets/qorz_uploaded_logo.png', height: 96, width: 180, fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Text('QORZ', style: TextStyle(fontSize: 48, fontWeight: FontWeight.w900, color: qorzOrange))),
-          const SizedBox(height: 18),
-          const Text('YOUR JOURNEY STARTS HERE', style: TextStyle(color: qorzOrange, fontSize: 10, letterSpacing: 2.4, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 10),
-          const Text('Customer Login', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w900, color: qorzInk)),
-          const SizedBox(height: 25),
-          Container(padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30), border: Border.all(color: Colors.white, width: 1.5),
-              boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .13), blurRadius: 36, offset: const Offset(0, 18)), const BoxShadow(color: Color(0x22A56A38), blurRadius: 18, offset: Offset(0, 7))]),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('Mobile Number', style: TextStyle(fontWeight: FontWeight.w700, color: qorzInk)),
-              const SizedBox(height: 10),
-              TextField(controller: phone, enabled: !otpVisible && !busy, keyboardType: TextInputType.phone, maxLength: 10,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
-                decoration: _decoration('10-digit mobile number', prefix: '+91')),
-              AnimatedSize(duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic,
-                child: otpVisible ? Column(children: [
-                  const SizedBox(height: 18),
-                  const Align(alignment: Alignment.centerLeft, child: Text('4-Digit SMS OTP', style: TextStyle(fontWeight: FontWeight.w700, color: qorzInk))),
-                  const SizedBox(height: 10),
-                  TextField(controller: otp, autofocus: true, keyboardType: TextInputType.number, maxLength: 4, textAlign: TextAlign.center, textAlignVertical: TextAlignVertical.center,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
-                    onChanged: (value) { if (value.length == 4) verifyOtp(); },
-                    decoration: _decoration('Enter 4-digit OTP'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 9)),
-                  Align(alignment: Alignment.centerRight, child: TextButton(onPressed: resendSeconds == 0 && !busy ? sendOtp : null,
-                    child: Text(resendSeconds == 0 ? 'Resend OTP' : 'Resend in ' + resendSeconds.toString() + 's', style: const TextStyle(color: qorzOrange, fontWeight: FontWeight.w700)))),
-                ]) : const SizedBox.shrink()),
-              if (message.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(message, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: messageError ? qorzRed : const Color(0xFF27824A)))),
-              const SizedBox(height: 14),
-              _LoginButton(label: otpVisible ? 'VERIFY & LOGIN' : 'LOGIN', loading: busy, onPressed: busy ? null : otpVisible ? verifyOtp : sendOtp),
-            ])),
-          const SizedBox(height: 22),
-          const Text('By continuing, you agree to Terms & Privacy', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Color(0xFF766D65))),
-        ]))),
-    ))),
-  ]));
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Stack(
+        children: [
+          const QorzBackdrop(),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: AnimatedBuilder(
+                    animation: floatController,
+                    builder: (context, child) {
+                      final lift = (floatController.value * 2 - 1) * 4;
+                      return Transform.translate(offset: Offset(0, lift), child: child);
+                    },
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Image.asset(
+                          'assets/qorz_uploaded_logo.png',
+                          height: 96,
+                          width: 180,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const Text(
+                            'QORZ',
+                            style: TextStyle(fontSize: 48, fontWeight: FontWeight.w900, color: qorzOrange),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'YOUR JOURNEY STARTS HERE',
+                          style: TextStyle(color: qorzOrange, fontSize: 10, letterSpacing: 2.4, fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'Customer Login',
+                          style: TextStyle(fontSize: 29, fontWeight: FontWeight.w900, color: qorzInk),
+                        ),
+                        const SizedBox(height: 25),
+                        Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(color: Colors.white, width: 1.5),
+                            boxShadow: [
+                              BoxShadow(color: qorzOrange.withValues(alpha: .13), blurRadius: 36, offset: const Offset(0, 18)),
+                              const BoxShadow(color: Color(0x22A56A38), blurRadius: 18, offset: Offset(0, 7)),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Text('Mobile Number', style: TextStyle(fontWeight: FontWeight.w700, color: qorzInk)),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: phone,
+                                enabled: !otpVisible && !busy,
+                                keyboardType: TextInputType.phone,
+                                maxLength: 10,
+                                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+                                decoration: _decoration('10-digit mobile number', prefix: '+91'),
+                              ),
+                              AnimatedSize(
+                                duration: const Duration(milliseconds: 420),
+                                curve: Curves.easeOutCubic,
+                                child: otpVisible
+                                    ? Column(
+                                        children: [
+                                          const SizedBox(height: 18),
+                                          const Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: Text('4-Digit SMS OTP', style: TextStyle(fontWeight: FontWeight.w700, color: qorzInk)),
+                                          ),
+                                          const SizedBox(height: 10),
+                                          TextField(
+                                            controller: otp,
+                                            autofocus: true,
+                                            keyboardType: TextInputType.number,
+                                            maxLength: 4,
+                                            textAlign: TextAlign.center,
+                                            textAlignVertical: TextAlignVertical.center,
+                                            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+                                            onChanged: (value) {
+                                              if (value.length == 4) {
+                                                verifyOtp();
+                                              }
+                                            },
+                                            decoration: _decoration('Enter 4-digit OTP'),
+                                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 9),
+                                          ),
+                                          Align(
+                                            alignment: Alignment.centerRight,
+                                            child: TextButton(
+                                              onPressed: resendSeconds == 0 && !busy ? sendOtp : null,
+                                              child: Text(
+                                                resendSeconds == 0 ? 'Resend OTP' : 'Resend in ${resendSeconds}s',
+                                                style: const TextStyle(color: qorzOrange, fontWeight: FontWeight.w700),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                              if (message.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: Text(
+                                    message,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontSize: 12, color: messageError ? qorzRed : const Color(0xFF27824A)),
+                                  ),
+                                ),
+                              const SizedBox(height: 14),
+                              _LoginButton(
+                                label: otpVisible ? 'VERIFY & LOGIN' : 'LOGIN',
+                                loading: busy,
+                                onPressed: busy ? null : (otpVisible ? verifyOtp : sendOtp),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        const Text(
+                          'By continuing, you agree to Terms & Privacy',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 11, color: Color(0xFF766D65)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
   InputDecoration _decoration(String label, {String? prefix}) => InputDecoration(labelText: label, prefixText: prefix == null ? null : '$prefix  ', filled: true,
     fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFF0E2D3))),
