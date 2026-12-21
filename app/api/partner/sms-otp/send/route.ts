@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
       if (elapsed < COOLDOWN_SECONDS) return NextResponse.json({ error: `Please wait ${Math.ceil(COOLDOWN_SECONDS - elapsed)} seconds before requesting another OTP.` }, { status: 429 });
     }
 
-    const otp = String(randomInt(0, 1000000)).padStart(6, "0");
+    const otp = String(randomInt(0, 10000)).padStart(4, "0");
     const { error: storeError } = await admin.from("yrel_partner_otp_challenges").upsert({
       phone, otp_hash: hashOtp(phone, otp, serviceKey),
       expires_at: new Date(Date.now() + TTL_MINUTES * 60000).toISOString(),
