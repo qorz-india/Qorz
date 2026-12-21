@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:file_saver/file_saver.dart';
 import 'main.dart';
 import 'login_screen.dart';
 import 'customer_data_service.dart';
@@ -387,11 +390,185 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  String _dateTime(DateTime? value) {
+    if (value == null) return 'Not recorded';
+    final d = value.toLocal();
+    final date = d.day.toString().padLeft(2, '0') + '/' + d.month.toString().padLeft(2, '0') + '/' + d.year.toString();
+    final hour = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    final time = hour.toString() + ':' + d.minute.toString().padLeft(2, '0') + (d.hour >= 12 ? ' PM' : ' AM');
+    return date + ' • ' + time;
+  }
+
+  String _detailTime(dynamic value) {
+    if (value == null) return 'Not recorded';
+    final parsed = DateTime.tryParse(value.toString());
+    return parsed == null ? 'Not recorded' : _dateTime(parsed);
+  }
+
+  String _bookingStatus(String status) {
+    switch (status.toLowerCase()) {
+      case 'cancelled': return 'CANCELLED';
+      case 'completed': return 'COMPLETED';
+      case 'requested': return 'REQUESTED';
+      case 'searching': return 'FINDING HERO';
+      case 'assigned': return 'HERO ASSIGNED';
+      case 'accepted': return 'ACCEPTED';
+      case 'arrived': return 'HERO ARRIVED';
+      case 'in_progress': return 'IN PROGRESS';
+      default: return status.replaceAll('_', ' ').toUpperCase();
+    }
+  }
+
   Future<void> _showTrips() async {
     await _loadBookings();
     if (!mounted) return;
-    showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,builder:(ctx)=>DraggableScrollableSheet(initialChildSize:.65,maxChildSize:.92,minChildSize:.4,builder:(_,scroll)=>Container(decoration:const BoxDecoration(color:Colors.white,borderRadius:BorderRadius.vertical(top:Radius.circular(26))),child:ListView(controller:scroll,padding:const EdgeInsets.all(20),children:[const Text('My Trips',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:qorzInk)),const SizedBox(height:14),if(tripsBusy)const Center(child:CircularProgressIndicator(color:qorzOrange)) else if(tripsError!=null)Text(tripsError!,style:const TextStyle(color:qorzRed)) else if(bookings.isEmpty)const Text('No trips yet. Book your first QORZ ride.') else ...bookings.map((b)=>ListTile(leading:const Icon(Icons.route,color:qorzOrange),title:Text(b.code.isEmpty?'QORZ booking':b.code),subtitle:Text('${b.pickup} → ${b.dropoff}'),trailing:Text(b.status.toUpperCase(),style:const TextStyle(fontSize:9,color:qorzOrange,fontWeight:FontWeight.bold))))]))));
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => DraggableScrollableSheet(
+        initialChildSize: .72, maxChildSize: .94, minChildSize: .45,
+        builder: (context, controller) => Container(
+          decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+          child: ListView(controller: controller, padding: const EdgeInsets.fromLTRB(20, 22, 20, 30), children: [
+            const Text('My Bookings', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: qorzInk)),
+            const SizedBox(height: 5),
+            const Text('Select a booking to view its details.', style: TextStyle(color: Color(0xFF786F66), fontSize: 12)),
+            const SizedBox(height: 16),
+            if (tripsBusy) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: qorzOrange)))
+            else if (tripsError != null) Text(tripsError!, style: const TextStyle(color: qorzRed))
+            else if (bookings.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 34), child: Center(child: Text('No bookings yet. Your QORZ bookings will appear here.', textAlign: TextAlign.center)))
+            else ...bookings.map((b) => Card(
+              elevation: 1, color: const Color(0xFFFFFCF7), margin: const EdgeInsets.only(bottom: 10),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              child: ListTile(
+                leading: const CircleAvatar(backgroundColor: Color(0xFFFFE8D4), child: Icon(Icons.route_rounded, color: qorzOrange)),
+                title: Text(b.code.isEmpty ? 'QORZ Booking' : b.code, style: const TextStyle(fontWeight: FontWeight.w800, color: qorzInk)),
+                subtitle: Padding(padding: const EdgeInsets.only(top: 5), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(b.pickup, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text('↓  ' + b.dropoff, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 4),
+                  Text(_dateTime(b.createdAt), style: const TextStyle(fontSize: 10)),
+                ])),
+                trailing: Text(_bookingStatus(b.status), style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: b.isCancelled ? qorzRed : b.isCompleted ? const Color(0xFF23834A) : qorzOrange)),
+                onTap: () { Navigator.of(sheetContext).pop(); _showBookingDetails(b); },
+              ),
+            )),
+          ]),
+        ),
+      ),
+    );
   }
+
+  void _showBookingDetails(CustomerBooking b) {
+    final d = b.details;
+    final cancelled = b.isCancelled;
+    final completed = b.isCompleted;
+    final distance = d['actual_travelled_km'] ?? d['distance_km'];
+    final duration = d['travel_duration_minutes'];
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .82),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 24),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Expanded(child: Text('Booking Details', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: qorzInk))),
+                IconButton(onPressed: () => Navigator.pop(dialogContext), icon: const Icon(Icons.close_rounded)),
+              ]),
+              Container(
+                width: double.infinity, padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(color: cancelled ? const Color(0xFFFFEEEE) : completed ? const Color(0xFFEAF7EF) : const Color(0xFFFFF1E4), borderRadius: BorderRadius.circular(14)),
+                child: Text(_bookingStatus(b.status), style: TextStyle(fontWeight: FontWeight.w900, color: cancelled ? qorzRed : completed ? const Color(0xFF23834A) : qorzOrange)),
+              ),
+              const SizedBox(height: 12),
+              _bookingDetailRow('Booking ID', b.code.isEmpty ? b.id : b.code),
+              _bookingDetailRow('Booking date & time', _dateTime(b.createdAt)),
+              _bookingDetailRow('Pickup location', b.pickup),
+              _bookingDetailRow('Drop location', b.dropoff),
+              if (completed) ...[
+                const Divider(height: 24),
+                const Text('TRIP DETAILS', style: TextStyle(color: qorzOrange, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                _bookingDetailRow('Distance travelled', distance == null ? 'Not recorded' : distance.toString() + ' km'),
+                _bookingDetailRow('Travel duration', duration == null ? 'Not recorded' : duration.toString() + ' minutes'),
+                _bookingDetailRow('Pickup time', _detailTime(d['trip_started_at'])),
+                _bookingDetailRow('Drop time', _detailTime(d['trip_finished_at'])),
+                _bookingDetailRow('Scheduled pickup', _dateTime(b.scheduledAt)),
+                _bookingDetailRow('Fare', 'INR ' + (b.paymentAmount > 0 ? b.paymentAmount : b.estimatedFare).toStringAsFixed(2)),
+                _bookingDetailRow('Payment status', b.paymentStatus ?? 'Not recorded'),
+                _bookingDetailRow('Payment method', b.paymentMethod ?? d['payment_mode']?.toString() ?? 'Not recorded'),
+                const SizedBox(height: 18),
+                SizedBox(width: double.infinity, child: FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: qorzOrange, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                  onPressed: () => _downloadReceipt(b),
+                  icon: const Icon(Icons.download_rounded),
+                  label: const Text('DOWNLOAD RECEIPT', style: TextStyle(fontWeight: FontWeight.w900)),
+                )),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bookingDetailRow(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 7),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(flex: 5, child: Text(label, style: const TextStyle(color: Color(0xFF786F66), fontSize: 12))),
+      const SizedBox(width: 10),
+      Expanded(flex: 6, child: Text(value, textAlign: TextAlign.right, style: const TextStyle(color: qorzInk, fontSize: 12, fontWeight: FontWeight.w700))),
+    ]),
+  );
+
+  Future<void> _downloadReceipt(CustomerBooking b) async {
+    try {
+      final d = b.details;
+      final pdf = pw.Document();
+      final fare = b.paymentAmount > 0 ? b.paymentAmount : b.estimatedFare;
+      pdf.addPage(pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(36),
+        build: (context) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Text('QORZ', style: pw.TextStyle(fontSize: 26, fontWeight: pw.FontWeight.bold)),
+          pw.Text('RIDE RECEIPT', style: const pw.TextStyle(fontSize: 12, letterSpacing: 2)),
+          pw.SizedBox(height: 22),
+          pw.Text('Booking ID: ' + (b.code.isEmpty ? b.id : b.code)),
+          pw.Text('Booking date: ' + _dateTime(b.createdAt)),
+          pw.Divider(),
+          pw.Text('PICKUP', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+          pw.Text(b.pickup),
+          pw.Text('Pickup time: ' + _detailTime(d['trip_started_at'])),
+          pw.SizedBox(height: 12),
+          pw.Text('DROP', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+          pw.Text(b.dropoff),
+          pw.Text('Drop time: ' + _detailTime(d['trip_finished_at'])),
+          pw.Divider(),
+          pw.Text('Distance: ' + (d['actual_travelled_km'] ?? d['distance_km'] ?? 'Not recorded').toString() + ' km'),
+          pw.Text('Duration: ' + (d['travel_duration_minutes'] ?? 'Not recorded').toString() + ' minutes'),
+          pw.Text('Payment: ' + (b.paymentMethod ?? d['payment_mode']?.toString() ?? 'Not recorded')),
+          pw.Text('Payment status: ' + (b.paymentStatus ?? 'Not recorded')),
+          pw.SizedBox(height: 18),
+          pw.Text('Total: INR ' + fare.toStringAsFixed(2), style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+          pw.Spacer(),
+          pw.Divider(),
+          pw.Text('Thank you for travelling with QORZ.', style: const pw.TextStyle(fontSize: 10)),
+        ]),
+      ));
+      final bytes = await pdf.save();
+      final code = (b.code.isEmpty ? b.id : b.code).replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+      await FileSaver.instance.saveFile(name: 'QORZ_Receipt_' + code, bytes: bytes, ext: 'pdf', mimeType: MimeType.pdf);
+      if (mounted) _notice('Receipt PDF saved successfully.');
+    } catch (e) {
+      if (mounted) _notice('Could not save receipt: ' + e.toString(), error: true);
+    }
+  }
+
 
   Widget _serviceChoice(String label, IconData icon) {
     final active = service == label;
