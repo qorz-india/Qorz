@@ -438,10 +438,6 @@ class _HomeScreenState extends State<HomeScreen> {
     catch (e) { error = e.toString().replaceFirst('Exception: ', ''); }
     if (!mounted) return;
     if (profile != null) setState(() => profileGender = profile!.gender.toLowerCase());
-    void applyProfile(CustomerProfile p) {
-      applyProfile(p);
-      if (mounted) setState(() => profileGender = p.gender.toLowerCase());
-    }
     await showModalBottomSheet<void>(
       context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
@@ -468,7 +464,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _profileRow('Name', profile!.name.isEmpty ? 'Not added' : profile!.name, () async {
                   final value = await _profileInput('Edit name', profile!.name);
                   if (value == null || value.trim().isEmpty) return;
-                  try { final p = await data.updateProfile(name: value.trim(), gender: profile!.gender, email: profile!.email); applyProfile(p); }
+                  try { final p = await data.updateProfile(name: value.trim(), gender: profile!.gender, email: profile!.email); refresh(() => profile = p); if (mounted) setState(() => profileGender = p.gender.toLowerCase()); }
                   catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
                 }),
                 _profileRow('Gender', profile!.gender.isEmpty ? 'Select gender' : profile!.gender.toUpperCase(), () async {
@@ -477,7 +473,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ListTile(leading: const Icon(Icons.female), title: const Text('Female'), onTap: () => Navigator.pop(c, 'female')),
                   ])));
                   if (choice == null) return;
-                  try { final p = await data.updateProfile(name: profile!.name, gender: choice, email: profile!.email); applyProfile(p); }
+                  try { final p = await data.updateProfile(name: profile!.name, gender: choice, email: profile!.email); refresh(() => profile = p); if (mounted) setState(() => profileGender = p.gender.toLowerCase()); }
                   catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
                 }),
                 _profileRow('Phone number', profile!.phone, () async {
@@ -492,7 +488,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     final otp = await _profileInput('Enter 6-digit OTP sent to +91 $digits', '', keyboard: TextInputType.number);
                     if (otp == null) return;
                     final p = await data.verifyPhoneChange(phoneDigits: digits, otp: otp.trim());
-                    applyProfile(p);
+                    refresh(() => profile = p); if (mounted) setState(() => profileGender = p.gender.toLowerCase());
                     _notice('Phone number verified successfully.');
                   } catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
                 }, trailing: profile!.phoneVerified ? const Text('VERIFIED', style: TextStyle(color: Colors.green, fontWeight: FontWeight.w800)) : const Text('NOT VERIFIED', style: TextStyle(color: qorzRed, fontWeight: FontWeight.w800))),
@@ -501,7 +497,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (input == null) return;
                   final email = input.trim();
                   if (email.isNotEmpty && !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) { _notice('Enter a valid email address.', error: true); return; }
-                  try { final p = await data.updateProfile(name: profile!.name, gender: profile!.gender, email: email); applyProfile(p); }
+                  try { final p = await data.updateProfile(name: profile!.name, gender: profile!.gender, email: email); refresh(() => profile = p); if (mounted) setState(() => profileGender = p.gender.toLowerCase()); }
                   catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
                 }),
               ],
