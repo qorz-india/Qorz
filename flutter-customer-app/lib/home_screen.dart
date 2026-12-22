@@ -703,9 +703,9 @@ class _HomeScreenState extends State<HomeScreen> {
       const Text('DEPARTURE DETAILS', style: TextStyle(fontSize: 10, letterSpacing: .9, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
       const SizedBox(height: 7),
       Row(children: [
-        dateTimeTile('DEPARTURE DATE', departure == null ? 'Choose date' : _dateOnly(departure), Icons.calendar_month_rounded, _selectSeatShareDepartureDate),
+        dateTimeTile('DEPARTURE DATE', departure == null ? 'Choose date' : _dateOnly(departure), Icons.calendar_month_rounded, _selectSeatShareDate),
         const SizedBox(width: 8),
-        dateTimeTile('DEPARTURE TIME', departure == null ? 'Choose time' : TimeOfDay.fromDateTime(departure).format(context), Icons.schedule_rounded, _selectSeatShareDepartureTime),
+        dateTimeTile('DEPARTURE TIME', departure == null ? 'Choose time' : TimeOfDay.fromDateTime(departure).format(context), Icons.schedule_rounded, _selectSeatShareTime),
       ]),
       const SizedBox(height: 12),
       Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
