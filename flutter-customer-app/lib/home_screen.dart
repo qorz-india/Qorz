@@ -30,7 +30,6 @@ class _HomeScreenState extends State<HomeScreen> {
   final FocusNode _pickupFocus = FocusNode();
   final FocusNode _dropFocus = FocusNode();
   bool _pickupFocused = false, _dropFocused = false;
-  bool _pickupTouched = false, _dropTouched = false;
   final PageController _promotionController = PageController(viewportFraction: 1);
   Timer? _promotionTimer;
   Timer? _bookingRefreshTimer;
@@ -124,8 +123,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final place = await _reverseGeocode(pos.latitude, pos.longitude);
       if (!mounted) return;
       setState(() {
-        if (isPickup) { pickup.text = place['label']; selectedPickup = place; pickupSuggestions = []; _pickupTouched = true; }
-        else { destination.text = place['label']; selectedDrop = place; dropSuggestions = []; _dropTouched = true; }
+        if (isPickup) { pickup.text = place['label']; selectedPickup = place; pickupSuggestions = []; }
+        else { destination.text = place['label']; selectedDrop = place; dropSuggestions = []; }
         routeKm = null; routeMinutes = null;
       });
       (isPickup ? _pickupFocus : _dropFocus).unfocus();
@@ -150,8 +149,8 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final place = await _reverseGeocode(chosen.latitude, chosen.longitude);
       setState(() {
-        if (isPickup) { pickup.text = place['label']; selectedPickup = place; _pickupTouched = true; }
-        else { destination.text = place['label']; selectedDrop = place; _dropTouched = true; }
+        if (isPickup) { pickup.text = place['label']; selectedPickup = place; }
+        else { destination.text = place['label']; selectedDrop = place; }
         routeKm = null; routeMinutes = null;
       });
       (isPickup ? _pickupFocus : _dropFocus).unfocus();
@@ -2277,12 +2276,10 @@ class _HomeScreenState extends State<HomeScreen> {
         onChanged: (value) {
           setState(() {
             if (isPickup) {
-              _pickupTouched = true;
               selectedPickup = null; _pickupSearchTimer?.cancel();
               if (value.trim().length < 2) pickupSuggestions = [];
               else _pickupSearchTimer = Timer(const Duration(milliseconds: 300), () => _searchPlaces(value, true));
             } else {
-              _dropTouched = true;
               selectedDrop = null; _dropSearchTimer?.cancel();
               if (value.trim().length < 2) dropSuggestions = [];
               else _dropSearchTimer = Timer(const Duration(milliseconds: 300), () => _searchPlaces(value, false));
@@ -2319,8 +2316,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: () {
                   final chosen = {...place, 'label': label}; controller.text = label;
                   setState(() {
-                    if (isPickup) { selectedPickup = chosen; pickupSuggestions = []; _pickupTouched = false; }
-                    else { selectedDrop = chosen; dropSuggestions = []; _dropTouched = false; }
+                    if (isPickup) { selectedPickup = chosen; pickupSuggestions = []; }
+                    else { selectedDrop = chosen; dropSuggestions = []; }
                     routeKm = null; routeMinutes = null; routePoints = [];
                   });
                   focusNode.unfocus(); _calculateRoadRoute();
@@ -2351,8 +2348,8 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: () {
                 controller.text = place['label'] as String;
                 setState(() {
-                  if (isPickup) { selectedPickup = place; pickupSuggestions = []; _pickupTouched = true; }
-                  else { selectedDrop = place; dropSuggestions = []; _dropTouched = true; }
+                  if (isPickup) { selectedPickup = place; pickupSuggestions = []; }
+                  else { selectedDrop = place; dropSuggestions = []; }
                 });
                 focusNode.unfocus();
                 _calculateRoadRoute();
