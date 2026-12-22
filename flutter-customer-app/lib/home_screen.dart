@@ -325,7 +325,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(14),
-          child: SizedBox(height: 154, child: FlutterMap(
+          child: SizedBox(height: 122, child: FlutterMap(
             options: MapOptions(initialCameraFit: CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(28)), initialZoom: 12, interactionOptions: const InteractionOptions(flags: InteractiveFlag.none)),
             children: [
               TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'in.qorz.customer'),
@@ -371,11 +371,11 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: () => setState(() => selectedVehicle = vehicle),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
-            margin: const EdgeInsets.only(bottom: 7),
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            margin: const EdgeInsets.only(bottom: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(color: active ? const Color(0xFFFFF0E2) : Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: active ? qorzOrange : const Color(0xFFEDE1D5), width: active ? 1.7 : 1), boxShadow: active ? [BoxShadow(color: qorzOrange.withValues(alpha: .15), blurRadius: 12, offset: const Offset(0, 4))] : const []),
             child: Row(children: [
-              SizedBox(width: 94, height: 54, child: Image.asset(_vehicleAsset(vehicle), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.local_taxi_rounded, size: 38, color: qorzOrange))),
+              SizedBox(width: 88, height: 42, child: Image.asset(_vehicleAsset(vehicle), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.local_taxi_rounded, size: 38, color: qorzOrange))),
               const SizedBox(width: 9),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(BookingFareCalculator.displayName(vehicle), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzInk, fontSize: 13)),
@@ -807,6 +807,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _showLiveTracking(CustomerBooking booking) async {
     var current = booking;
+    final mapController = MapController();
     late StateSetter refreshDialog;
     final dialogFuture = showDialog<void>(
       context: context,
@@ -839,7 +840,7 @@ class _HomeScreenState extends State<HomeScreen> {
             }
           }
         }
-        final arrived = ['driver_arrived', 'arrived'].contains(current.status.toLowerCase());
+        final arrived = ['driver_arrived', 'arrived', 'in_progress'].contains(current.status.toLowerCase());
         return Dialog(
           insetPadding: EdgeInsets.zero,
           backgroundColor: Colors.white,
@@ -856,6 +857,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const Text('LIVE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF23834A))),
             ])),
             Expanded(child: FlutterMap(
+              mapController: mapController,
               options: MapOptions(initialCenter: center, initialZoom: 14),
               children: [
                 TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'in.qorz.customer'),
@@ -900,6 +902,9 @@ class _HomeScreenState extends State<HomeScreen> {
         for (final row in rows) {
           if (row.id == booking.id) {
             current = row;
+            final lat = double.tryParse(row.details['driver_latitude']?.toString() ?? '');
+            final lng = double.tryParse(row.details['driver_longitude']?.toString() ?? '');
+            if (lat != null && lng != null) { try { mapController.move(LatLng(lat, lng), 14); } catch (_) {} }
             try { refreshDialog(() {}); } catch (_) {}
             if (row.isCancelled || row.isCompleted) {
               timer.cancel();
@@ -1133,8 +1138,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           ]
                         ]),
                       ),
-                      const SizedBox(height: 14),
-                      _homePromotions(),
+                      if (routeKm == null) ...[
+                        const SizedBox(height: 14),
+                        _homePromotions(),
+                      ],
                     ],
                   ),
                 ),
