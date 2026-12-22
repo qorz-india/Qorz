@@ -165,6 +165,102 @@ class _HomeScreenState extends State<HomeScreen> {
     return km*16.0+350.0;
   }
 
+  Future<void> _findSeatSharingTrips() async {
+    setState(() => bookingBusy = true);
+    try {
+      final trips = await data.loadSeatShareTrips();
+      if (!mounted) return;
+      if (trips.isEmpty) {
+        _notice('No published Seat Sharing trips are available right now.');
+        return;
+      }
+      await showModalBottomSheet<void>(
+        context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
+        builder: (sheetContext) => DraggableScrollableSheet(
+          initialChildSize: .82, minChildSize: .55, maxChildSize: .95,
+          builder: (ctx, scroll) => Container(
+            decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+            child: ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(18, 22, 18, 30), children: [
+              const Text('Available Seat Sharing Trips', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: qorzInk)),
+              const SizedBox(height: 6),
+              const Text('Choose a published trip, route stops and seats.', style: TextStyle(fontSize: 12, color: Color(0xFF786F66))),
+              const SizedBox(height: 12),
+              ...trips.map((trip) {
+                final stopsRaw = trip['pickup_stops'];
+                final stops = stopsRaw is List ? stopsRaw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
+                final origin = <String, dynamic>{'kind':'origin','label':trip['pickup']?.toString() ?? 'Starting point'};
+                final destinationStop = <String, dynamic>{'kind':'destination','label':trip['dropoff']?.toString() ?? 'Destination'};
+                final routeStops = <Map<String, dynamic>>[origin, ...stops, destinationStop];
+                final departure = DateTime.tryParse(trip['departure_at']?.toString() ?? '')?.toLocal();
+                final fare = (trip['fare_per_seat'] as num?)?.toDouble() ?? 0;
+                return StatefulBuilder(builder: (cardContext, setCardState) {
+                  var selectedPickupStop = routeStops.first;
+                  var selectedDropStop = routeStops.last;
+                  var seats = 1;
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 13), elevation: 1,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${trip['pickup']}  →  ${trip['dropoff']}', style: const TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
+                      const SizedBox(height: 5),
+                      Text('${departure == null ? 'Departure time unavailable' : _dateTime(departure)}  •  ${trip['available_seats']} seats left', style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
+                      Text('₹${fare.toStringAsFixed(0)} per seat', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzOrange)),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<Map<String, dynamic>>(
+                        value: selectedPickupStop,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Pickup stop', border: OutlineInputBorder()),
+                        items: routeStops.take(routeStops.length - 1).map((s) => DropdownMenuItem(value: s, child: Text((s['label'] ?? s['name'] ?? 'Stop').toString(), overflow: TextOverflow.ellipsis))).toList(),
+                        onChanged: (v) { if (v != null) setCardState(() { selectedPickupStop = v; if (routeStops.indexOf(selectedDropStop) <= routeStops.indexOf(v)) selectedDropStop = routeStops.last; }); },
+                      ),
+                      const SizedBox(height: 9),
+                      DropdownButtonFormField<Map<String, dynamic>>(
+                        value: selectedDropStop,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Drop stop', border: OutlineInputBorder()),
+                        items: routeStops.skip(routeStops.indexOf(selectedPickupStop) + 1).map((s) => DropdownMenuItem(value: s, child: Text((s['label'] ?? s['name'] ?? 'Stop').toString(), overflow: TextOverflow.ellipsis))).toList(),
+                        onChanged: (v) { if (v != null) setCardState(() => selectedDropStop = v); },
+                      ),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        const Expanded(child: Text('Seats', style: TextStyle(fontWeight: FontWeight.w700))),
+                        IconButton(onPressed: seats > 1 ? () => setCardState(() => seats--) : null, icon: const Icon(Icons.remove_circle_outline)),
+                        Text('$seats', style: const TextStyle(fontWeight: FontWeight.w900)),
+                        IconButton(onPressed: seats < 7 && seats < ((trip['available_seats'] as num?)?.toInt() ?? 0) ? () => setCardState(() => seats++) : null, icon: const Icon(Icons.add_circle_outline)),
+                      ]),
+                      Text('Total: ₹${(fare * seats).toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
+                      const SizedBox(height: 8),
+                      SizedBox(width: double.infinity, child: FilledButton(
+                        style: FilledButton.styleFrom(backgroundColor: qorzOrange),
+                        onPressed: () async {
+                          try {
+                            Navigator.of(cardContext).pop();
+                            final result = await data.bookSeatShareTrip(
+                              tripId: trip['id'].toString(), seats: seats,
+                              pickupStop: selectedPickupStop, dropoffStop: selectedDropStop,
+                            );
+                            if (mounted) _notice('Seat Sharing confirmed: ${result['booking_code'] ?? result['booking_id']}');
+                          } catch (e) {
+                            if (mounted) _notice(e.toString().replaceFirst('Exception: ', ''), error: true);
+                          }
+                        },
+                        child: const Text('BOOK SEATS'),
+                      )),
+                    ])),
+                  );
+                });
+              }),
+            ]),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) _notice(e.toString().replaceFirst('Exception: ', ''), error: true);
+    } finally {
+      if (mounted) setState(() => bookingBusy = false);
+    }
+  }
+
   Future<void> _requestRide() async {
     final from=pickup.text.trim(), to=destination.text.trim();
     if(from.isEmpty||to.isEmpty){_notice('Enter pickup and destination.',error:true);return;}
@@ -372,7 +468,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             width: double.infinity, height: 54,
                             child: FilledButton(
                               style: FilledButton.styleFrom(backgroundColor: qorzOrange, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-                              onPressed: bookingBusy ? null : _requestRide,
+                              onPressed: bookingBusy ? null : (service == 'Seat Sharing' ? _findSeatSharingTrips : _requestRide),
                               child: bookingBusy
                                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                                   : Text(service == 'Seat Sharing' ? 'FIND SHARED SEATS' : 'REQUEST RIDE', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
