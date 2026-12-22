@@ -1617,7 +1617,10 @@ class _HomeScreenState extends State<HomeScreen> {
         Positioned(
           left: 22,
           right: 22,
-          bottom: 8,
+          // Keep the floating navigation anchored to the physical screen
+          // bottom when the keyboard resizes the body. The keyboard may
+          // cover it while typing; it must not float above the keyboard.
+          bottom: 8 - MediaQuery.of(context).viewInsets.bottom,
           child: SafeArea(
             top: false,
             child: Container(
