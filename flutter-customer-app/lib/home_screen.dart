@@ -798,6 +798,13 @@ class _HomeScreenState extends State<HomeScreen> {
     return const ['requested', 'searching', 'accepted', 'assigned', 'driver_assigned'].contains(booking.status.toLowerCase());
   }
 
+  CustomerBooking? _activeTrackingBooking() {
+    for (final booking in bookings) {
+      if (const ['accepted', 'assigned', 'driver_assigned', 'driver_arrived', 'in_progress'].contains(booking.status.toLowerCase())) return booking;
+    }
+    return null;
+  }
+
   Future<void> _showLiveTracking(CustomerBooking booking) async {
     var current = booking;
     late StateSetter refreshDialog;
@@ -1136,7 +1143,20 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        if (tab == 0 && service == 'Cab' && routeKm != null && selectedPickup != null && selectedDrop != null)
+        if (tab == 0 && _activeTrackingBooking() != null)
+          Positioned(
+            left: 16, right: 16, bottom: 84,
+            child: SafeArea(top: false, child: SizedBox(
+              height: 58, width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: qorzOrange, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)), elevation: 8),
+                onPressed: () { final active = _activeTrackingBooking(); if (active != null) _showLiveTracking(active); },
+                icon: const Icon(Icons.location_searching_rounded),
+                label: const Text('LIVE TRACKING', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+              ),
+            )),
+          )
+        else if (tab == 0 && service == 'Cab' && routeKm != null && selectedPickup != null && selectedDrop != null)
           Positioned(
             left: 16,
             right: 16,
