@@ -115,13 +115,13 @@ class _HomeScreenState extends State<HomeScreen> {
     DateTime? dob = profile.dateOfBirth == null ? null : DateTime.tryParse(profile.dateOfBirth!);
     var saving = false;
     String? validation;
-    bool get hasAnyDetails => name.text.trim().isNotEmpty || gender.isNotEmpty ||
+    bool hasAnyDetails() => name.text.trim().isNotEmpty || gender.isNotEmpty ||
         dob != null || email.text.trim().isNotEmpty;
     final saved = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) {
-        final canSkip = !hasAnyDetails;
+        final canSkip = !hasAnyDetails();
         final dobLabel = dob == null
             ? 'Select date of birth'
             : '${dob!.day.toString().padLeft(2, '0')}/${dob!.month.toString().padLeft(2, '0')}/${dob!.year}';
