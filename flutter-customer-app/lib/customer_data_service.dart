@@ -175,15 +175,35 @@ class CustomerDataService {
     return CustomerProfile.fromJson(Map<String, dynamic>.from(rows.first as Map));
   }
 
-  Future<CustomerBooking> createBooking({required String userId, required String serviceType, required String pickup, required String dropoff, required double estimatedFare, required String vehicleType, required Map<String,dynamic> bookingDetails}) async {
+  Future<CustomerBooking> createBooking({required String userId, required String serviceType, required String pickup, required String dropoff, required double estimatedFare, required String vehicleType, required Map<String,dynamic> bookingDetails, DateTime? scheduledAt}) async {
     final response = await http.post(Uri.parse('$_url/rest/v1/bookings?select=id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,booking_details'),
       headers: {...await _headers(), 'Prefer': 'return=representation'},
-      body: jsonEncode({'user_id': userId, 'service_type': serviceType, 'vehicle_type': vehicleType, 'pickup': pickup.trim(), 'dropoff': dropoff.trim(), 'estimated_fare': estimatedFare, 'status': 'requested', 'booking_details': bookingDetails}),
+      body: jsonEncode({'user_id': userId, 'service_type': serviceType, 'vehicle_type': vehicleType, 'pickup': pickup.trim(), 'dropoff': dropoff.trim(), 'scheduled_at': scheduledAt?.toUtc().toIso8601String(), 'estimated_fare': estimatedFare, 'status': 'requested', 'booking_details': bookingDetails}),
     ).timeout(const Duration(seconds: 25));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     final rows = jsonDecode(response.body) as List<dynamic>;
     if (rows.isEmpty) throw Exception('Server did not return the new booking.');
     return CustomerBooking.fromJson(Map<String, dynamic>.from(rows.first as Map));
+  }
+
+  Future<void> cancelBooking({required String bookingId, required String reason}) async {
+    if (reason.trim().length < 5) throw Exception('Please enter a clear cancellation reason.');
+    final token = await _validAccessToken();
+    final response = await http.post(
+      Uri.parse('$_url/rest/v1/rpc/customer_cancel_booking'),
+      headers: {...await _headers(), 'Authorization': 'Bearer $token'},
+      body: jsonEncode({'p_booking_id': bookingId, 'p_reason': reason.trim()}),
+    ).timeout(const Duration(seconds: 25));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+    try {
+      await http.post(
+        Uri.parse('https://hero.qorz.in/ws/cancel'),
+        headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json', 'Accept': 'application/json'},
+        body: jsonEncode({'booking_id': bookingId}),
+      ).timeout(const Duration(seconds: 12));
+    } catch (_) {
+      // The database status is authoritative; the dispatch service will ignore cancelled bookings.
+    }
   }
 
   Future<List<Map<String, dynamic>>> loadSavedLocations() async {

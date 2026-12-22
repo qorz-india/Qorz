@@ -25,6 +25,7 @@ flutter:
   assets:
     - assets/qorz_uploaded_logo.png
     - assets/home_promotions/
+    - assets/vehicles/
 
 flutter_launcher_icons:
   android: true
