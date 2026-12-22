@@ -321,13 +321,23 @@ class _HomeScreenState extends State<HomeScreen> {
                       const Text('Where are you going?', style: TextStyle(color: qorzInk, fontSize: 27, fontWeight: FontWeight.w900)),
                       const SizedBox(height: 18),
                       Container(
+                        width: double.infinity,
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(26),
-                          boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .10), blurRadius: 26, offset: const Offset(0, 12))],
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Colors.white, Color(0xFFFFFEFB), Color(0xFFFFF7EE)],
+                          ),
+                          borderRadius: BorderRadius.circular(28),
+                          border: Border.all(color: Colors.white, width: 1.6),
+                          boxShadow: [
+                            BoxShadow(color: qorzOrange.withValues(alpha: .16), blurRadius: 30, offset: const Offset(0, 16)),
+                            BoxShadow(color: qorzGold.withValues(alpha: .12), blurRadius: 12, offset: const Offset(-3, -3)),
+                            const BoxShadow(color: Color(0x1A7A4B2A), blurRadius: 8, offset: Offset(0, 4)),
+                          ],
                         ),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           const Text('Choose a service', style: TextStyle(color: qorzInk, fontWeight: FontWeight.w700)),
                           const SizedBox(height: 10),
                           Row(children: [
@@ -990,9 +1000,19 @@ class _HomeScreenState extends State<HomeScreen> {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
         decoration: BoxDecoration(
-          color: Colors.white,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: active
+                ? [const Color(0xFFFFF8EF), const Color(0xFFFFE8D2)]
+                : [Colors.white, const Color(0xFFFFFCF8)],
+          ),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: active ? qorzOrange : const Color(0xFFEDE5DA), width: active ? 1.4 : 1),
+          border: Border.all(color: active ? qorzOrange : const Color(0xFFEDE5DA), width: active ? 1.5 : 1),
+          boxShadow: [
+            BoxShadow(color: active ? qorzOrange.withValues(alpha: .16) : const Color(0x12000000), blurRadius: active ? 12 : 6, offset: const Offset(0, 4)),
+            const BoxShadow(color: Colors.white, blurRadius: 2, offset: Offset(-1, -1)),
+          ],
         ),
         child: Column(children: [
           Icon(icon, color: active ? qorzOrange : const Color(0xFF786F66), size: 23),
