@@ -456,6 +456,7 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  // ignore: unused_element
   Widget _driverBookingOptions() {
     Widget pair(String first, String second, String selected, ValueChanged<String> onChanged) {
       return Row(children: [
@@ -500,6 +501,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ]);
   }
 
+  // ignore: unused_element
   Widget _driverVehicleOptions() {
     const types = ['Hatchback', 'Sedan', 'SUV', 'Luxury'];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
