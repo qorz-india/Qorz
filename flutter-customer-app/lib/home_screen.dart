@@ -52,6 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String driverVehicleType = 'Sedan';
   String driverTransmission = 'Manual';
   DateTime? driverStartDate;
+  TimeOfDay? driverStartTime;
   DateTime? driverEndDate;
   DateTime? scheduledAt;
   DateTime? seatShareDepartureAt;
@@ -736,6 +737,83 @@ class _HomeScreenState extends State<HomeScreen> {
         ])),
       ],
       if (service == 'Seat Sharing') _seatShareOptions(),
+    ]);
+  }
+
+  Future<void> _selectDriverTime() async {
+    final picked = await showTimePicker(context: context, initialTime: driverStartTime ?? TimeOfDay.now());
+    if (picked != null && mounted) setState(() => driverStartTime = picked);
+  }
+
+  Widget _driverBookingOptions() {
+    Widget toggle(String left, String right, bool rightSelected, ValueChanged<bool> change) => Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: const Color(0xFFFFEBDD), borderRadius: BorderRadius.circular(22),
+        boxShadow: const [BoxShadow(color: Color(0x18000000), blurRadius: 9, offset: Offset(0, 4))]),
+      child: Row(children: [
+        Expanded(child: _choicePill(left, !rightSelected, () => change(false))),
+        const SizedBox(width: 4), Expanded(child: _choicePill(right, rightSelected, () => change(true))),
+      ]),
+    );
+    Widget dateTile(String title, String value, IconData icon, VoidCallback tap) => Expanded(
+      child: InkWell(onTap: tap, borderRadius: BorderRadius.circular(15), child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(gradient: const LinearGradient(colors: [Colors.white, Color(0xFFFFF1E5)]),
+          borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFFFD6B5)),
+          boxShadow: const [BoxShadow(color: Color(0x16000000), blurRadius: 9, offset: Offset(0, 4))]),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [Icon(icon, color: qorzOrange, size: 16), const SizedBox(width: 5), Text(title, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Color(0xFF786F66)))]),
+          const SizedBox(height: 7), Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: qorzInk)),
+        ]),
+      )),
+    );
+    final city = driverTripArea == 'city';
+    final roundTrip = driverTripDirection == 'round_trip';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 14),
+      const Text('TRIP AREA', style: TextStyle(fontSize: 10, letterSpacing: .9, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
+      const SizedBox(height: 7),
+      toggle('CITY', 'OUTSTATION', !city, (v) => setState(() { driverTripArea = v ? 'outstation' : 'city'; driverStartDate = null; driverEndDate = null; driverStartTime = null; })),
+      const SizedBox(height: 12),
+      const Text('TRIP TYPE', style: TextStyle(fontSize: 10, letterSpacing: .9, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
+      const SizedBox(height: 7),
+      toggle('ONE WAY', 'ROUND TRIP', roundTrip, (v) => setState(() => driverTripDirection = v ? 'round_trip' : 'one_way')),
+      const SizedBox(height: 13),
+      const Text('VEHICLE TYPE', style: TextStyle(fontSize: 10, letterSpacing: .9, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
+      const SizedBox(height: 7),
+      Row(children: ['Hatchback','Sedan','SUV','Luxury'].map((v) => Expanded(child: Padding(padding: const EdgeInsets.only(right: 4), child: _choicePill(v, driverVehicleType == v, () => setState(() => driverVehicleType = v)))).toList()),
+      const SizedBox(height: 12),
+      const Text('TRANSMISSION', style: TextStyle(fontSize: 10, letterSpacing: .9, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
+      const SizedBox(height: 7),
+      Row(children: [
+        Expanded(child: _choicePill('Manual', driverTransmission == 'Manual', () => setState(() => driverTransmission = 'Manual'))),
+        const SizedBox(width: 8), Expanded(child: _choicePill('Automatic', driverTransmission == 'Automatic', () => setState(() => driverTransmission = 'Automatic'))),
+      ]),
+      const SizedBox(height: 13),
+      const Text('START SCHEDULE', style: TextStyle(fontSize: 10, letterSpacing: .9, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
+      const SizedBox(height: 7),
+      Row(children: [
+        dateTile('START DATE', driverStartDate == null ? 'Select date' : _dateOnly(driverStartDate), Icons.calendar_month_rounded, () => _selectDriverDate(true)),
+        const SizedBox(width: 8),
+        dateTile('START TIME', driverStartTime == null ? 'Select time' : driverStartTime!.format(context), Icons.schedule_rounded, _selectDriverTime),
+      ]),
+      if (!city && roundTrip) ...[
+        const SizedBox(height: 8),
+        Row(children: [dateTile('RETURN DATE', driverEndDate == null ? 'Select date' : _dateOnly(driverEndDate), Icons.event_available_rounded, () => _selectDriverDate(false)), const SizedBox(width: 8), const Expanded(child: SizedBox())]),
+      ],
+      const SizedBox(height: 13),
+      const Text('LOCATION DETAILS', style: TextStyle(fontSize: 10, letterSpacing: .9, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
+      const SizedBox(height: 7),
+      _locationField('Pickup location', Icons.my_location_rounded, pickup, true),
+      const SizedBox(height: 8),
+      _locationField(!city && roundTrip ? 'Where are you travelling?' : 'Drop location', Icons.location_on_rounded, destination, false),
+      if (!city && roundTrip) const Padding(padding: EdgeInsets.only(top: 4), child: Text('Your return drop will be the same as your pickup location.', style: TextStyle(fontSize: 10, color: Color(0xFF786F66)))),
+      const SizedBox(height: 12),
+      Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFFFFF3E8), borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFFFD6B5))),
+        child: Row(children: [const Icon(Icons.payments_outlined, color: qorzOrange), const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('ESTIMATED DRIVER FARE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7, color: Color(0xFF786F66))),
+          Text('₹' + (city ? '299' : (1300 * _driverOutstationDays).toString()), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: qorzOrange)),
+        ]))])),
     ]);
   }
 
@@ -1788,40 +1866,31 @@ class _HomeScreenState extends State<HomeScreen> {
                             _serviceChoice('Seat Sharing', Icons.event_seat_rounded),
                           ]),
                           const SizedBox(height: 14),
-                          _locationField('Pickup location', Icons.my_location_rounded, pickup, true),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 5),
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton.icon(
+                          if (service == 'Driver') ...[
+                            _driverBookingOptions(),
+                          ] else ...[
+                            _locationField('Pickup location', Icons.my_location_rounded, pickup, true),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 5),
+                              child: Align(alignment: Alignment.centerRight, child: TextButton.icon(
                                 style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
-                                onPressed: _swapLocations,
-                                icon: const Icon(Icons.swap_vert_rounded, size: 18),
-                                label: const Text('Swap pickup and drop'),
-                              ),
+                                onPressed: _swapLocations, icon: const Icon(Icons.swap_vert_rounded, size: 18),
+                                label: const Text('Swap pickup and drop'))),
                             ),
-                          ),
-                          _locationField('Where to?', Icons.location_on_rounded, destination, false),
-                          if (routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 2)),
-                          if (routeKm != null && selectedPickup != null && selectedDrop != null) ...[
-                            _routePreviewCard(),
-                            _sharedBookingOptions(),
-                          ],
-                          if (rentalPackage && routeKm != null && service == 'Cab' && !_isCityTrip(selectedPickup!, selectedDrop!)) _outstationRentalDaysSelector(),
-                          if (routeKm != null && service == 'Cab') _vehicleSelectionList(),
-                          if (routeKm != null && service == 'Driver') _driverVehicleOptions(),
-                          if (routeKm != null && service != 'Cab') ...[
-                            const SizedBox(height: 16),
-                            SizedBox(
-                              width: double.infinity, height: 54,
-                              child: FilledButton(
+                            _locationField('Where to?', Icons.location_on_rounded, destination, false),
+                            if (routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 2)),
+                            if (routeKm != null && selectedPickup != null && selectedDrop != null) ...[_routePreviewCard(), _sharedBookingOptions()],
+                            if (rentalPackage && routeKm != null && service == 'Cab' && !_isCityTrip(selectedPickup!, selectedDrop!)) _outstationRentalDaysSelector(),
+                            if (routeKm != null && service == 'Cab') _vehicleSelectionList(),
+                            if (routeKm != null && service == 'Seat Sharing') ...[
+                              _sharedBookingOptions(),
+                              const SizedBox(height: 16),
+                              SizedBox(width: double.infinity, height: 54, child: FilledButton(
                                 style: FilledButton.styleFrom(backgroundColor: qorzOrange, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                                 onPressed: bookingBusy ? null : _requestRide,
-                                child: bookingBusy
-                                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                    : Text(service == 'Seat Sharing' ? 'FIND SHARED SEATS' : 'REQUEST RIDE', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                              ),
-                            ),
+                                child: bookingBusy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('FIND SHARED SEATS', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+                              )),
+                            ],
                           ]
                         ]),
                       ),
