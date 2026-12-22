@@ -172,7 +172,7 @@ class CustomerDataService {
 
   Future<CustomerProfile> updateProfile({required String name, required String gender, required String? email, String? dateOfBirth}) async {
     if (name.trim().isEmpty) throw Exception('Name is required.');
-    if (!['male', 'female'].contains(gender.toLowerCase())) throw Exception('Please select Male or Female.');
+    if (!['male', 'female', 'prefer_not_to_say'].contains(gender.toLowerCase())) throw Exception('Please select a valid gender.');
     final uid = await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
     final uri = Uri.parse('$_url/rest/v1/customers').replace(queryParameters: {
