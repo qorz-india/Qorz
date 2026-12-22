@@ -974,9 +974,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 20),
-            const Text('ADVANCE BOOKING RECEIVED', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: qorzInk)),
+            const Text('ARRANGING YOUR CAB', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: qorzInk)),
             const SizedBox(height: 8),
-            const Text('Your booking is saved. Eligible Heroes will receive it in the scheduled pickup window. We will show the same trip details when a Hero accepts.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF786F66))),
+            const Text('Your advance booking is saved. We will notify eligible Heroes in the scheduled pickup window. Please wait; no search timeout applies to advance bookings.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF786F66))),
             const SizedBox(height: 12),
             Text(_dateTime(booking.scheduledAt), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzOrange)),
             const SizedBox(height: 5),
@@ -1224,7 +1224,7 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
               decoration: const BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: Color(0x16000000), blurRadius: 12, offset: Offset(0, -4))]),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(_bookingStatus(current.status), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzOrange)),
+                Text(_bookingDisplayStatus(current), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzOrange)),
                 const SizedBox(height: 6),
                 Text((d['full_name'] ?? d['driver_name'] ?? 'QORZ Hero').toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: qorzInk)),
                 Text((d['driver_vehicle_type'] ?? d['vehicle_type'] ?? 'Vehicle').toString() + ' • ' + (d['vehicle_number'] ?? d['driver_vehicle_number'] ?? 'Number updating').toString(), style: const TextStyle(fontSize: 12, color: Color(0xFF786F66))),
@@ -1990,7 +1990,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Icon(b.isCancelled ? Icons.cancel_outlined : b.isCompleted ? Icons.check_circle_outline : Icons.directions_car_rounded,
                     color: b.isCancelled ? qorzRed : qorzOrange),
                 ),
-                title: Text('Booking ${b.code.isEmpty ? b.id : b.code} • ${_bookingStatus(b.status)}',
+                title: Text('Booking ${b.code.isEmpty ? b.id : b.code} • ${_bookingDisplayStatus(b)}',
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk)),
                 subtitle: Text('${b.pickup} → ${b.dropoff}\n${_dateTime(b.createdAt)}',
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
@@ -2034,6 +2034,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  String _bookingDisplayStatus(CustomerBooking booking) {
+    if (booking.details['booking_mode'] == 'advance' && ['requested', 'searching'].contains(booking.status.toLowerCase())) {
+      return 'ADVANCE • ARRANGING HERO';
+    }
+    return _bookingStatus(booking.status);
+  }
+
   Future<void> _showTrips() async {
     await _loadBookings();
     if (!mounted) return;
@@ -2065,7 +2072,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 4),
                   Text(_dateTime(b.createdAt), style: const TextStyle(fontSize: 10)),
                 ])),
-                trailing: Text(_bookingStatus(b.status), style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: b.isCancelled ? qorzRed : b.isCompleted ? const Color(0xFF23834A) : qorzOrange)),
+                trailing: Text(_bookingDisplayStatus(b), style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: b.isCancelled ? qorzRed : b.isCompleted ? const Color(0xFF23834A) : qorzOrange)),
                 onTap: () { Navigator.of(sheetContext).pop(); _showBookingDetails(b); },
               ),
             )),
@@ -2099,7 +2106,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Container(
                 width: double.infinity, padding: const EdgeInsets.all(13),
                 decoration: BoxDecoration(color: cancelled ? const Color(0xFFFFEEEE) : completed ? const Color(0xFFEAF7EF) : const Color(0xFFFFF1E4), borderRadius: BorderRadius.circular(14)),
-                child: Text(_bookingStatus(b.status), style: TextStyle(fontWeight: FontWeight.w900, color: cancelled ? qorzRed : completed ? const Color(0xFF23834A) : qorzOrange)),
+                child: Text(_bookingDisplayStatus(b), style: TextStyle(fontWeight: FontWeight.w900, color: cancelled ? qorzRed : completed ? const Color(0xFF23834A) : qorzOrange)),
               ),
               const SizedBox(height: 12),
               _bookingDetailRow('Booking ID', b.code.isEmpty ? b.id : b.code),
