@@ -705,6 +705,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (service == 'Driver' && driverTripArea == 'outstation') 'end_date': _dateOnly(driverEndDate),
         if (service == 'Driver' && driverTripArea == 'outstation') 'trip_days': _driverOutstationDays,
         if (service == 'Driver' && driverTripDirection == 'round_trip') 'round_trip_return_radius_km': 1,
+        if (service == 'Driver' && driverTripDirection == 'round_trip') 'round_trip_fare_condition': 'final_drop_within_1km_of_pickup_else_one_way',
         'distance_km': routeKm,
         'eta_minutes': routeMinutes,
         'pickup_lat': origin['lat'],
