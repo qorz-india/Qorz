@@ -420,6 +420,111 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  int get _driverOutstationDays {
+    if (driverStartDate == null || driverEndDate == null) return 1;
+    return driverEndDate!.difference(DateTime(driverStartDate!.year, driverStartDate!.month, driverStartDate!.day)).inDays + 1;
+  }
+
+  String _dateOnly(DateTime? value) {
+    if (value == null) return '';
+    return value.day.toString().padLeft(2, '0') + '/' + value.month.toString().padLeft(2, '0') + '/' + value.year.toString();
+  }
+
+  Future<void> _selectDriverDate(bool isStart) async {
+    final now = DateTime.now();
+    final current = isStart ? driverStartDate : driverEndDate;
+    final initial = current ?? (isStart ? now : (driverStartDate ?? now));
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime(initial.year, initial.month, initial.day),
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 2, now.month, now.day),
+    );
+    if (picked == null || !mounted) return;
+    final date = DateTime(picked.year, picked.month, picked.day);
+    if (!isStart && driverStartDate != null && date.isBefore(driverStartDate!)) {
+      _notice('End date must be on or after the start date.', error: true);
+      return;
+    }
+    setState(() {
+      if (isStart) {
+        driverStartDate = date;
+        if (driverEndDate != null && driverEndDate!.isBefore(date)) driverEndDate = date;
+      } else {
+        driverEndDate = date;
+      }
+    });
+  }
+
+  Widget _driverBookingOptions() {
+    Widget pair(String first, String second, String selected, ValueChanged<String> onChanged) {
+      return Expanded(child: Row(children: [
+        Expanded(child: _choicePill(first, selected == first, () => onChanged(first))),
+        const SizedBox(width: 4),
+        Expanded(child: _choicePill(second, selected == second, () => onChanged(second))),
+      ]));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 12),
+      Row(children: [
+        pair('Instant', 'Advance', bookingMode == 'instant' ? 'Instant' : 'Advance', (v) => setState(() { bookingMode = v.toLowerCase(); scheduledAt = null; })),
+        const SizedBox(width: 6),
+        pair('City', 'Outstation', driverTripArea == 'city' ? 'City' : 'Outstation', (v) => setState(() { driverTripArea = v.toLowerCase(); driverStartDate = null; driverEndDate = null; })),
+        const SizedBox(width: 6),
+        pair('One Way', 'Round Trip', driverTripDirection == 'one_way' ? 'One Way' : 'Round Trip', (v) => setState(() => driverTripDirection = v == 'One Way' ? 'one_way' : 'round_trip')),
+      ]),
+      if (bookingMode == 'advance') Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: OutlinedButton.icon(
+          onPressed: _selectAdvanceSchedule,
+          icon: const Icon(Icons.calendar_month_rounded, color: qorzOrange),
+          label: Text(scheduledAt == null ? 'Select pickup date & time' : _dateTime(scheduledAt), style: const TextStyle(color: qorzInk, fontWeight: FontWeight.w800)),
+        ),
+      ),
+      if (driverTripArea == 'outstation') Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Expanded(child: OutlinedButton.icon(
+            onPressed: () => _selectDriverDate(true),
+            icon: const Icon(Icons.calendar_today_rounded, size: 16, color: qorzOrange),
+            label: Text(driverStartDate == null ? 'Start Date' : _dateOnly(driverStartDate), style: const TextStyle(fontSize: 11, color: qorzInk, fontWeight: FontWeight.w800)),
+          )),
+          const SizedBox(width: 7),
+          Expanded(child: OutlinedButton.icon(
+            onPressed: () => _selectDriverDate(false),
+            icon: const Icon(Icons.event_available_rounded, size: 16, color: qorzOrange),
+            label: Text(driverEndDate == null ? 'End Date' : _dateOnly(driverEndDate), style: const TextStyle(fontSize: 11, color: qorzInk, fontWeight: FontWeight.w800)),
+          )),
+          if (driverStartDate != null && driverEndDate != null)
+            Padding(padding: const EdgeInsets.only(left: 6), child: Text(_driverOutstationDays.toString() + ' day(s)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: qorzOrange))),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _driverVehicleOptions() {
+    const types = ['Hatchback', 'Sedan', 'SUV', 'Luxury'];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 14),
+      const Text('VEHICLE TYPE', style: TextStyle(fontSize: 10, letterSpacing: .8, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
+      const SizedBox(height: 7),
+      Row(children: types.map((type) => Expanded(child: Padding(
+        padding: const EdgeInsets.only(right: 5),
+        child: _choicePill(type, driverVehicleType == type, () => setState(() => driverVehicleType = type)),
+      ))).toList()),
+      const SizedBox(height: 10),
+      const Text('TRANSMISSION', style: TextStyle(fontSize: 10, letterSpacing: .8, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
+      const SizedBox(height: 7),
+      Row(children: [
+        _choicePill('Manual', driverTransmission == 'Manual', () => setState(() => driverTransmission = 'Manual')),
+        const SizedBox(width: 8),
+        _choicePill('Automatic', driverTransmission == 'Automatic', () => setState(() => driverTransmission = 'Automatic')),
+      ]),
+      const SizedBox(height: 8),
+      Text('Estimated driver fare: Rs. ' + (driverTripArea == 'city' ? 299 : 1300 * _driverOutstationDays).toStringAsFixed(0), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: qorzOrange)),
+    ]);
+  }
+
   Future<void> _selectAdvanceSchedule() async {
     final now = DateTime.now();
     final initial = scheduledAt ?? now.add(const Duration(hours: 1));
