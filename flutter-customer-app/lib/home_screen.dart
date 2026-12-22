@@ -270,6 +270,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if(service=='Seat Sharing'){_notice('Seat Sharing search needs its own trip and stop selection flow; it is not submitted as a cab booking.',error:true);return;}
     setState(()=>bookingBusy=true);
     try {
+      await _loadBookings();
+      final active = bookings.where((b) => !b.isCancelled && !b.isCompleted).toList();
+      if (active.isNotEmpty) throw Exception('You already have an active booking. Check My Bookings before creating another.');
       final uid=await storage.read(key:'customer_user_id');
       if(uid==null||uid.isEmpty) throw Exception('Customer session is missing. Please log in again.');
       final cityTrip=_isCityTrip(origin,target);
@@ -302,9 +305,12 @@ class _HomeScreenState extends State<HomeScreen> {
       await _loadBookings();
       if(!mounted)return;
       setState(()=>tab=1);
-      if(dispatch){_notice('Booking ${item.code.isEmpty?item.id:item.code} created. Searching for an available Hero.');}
-      else {_notice('Booking ${item.code.isEmpty?item.id:item.code} saved, but Hero search could not start. Please retry from support.',error:true);}
-      pickup.clear();destination.clear();selectedPickup=null;selectedDrop=null;routeKm=null;routeMinutes=null;
+      if(dispatch){
+        _notice('Booking ${item.code.isEmpty?item.id:item.code} created. Searching for an available Hero.');
+        pickup.clear();destination.clear();selectedPickup=null;selectedDrop=null;routeKm=null;routeMinutes=null;
+      } else {
+        _notice('Booking ${item.code.isEmpty?item.id:item.code} was saved, but Hero search did not start. Your locations are kept; do not submit again until status is checked.',error:true);
+      }
     } catch(e){_notice(e.toString().replaceFirst('Exception: ',''),error:true);} finally{if(mounted)setState(()=>bookingBusy=false);}
   }
   void _notice(String s,{bool error=false}){if(!mounted)return;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s),backgroundColor:error?qorzRed:const Color(0xFF287A43)));}
