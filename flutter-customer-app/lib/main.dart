@@ -24,6 +24,30 @@ class QorzBackdrop extends StatelessWidget {
             ),
           ),
         ),
+        // Preserve the requested cream upper 60% and soft orange lower 40%
+        // across Login, OTP and Home screens. The splash uses its own design.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: height * .40,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  const Color(0xFFFFE1C7).withValues(alpha: .78),
+                  const Color(0xFFFFD3B0).withValues(alpha: .88),
+                ],
+              ),
+              borderRadius: const BorderRadius.vertical(
+                topLeft: Radius.circular(42),
+                topRight: Radius.circular(42),
+              ),
+            ),
+          ),
+        ),
       ]),
     );
   }
