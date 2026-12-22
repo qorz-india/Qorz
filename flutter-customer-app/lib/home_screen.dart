@@ -244,7 +244,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 12),
               ...trips.map((trip) {
                 final stopsRaw = trip['pickup_stops'];
-                final stops = stopsRaw is List ? stopsRaw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
+                final stops = stopsRaw is List ? stopsRaw.whereType<Map>().map((e) { final stop = Map<String, dynamic>.from(e); stop['label'] = (stop['label'] ?? stop['name'] ?? stop['address'] ?? '').toString(); return stop; }).toList() : <Map<String, dynamic>>[];
                 final origin = <String, dynamic>{'kind':'origin','label':trip['pickup']?.toString() ?? 'Starting point'};
                 final destinationStop = <String, dynamic>{'kind':'destination','label':trip['dropoff']?.toString() ?? 'Destination'};
                 final routeStops = <Map<String, dynamic>>[origin, ...stops, destinationStop];
