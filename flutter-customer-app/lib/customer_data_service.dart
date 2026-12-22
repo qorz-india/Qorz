@@ -328,6 +328,26 @@ class CustomerDataService {
     return (jsonDecode(response.body) as List<dynamic>).map((row) => Map<String, dynamic>.from(row as Map)).toList();
   }
 
+  Future<void> saveCustomerLocation({String? id, required String label, required String place}) async {
+    final uid = await _storage.read(key: 'customer_user_id');
+    if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
+    final editing = id != null && id.isNotEmpty;
+    final uri = Uri.parse('$_url/rest/v1/customer_saved_locations').replace(queryParameters: {
+      if (editing) 'id': 'eq.$id',
+      'select': 'id,label,place',
+    });
+    final response = editing
+        ? await http.patch(uri, headers: {...await _headers(), 'Prefer': 'return=minimal'}, body: jsonEncode({'label': label.trim(), 'place': place.trim()})).timeout(const Duration(seconds: 20))
+        : await http.post(uri, headers: {...await _headers(), 'Prefer': 'return=minimal'}, body: jsonEncode({'user_id': uid, 'label': label.trim(), 'place': place.trim()})).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+  }
+
+  Future<void> deleteCustomerLocation(String id) async {
+    final uri = Uri.parse('$_url/rest/v1/customer_saved_locations').replace(queryParameters: {'id': 'eq.$id'});
+    final response = await http.delete(uri, headers: {...await _headers(), 'Prefer': 'return=minimal'}).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+  }
+
   Future<List<Map<String, dynamic>>> loadSeatShareTrips({
     required DateTime departureDate,
     required String routeKind,
