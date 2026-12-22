@@ -85,7 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadSavedLocations();
     _loadProfileAvatar();
     _promotionTimer = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (!mounted || !_promotionController.hasClients) return;
+      if (!mounted || !_promotionController.hasClients || _pickupFocus.hasFocus || _dropFocus.hasFocus) return;
       _promotionIndex = (_promotionIndex + 1) % 5;
       _promotionController.animateToPage(_promotionIndex, duration: const Duration(milliseconds: 550), curve: Curves.easeInOut);
     });
@@ -1395,7 +1395,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       key: scaffoldKey,
-      resizeToAvoidBottomInset: false,
+      resizeToAvoidBottomInset: true,
       backgroundColor: qorzCream,
       drawer: Drawer(
         backgroundColor: Colors.white,
@@ -1474,8 +1474,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               Expanded(
                 child: SingleChildScrollView(
-                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.fromLTRB(22, 12, 22, 190),
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 190),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1484,10 +1484,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 18),
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius: BorderRadius.circular(26),
+                          borderRadius: BorderRadius.circular(24),
                           border: Border.all(color: Color(0xFFFFE1C5), width: 1.2),
                           boxShadow: [
                             BoxShadow(color: qorzOrange.withValues(alpha: .16), blurRadius: 28, spreadRadius: 1, offset: const Offset(0, 14)),
@@ -1506,8 +1506,20 @@ class _HomeScreenState extends State<HomeScreen> {
                             const SizedBox(width: 8),
                             _serviceChoice('Seat Sharing', Icons.event_seat_rounded),
                           ]),
+                          const SizedBox(height: 14),
                           _locationField('Pickup location', Icons.my_location_rounded, pickup, true),
-                          Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _swapLocations, icon: const Icon(Icons.swap_vert_rounded, size: 18), label: const Text('Swap pickup and drop'))),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 5),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton.icon(
+                                style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
+                                onPressed: _swapLocations,
+                                icon: const Icon(Icons.swap_vert_rounded, size: 18),
+                                label: const Text('Swap pickup and drop'),
+                              ),
+                            ),
+                          ),
                           _locationField('Where to?', Icons.location_on_rounded, destination, false),
                           if (routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 2)),
                           if (routeKm != null && selectedPickup != null && selectedDrop != null) ...[
