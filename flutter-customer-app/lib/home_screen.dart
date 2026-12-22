@@ -824,6 +824,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _showLiveTracking(CustomerBooking booking) async {
     var current = booking;
     String? tripOtp;
+    var liveDriver = <String, dynamic>{};
+    var tripRoute = <LatLng>[];
     final mapController = MapController();
     late StateSetter refreshDialog;
     final dialogFuture = showDialog<void>(
@@ -831,10 +833,10 @@ class _HomeScreenState extends State<HomeScreen> {
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) {
         refreshDialog = setDialogState;
-        final d = current.details;
+        final d = <String, dynamic>{...current.details, ...liveDriver};
         double? number(dynamic value) => value == null ? null : double.tryParse(value.toString());
-        final driverLat = number(d['driver_latitude']);
-        final driverLng = number(d['driver_longitude']);
+        final driverLat = number(d['current_lat'] ?? d['driver_latitude']);
+        final driverLng = number(d['current_lng'] ?? d['driver_longitude']);
         final pickupLat = number(d['pickup_lat']);
         final pickupLng = number(d['pickup_lng']);
         final dropLat = number(d['drop_lat']);
@@ -847,8 +849,8 @@ class _HomeScreenState extends State<HomeScreen> {
         if (dropLat != null && dropLng != null) markers.add(Marker(point: LatLng(dropLat, dropLng), width: 34, height: 34, child: const Icon(Icons.location_pin, color: qorzRed, size: 34)));
         if (driverLat != null && driverLng != null) markers.add(Marker(point: LatLng(driverLat, driverLng), width: 44, height: 44, child: Container(decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .35), blurRadius: 12)]), child: const Icon(Icons.local_taxi_rounded, color: qorzOrange, size: 28))));
         final rawRoute = d['route_points'];
-        final route = <LatLng>[];
-        if (rawRoute is List) {
+        final route = List<LatLng>.from(tripRoute);
+        if (route.isEmpty && rawRoute is List) {
           for (final point in rawRoute) {
             if (point is Map) {
               final lat = number(point['lat']);
@@ -891,8 +893,8 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(_bookingStatus(current.status), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzOrange)),
                 const SizedBox(height: 6),
-                Text((d['driver_name'] ?? 'QORZ Hero').toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: qorzInk)),
-                Text((d['driver_vehicle_type'] ?? d['vehicle_type'] ?? 'Vehicle').toString() + ' • ' + (d['driver_vehicle_number'] ?? 'Number updating').toString(), style: const TextStyle(fontSize: 12, color: Color(0xFF786F66))),
+                Text((d['full_name'] ?? d['driver_name'] ?? 'QORZ Hero').toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: qorzInk)),
+                Text((d['driver_vehicle_type'] ?? d['vehicle_type'] ?? 'Vehicle').toString() + ' • ' + (d['vehicle_number'] ?? d['driver_vehicle_number'] ?? 'Number updating').toString(), style: const TextStyle(fontSize: 12, color: Color(0xFF786F66))),
                 const SizedBox(height: 7),
                 Row(children: [
                   Expanded(child: Text('ETA  ' + (d['driver_eta_minutes'] ?? 'Updating').toString() + ' min', style: const TextStyle(fontWeight: FontWeight.w800))),
@@ -915,7 +917,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Row(children: [
                   if (!arrived && _bookingCanCancel(current)) Expanded(child: OutlinedButton(onPressed: () { Navigator.pop(ctx); _cancelBooking(current); }, child: const Text('CANCEL BOOKING'))),
                   if (arrived) Expanded(child: FilledButton(onPressed: () => _callNumber('8147004744'), style: FilledButton.styleFrom(backgroundColor: qorzOrange), child: const Text('CALL SUPPORT'))),
-                  if (d['driver_phone'] != null) Expanded(child: FilledButton.icon(onPressed: () => _callNumber(d['driver_phone'].toString()), icon: const Icon(Icons.call_rounded, size: 17), label: const Text('CALL HERO'), style: FilledButton.styleFrom(backgroundColor: qorzOrange))),
+                  if ((d['phone'] ?? d['driver_phone']) != null) Expanded(child: FilledButton.icon(onPressed: () => _callNumber((d['phone'] ?? d['driver_phone']).toString()), icon: const Icon(Icons.call_rounded, size: 17), label: const Text('CALL HERO'), style: FilledButton.styleFrom(backgroundColor: qorzOrange))),
                 ]),
               ]),
             ),
@@ -931,9 +933,25 @@ class _HomeScreenState extends State<HomeScreen> {
         for (final row in rows) {
           if (row.id == booking.id) {
             current = row;
-            final lat = double.tryParse(row.details['driver_latitude']?.toString() ?? '');
-            final lng = double.tryParse(row.details['driver_longitude']?.toString() ?? '');
-            if (lat != null && lng != null) { try { mapController.move(LatLng(lat, lng), 14); } catch (_) {} }
+            if (row.assignedDriverId != null && row.assignedDriverId!.isNotEmpty) {
+              try { liveDriver = await data.loadAssignedDriverLocation(row.assignedDriverId!) ?? <String, dynamic>{}; } catch (_) {}
+            }
+            if (row.status.toLowerCase() == 'in_progress') {
+              try {
+                final points = await data.loadTripLocations(row.id);
+                tripRoute = points.map((point) {
+                  final lat = double.tryParse(point['lat']?.toString() ?? '');
+                  final lng = double.tryParse(point['lng']?.toString() ?? '');
+                  return lat == null || lng == null ? null : LatLng(lat, lng);
+                }).whereType<LatLng>().toList();
+              } catch (_) {}
+            } else {
+              tripRoute = [];
+            }
+            final lat = double.tryParse((liveDriver['current_lat'] ?? row.details['driver_latitude'])?.toString() ?? '');
+            final lng = double.tryParse((liveDriver['current_lng'] ?? row.details['driver_longitude'])?.toString() ?? '');
+            final latestPoint = tripRoute.isNotEmpty ? tripRoute.last : (lat != null && lng != null ? LatLng(lat, lng) : null);
+            if (latestPoint != null) { try { mapController.move(latestPoint, 14); } catch (_) {} }
             if (row.status.toLowerCase() == 'driver_arrived') {
               try { tripOtp = await data.loadTripStartOtp(row.id); } catch (_) {}
             } else {
