@@ -819,12 +819,10 @@ class _HomeScreenState extends State<HomeScreen> {
       const SizedBox(height: 13),
       const Text('VEHICLE TYPE', style: TextStyle(fontSize: 10, letterSpacing: .9, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
       const SizedBox(height: 7),
-      Row(children: ['Hatchback', 'Sedan', 'SUV', 'Luxury'].map((v) => Expanded(
-        child: Padding(
-          padding: const EdgeInsets.only(right: 4),
-          child: _choicePill(v, driverVehicleType == v, () => setState(() => driverVehicleType = v)),
-        ),
-      )).toList()),
+      Row(children: ['Hatchback', 'Sedan', 'SUV', 'Luxury']
+          .map((v) => _choicePill(v, driverVehicleType == v,
+              () => setState(() => driverVehicleType = v)))
+          .toList()),
       const SizedBox(height: 12),
       const Text('TRANSMISSION', style: TextStyle(fontSize: 10, letterSpacing: .9, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
       const SizedBox(height: 7),
