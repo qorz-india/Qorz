@@ -43,8 +43,8 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     if (!RegExp(r'^[6-9][0-9]{9}$').hasMatch(number)) { showMessage('Enter a valid 10-digit mobile number.', error: true); return; }
     setState(() { busy = true; message = ''; });
     try {
-      await channel.invokeMethod('startSmsRetriever');
-      final result = await channel.invokeMapMethod<String, dynamic>('sendOtp', {'phone': number});
+      await channel.invokeMethod('startSmsRetriever').timeout(const Duration(seconds: 10));
+      final result = await channel.invokeMapMethod<String, dynamic>('sendOtp', {'phone': number}).timeout(const Duration(seconds: 40), onTimeout: () => throw TimeoutException('OTP request timed out. Please try again.'));
       if (result == null || result['ok'] != true) throw Exception(result?['message'] ?? 'Unable to send SMS OTP.');
       requestId = result['reqId']?.toString() ?? '';
       if (requestId.isEmpty) throw Exception('MSG91 did not return an OTP request ID.');
@@ -60,7 +60,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     if (code.length != 4) return;
     setState(() { busy = true; message = ''; });
     try {
-      final result = await channel.invokeMapMethod<String, dynamic>('verifyOtp', {'phone': phone.text.trim(), 'reqId': requestId, 'otp': code});
+      final result = await channel.invokeMapMethod<String, dynamic>('verifyOtp', {'phone': phone.text.trim(), 'reqId': requestId, 'otp': code}).timeout(const Duration(seconds: 45), onTimeout: () => throw TimeoutException('Login verification is taking too long. Check your connection and tap VERIFY & LOGIN to retry.'));
       if (result == null || result['ok'] != true) throw Exception(result?['message'] ?? 'OTP verification failed.');
       final access = result['accessToken']?.toString() ?? '';
       final refresh = result['refreshToken']?.toString() ?? '';
