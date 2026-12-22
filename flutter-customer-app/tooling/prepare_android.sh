@@ -24,7 +24,7 @@ s = s.replace('namespace = "com.qorz.customer"', 'namespace = "in.qorz.customer"
 p.write_text(s)
 p = Path("android/app/src/main/AndroidManifest.xml")
 s = p.read_text().replace('android:label="customer"', 'android:label="QORZ"')
-permission = '    <uses-permission android:name="android.permission.INTERNET" />\\n'
+permission = '    <uses-permission android:name="android.permission.INTERNET" />\\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\\n'
 if "android.permission.INTERNET" not in s:
     marker = "    <application"
     if marker not in s:
