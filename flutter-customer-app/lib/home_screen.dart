@@ -26,6 +26,10 @@ class _HomeScreenState extends State<HomeScreen> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
   final pickup = TextEditingController();
   final destination = TextEditingController();
+  final FocusNode _pickupFocus = FocusNode();
+  final FocusNode _dropFocus = FocusNode();
+  bool _pickupFocused = false, _dropFocused = false;
+  bool _pickupTouched = false, _dropTouched = false;
   final PageController _promotionController = PageController(viewportFraction: 1);
   Timer? _promotionTimer;
   Timer? _bookingRefreshTimer;
@@ -51,6 +55,12 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _pickupFocus.addListener(() {
+      if (mounted) setState(() => _pickupFocused = _pickupFocus.hasFocus);
+    });
+    _dropFocus.addListener(() {
+      if (mounted) setState(() => _dropFocused = _dropFocus.hasFocus);
+    });
     _loadBookings();
     _bookingRefreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (!mounted || tripsBusy || !bookings.any((b) => !b.isCancelled && !b.isCompleted)) return;
@@ -107,11 +117,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (chosen == null || !mounted) return;
     final label = (chosen['label'] ?? '').toString();
     setState(() {
-      if (isPickup) { pickup.text = label; selectedPickup = chosen; pickupSuggestions = []; }
-      else { destination.text = label; selectedDrop = chosen; dropSuggestions = []; }
+      if (isPickup) { pickup.text = label; selectedPickup = chosen; pickupSuggestions = []; _pickupTouched = true; }
+      else { destination.text = label; selectedDrop = chosen; dropSuggestions = []; _dropTouched = true; }
       routeKm = null;
       routeMinutes = null;
     });
+    (isPickup ? _pickupFocus : _dropFocus).unfocus();
     _calculateRoadRoute();
   }
 
@@ -137,7 +148,12 @@ class _HomeScreenState extends State<HomeScreen> {
       final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
       final place = await _reverseGeocode(pos.latitude, pos.longitude);
       if (!mounted) return;
-      setState(() { if (isPickup) { pickup.text = place['label']; selectedPickup = place; pickupSuggestions = []; } else { destination.text = place['label']; selectedDrop = place; dropSuggestions = []; } routeKm = null; routeMinutes = null; });
+      setState(() {
+        if (isPickup) { pickup.text = place['label']; selectedPickup = place; pickupSuggestions = []; _pickupTouched = true; }
+        else { destination.text = place['label']; selectedDrop = place; dropSuggestions = []; _dropTouched = true; }
+        routeKm = null; routeMinutes = null;
+      });
+      (isPickup ? _pickupFocus : _dropFocus).unfocus();
       await _calculateRoadRoute();
     } catch (e) { if (mounted) _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
     finally { if (mounted) setState(() => locationBusy = false); }
@@ -158,7 +174,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (chosen == null || !mounted) return;
     try {
       final place = await _reverseGeocode(chosen.latitude, chosen.longitude);
-      setState(() { if (isPickup) { pickup.text = place['label']; selectedPickup = place; } else { destination.text = place['label']; selectedDrop = place; } routeKm = null; routeMinutes = null; });
+      setState(() {
+        if (isPickup) { pickup.text = place['label']; selectedPickup = place; _pickupTouched = true; }
+        else { destination.text = place['label']; selectedDrop = place; _dropTouched = true; }
+        routeKm = null; routeMinutes = null;
+      });
+      (isPickup ? _pickupFocus : _dropFocus).unfocus();
       await _calculateRoadRoute();
     } catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
   }
@@ -373,6 +394,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void _notice(String s,{bool error=false}){if(!mounted)return;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s),backgroundColor:error?qorzRed:const Color(0xFF287A43)));}
   @override
   void dispose() {
+    _pickupFocus.dispose();
+    _dropFocus.dispose();
     pickup.dispose();
     destination.dispose();
     _promotionTimer?.cancel();
@@ -482,20 +505,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 18),
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            stops: [0, .48, 1],
-                            colors: [Color(0xFFFFFFFF), Color(0xFFFFFCF5), Color(0xFFFFEBD7)],
-                          ),
-                          borderRadius: BorderRadius.circular(30),
-                          border: Border.all(color: Color(0xFFFFD3A8), width: 1.35),
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(26),
+                          border: Border.all(color: Color(0xFFFFE1C5), width: 1.2),
                           boxShadow: [
-                            BoxShadow(color: qorzOrange.withValues(alpha: .22), blurRadius: 34, spreadRadius: 1, offset: const Offset(0, 18)),
-                            BoxShadow(color: qorzGold.withValues(alpha: .20), blurRadius: 16, offset: const Offset(-4, -4)),
-                            const BoxShadow(color: Color(0x24764A2A), blurRadius: 12, offset: Offset(0, 8)),
+                            BoxShadow(color: qorzOrange.withValues(alpha: .16), blurRadius: 28, spreadRadius: 1, offset: const Offset(0, 14)),
+                            BoxShadow(color: qorzGold.withValues(alpha: .12), blurRadius: 12, offset: const Offset(-3, -3)),
+                            const BoxShadow(color: Color(0x1C764A2A), blurRadius: 10, offset: Offset(0, 6)),
                             const BoxShadow(color: Colors.white, blurRadius: 2, spreadRadius: -1, offset: Offset(-2, -2)),
                           ],
                         ),
@@ -521,10 +539,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ],
                           const SizedBox(height: 14),
-                          Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => _chooseSavedLocation(true), icon: const Icon(Icons.bookmarks_outlined, size: 17), label: const Text('Saved pickup locations'))),
                           _locationField('Pickup location', Icons.my_location_rounded, pickup, true),
                           Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _swapLocations, icon: const Icon(Icons.swap_vert_rounded, size: 18), label: const Text('Swap pickup and drop'))),
-                          Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => _chooseSavedLocation(false), icon: const Icon(Icons.bookmarks_outlined, size: 17), label: const Text('Saved drop locations'))),
                           _locationField('Where to?', Icons.location_on_rounded, destination, false),
                           if (routeKm != null) Padding(padding: const EdgeInsets.only(top: 8), child: InkWell(onTap: _showRouteMap, child: Row(children: [const Icon(Icons.route_rounded, size: 16, color: qorzOrange), const SizedBox(width: 6), Text('${routeKm!.toStringAsFixed(1)} km • ${routeMinutes!.round()} min  •  View route', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))]))) else if (routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Calculating road route…', style: TextStyle(fontSize: 11, color: Color(0xFF786F66)))),
                           const SizedBox(height: 16),
@@ -1187,21 +1203,35 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _locationField(String label, IconData icon, TextEditingController controller, bool isPickup) {
     final suggestions = isPickup ? pickupSuggestions : dropSuggestions;
+    final focusNode = isPickup ? _pickupFocus : _dropFocus;
+    final focused = isPickup ? _pickupFocused : _dropFocused;
+    final touched = isPickup ? _pickupTouched : _dropTouched;
+    final showInitialActions = focused && !touched && controller.text.trim().isEmpty;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       TextField(
-        controller: controller, textInputAction: TextInputAction.next,
+        controller: controller,
+        focusNode: focusNode,
+        textInputAction: TextInputAction.next,
+        onTap: () => setState(() {
+          if (isPickup) _pickupFocused = true;
+          else _dropFocused = true;
+        }),
         onChanged: (value) {
-          if (isPickup) {
-            selectedPickup = null; _pickupSearchTimer?.cancel();
-            if (value.trim().length < 3) { setState(() => pickupSuggestions = []); }
-            else { _pickupSearchTimer = Timer(const Duration(milliseconds: 350), () => _searchPlaces(value, true)); }
-          } else {
-            selectedDrop = null; _dropSearchTimer?.cancel();
-            if (value.trim().length < 3) { setState(() => dropSuggestions = []); }
-            else { _dropSearchTimer = Timer(const Duration(milliseconds: 350), () => _searchPlaces(value, false)); }
-          }
-          routeKm = null;
-          routePoints = [];
+          setState(() {
+            if (isPickup) {
+              _pickupTouched = true;
+              selectedPickup = null; _pickupSearchTimer?.cancel();
+              if (value.trim().length < 3) pickupSuggestions = [];
+              else _pickupSearchTimer = Timer(const Duration(milliseconds: 350), () => _searchPlaces(value, true));
+            } else {
+              _dropTouched = true;
+              selectedDrop = null; _dropSearchTimer?.cancel();
+              if (value.trim().length < 3) dropSuggestions = [];
+              else _dropSearchTimer = Timer(const Duration(milliseconds: 350), () => _searchPlaces(value, false));
+            }
+            routeKm = null;
+            routePoints = [];
+          });
         },
         decoration: InputDecoration(
           labelText: label, prefixIcon: Icon(icon, color: qorzOrange, size: 20),
@@ -1211,7 +1241,30 @@ class _HomeScreenState extends State<HomeScreen> {
           focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: qorzOrange, width: 1.5)),
         ),
       ),
-      Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [TextButton.icon(onPressed: locationBusy ? null : () => _useCurrentLocation(isPickup), icon: const Icon(Icons.my_location, size: 16), label: Text(locationBusy ? 'Getting location…' : 'Use current location')), TextButton.icon(onPressed: () => _chooseMapPin(isPickup), icon: const Icon(Icons.map_outlined, size: 16), label: const Text('Pin on map'))])),
+      if (focused) Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Wrap(
+          spacing: 2,
+          runSpacing: 0,
+          children: [
+            if (showInitialActions) TextButton.icon(
+              onPressed: () { focusNode.unfocus(); _chooseSavedLocation(isPickup); },
+              icon: const Icon(Icons.bookmarks_outlined, size: 16),
+              label: const Text('Saved locations'),
+            ),
+            if (showInitialActions) TextButton.icon(
+              onPressed: locationBusy ? null : () { focusNode.unfocus(); _useCurrentLocation(isPickup); },
+              icon: const Icon(Icons.my_location, size: 16),
+              label: Text(locationBusy ? 'Getting location…' : 'Current location'),
+            ),
+            TextButton.icon(
+              onPressed: () { focusNode.unfocus(); _chooseMapPin(isPickup); },
+              icon: const Icon(Icons.map_outlined, size: 16),
+              label: const Text('Pin on map'),
+            ),
+          ],
+        ),
+      ),
       if (suggestions.isNotEmpty) Container(
         margin: const EdgeInsets.only(top: 5), constraints: const BoxConstraints(maxHeight: 180),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFECE2D7))),
@@ -1226,9 +1279,10 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: () {
                 controller.text = place['label'] as String;
                 setState(() {
-                  if (isPickup) { selectedPickup = place; pickupSuggestions = []; }
-                  else { selectedDrop = place; dropSuggestions = []; }
+                  if (isPickup) { selectedPickup = place; pickupSuggestions = []; _pickupTouched = true; }
+                  else { selectedDrop = place; dropSuggestions = []; _dropTouched = true; }
                 });
+                focusNode.unfocus();
                 _calculateRoadRoute();
               },
             );
