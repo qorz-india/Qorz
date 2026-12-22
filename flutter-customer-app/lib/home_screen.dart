@@ -101,48 +101,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _chooseSavedLocation(bool isPickup) async {
-    if (savedLocations.isEmpty) {
-      await _loadSavedLocations();
-      if (savedLocations.isEmpty) {
-        if (mounted) _notice('No saved locations found.', error: true);
-        return;
-      }
-    }
-    if (!mounted) return;
-    final chosen = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (sheetContext) => SafeArea(child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
-        children: [
-          const Padding(padding: EdgeInsets.only(left: 4, bottom: 10), child: Text('Choose a saved location', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: qorzInk))),
-          ...savedLocations.map((row) {
-            final place = row['place'] is Map ? Map<String, dynamic>.from(row['place'] as Map) : <String, dynamic>{};
-            final label = (place['label'] ?? row['label'] ?? place['name'] ?? '').toString();
-            return ListTile(
-              leading: const Icon(Icons.bookmark_outline_rounded, color: qorzOrange),
-              title: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),
-              onTap: () => Navigator.pop(sheetContext, place.isEmpty ? null : {...place, 'label': label}),
-            );
-          }),
-        ],
-      )),
-    );
-    if (chosen == null || !mounted) return;
-    final label = (chosen['label'] ?? '').toString();
-    setState(() {
-      if (isPickup) { pickup.text = label; selectedPickup = chosen; pickupSuggestions = []; _pickupTouched = true; }
-      else { destination.text = label; selectedDrop = chosen; dropSuggestions = []; _dropTouched = true; }
-      routeKm = null;
-      routeMinutes = null;
-    });
-    (isPickup ? _pickupFocus : _dropFocus).unfocus();
-    _calculateRoadRoute();
-  }
-
   Future<Map<String, dynamic>> _reverseGeocode(double lat, double lon) async {
     final uri = Uri.https('photon.komoot.io', '/reverse', {'lat': '$lat', 'lon': '$lon', 'lang': 'en'});
     final response = await http.get(uri, headers: {'User-Agent': 'QORZ-Customer-App/1.0'}).timeout(const Duration(seconds: 15));
@@ -2306,7 +2264,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final suggestions = isPickup ? pickupSuggestions : dropSuggestions;
     final focusNode = isPickup ? _pickupFocus : _dropFocus;
     final focused = isPickup ? _pickupFocused : _dropFocused;
-    final touched = isPickup ? _pickupTouched : _dropTouched;
     final showInitialActions = focused && controller.text.trim().isEmpty;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       TextField(
