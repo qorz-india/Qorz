@@ -684,6 +684,44 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // ignore: unused_element
+  Widget _seatSharingBookingOptions() {
+    Widget dateTimeTile(String title, String value, IconData icon, VoidCallback onTap) => Expanded(
+      child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(15), child: Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(gradient: const LinearGradient(colors: [Colors.white, Color(0xFFFFF2E6)]),
+          borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFFFD6B5)),
+          boxShadow: const [BoxShadow(color: Color(0x16000000), blurRadius: 9, offset: Offset(0, 4))]),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [Icon(icon, color: qorzOrange, size: 17), const SizedBox(width: 6), Text(title, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Color(0xFF786F66)))]),
+          const SizedBox(height: 7), Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: qorzInk)),
+        ]),
+      )),
+    );
+    final departure = seatShareDepartureAt;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 14),
+      const Text('DEPARTURE DETAILS', style: TextStyle(fontSize: 10, letterSpacing: .9, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
+      const SizedBox(height: 7),
+      Row(children: [
+        dateTimeTile('DEPARTURE DATE', departure == null ? 'Choose date' : _dateOnly(departure), Icons.calendar_month_rounded, _selectSeatShareDepartureDate),
+        const SizedBox(width: 8),
+        dateTimeTile('DEPARTURE TIME', departure == null ? 'Choose time' : TimeOfDay.fromDateTime(departure).format(context), Icons.schedule_rounded, _selectSeatShareDepartureTime),
+      ]),
+      const SizedBox(height: 12),
+      Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(gradient: const LinearGradient(colors: [Colors.white, Color(0xFFFFEEE0)]),
+          borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFFFD6B5)),
+          boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 8, offset: Offset(0, 3))]),
+        child: Row(children: [
+          const Expanded(child: Text('SEATS REQUIRED', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: qorzInk))),
+          IconButton(onPressed: seatShareSeats > 1 ? () => setState(() => seatShareSeats--) : null, icon: const Icon(Icons.remove_circle_rounded, color: qorzOrange)),
+          Text('$seatShareSeats', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: qorzOrange)),
+          IconButton(onPressed: seatShareSeats < 6 ? () => setState(() => seatShareSeats++) : null, icon: const Icon(Icons.add_circle_rounded, color: qorzOrange)),
+        ]),
+      ),
+    ]);
+  }
+
   Widget _sharedBookingOptions() {
     Widget toggle(String left, String right, bool rightSelected, ValueChanged<bool> change) => Container(
       padding: const EdgeInsets.all(4),
@@ -1885,7 +1923,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             _driverBookingOptions(),
                           ] else ...[
                             _locationField('Pickup location', Icons.my_location_rounded, pickup, true),
-                            Padding(
+                            if (service != 'Seat Sharing') Padding(
                               padding: const EdgeInsets.symmetric(vertical: 5),
                               child: Align(alignment: Alignment.centerRight, child: TextButton.icon(
                                 style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
@@ -1893,12 +1931,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                 label: const Text('Swap pickup and drop'))),
                             ),
                             _locationField('Where to?', Icons.location_on_rounded, destination, false),
-                            if (routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 2)),
-                            if (routeKm != null && selectedPickup != null && selectedDrop != null) ...[_routePreviewCard(), _sharedBookingOptions()],
+                            if (service != 'Seat Sharing' && routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 2)),
+                            if (service != 'Seat Sharing' && routeKm != null && selectedPickup != null && selectedDrop != null) ...[_routePreviewCard(), _sharedBookingOptions()],
+                            if (service == 'Seat Sharing') _seatSharingBookingOptions(),
                             if (rentalPackage && routeKm != null && service == 'Cab' && !_isCityTrip(selectedPickup!, selectedDrop!)) _outstationRentalDaysSelector(),
                             if (routeKm != null && service == 'Cab') _vehicleSelectionList(),
                             if (routeKm != null && service == 'Seat Sharing') ...[
-                              _sharedBookingOptions(),
                               const SizedBox(height: 16),
                               SizedBox(width: double.infinity, height: 54, child: FilledButton(
                                 style: FilledButton.styleFrom(backgroundColor: qorzOrange, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
