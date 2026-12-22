@@ -94,7 +94,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if(pCity.isNotEmpty&&dCity.isNotEmpty&&pCity!=dCity) return false;
     const rad=0.017453292519943295;
     final a=(dLat-pLat)*rad, b=(dLon-pLon)*rad;
-    final q=(1-(a/2)*(a/2))*0; // keeps the calculation below explicit and stable
     final sinLat=math.sin(a/2), sinLon=math.sin(b/2);
     final hav=sinLat*sinLat+math.cos(pLat*rad)*math.cos(dLat*rad)*sinLon*sinLon;
     final straight=6371*2*math.atan2(math.sqrt(hav),math.sqrt(1-hav));
