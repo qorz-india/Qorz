@@ -974,9 +974,14 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       setState(() => tab = 1);
       if (bookingMode == 'instant') {
-        try { await data.dispatchCustomerBooking(item.id); } catch (_) {}
+        var dispatchReady = false;
+        try {
+          dispatchReady = await data.dispatchCustomerBooking(item.id);
+        } catch (_) {
+          dispatchReady = false;
+        }
         if (!mounted) return;
-        await _showInstantSearchDialog(item);
+        await _showInstantSearchDialog(item, dispatchReady: dispatchReady);
       } else {
         await _showAdvanceAssignmentDialog(item);
       }
@@ -1040,9 +1045,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _showInstantSearchDialog(CustomerBooking booking) async {
-    int elapsed = 0;
-    bool timedOut = false;
+  Future<void> _showInstantSearchDialog(CustomerBooking booking, {bool dispatchReady = true}) async {
+    int elapsed = dispatchReady ? 0 : 60;
+    bool timedOut = !dispatchReady;
+    bool dispatchFailed = !dispatchReady;
     bool polling = false;
     CustomerBooking? acceptedBooking;
     CustomerBooking? terminalBooking;
@@ -1084,7 +1090,15 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 7),
               Text(elapsed.toString() + ' sec', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: qorzOrange)),
               const SizedBox(height: 8),
-              Text(timedOut ? 'No eligible Hero has accepted yet. Retry the search or cancel this booking.' : 'Checking eligible Heroes within 5 km of your selected pickup location.', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, height: 1.45, color: Color(0xFF786F66))),
+              Text(
+                timedOut
+                    ? (dispatchFailed
+                        ? 'We could not confirm that the Hero search started. Retry to connect to the dispatch service, or cancel this booking.'
+                        : 'No eligible Hero has accepted yet. Retry the search or cancel this booking.')
+                    : 'Checking eligible Heroes within 5 km of your selected pickup location.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12, height: 1.45, color: Color(0xFF786F66)),
+              ),
               const SizedBox(height: 10),
               Text(booking.code.isEmpty ? booking.id : 'Booking ' + booking.code, style: const TextStyle(fontSize: 10, color: Color(0xFF8B8178))),
               const SizedBox(height: 16),
@@ -1094,13 +1108,19 @@ class _HomeScreenState extends State<HomeScreen> {
               )) else Row(children: [
                 Expanded(child: OutlinedButton(
                   onPressed: () async {
-                    setDialogState(() { elapsed = 0; timedOut = false; });
+                    setDialogState(() { elapsed = 0; timedOut = false; dispatchFailed = false; });
                     try {
                       await data.restartCustomerSearch(booking);
                       final ok = await data.dispatchCustomerBooking(booking.id);
-                      if (!ok && mounted) _notice('Search retry could not reach the dispatch service.', error: true);
+                      if (!ok && mounted) {
+                        setDialogState(() { elapsed = 60; timedOut = true; dispatchFailed = true; });
+                        _notice('Search retry could not reach the dispatch service. Please try again.', error: true);
+                      }
                     } catch (e) {
-                      if (mounted) _notice(e.toString().replaceFirst('Exception: ', ''), error: true);
+                      if (mounted) {
+                        setDialogState(() { elapsed = 60; timedOut = true; dispatchFailed = true; });
+                        _notice(e.toString().replaceFirst('Exception: ', ''), error: true);
+                      }
                     }
                   },
                   child: const Text('RETRY'),
