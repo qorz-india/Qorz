@@ -807,6 +807,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _showLiveTracking(CustomerBooking booking) async {
     var current = booking;
+    String? tripOtp;
     final mapController = MapController();
     late StateSetter refreshDialog;
     final dialogFuture = showDialog<void>(
@@ -881,6 +882,18 @@ class _HomeScreenState extends State<HomeScreen> {
                   Expanded(child: Text('ETA  ' + (d['driver_eta_minutes'] ?? 'Updating').toString() + ' min', style: const TextStyle(fontWeight: FontWeight.w800))),
                   Expanded(child: Text('Distance  ' + (d['driver_distance_km'] ?? 'Updating').toString() + ' km', textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800))),
                 ]),
+                if (current.status.toLowerCase() == 'driver_arrived' && tripOtp != null) Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(color: const Color(0xFFFFF0E2), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFFFD5B0))),
+                  child: Column(children: [
+                    const Text('YOUR TRIP START OTP', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1, color: qorzOrange)),
+                    const SizedBox(height: 5),
+                    Text(tripOtp!, style: const TextStyle(fontSize: 30, letterSpacing: 9, fontWeight: FontWeight.w900, color: qorzRed)),
+                    const Text('Share this code with your Hero to start the trip.', style: TextStyle(fontSize: 10, color: Color(0xFF786F66))),
+                  ]),
+                ),
                 const SizedBox(height: 10),
                 if (arrived) const Text('Hero has confirmed arrival. In-app cancellation is disabled. Call QORZ Support and provide the exact reason.', style: TextStyle(fontSize: 11, color: qorzRed, fontWeight: FontWeight.w700)),
                 Row(children: [
@@ -905,6 +918,11 @@ class _HomeScreenState extends State<HomeScreen> {
             final lat = double.tryParse(row.details['driver_latitude']?.toString() ?? '');
             final lng = double.tryParse(row.details['driver_longitude']?.toString() ?? '');
             if (lat != null && lng != null) { try { mapController.move(LatLng(lat, lng), 14); } catch (_) {} }
+            if (row.status.toLowerCase() == 'driver_arrived') {
+              try { tripOtp = await data.loadTripStartOtp(row.id); } catch (_) {}
+            } else {
+              tripOtp = null;
+            }
             try { refreshDialog(() {}); } catch (_) {}
             if (row.isCancelled || row.isCompleted) {
               timer.cancel();
