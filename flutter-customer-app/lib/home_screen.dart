@@ -54,6 +54,8 @@ class _HomeScreenState extends State<HomeScreen> {
   DateTime? driverStartDate;
   DateTime? driverEndDate;
   DateTime? scheduledAt;
+  DateTime? seatShareDepartureAt;
+  int seatShareSeats = 1;
   int tab = 0;
   int? pressedNavIndex;
   final data = CustomerDataService();
@@ -299,8 +301,89 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   bool _isAirportRoute(Map<String, dynamic> from, Map<String, dynamic> to) {
-    final value = (from['label'].toString() + ' ' + to['label'].toString()).toLowerCase();
-    return value.contains('airport') || value.contains('ವಿಮಾನ ನಿಲ್ದಾಣ');
+    final value = [from['label'], from['name'], to['label'], to['name']]
+        .whereType<Object>().join(' ').toLowerCase();
+    return value.contains('airport') || value.contains('ವಿಮಾನ ನಿಲ್ದಾಣ') ||
+        value.contains('kempegowda international');
+  }
+
+  String? _seatShareRouteKind() {
+    if (selectedPickup == null || selectedDrop == null) return null;
+    if (_isAirportRoute(selectedPickup!, selectedDrop!)) return 'city_airport';
+    if (_isCityTrip(selectedPickup!, selectedDrop!)) return null;
+    return 'outstation';
+  }
+
+  bool get _seatSharingEligible => _seatShareRouteKind() != null;
+
+  Future<void> _selectSeatShareSchedule() async {
+    final now = DateTime.now();
+    final initial = seatShareDepartureAt ?? now.add(const Duration(hours: 1));
+    final date = await showDatePicker(
+      context: context,
+      initialDate: DateTime(initial.year, initial.month, initial.day),
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 1, now.month, now.day),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(initial));
+    if (time == null || !mounted) return;
+    final value = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    if (!value.isAfter(DateTime.now())) {
+      _notice('Choose a future departure date and time.', error: true);
+      return;
+    }
+    setState(() => seatShareDepartureAt = value);
+  }
+
+  Widget _seatShareOptions() {
+    final eligible = _seatSharingEligible;
+    final message = selectedPickup == null || selectedDrop == null
+        ? 'Enter pickup and drop locations to check Seat Sharing.'
+        : eligible
+            ? 'Seat Sharing is available for this Airport / Outstation route.'
+            : 'Seat Sharing is available only for City ↔ Airport or City ↔ Outstation trips.';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 12),
+      AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: eligible ? const Color(0xFFFFF0E2) : const Color(0xFFFFF8EF),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: eligible ? qorzOrange : const Color(0xFFE8DCCF)),
+        ),
+        child: Row(children: [
+          Icon(eligible ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+              color: eligible ? qorzOrange : const Color(0xFF8B8178)),
+          const SizedBox(width: 8),
+          Expanded(child: Text(message, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: qorzInk))),
+        ]),
+      ),
+      const SizedBox(height: 9),
+      OutlinedButton.icon(
+        onPressed: _selectSeatShareSchedule,
+        icon: const Icon(Icons.calendar_month_rounded, color: qorzOrange),
+        label: Text(seatShareDepartureAt == null ? 'SELECT DEPARTURE DATE & TIME' : _dateTime(seatShareDepartureAt),
+            style: const TextStyle(color: qorzInk, fontWeight: FontWeight.w800)),
+      ),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [Color(0xFFFFF8EF), Color(0xFFFFE7D0)]),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: const Color(0xFFFFD4AE)),
+        ),
+        child: Row(children: [
+          const Expanded(child: Text('SEATS REQUIRED', style: TextStyle(fontSize: 11, letterSpacing: .7, fontWeight: FontWeight.w900, color: qorzInk))),
+          IconButton(onPressed: seatShareSeats > 1 ? () => setState(() => seatShareSeats--) : null,
+              icon: const Icon(Icons.remove_circle_rounded, color: qorzOrange)),
+          Text('$seatShareSeats', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: qorzOrange)),
+          IconButton(onPressed: seatShareSeats < 7 ? () => setState(() => seatShareSeats++) : null,
+              icon: const Icon(Icons.add_circle_rounded, color: qorzOrange)),
+        ]),
+      ),
+    ]);
   }
 
   String _vehicleAsset(String vehicle) {
@@ -543,86 +626,121 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _findSeatSharingTrips() async {
+    final requestedAt = seatShareDepartureAt;
+    final routeKind = _seatShareRouteKind();
+    if (requestedAt == null || routeKind == null) {
+      _notice('Select an eligible Airport / Outstation route and departure date/time.', error: true);
+      return;
+    }
     setState(() => bookingBusy = true);
     try {
-      final trips = await data.loadSeatShareTrips();
+      final allTrips = await data.loadSeatShareTrips();
       if (!mounted) return;
+      final trips = allTrips.where((trip) {
+        final departure = DateTime.tryParse(trip['departure_at']?.toString() ?? '')?.toLocal();
+        final available = (trip['available_seats'] as num?)?.toInt() ?? 0;
+        if (departure == null || available < seatShareSeats || (trip['route_kind'] ?? 'outstation') != routeKind) return false;
+        return departure.year == requestedAt.year && departure.month == requestedAt.month && departure.day == requestedAt.day;
+      }).toList()..sort((a, b) {
+        final at = DateTime.parse(a['departure_at'].toString()).toLocal();
+        final bt = DateTime.parse(b['departure_at'].toString()).toLocal();
+        return at.difference(requestedAt).inMinutes.abs().compareTo(bt.difference(requestedAt).inMinutes.abs());
+      });
       if (trips.isEmpty) {
-        _notice('No published Seat Sharing trips are available right now.');
+        _notice('No Hero announcements match your selected date, route type and seat requirement.');
         return;
       }
       await showModalBottomSheet<void>(
         context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
         builder: (sheetContext) => DraggableScrollableSheet(
-          initialChildSize: .82, minChildSize: .55, maxChildSize: .95,
+          initialChildSize: .84, minChildSize: .55, maxChildSize: .96,
           builder: (ctx, scroll) => Container(
-            decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                colors: [Color(0xFFFFFCF8), Color(0xFFFFF0E2)]),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
             child: ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(18, 22, 18, 30), children: [
-              const Text('Available Seat Sharing Trips', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: qorzInk)),
-              const SizedBox(height: 6),
-              const Text('Choose a published trip, route stops and seats.', style: TextStyle(fontSize: 12, color: Color(0xFF786F66))),
-              const SizedBox(height: 12),
+              const Text('MATCHED HERO ANNOUNCEMENTS', style: TextStyle(fontSize: 18, letterSpacing: .5, fontWeight: FontWeight.w900, color: qorzInk)),
+              const SizedBox(height: 5),
+              Text('${_dateOnly(requestedAt)} • Preferred ${TimeOfDay.fromDateTime(requestedAt).format(context)} • $seatShareSeats seat(s)',
+                style: const TextStyle(fontSize: 12, color: Color(0xFF786F66), fontWeight: FontWeight.w700)),
+              const SizedBox(height: 14),
               ...trips.map((trip) {
-                final stopsRaw = trip['pickup_stops'];
-                final stops = stopsRaw is List ? stopsRaw.whereType<Map>().map((e) { final stop = Map<String, dynamic>.from(e); stop['label'] = (stop['label'] ?? stop['name'] ?? stop['address'] ?? '').toString(); return stop; }).toList() : <Map<String, dynamic>>[];
+                final raw = trip['pickup_stops'];
+                final stops = raw is List ? raw.whereType<Map>().map((e) {
+                  final row = Map<String, dynamic>.from(e);
+                  row['label'] = (row['label'] ?? row['name'] ?? row['address'] ?? '').toString();
+                  return row;
+                }).toList() : <Map<String, dynamic>>[];
                 final origin = <String, dynamic>{'kind':'origin','label':trip['pickup']?.toString() ?? 'Starting point'};
                 final destinationStop = <String, dynamic>{'kind':'destination','label':trip['dropoff']?.toString() ?? 'Destination'};
                 final routeStops = <Map<String, dynamic>>[origin, ...stops, destinationStop];
                 final departure = DateTime.tryParse(trip['departure_at']?.toString() ?? '')?.toLocal();
                 final fare = (trip['fare_per_seat'] as num?)?.toDouble() ?? 0;
-                var selectedPickupStop = routeStops.first;
-                var selectedDropStop = routeStops.last;
-                var seats = 1;
+                var pickupStop = routeStops.first;
+                var dropStop = routeStops.last;
+                var selected = false;
                 return StatefulBuilder(builder: (cardContext, setCardState) {
+                  final available = (trip['available_seats'] as num?)?.toInt() ?? 0;
                   return Card(
-                    margin: const EdgeInsets.only(bottom: 13), elevation: 1,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    margin: const EdgeInsets.only(bottom: 12), elevation: 3,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
+                      side: BorderSide(color: selected ? qorzOrange : const Color(0xFFFFD9B8))),
                     child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${trip['pickup']}  →  ${trip['dropoff']}', style: const TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
-                      const SizedBox(height: 5),
-                      Text('${departure == null ? 'Departure time unavailable' : _dateTime(departure)}  •  ${trip['available_seats']} seats left', style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
-                      Text('₹${fare.toStringAsFixed(0)} per seat', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzOrange)),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<Map<String, dynamic>>(
-                        value: selectedPickupStop,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Pickup stop', border: OutlineInputBorder()),
-                        items: routeStops.take(routeStops.length - 1).map((s) => DropdownMenuItem(value: s, child: Text((s['label'] ?? s['name'] ?? 'Stop').toString(), overflow: TextOverflow.ellipsis))).toList(),
-                        onChanged: (v) { if (v != null) setCardState(() { selectedPickupStop = v; if (routeStops.indexOf(selectedDropStop) <= routeStops.indexOf(v)) selectedDropStop = routeStops.last; }); },
-                      ),
-                      const SizedBox(height: 9),
-                      DropdownButtonFormField<Map<String, dynamic>>(
-                        value: selectedDropStop,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Drop stop', border: OutlineInputBorder()),
-                        items: routeStops.skip(routeStops.indexOf(selectedPickupStop) + 1).map((s) => DropdownMenuItem(value: s, child: Text((s['label'] ?? s['name'] ?? 'Stop').toString(), overflow: TextOverflow.ellipsis))).toList(),
-                        onChanged: (v) { if (v != null) setCardState(() => selectedDropStop = v); },
-                      ),
-                      const SizedBox(height: 8),
+                      Text('${trip['pickup']} → ${trip['dropoff']}', style: const TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
+                      const SizedBox(height: 6),
                       Row(children: [
-                        const Expanded(child: Text('Seats', style: TextStyle(fontWeight: FontWeight.w700))),
-                        IconButton(onPressed: seats > 1 ? () => setCardState(() => seats--) : null, icon: const Icon(Icons.remove_circle_outline)),
-                        Text('$seats', style: const TextStyle(fontWeight: FontWeight.w900)),
-                        IconButton(onPressed: seats < 7 && seats < ((trip['available_seats'] as num?)?.toInt() ?? 0) ? () => setCardState(() => seats++) : null, icon: const Icon(Icons.add_circle_outline)),
+                        const Icon(Icons.schedule_rounded, size: 15, color: qorzOrange),
+                        const SizedBox(width: 5),
+                        Expanded(child: Text(departure == null ? 'Departure unavailable' : _dateTime(departure), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+                        Text('$available seats left', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF23834A))),
                       ]),
-                      Text('Total: ₹${(fare * seats).toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
                       const SizedBox(height: 8),
-                      SizedBox(width: double.infinity, child: FilledButton(
-                        style: FilledButton.styleFrom(backgroundColor: qorzOrange),
-                        onPressed: () async {
-                          try {
-                            Navigator.of(cardContext).pop();
-                            final result = await data.bookSeatShareTrip(
-                              tripId: trip['id'].toString(), seats: seats,
-                              pickupStop: selectedPickupStop, dropoffStop: selectedDropStop,
-                            );
-                            if (mounted) _notice('Seat Sharing confirmed: ${result['booking_code'] ?? result['booking_id']}');
-                          } catch (e) {
-                            if (mounted) _notice(e.toString().replaceFirst('Exception: ', ''), error: true);
-                          }
-                        },
-                        child: const Text('BOOK SEATS'),
+                      SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                        onPressed: () => setCardState(() => selected = !selected),
+                        icon: Icon(selected ? Icons.check_circle_rounded : Icons.visibility_rounded, color: qorzOrange),
+                        label: Text(selected ? 'SELECTED ANNOUNCEMENT' : 'VIEW ANNOUNCEMENT',
+                          style: const TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
                       )),
+                      if (selected) ...[
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<Map<String, dynamic>>(
+                          value: pickupStop, isExpanded: true,
+                          decoration: const InputDecoration(labelText: 'Pickup stop', border: OutlineInputBorder()),
+                          items: routeStops.take(routeStops.length - 1).map((v) => DropdownMenuItem(value: v, child: Text(v['label'].toString(), overflow: TextOverflow.ellipsis))).toList(),
+                          onChanged: (v) { if (v != null) setCardState(() { pickupStop = v; if (routeStops.indexOf(dropStop) <= routeStops.indexOf(v)) dropStop = routeStops.last; }); },
+                        ),
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<Map<String, dynamic>>(
+                          value: dropStop, isExpanded: true,
+                          decoration: const InputDecoration(labelText: 'Drop stop', border: OutlineInputBorder()),
+                          items: routeStops.skip(routeStops.indexOf(pickupStop) + 1).map((v) => DropdownMenuItem(value: v, child: Text(v['label'].toString(), overflow: TextOverflow.ellipsis))).toList(),
+                          onChanged: (v) { if (v != null) setCardState(() => dropStop = v); },
+                        ),
+                        const SizedBox(height: 10),
+                        Text('Hero announced fare: ₹${fare.toStringAsFixed(2)} per seat', style: const TextStyle(fontWeight: FontWeight.w800, color: qorzOrange)),
+                        Text('Total for $seatShareSeats seat(s): ₹${(fare * seatShareSeats).toStringAsFixed(2)}',
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: qorzInk)),
+                        const SizedBox(height: 8),
+                        SizedBox(width: double.infinity, height: 50, child: FilledButton(
+                          style: FilledButton.styleFrom(backgroundColor: qorzOrange, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+                          onPressed: available < seatShareSeats ? null : () async {
+                            try {
+                              final result = await data.bookSeatShareTrip(
+                                tripId: trip['id'].toString(), seats: seatShareSeats,
+                                pickupStop: pickupStop, dropoffStop: dropStop,
+                              );
+                              if (!mounted) return;
+                              Navigator.of(sheetContext).pop();
+                              _notice('Seat Sharing confirmed: ${result['booking_code'] ?? result['booking_id']}');
+                              await _loadBookings();
+                            } catch (e) {
+                              if (mounted) _notice(e.toString().replaceFirst('Exception: ', ''), error: true);
+                            }
+                          },
+                          child: const Text('BOOK NOW', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .7)),
+                        )),
+                      ],
                     ])),
                   );
                 });
@@ -649,7 +767,18 @@ class _HomeScreenState extends State<HomeScreen> {
       _notice('Select both locations from suggestions and wait for the road route calculation.', error: true);
       return;
     }
-    if (service == 'Seat Sharing') { _findSeatSharingTrips(); return; }
+    if (service == 'Seat Sharing') {
+      if (!_seatSharingEligible) {
+        _notice('Please select a different service. Seat Sharing is available only for Airport and Outstation trips.', error: true);
+        return;
+      }
+      if (seatShareDepartureAt == null) {
+        _notice('Select your departure date and time.', error: true);
+        return;
+      }
+      _findSeatSharingTrips();
+      return;
+    }
     if (bookingMode == 'advance' && scheduledAt == null) {
       _notice('Choose the advance pickup date and time.', error: true);
       return;
@@ -1313,6 +1442,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ],
                           if (service == 'Driver') _driverBookingOptions(),
+                          if (service == 'Seat Sharing') _seatShareOptions(),
                           const SizedBox(height: 14),
                           _locationField('Pickup location', Icons.my_location_rounded, pickup, true),
                           Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _swapLocations, icon: const Icon(Icons.swap_vert_rounded, size: 18), label: const Text('Swap pickup and drop'))),
@@ -1329,7 +1459,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               width: double.infinity, height: 54,
                               child: FilledButton(
                                 style: FilledButton.styleFrom(backgroundColor: qorzOrange, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-                                onPressed: bookingBusy ? null : (service == 'Seat Sharing' ? _findSeatSharingTrips : _requestRide),
+                                onPressed: bookingBusy ? null : _requestRide,
                                 child: bookingBusy
                                     ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                                     : Text(service == 'Seat Sharing' ? 'FIND SHARED SEATS' : 'REQUEST RIDE', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
@@ -2020,10 +2150,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final active = label == 'Cab' ? service == 'Cab' : service == label;
     return Expanded(child: InkWell(
       borderRadius: BorderRadius.circular(14),
-      onTap: () => setState(() {
-        service = label;
-        if (label != 'Cab') rentalPackage = false;
-      }),
+      onTap: () {
+        if (label == 'Seat Sharing' && selectedPickup != null && selectedDrop != null && !_seatSharingEligible) {
+          _notice('Please select a different service. Seat Sharing is available only for Airport and Outstation trips.', error: true);
+          return;
+        }
+        setState(() {
+          service = label;
+          if (label != 'Cab') rentalPackage = false;
+        });
+      },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
