@@ -1792,17 +1792,21 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return AspectRatio(
       aspectRatio: 1536 / 672,
-      child: PageView.builder(
-        controller: _promotionController,
-        itemCount: promotionAssets.length,
-        itemBuilder: (context, index) => Image.asset(
-          promotionAssets[index],
-          width: double.infinity,
-          height: double.infinity,
-          fit: BoxFit.contain,
-          alignment: Alignment.center,
-          filterQuality: FilterQuality.high,
-          errorBuilder: (context, error, stackTrace) => const SizedBox.expand(),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: PageView.builder(
+          controller: _promotionController,
+          itemCount: promotionAssets.length,
+          itemBuilder: (context, index) => Image.asset(
+            promotionAssets[index],
+            width: double.infinity,
+            height: double.infinity,
+            fit: BoxFit.contain,
+            alignment: Alignment.center,
+            filterQuality: FilterQuality.high,
+            errorBuilder: (context, error, stackTrace) => const SizedBox.expand(),
+          ),
         ),
       ),
     );
