@@ -33,14 +33,15 @@ class CustomerBooking {
 }
 
 class CustomerProfile {
-  const CustomerProfile({required this.id, required this.name, required this.gender, required this.phone, required this.phoneVerified, required this.email});
+  const CustomerProfile({required this.id, required this.name, required this.gender, required this.dateOfBirth, required this.phone, required this.phoneVerified, required this.email});
   final String id, name, gender, phone;
   final bool phoneVerified;
-  final String? email;
+  final String? dateOfBirth, email;
   factory CustomerProfile.fromJson(Map<String, dynamic> j) => CustomerProfile(
     id: j['id']?.toString() ?? '', name: j['full_name']?.toString() ?? '',
-    gender: j['gender']?.toString() ?? '', phone: j['phone']?.toString() ?? '',
-    phoneVerified: j['phone_verified'] == true, email: j['email']?.toString(),
+    gender: j['gender']?.toString() ?? '', dateOfBirth: j['date_of_birth']?.toString(),
+    phone: j['phone']?.toString() ?? '', phoneVerified: j['phone_verified'] == true,
+    email: j['email']?.toString(),
   );
 }
 
@@ -117,7 +118,7 @@ class CustomerDataService {
     final uid = await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
     final uri = Uri.parse('$_url/rest/v1/customers').replace(queryParameters: {
-      'select': 'id,full_name,gender,phone,phone_verified,email', 'id': 'eq.$uid', 'limit': '1',
+      'select': 'id,full_name,gender,date_of_birth,phone,phone_verified,email', 'id': 'eq.$uid', 'limit': '1',
     });
     final response = await http.get(uri, headers: await _headers()).timeout(const Duration(seconds: 20));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
@@ -126,17 +127,60 @@ class CustomerDataService {
     return CustomerProfile.fromJson(Map<String, dynamic>.from(rows.first as Map));
   }
 
-  Future<CustomerProfile> updateProfile({required String name, required String gender, required String? email}) async {
+  Future<CustomerProfile> ensureCustomerProfile() async {
+    try {
+      return await loadProfile();
+    } catch (error) {
+      if (!error.toString().contains('Customer profile was not found')) rethrow;
+    }
+    final uid = await _storage.read(key: 'customer_user_id');
+    if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
+    final phone = await _storage.read(key: 'customer_phone') ?? '';
+    final response = await http.post(
+      Uri.parse('$_url/rest/v1/customers?on_conflict=id&select=id,full_name,gender,date_of_birth,phone,phone_verified,email'),
+      headers: {...await _headers(), 'Prefer': 'resolution=merge-duplicates,return=representation'},
+      body: jsonEncode({'id': uid, 'full_name': '', 'phone': phone.isEmpty ? null : '+91$phone', 'phone_verified': true}),
+    ).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+    final rows = jsonDecode(response.body) as List<dynamic>;
+    if (rows.isEmpty) throw Exception('Customer profile could not be created.');
+    return CustomerProfile.fromJson(Map<String, dynamic>.from(rows.first as Map));
+  }
+
+  Future<CustomerProfile> saveProfile({
+    required String name, required String gender, required String dateOfBirth, required String? email,
+  }) async {
+    if (name.trim().isEmpty) throw Exception('Enter your name.');
+    if (!['male', 'female', 'prefer_not_to_say'].contains(gender)) throw Exception('Select your gender.');
+    if (dateOfBirth.trim().isEmpty) throw Exception('Select your date of birth.');
+    final uid = await _storage.read(key: 'customer_user_id');
+    if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
+    final response = await http.post(
+      Uri.parse('$_url/rest/v1/customers?on_conflict=id&select=id,full_name,gender,date_of_birth,phone,phone_verified,email'),
+      headers: {...await _headers(), 'Prefer': 'resolution=merge-duplicates,return=representation'},
+      body: jsonEncode({
+        'id': uid, 'full_name': name.trim(), 'gender': gender,
+        'date_of_birth': dateOfBirth,
+        'email': email == null || email.trim().isEmpty ? null : email.trim(),
+      }),
+    ).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+    final rows = jsonDecode(response.body) as List<dynamic>;
+    if (rows.isEmpty) throw Exception('Profile details were not saved.');
+    return CustomerProfile.fromJson(Map<String, dynamic>.from(rows.first as Map));
+  }
+
+  Future<CustomerProfile> updateProfile({required String name, required String gender, required String? email, String? dateOfBirth}) async {
     if (name.trim().isEmpty) throw Exception('Name is required.');
     if (!['male', 'female'].contains(gender.toLowerCase())) throw Exception('Please select Male or Female.');
     final uid = await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
     final uri = Uri.parse('$_url/rest/v1/customers').replace(queryParameters: {
-      'id': 'eq.$uid', 'select': 'id,full_name,gender,phone,phone_verified,email',
+      'id': 'eq.$uid', 'select': 'id,full_name,gender,date_of_birth,phone,phone_verified,email',
     });
     final response = await http.patch(uri,
       headers: {...await _headers(), 'Prefer': 'return=representation'},
-      body: jsonEncode({'full_name': name.trim(), 'gender': gender.toLowerCase(), 'email': (email == null || email.trim().isEmpty) ? null : email.trim()}),
+      body: jsonEncode({'full_name': name.trim(), 'gender': gender.toLowerCase(), 'email': (email == null || email.trim().isEmpty) ? null : email.trim(), if (dateOfBirth != null) 'date_of_birth': dateOfBirth}),
     ).timeout(const Duration(seconds: 20));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     final rows = jsonDecode(response.body) as List<dynamic>;
@@ -166,7 +210,7 @@ class CustomerDataService {
     final uid = await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
     final patch = await http.patch(Uri.parse('$_url/rest/v1/customers').replace(queryParameters: {
-      'id': 'eq.$uid', 'select': 'id,full_name,gender,phone,phone_verified,email',
+      'id': 'eq.$uid', 'select': 'id,full_name,gender,date_of_birth,phone,phone_verified,email',
     }), headers: {...await _headers(), 'Prefer': 'return=representation'},
       body: jsonEncode({'phone': '+91$phoneDigits', 'phone_verified': true}),
     ).timeout(const Duration(seconds: 20));
