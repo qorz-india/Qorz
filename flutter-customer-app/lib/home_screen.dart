@@ -1050,15 +1050,19 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _requestRide() async {
     final from = pickup.text.trim();
-    final to = destination.text.trim();
-    if (from.isEmpty || to.isEmpty) { _notice('Enter pickup and destination.', error: true); return; }
-    if (from.toLowerCase() == to.toLowerCase()) { _notice('Pickup and destination must be different.', error: true); return; }
+    final enteredDestination = destination.text.trim();
+    final isDriver = service == 'Driver';
+    final isDriverOutstationRound = isDriver && driverTripArea == 'outstation' && driverTripDirection == 'round_trip';
+    if (from.isEmpty || enteredDestination.isEmpty) { _notice(isDriverOutstationRound ? 'Enter pickup and the outstation travel destination.' : 'Enter pickup and destination.', error: true); return; }
+    if (from.toLowerCase() == enteredDestination.toLowerCase() && !isDriverOutstationRound) { _notice('Pickup and destination must be different.', error: true); return; }
     final origin = selectedPickup;
-    final target = selectedDrop;
-    if (origin == null || target == null || routeKm == null || routeKm! <= 0) {
-      _notice('Select both locations from suggestions and wait for the road route calculation.', error: true);
+    final enteredTarget = selectedDrop;
+    if (origin == null || enteredTarget == null || routeKm == null || routeKm! <= 0) {
+      _notice('Select the location details from suggestions and wait for the route calculation.', error: true);
       return;
     }
+    final target = isDriverOutstationRound ? origin : enteredTarget;
+    final to = isDriverOutstationRound ? from : enteredDestination;
     if (service == 'Seat Sharing') {
       if (!_seatSharingEligible) {
         _notice('Please select a different service. Seat Sharing is available only for Airport and Outstation trips.', error: true);
@@ -1071,16 +1075,12 @@ class _HomeScreenState extends State<HomeScreen> {
       _findSeatSharingTrips();
       return;
     }
-    if (bookingMode == 'advance' && scheduledAt == null) {
+    if (isDriver && driverStartDate == null) { _notice('Choose the driver booking start date.', error: true); return; }
+    if (isDriver && driverStartTime == null) { _notice('Choose the driver booking start time.', error: true); return; }
+    if (isDriver && isDriverOutstationRound && driverEndDate == null) { _notice('Choose the outstation return date.', error: true); return; }
+    if (isDriver && driverEndDate != null && driverEndDate!.isBefore(driverStartDate!)) { _notice('Return date must be on or after the start date.', error: true); return; }
+    if (!isDriver && bookingMode == 'advance' && scheduledAt == null) {
       _notice('Choose the advance pickup date and time.', error: true);
-      return;
-    }
-    if (service == 'Driver' && driverTripArea == 'outstation' && (driverStartDate == null || driverEndDate == null)) {
-      _notice('Choose outstation start and end dates.', error: true);
-      return;
-    }
-    if (service == 'Driver' && driverTripArea == 'outstation' && driverEndDate!.isBefore(driverStartDate!)) {
-      _notice('End date must be on or after the start date.', error: true);
       return;
     }
     if (service == 'Driver' && driverTripDirection == 'one_way') {
@@ -1108,8 +1108,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final area = cityTrip ? 'city' : 'outstation';
       final serviceKey = service == 'Driver' ? 'driver' : rentalPackage ? 'rental' : 'cab';
       final type = serviceKey + '_' + area;
-      final hour = bookingMode == 'advance' && scheduledAt != null ? scheduledAt!.hour : DateTime.now().hour;
-      final fare = _estimateFare(cityTrip: cityTrip, km: routeKm!, hour: hour);
+      final hour = isDriver ? (driverStartTime?.hour ?? DateTime.now().hour) : bookingMode == 'advance' && scheduledAt != null ? scheduledAt!.hour : DateTime.now().hour;
+      final fare = isDriver ? (cityTrip ? 299.0 : 1300.0 * _driverOutstationDays) : _estimateFare(cityTrip: cityTrip, km: routeKm!, hour: hour);
       if (fare <= 0 || !fare.isFinite) throw Exception('Fare could not be calculated for this route.');
       final rentalHours = [4, 8, 12][rentalPackageIndex];
       final rentalKm = [40, 80, 120][rentalPackageIndex];
@@ -1119,8 +1119,8 @@ class _HomeScreenState extends State<HomeScreen> {
         'service': serviceKey,
         'area': area,
         'route_kind': airportRoute ? 'airport' : area,
-        'booking_mode': bookingMode,
-        'booking_schedule': bookingMode == 'instant' ? 'now' : 'advance',
+        'booking_mode': isDriver ? 'scheduled' : bookingMode,
+        'booking_schedule': isDriver ? 'scheduled' : bookingMode == 'instant' ? 'now' : 'advance',
         'trip_type': service == 'Driver' ? driverTripDirection.replaceAll('_', '-') : rentalPackage ? 'round-trip' : 'one-way',
         if (service == 'Driver') 'driver_trip_area': driverTripArea,
         if (service == 'Driver') 'driver_vehicle_category': driverVehicleType,
@@ -1128,7 +1128,10 @@ class _HomeScreenState extends State<HomeScreen> {
         if (service == 'Driver' && driverTripArea == 'outstation') 'start_date': _dateOnly(driverStartDate),
         if (service == 'Driver' && driverTripArea == 'outstation') 'end_date': _dateOnly(driverEndDate),
         if (service == 'Driver' && driverTripArea == 'outstation') 'trip_days': _driverOutstationDays,
-        if (service == 'Driver' && driverTripDirection == 'round_trip') 'round_trip_return_radius_km': 1,
+        if (isDriver) 'driver_start_time': driverStartTime?.format(context),
+        if (isDriver && isDriverOutstationRound) 'travel_destination': enteredDestination,
+        if (isDriver && isDriverOutstationRound) 'return_to_pickup': true,
+        if (isDriver && driverTripDirection == 'round_trip') 'round_trip_return_radius_km': 1,
         if (service == 'Driver' && driverTripDirection == 'round_trip') 'round_trip_fare_condition': 'final_drop_within_1km_of_pickup_else_one_way',
         'distance_km': routeKm,
         'eta_minutes': routeMinutes,
@@ -1162,13 +1165,16 @@ class _HomeScreenState extends State<HomeScreen> {
       await _loadBookings();
       if (!mounted) return;
       setState(() => tab = 1);
-      if (bookingMode == 'instant') {
+      if (isDriver) {
+        await showDialog<void>(context: context, barrierDismissible: true, builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: const Text('Waiting for Hero assignment', style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
+          content: const Text('Your driver booking has been submitted. Spare Driver Heroes can view it under Available Bookings and choose to accept it. QORZ will notify you when a Hero is assigned.'),
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+        ));
+      } else if (bookingMode == 'instant') {
         var dispatchReady = false;
-        try {
-          dispatchReady = await data.dispatchCustomerBooking(item.id);
-        } catch (_) {
-          dispatchReady = false;
-        }
+        try { dispatchReady = await data.dispatchCustomerBooking(item.id); } catch (_) { dispatchReady = false; }
         if (!mounted) return;
         await _showInstantSearchDialog(item, dispatchReady: dispatchReady);
       } else {
