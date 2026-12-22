@@ -316,75 +316,134 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool get _seatSharingEligible => _seatShareRouteKind() != null;
 
-  Future<void> _selectSeatShareSchedule() async {
+  Future<void> _selectSeatShareDate() async {
     final now = DateTime.now();
-    final initial = seatShareDepartureAt ?? now.add(const Duration(hours: 1));
+    final current = seatShareDepartureAt ?? now.add(const Duration(hours: 1));
     final date = await showDatePicker(
       context: context,
-      initialDate: DateTime(initial.year, initial.month, initial.day),
+      initialDate: DateTime(current.year, current.month, current.day),
       firstDate: DateTime(now.year, now.month, now.day),
       lastDate: DateTime(now.year + 1, now.month, now.day),
     );
     if (date == null || !mounted) return;
-    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(initial));
-    if (time == null || !mounted) return;
-    final value = DateTime(date.year, date.month, date.day, time.hour, time.minute);
-    if (!value.isAfter(DateTime.now())) {
-      _notice('Choose a future departure date and time.', error: true);
+    final next = DateTime(date.year, date.month, date.day, current.hour, current.minute);
+    if (!next.isAfter(DateTime.now())) {
+      _notice('Choose a future departure date.', error: true);
       return;
     }
-    setState(() => seatShareDepartureAt = value);
+    setState(() => seatShareDepartureAt = next);
   }
 
+  Future<void> _selectSeatShareTime() async {
+    final current = seatShareDepartureAt ?? DateTime.now().add(const Duration(hours: 1));
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(current),
+    );
+    if (time == null || !mounted) return;
+    final next = DateTime(current.year, current.month, current.day, time.hour, time.minute);
+    if (!next.isAfter(DateTime.now())) {
+      _notice('Choose a future departure time.', error: true);
+      return;
+    }
+    setState(() => seatShareDepartureAt = next);
+  }
+
+  Widget _seatShareScheduleTile({
+    required IconData icon,
+    required String title,
+    required String value,
+    required VoidCallback onTap,
+  }) => Expanded(
+    child: Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(15),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(15),
+        onTap: onTap,
+        child: Container(
+          height: 62,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: const Color(0xFFE9DCCF)),
+            boxShadow: const [
+              BoxShadow(color: Color(0x10000000), blurRadius: 8, offset: Offset(0, 3)),
+              BoxShadow(color: Colors.white, blurRadius: 2, offset: Offset(-1, -1)),
+            ],
+          ),
+          child: Row(children: [
+            Icon(icon, color: qorzOrange, size: 21),
+            const SizedBox(width: 8),
+            Expanded(child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 9, letterSpacing: .6, fontWeight: FontWeight.w900, color: Color(0xFF8B8178))),
+                const SizedBox(height: 3),
+                Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: qorzInk)),
+              ],
+            )),
+          ]),
+        ),
+      ),
+    ),
+  );
+
   Widget _seatShareOptions() {
-    final eligible = _seatSharingEligible;
-    final message = selectedPickup == null || selectedDrop == null
-        ? 'Enter pickup and drop locations to check Seat Sharing.'
-        : eligible
-            ? 'Seat Sharing is available for this Airport / Outstation route.'
-            : 'Seat Sharing is available only for City ↔ Airport or City ↔ Outstation trips.';
+    final current = seatShareDepartureAt;
+    final dateLabel = current == null ? 'Choose date' : _dateOnly(current);
+    final timeLabel = current == null ? 'Choose time' : TimeOfDay.fromDateTime(current).format(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: 12),
-      AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: eligible ? const Color(0xFFFFF0E2) : const Color(0xFFFFF8EF),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: eligible ? qorzOrange : const Color(0xFFE8DCCF)),
+      Row(children: [
+        _seatShareScheduleTile(
+          icon: Icons.calendar_month_rounded,
+          title: 'Departure date',
+          value: dateLabel,
+          onTap: _selectSeatShareDate,
         ),
-        child: Row(children: [
-          Icon(eligible ? Icons.check_circle_rounded : Icons.info_outline_rounded,
-              color: eligible ? qorzOrange : const Color(0xFF8B8178)),
-          const SizedBox(width: 8),
-          Expanded(child: Text(message, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: qorzInk))),
-        ]),
-      ),
-      const SizedBox(height: 9),
-      OutlinedButton.icon(
-        onPressed: _selectSeatShareSchedule,
-        icon: const Icon(Icons.calendar_month_rounded, color: qorzOrange),
-        label: Text(seatShareDepartureAt == null ? 'SELECT DEPARTURE DATE & TIME' : _dateTime(seatShareDepartureAt),
-            style: const TextStyle(color: qorzInk, fontWeight: FontWeight.w800)),
-      ),
+        const SizedBox(width: 9),
+        _seatShareScheduleTile(
+          icon: Icons.access_time_rounded,
+          title: 'Departure time',
+          value: timeLabel,
+          onTap: _selectSeatShareTime,
+        ),
+      ]),
+      const SizedBox(height: 10),
       Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        height: 58,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFFFFF8EF), Color(0xFFFFE7D0)]),
-          borderRadius: BorderRadius.circular(15),
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+            colors: [Color(0xFFFFF8EF), Color(0xFFFFE7D0)]),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: const Color(0xFFFFD4AE)),
+          boxShadow: const [BoxShadow(color: Color(0x10000000), blurRadius: 8, offset: Offset(0, 3))],
         ),
         child: Row(children: [
           const Expanded(child: Text('SEATS REQUIRED', style: TextStyle(fontSize: 11, letterSpacing: .7, fontWeight: FontWeight.w900, color: qorzInk))),
-          IconButton(onPressed: seatShareSeats > 1 ? () => setState(() => seatShareSeats--) : null,
-              icon: const Icon(Icons.remove_circle_rounded, color: qorzOrange)),
-          Text('$seatShareSeats', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: qorzOrange)),
-          IconButton(onPressed: seatShareSeats < 7 ? () => setState(() => seatShareSeats++) : null,
-              icon: const Icon(Icons.add_circle_rounded, color: qorzOrange)),
+          _seatCountControl(Icons.remove_rounded, seatShareSeats > 1 ? () => setState(() => seatShareSeats--) : null),
+          SizedBox(width: 42, child: Center(child: Text('$seatShareSeats', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: qorzOrange)))),
+          _seatCountControl(Icons.add_rounded, seatShareSeats < 7 ? () => setState(() => seatShareSeats++) : null),
         ]),
       ),
     ]);
   }
+
+  Widget _seatCountControl(IconData icon, VoidCallback? onTap) => Material(
+    color: onTap == null ? const Color(0xFFF0E8DF) : qorzOrange,
+    borderRadius: BorderRadius.circular(12),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: SizedBox(width: 36, height: 36, child: Icon(icon, size: 19,
+        color: onTap == null ? const Color(0xFFB5A99D) : Colors.white)),
+    ),
+  );
 
   String _vehicleAsset(String vehicle) {
     switch (vehicle) {
@@ -396,18 +455,33 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _choicePill(String label, bool active, VoidCallback onTap) {
-    return Expanded(child: GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
-        decoration: BoxDecoration(
-          gradient: active ? const LinearGradient(colors: [Color(0xFFFFA23A), Color(0xFFE95B18)]) : const LinearGradient(colors: [Colors.white, Color(0xFFFFF7EF)]),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: active ? qorzOrange : const Color(0xFFE8DCCF)),
-          boxShadow: active ? [BoxShadow(color: qorzOrange.withValues(alpha: .24), blurRadius: 12, offset: const Offset(0, 5))] : const [],
+    return Expanded(child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(
+            gradient: active
+                ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                    colors: [Color(0xFFFFA43D), Color(0xFFF36B16)])
+                : const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                    colors: [Colors.white, Color(0xFFFFF8F0)]),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: active ? qorzOrange : const Color(0xFFE8DCCF), width: active ? 1.5 : 1),
+            boxShadow: active
+                ? [BoxShadow(color: qorzOrange.withValues(alpha: .24), blurRadius: 12, offset: const Offset(0, 4)),
+                   const BoxShadow(color: Color(0x22FFFFFF), blurRadius: 2, offset: Offset(-1, -1))]
+                : const [BoxShadow(color: Color(0x10000000), blurRadius: 6, offset: Offset(0, 3))],
+          ),
+          child: Center(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: active ? Colors.white : qorzInk, fontWeight: FontWeight.w900, fontSize: 11))),
         ),
-        child: Center(child: Text(label, style: TextStyle(color: active ? Colors.white : qorzInk, fontWeight: FontWeight.w900, fontSize: 12))),
       ),
     ));
   }
@@ -1478,19 +1552,25 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                             const SizedBox(height: 9),
-                            Row(children: [
-                              Expanded(child: OutlinedButton.icon(
-                                onPressed: () => setState(() { rentalPackage = !rentalPackage; }),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: () => setState(() => rentalPackage = !rentalPackage),
                                 icon: Icon(rentalPackage ? Icons.check_circle_rounded : Icons.car_rental_rounded, color: qorzOrange),
-                                label: Text(rentalPackage ? 'RENTALS ON' : 'RENTALS OFF', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: qorzInk)),
-                                style: OutlinedButton.styleFrom(side: BorderSide(color: rentalPackage ? qorzOrange : const Color(0xFFE8DCCF))),
-                              )),
+                                label: Text(rentalPackage ? 'RENTALS ON' : 'RENTALS OFF',
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: qorzInk)),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(46),
+                                  side: BorderSide(color: rentalPackage ? qorzOrange : const Color(0xFFE8DCCF)),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(children: [
+                              _choicePill('NON-AC', acPreference == 'Non-AC', () => setState(() => acPreference = 'Non-AC')),
                               const SizedBox(width: 8),
-                              Expanded(child: Row(children: [
-                                _choicePill('NON-AC', acPreference == 'Non-AC', () => setState(() => acPreference = 'Non-AC')),
-                                const SizedBox(width: 5),
-                                _choicePill('AC', acPreference == 'AC', () => setState(() => acPreference = 'AC')),
-                              ])),
+                              _choicePill('AC', acPreference == 'AC', () => setState(() => acPreference = 'AC')),
                             ]),
                             if (rentalPackage) Padding(
                               padding: const EdgeInsets.only(top: 8),
@@ -2218,7 +2298,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _serviceChoice(String label, IconData icon) {
     final active = label == 'Cab' ? service == 'Cab' : service == label;
     return Expanded(child: InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       onTap: () {
         if (label == 'Seat Sharing' && selectedPickup != null && selectedDrop != null && !_seatSharingEligible) {
           _notice('Please select a different service. Seat Sharing is available only for Airport and Outstation trips.', error: true);
@@ -2232,6 +2312,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        constraints: const BoxConstraints(minHeight: 78),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
