@@ -116,12 +116,17 @@ class _LoginScreenState extends State<LoginScreen> {
                             width: double.infinity,
                             padding: const EdgeInsets.all(24),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Colors.white, Color(0xFFFFFEFC), Color(0xFFFFF9F1)],
+                              ),
                               borderRadius: BorderRadius.circular(30),
-                              border: Border.all(color: Colors.white, width: 1.5),
+                              border: Border.all(color: const Color(0xFFFFE5CF), width: 1.25),
                               boxShadow: [
-                                BoxShadow(color: qorzOrange.withValues(alpha: .13), blurRadius: 36, offset: const Offset(0, 18)),
-                                const BoxShadow(color: Color(0x22A56A38), blurRadius: 18, offset: Offset(0, 7)),
+                                BoxShadow(color: qorzOrange.withValues(alpha: .20), blurRadius: 38, spreadRadius: 1, offset: const Offset(0, 20)),
+                                const BoxShadow(color: Color(0x247A4B2A), blurRadius: 16, offset: Offset(0, 9)),
+                                const BoxShadow(color: Colors.white, blurRadius: 3, spreadRadius: -1, offset: Offset(-3, -3)),
                               ],
                             ),
                             child: Column(
