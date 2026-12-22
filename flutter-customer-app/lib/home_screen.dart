@@ -40,17 +40,69 @@ class _HomeScreenState extends State<HomeScreen> {
   List<CustomerBooking> bookings = [];
   String? tripsError;
   String profileGender = '';
+  List<Map<String, dynamic>> savedLocations = [];
 
   @override
   void initState() {
     super.initState();
     _loadBookings();
+    _loadSavedLocations();
     _loadProfileAvatar();
     _promotionTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!mounted || !_promotionController.hasClients) return;
       _promotionIndex = (_promotionIndex + 1) % 5;
       _promotionController.animateToPage(_promotionIndex, duration: const Duration(milliseconds: 550), curve: Curves.easeInOut);
     });
+  }
+
+  Future<void> _loadSavedLocations() async {
+    try {
+      final rows = await data.loadSavedLocations();
+      if (mounted) setState(() => savedLocations = rows);
+    } catch (_) {
+      // Saved locations are optional; booking remains available without them.
+    }
+  }
+
+  Future<void> _chooseSavedLocation(bool isPickup) async {
+    if (savedLocations.isEmpty) {
+      await _loadSavedLocations();
+      if (savedLocations.isEmpty) {
+        if (mounted) _notice('No saved locations found.', error: true);
+        return;
+      }
+    }
+    if (!mounted) return;
+    final chosen = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheetContext) => SafeArea(child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+        children: [
+          const Padding(padding: EdgeInsets.only(left: 4, bottom: 10), child: Text('Choose a saved location', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: qorzInk))),
+          ...savedLocations.map((row) {
+            final place = row['place'] is Map ? Map<String, dynamic>.from(row['place'] as Map) : <String, dynamic>{};
+            final label = (place['label'] ?? row['label'] ?? place['name'] ?? '').toString();
+            return ListTile(
+              leading: const Icon(Icons.bookmark_outline_rounded, color: qorzOrange),
+              title: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),
+              onTap: () => Navigator.pop(sheetContext, place.isEmpty ? null : {...place, 'label': label}),
+            );
+          }),
+        ],
+      )),
+    );
+    if (chosen == null || !mounted) return;
+    final label = (chosen['label'] ?? '').toString();
+    setState(() {
+      if (isPickup) { pickup.text = label; selectedPickup = chosen; pickupSuggestions = []; }
+      else { destination.text = label; selectedDrop = chosen; dropSuggestions = []; }
+      routeKm = null;
+      routeMinutes = null;
+    });
+    _calculateRoadRoute();
   }
 
   Future<void> _loadProfileAvatar() async {
@@ -297,8 +349,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ],
                           const SizedBox(height: 14),
+                          if (savedLocations.isNotEmpty) Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => _chooseSavedLocation(true), icon: const Icon(Icons.bookmarks_outlined, size: 17), label: const Text('Saved pickup locations'))),
                           _locationField('Pickup location', Icons.my_location_rounded, pickup, true),
                           Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _swapLocations, icon: const Icon(Icons.swap_vert_rounded, size: 18), label: const Text('Swap pickup and drop'))),
+                          Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => _chooseSavedLocation(false), icon: const Icon(Icons.bookmarks_outlined, size: 17), label: const Text('Saved drop locations'))),
                           _locationField('Where to?', Icons.location_on_rounded, destination, false),
                           if (routeKm != null) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [const Icon(Icons.route_rounded, size: 16, color: qorzOrange), const SizedBox(width: 6), Text('${routeKm!.toStringAsFixed(1)} km • ${routeMinutes!.round()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))])) else if (routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Calculating road route…', style: TextStyle(fontSize: 11, color: Color(0xFF786F66)))),
                           const SizedBox(height: 16),
