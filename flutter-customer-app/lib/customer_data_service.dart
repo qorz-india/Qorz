@@ -197,6 +197,41 @@ class CustomerDataService {
     return (jsonDecode(response.body) as List<dynamic>).map((row) => Map<String, dynamic>.from(row as Map)).toList();
   }
 
+  Future<List<Map<String, dynamic>>> loadSeatShareTrips() async {
+    final uri = Uri.parse('$_url/rest/v1/seat_share_trips').replace(queryParameters: {
+      'select': 'id,pickup,dropoff,departure_at,arrival_at,total_seats,available_seats,fare_per_seat,status,route_kind,pickup_stops,origin_lat,origin_lng,destination_lat,destination_lng,vehicle_type_snapshot',
+      'status': 'eq.published', 'departure_at': 'gt.${DateTime.now().toUtc().toIso8601String()}',
+      'available_seats': 'gt.0', 'order': 'departure_at.asc', 'limit': '100',
+    });
+    final response = await http.get(uri, headers: await _headers()).timeout(const Duration(seconds: 25));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+    return (jsonDecode(response.body) as List<dynamic>).map((row) => Map<String, dynamic>.from(row as Map)).toList();
+  }
+
+  Future<Map<String, dynamic>> bookSeatShareTrip({
+    required String tripId,
+    required int seats,
+    required Map<String, dynamic> pickupStop,
+    required Map<String, dynamic> dropoffStop,
+  }) async {
+    final response = await http.post(Uri.parse('$_url/rest/v1/rpc/book_seat_share_trip'),
+      headers: await _headers(),
+      body: jsonEncode({'p_trip_id': tripId, 'p_seats': seats, 'p_pickup_stop': pickupStop, 'p_dropoff_stop': dropoffStop}),
+    ).timeout(const Duration(seconds: 30));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+    final decoded = jsonDecode(response.body);
+    if (decoded is List && decoded.isNotEmpty) return Map<String, dynamic>.from(decoded.first as Map);
+    if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    throw Exception('Seat Sharing booking response was empty.');
+  }
+
+  Future<void> cancelSeatShareBooking(String bookingId) async {
+    final response = await http.post(Uri.parse('$_url/rest/v1/rpc/cancel_seat_share_booking'),
+      headers: await _headers(), body: jsonEncode({'p_booking_id': bookingId}),
+    ).timeout(const Duration(seconds: 25));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+  }
+
   Future<bool> dispatchCustomerBooking(String bookingId) async {
     final token=await _validAccessToken();
     try {
