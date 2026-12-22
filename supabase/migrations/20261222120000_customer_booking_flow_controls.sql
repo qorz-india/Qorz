@@ -73,6 +73,24 @@ create trigger qorz_block_customer_cancel_after_arrival
 before update of status, booking_details on public.bookings
 for each row execute function public.qorz_block_customer_cancel_after_arrival();
 
+-- Align the existing booking update guard with the customer cancellation policy.
+-- Customers may cancel while the booking is searching or accepted/assigned, but not after arrival.
+do $
+declare
+  v_definition text;
+  v_old text := 'old.status in (''requested'',''searching'',''accepted'',''driver_arrived'',''in_progress'')';
+  v_new text := 'old.status in (''requested'',''searching'',''accepted'',''assigned'',''driver_assigned'')';
+begin
+  select pg_get_functiondef('public.qorz_guard_booking_updates()'::regprocedure)
+  into v_definition;
+  if position(v_old in v_definition) = 0 then
+    raise exception 'Could not locate the customer status guard in qorz_guard_booking_updates().';
+  end if;
+  v_definition := replace(v_definition, v_old, v_new);
+  execute v_definition;
+end;
+$;
+
 create or replace function public.qorz_partner_can_receive_booking(p_booking_id uuid, p_driver_id uuid)
 returns boolean
 language plpgsql
