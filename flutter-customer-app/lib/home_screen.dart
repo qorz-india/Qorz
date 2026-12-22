@@ -1497,6 +1497,157 @@ class _HomeScreenState extends State<HomeScreen> {
     timer.cancel();
   }
 
+  Future<void> _showSavedLocations() async {
+    Navigator.pop(context);
+    var rows = <Map<String, dynamic>>[];
+    var loading = true;
+    String? error;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => StatefulBuilder(builder: (sheetContext, refresh) {
+        Future<void> load() async {
+          refresh(() { loading = true; error = null; });
+          try { rows = await data.loadSavedLocations(); }
+          catch (e) { error = e.toString().replaceFirst('Exception: ', ''); }
+          if (sheetContext.mounted) refresh(() => loading = false);
+        }
+        Future<void> edit([Map<String, dynamic>? row]) async {
+          final label = TextEditingController(text: row?['label']?.toString() ?? '');
+          final place = TextEditingController(text: row?['place']?.toString() ?? '');
+          final formKey = GlobalKey<FormState>();
+          final ok = await showDialog<bool>(
+            context: sheetContext,
+            builder: (dialogContext) => AlertDialog(
+              title: Text(row == null ? 'Add saved location' : 'Edit saved location'),
+              content: Form(key: formKey, child: Column(mainAxisSize: MainAxisSize.min, children: [
+                TextFormField(controller: label, decoration: const InputDecoration(labelText: 'Label (Home, Work...)'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter a label.' : null),
+                const SizedBox(height: 10),
+                TextFormField(controller: place, minLines: 2, maxLines: 3, decoration: const InputDecoration(labelText: 'Full address', alignLabelWithHint: true), validator: (v) => v == null || v.trim().isEmpty ? 'Enter an address.' : null),
+              ])),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+                FilledButton(onPressed: () {
+                  if (formKey.currentState!.validate()) Navigator.pop(dialogContext, true);
+                }, child: const Text('SAVE')),
+              ],
+            ),
+          );
+          if (ok == true) {
+            try {
+              await data.saveCustomerLocation(id: row?['id']?.toString(), label: label.text, place: place.text);
+              await load();
+              if (mounted) _notice('Saved location updated.');
+            } catch (e) { if (mounted) _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
+          }
+          label.dispose(); place.dispose();
+        }
+        Future<void> remove(Map<String, dynamic> row) async {
+          final yes = await showDialog<bool>(context: sheetContext, builder: (ctx) => AlertDialog(
+            title: const Text('Delete saved location?'),
+            content: Text('Delete "${row['label']}" from your saved locations?'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('NO')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('YES, DELETE')),
+            ],
+          ));
+          if (yes == true) {
+            try { await data.deleteCustomerLocation(row['id'].toString()); await load(); }
+            catch (e) { if (mounted) _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
+          }
+        }
+        if (loading && rows.isEmpty && error == null) Future.microtask(load);
+        return SafeArea(child: Container(
+          height: MediaQuery.of(sheetContext).size.height * .78,
+          decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+          child: Column(children: [
+            Padding(padding: const EdgeInsets.fromLTRB(20, 20, 12, 12), child: Row(children: [
+              const Expanded(child: Text('Saved Locations', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: qorzInk))),
+              IconButton(onPressed: () => edit(), icon: const Icon(Icons.add_location_alt_rounded, color: qorzOrange), tooltip: 'Add location'),
+              IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close_rounded)),
+            ])),
+            const Divider(height: 1),
+            Expanded(child: loading
+              ? const Center(child: CircularProgressIndicator())
+              : error != null
+                ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(error!, textAlign: TextAlign.center)))
+                : rows.isEmpty
+                  ? const Center(child: Text('No saved locations yet. Tap + to add Home, Work or another place.'))
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: rows.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (ctx, index) {
+                        final row = rows[index];
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const CircleAvatar(backgroundColor: Color(0xFFFFF0E3), child: Icon(Icons.place_rounded, color: qorzOrange)),
+                          title: Text(row['label']?.toString() ?? 'Saved location', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          subtitle: Text(row['place']?.toString() ?? ''),
+                          trailing: PopupMenuButton<String>(
+                            onSelected: (v) { if (v == 'edit') edit(row); if (v == 'delete') remove(row); },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(value: 'edit', child: Text('Edit')),
+                              PopupMenuItem(value: 'delete', child: Text('Delete')),
+                            ],
+                          ),
+                        );
+                      },
+                    )),
+          ]),
+        ));
+      }),
+    );
+  }
+
+  Future<void> _showBookingPolicy() async {
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('QORZ Booking Policy'),
+      content: const SingleChildScrollView(child: Text(
+        'Please verify your pickup and drop locations, selected service, vehicle option, fare estimate and booking time before confirming. Booking requests are subject to Hero availability and confirmation. Keep your registered phone reachable for trip updates. Do not share your trip-start OTP until you are physically with the assigned Hero and ready to begin the trip. Cancellation is subject to the QORZ Cancellation Policy. Final fare and trip details are shown in the booking and trip records.'
+      )),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CLOSE'))],
+    ));
+  }
+
+  Future<void> _showLegalInfo(String title) async {
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text('For the current official $title, please visit qorz.in or contact QORZ Support at 8147004744.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CLOSE')),
+        FilledButton(onPressed: () {
+          Navigator.pop(ctx);
+          launchUrl(Uri.parse('https://qorz.in'), mode: LaunchMode.externalApplication);
+        }, child: const Text('OPEN QORZ WEBSITE')),
+      ],
+    ));
+  }
+
+  Future<void> _confirmLogout() async {
+    Navigator.pop(context);
+    final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Confirm logout'),
+      content: const Text('Are you sure you want to log out of QORZ?'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('NO')),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: qorzRed),
+          onPressed: () => Navigator.pop(ctx, true), child: const Text('YES, LOG OUT')),
+      ],
+    ));
+    if (yes == true) await logout();
+  }
+
+  Future<void> _showWalletUnavailable() async {
+    Navigator.pop(context);
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('QORZ Wallet'),
+      content: const Text('The customer wallet is not connected in this app yet. No wallet balance or payment details are available to display.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CLOSE'))],
+    ));
+  }
+
   Future<void> _showCancellationPolicy() async {
     await showDialog<void>(
       context: context,
@@ -1547,40 +1698,27 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(22, 24, 22, 28),
+                padding: const EdgeInsets.fromLTRB(22, 30, 22, 24),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('QORZ', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: qorzInk, letterSpacing: 1.2)),
-                  const SizedBox(height: 4),
+                  Image.asset('assets/qorz_uploaded_logo.png', width: 178, height: 58, fit: BoxFit.contain, alignment: Alignment.centerLeft),
+                  const SizedBox(height: 8),
                   const Text('YOUR JOURNEY STARTS HERE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: qorzOrange)),
                 ]),
               ),
               const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.home_rounded, color: qorzOrange),
-                title: const Text('Home'),
-                onTap: () { Navigator.pop(context); setState(() => tab = 0); },
-              ),
-              ListTile(
-                leading: const Icon(Icons.receipt_long_rounded, color: qorzOrange),
-                title: const Text('My Trips'),
-                onTap: () { Navigator.pop(context); setState(() => tab = 1); _showTrips(); },
-              ),
-              ListTile(
-                leading: const Icon(Icons.person_outline_rounded, color: qorzOrange),
-                title: const Text('Account'),
-                onTap: () { Navigator.pop(context); setState(() => tab = 2); },
-              ),
-              ListTile(
-                leading: const Icon(Icons.policy_outlined, color: qorzOrange),
-                title: const Text('Cancellation Policy'),
-                onTap: () { Navigator.pop(context); _showCancellationPolicy(); },
-              ),
-              const Spacer(),
+              Expanded(child: ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
+                ListTile(leading: const Icon(Icons.account_balance_wallet_outlined, color: qorzOrange), title: const Text('Wallet'), onTap: _showWalletUnavailable),
+                ListTile(leading: const Icon(Icons.bookmark_border_rounded, color: qorzOrange), title: const Text('Saved Locations'), onTap: _showSavedLocations),
+                ListTile(leading: const Icon(Icons.policy_outlined, color: qorzOrange), title: const Text('Cancellation Policy'), onTap: () { Navigator.pop(context); _showCancellationPolicy(); }),
+                ListTile(leading: const Icon(Icons.fact_check_outlined, color: qorzOrange), title: const Text('Booking Policy'), onTap: () { Navigator.pop(context); _showBookingPolicy(); }),
+                ListTile(leading: const Icon(Icons.privacy_tip_outlined, color: qorzOrange), title: const Text('Privacy Policy'), onTap: () { Navigator.pop(context); _showLegalInfo('Privacy Policy'); }),
+                ListTile(leading: const Icon(Icons.description_outlined, color: qorzOrange), title: const Text('Terms & Conditions'), onTap: () { Navigator.pop(context); _showLegalInfo('Terms & Conditions'); }),
+              ])),
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.logout_rounded, color: qorzRed),
                 title: const Text('Logout'),
-                onTap: logout,
+                onTap: _confirmLogout,
               ),
             ],
           ),
