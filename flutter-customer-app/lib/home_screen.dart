@@ -452,7 +452,7 @@ class _HomeScreenState extends State<HomeScreen> {
     const vehicles = ['Hatchback', 'Sedan', 'Ertiga', 'Crysta'];
     final city = selectedPickup != null && selectedDrop != null && _isCityTrip(selectedPickup!, selectedDrop!);
     final airport = selectedPickup != null && selectedDrop != null && _isAirportRoute(selectedPickup!, selectedDrop!);
-    final routeLabel = airport ? 'AIRPORT ROUTE' : city ? 'CITY FARE' : 'OUTSTATION FARE';
+    final routeLabel = airport ? (city ? 'AIRPORT • CITY RATE' : 'AIRPORT • OUTSTATION RATE') : city ? 'CITY FARE' : 'OUTSTATION FARE';
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SizedBox(height: 14),
       Row(children: [
