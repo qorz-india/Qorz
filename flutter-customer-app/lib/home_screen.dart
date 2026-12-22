@@ -40,6 +40,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Map<String, dynamic>? selectedPickup, selectedDrop;
   double? routeKm, routeMinutes;
   bool routeLoading = false;
+  int _routeRequestId = 0;
   String service = 'Cab';
   bool rentalPackage = false;
   String bookingMode = 'instant';
@@ -2330,6 +2331,8 @@ class _HomeScreenState extends State<HomeScreen> {
               else _dropSearchTimer = Timer(const Duration(milliseconds: 300), () => _searchPlaces(value, false));
             }
             routeKm = null;
+            routeMinutes = null;
+            routeLoading = false;
             routePoints = [];
           });
         },
@@ -2482,8 +2485,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
   Future<void> _calculateRoadRoute() async {
     final from = selectedPickup; final to = selectedDrop;
-    if (from == null || to == null) return;
+    if (from == null || to == null) { if (mounted) setState(() { routeKm = null; routeMinutes = null; routePoints = []; routeLoading = false; }); return; }
     if ((from['lat'] as num?) == null || (from['lon'] as num?) == null || (to['lat'] as num?) == null || (to['lon'] as num?) == null) return;
+    final requestId = ++_routeRequestId;
     setState(() { routeLoading = true; routeKm = null; routeMinutes = null; routePoints = []; });
     try {
       final coordinates = '${from['lon']},${from['lat']};${to['lon']},${to['lat']}';
@@ -2494,11 +2498,11 @@ class _HomeScreenState extends State<HomeScreen> {
       final routes = body['routes'] as List<dynamic>? ?? [];
       if (routes.isEmpty) throw Exception('No road route found');
       final route = routes.first as Map<String, dynamic>;
-      if (!mounted) return;
+      if (!mounted || requestId != _routeRequestId || !identical(from, selectedPickup) || !identical(to, selectedDrop)) return;
       setState(() { routeKm = (route['distance'] as num).toDouble() / 1000; routeMinutes = (route['duration'] as num).toDouble() / 60; routePoints = _decodeRoute(route['geometry']?.toString() ?? ''); driverTripArea = _isCityTrip(from, to) ? 'city' : 'outstation'; });
     } catch (_) {
-      if (mounted) _notice('Could not calculate the road route. Please try again.', error: true);
+      if (mounted && requestId == _routeRequestId) _notice('Could not calculate the road route. Please try again.', error: true);
     } finally {
-      if (mounted) setState(() => routeLoading = false);
+      if (mounted && requestId == _routeRequestId) setState(() => routeLoading = false);
     }
   }}
