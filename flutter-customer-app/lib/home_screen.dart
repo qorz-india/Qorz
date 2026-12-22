@@ -47,6 +47,12 @@ class _HomeScreenState extends State<HomeScreen> {
   String selectedVehicle = 'Sedan';
   int rentalPackageIndex = 1;
   int rentalDays = 1;
+  String driverTripArea = 'city';
+  String driverTripDirection = 'one_way';
+  String driverVehicleType = 'Sedan';
+  String driverTransmission = 'Manual';
+  DateTime? driverStartDate;
+  DateTime? driverEndDate;
   DateTime? scheduledAt;
   int tab = 0;
   int? pressedNavIndex;
@@ -256,7 +262,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   double _estimateFare({required bool cityTrip, required double km, required int hour}) {
-    if (service == 'Driver') return cityTrip ? 299.0 : 1300.0;
+    if (service == 'Driver') {
+      final days = driverTripArea == 'outstation' && driverStartDate != null && driverEndDate != null
+          ? driverEndDate!.difference(DateTime(driverStartDate!.year, driverStartDate!.month, driverStartDate!.day)).inDays + 1
+          : 1;
+      return driverTripArea == 'city' ? 299.0 : 1300.0 * days;
+    }
     if (rentalPackage) {
       return BookingFareCalculator.rentalFare(
         vehicle: selectedVehicle, distanceKm: km, cityTrip: cityTrip,
