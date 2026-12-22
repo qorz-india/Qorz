@@ -52,6 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final data = CustomerDataService();
   bool bookingBusy = false, tripsBusy = false;
   List<CustomerBooking> bookings = [];
+  final Set<String> _shownAdvanceAssignmentBookings = {};
   String? tripsError;
   String profileGender = '';
   List<Map<String, dynamic>> savedLocations = [];
@@ -211,10 +212,27 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
   Future<void> _loadBookings() async {
-    setState(() { tripsBusy = true; tripsError = null; });
-    try { final rows = await data.loadMyBookings(); if (mounted) setState(() => bookings = rows); }
-    catch (e) { if (mounted) setState(() => tripsError = e.toString().replaceFirst('Exception: ', '')); }
-    finally { if (mounted) setState(() => tripsBusy = false); }
+    final previous = List<CustomerBooking>.from(bookings);
+    if (mounted) setState(() { tripsBusy = true; tripsError = null; });
+    try {
+      final rows = await data.loadMyBookings();
+      if (!mounted) return;
+      setState(() => bookings = rows);
+      if (previous.isNotEmpty) {
+        for (final row in rows) {
+          final status = row.status.toLowerCase();
+          final isAssigned = ['accepted', 'assigned', 'driver_assigned', 'driver_arrived', 'in_progress'].contains(status);
+          final wasAssigned = previous.any((old) => old.id == row.id && ['accepted', 'assigned', 'driver_assigned', 'driver_arrived', 'in_progress'].contains(old.status.toLowerCase()));
+          if (row.details['booking_mode'] == 'advance' && isAssigned && !wasAssigned && _shownAdvanceAssignmentBookings.add(row.id)) {
+            Future<void>.microtask(() { if (mounted) _showBookingDetails(row); });
+          }
+        }
+      }
+    } catch (e) {
+      if (mounted) setState(() => tripsError = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => tripsBusy = false);
+    }
   }
   bool _isCityTrip(Map<String, dynamic> from, Map<String, dynamic> to) {
     final pLat=(from['lat'] as num?)?.toDouble(), pLon=(from['lon'] as num?)?.toDouble();
@@ -672,8 +690,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 Expanded(child: OutlinedButton(
                   onPressed: () async {
                     setDialogState(() { elapsed = 0; timedOut = false; });
-                    final ok = await data.dispatchCustomerBooking(booking.id);
-                    if (!ok && mounted) _notice('Search retry could not reach the dispatch service.', error: true);
+                    try {
+                      await data.restartCustomerSearch(booking);
+                      final ok = await data.dispatchCustomerBooking(booking.id);
+                      if (!ok && mounted) _notice('Search retry could not reach the dispatch service.', error: true);
+                    } catch (e) {
+                      if (mounted) _notice(e.toString().replaceFirst('Exception: ', ''), error: true);
+                    }
                   },
                   child: const Text('RETRY'),
                 )),
