@@ -1160,7 +1160,7 @@ class _HomeScreenState extends State<HomeScreen> {
         estimatedFare: fare,
         vehicleType: serviceKey == 'driver' ? 'Driver (' + driverVehicleType + ' - ' + driverTransmission + ')' : selectedVehicle,
         bookingDetails: details,
-        scheduledAt: bookingMode == 'advance' ? scheduledAt : null,
+        scheduledAt: isDriver && driverStartDate != null && driverStartTime != null ? DateTime(driverStartDate!.year, driverStartDate!.month, driverStartDate!.day, driverStartTime!.hour, driverStartTime!.minute) : bookingMode == 'advance' ? scheduledAt : null,
       );
       await _loadBookings();
       if (!mounted) return;
@@ -1190,6 +1190,9 @@ class _HomeScreenState extends State<HomeScreen> {
         routeMinutes = null;
         routePoints = [];
         scheduledAt = null;
+        driverStartDate = null;
+        driverEndDate = null;
+        driverStartTime = null;
         bookingMode = 'instant';
       });
     } catch (e) {
