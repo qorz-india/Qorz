@@ -254,13 +254,12 @@ class CustomerDataService {
     if (rows.isEmpty) throw Exception('This booking can no longer be searched. Refresh My Bookings.');
   }
 
-  Future<void> cancelBooking({required String bookingId, required String reason}) async {
-    if (reason.trim().length < 5) throw Exception('Please enter a clear cancellation reason.');
+  Future<void> cancelBooking({required String bookingId, String reason = ''}) async {
     final token = await _validAccessToken();
     final response = await http.post(
       Uri.parse('$_url/rest/v1/rpc/customer_cancel_booking'),
       headers: {...await _headers(), 'Authorization': 'Bearer $token'},
-      body: jsonEncode({'p_booking_id': bookingId, 'p_reason': reason.trim()}),
+      body: jsonEncode({'p_booking_id': bookingId, 'p_reason': reason.trim().isEmpty ? 'Customer cancelled' : reason.trim()}),
     ).timeout(const Duration(seconds: 25));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     try {
