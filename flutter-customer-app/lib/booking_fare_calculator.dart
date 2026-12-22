@@ -27,6 +27,20 @@ class BookingFareCalculator {
     'Crysta': VehicleOutstationRate(25, 20, 500),
   };
 
+  static const Map<String, double> rentalExtraKmRates = {
+    'Hatchback': 18,
+    'Sedan': 20,
+    'Ertiga': 22,
+    'Crysta': 26,
+  };
+
+  static const Map<String, double> rentalExtraHourRates = {
+    'Hatchback': 250,
+    'Sedan': 275,
+    'Ertiga': 350,
+    'Crysta': 400,
+  };
+
   static const Map<String, List<double>> cityRentalPackages = {
     'Hatchback': [1150, 2150, 3150],
     'Sedan': [1300, 2400, 3500],
@@ -70,6 +84,9 @@ class BookingFareCalculator {
     final totalKm = distanceKm * 2;
     return (totalKm > days * 300 ? totalKm : days * 300) * rate.roundTripPerKm + rate.driverBata * days;
   }
+
+  static double rentalExtraKmRate(String vehicle) => rentalExtraKmRates[vehicle] ?? 0;
+  static double rentalExtraHourRate(String vehicle) => rentalExtraHourRates[vehicle] ?? 0;
 
   static String displayName(String vehicle) => vehicle == 'Crysta' ? 'Innova' : vehicle;
 }
