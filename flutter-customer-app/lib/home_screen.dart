@@ -123,7 +123,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       key: scaffoldKey,
       resizeToAvoidBottomInset: false,
-      resizeToAvoidBottomInset: false,
       backgroundColor: qorzCream,
       drawer: Drawer(
         backgroundColor: Colors.white,
