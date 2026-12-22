@@ -887,6 +887,7 @@ class _HomeScreenState extends State<HomeScreen> {
         'area': area,
         'route_kind': airportRoute ? 'airport' : area,
         'booking_mode': bookingMode,
+        'booking_schedule': bookingMode == 'instant' ? 'now' : 'advance',
         'trip_type': service == 'Driver' ? driverTripDirection.replaceAll('_', '-') : rentalPackage ? 'round-trip' : 'one-way',
         if (service == 'Driver') 'driver_trip_area': driverTripArea,
         if (service == 'Driver') 'driver_vehicle_category': driverVehicleType,
@@ -911,6 +912,8 @@ class _HomeScreenState extends State<HomeScreen> {
         'rental_extra_km_charge': rentalPackage && cityTrip ? BookingFareCalculator.rentalExtraKmRate(selectedVehicle) : null,
         'rental_extra_hour_charge': rentalPackage && cityTrip ? BookingFareCalculator.rentalExtraHourRate(selectedVehicle) : null,
         'rental_days': rentalPackage && !cityTrip ? rentalDays : null,
+        'days': rentalPackage && !cityTrip ? rentalDays : null,
+        'note': rentalPackage ? 'AC/Non-AC is a preference only; same fare. Subject to availability.' : null,
         if (bookingMode == 'instant') 'search_started_at': DateTime.now().toUtc().toIso8601String(),
       };
       final item = await data.createBooking(
