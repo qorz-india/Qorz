@@ -48,9 +48,67 @@ class CustomerDataService {
   static const _key = 'sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-';
   static const _storage = FlutterSecureStorage();
 
+  Future<String?>? _refreshing;
+
+  int? _jwtExpiry(String token) {
+    try {
+      final parts = token.split('.');
+      if (parts.length != 3) return null;
+      final payload = utf8.decode(base64Url.decode(base64Url.normalize(parts[1])));
+      final data = jsonDecode(payload) as Map<String, dynamic>;
+      return (data['exp'] as num?)?.toInt();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> _refreshAccessToken() async {
+    final refreshToken = await _storage.read(key: 'customer_refresh_token');
+    if (refreshToken == null || refreshToken.isEmpty) return null;
+    try {
+      final response = await http.post(
+        Uri.parse('$_url/auth/v1/token?grant_type=refresh_token'),
+        headers: {'apikey': _key, 'Content-Type': 'application/json'},
+        body: jsonEncode({'refresh_token': refreshToken}),
+      ).timeout(const Duration(seconds: 20));
+      if (response.statusCode < 200 || response.statusCode >= 300) return null;
+      final result = jsonDecode(response.body) as Map<String, dynamic>;
+      final access = result['access_token']?.toString();
+      final refresh = result['refresh_token']?.toString();
+      if (access == null || access.isEmpty) return null;
+      await _storage.write(key: 'customer_access_token', value: access);
+      if (refresh != null && refresh.isNotEmpty) {
+        await _storage.write(key: 'customer_refresh_token', value: refresh);
+      }
+      return access;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String> _validAccessToken() async {
+    var token = await _storage.read(key: 'customer_access_token');
+    if (token == null || token.isEmpty) {
+      throw Exception('Login session expired. Please log in again.');
+    }
+    final expiry = _jwtExpiry(token);
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    if (expiry != null && expiry > now + 60) return token;
+
+    _refreshing ??= _refreshAccessToken();
+    final refreshed = await _refreshing!;
+    _refreshing = null;
+    if (refreshed == null) {
+      await _storage.delete(key: 'customer_access_token');
+      await _storage.delete(key: 'customer_refresh_token');
+      throw Exception('Your login session has expired. Please log in again.');
+    }
+    token = refreshed;
+    return token;
+  }
+
   Future<Map<String, String>> _headers() async {
-    final token = await _storage.read(key: 'customer_access_token');
-    if (token == null || token.isEmpty) throw Exception('Login session expired. Please log in again.');
+    final token = await _validAccessToken();
     return {'apikey': _key, 'Authorization': 'Bearer $token', 'Content-Type': 'application/json', 'Accept': 'application/json'};
   }
 
