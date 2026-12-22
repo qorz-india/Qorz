@@ -458,11 +458,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _driverBookingOptions() {
     Widget pair(String first, String second, String selected, ValueChanged<String> onChanged) {
-      return Expanded(child: Row(children: [
+      return Row(children: [
         Expanded(child: _choicePill(first, selected == first, () => onChanged(first))),
-        const SizedBox(width: 4),
+        const SizedBox(width: 6),
         Expanded(child: _choicePill(second, selected == second, () => onChanged(second))),
-      ]));
+      ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SizedBox(height: 12),
