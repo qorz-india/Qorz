@@ -14,6 +14,7 @@ import 'package:latlong2/latlong.dart';
 import 'main.dart';
 import 'login_screen.dart';
 import 'customer_data_service.dart';
+import 'booking_fare_calculator.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -41,6 +42,11 @@ class _HomeScreenState extends State<HomeScreen> {
   bool routeLoading = false;
   String service = 'Cab';
   bool rentalPackage = false;
+  String bookingMode = 'instant';
+  String acPreference = 'Non-AC';
+  String selectedVehicle = 'Sedan';
+  int rentalPackageIndex = 1;
+  DateTime? scheduledAt;
   int tab = 0;
   int? pressedNavIndex;
   final data = CustomerDataService();
@@ -231,16 +237,163 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   double _estimateFare({required bool cityTrip, required double km, required int hour}) {
-    if(service=='Driver') return cityTrip ? 299.0 : 1300.0;
-    if(rentalPackage) {
-      if(cityTrip) return 2400.0; // Native default: Sedan, 8 hours / 80 km.
-      return math.max(km*2,300.0)*13.0+350.0;
+    if (service == 'Driver') return cityTrip ? 299.0 : 1300.0;
+    if (rentalPackage) {
+      return BookingFareCalculator.rentalFare(
+        vehicle: selectedVehicle, distanceKm: km, cityTrip: cityTrip,
+        packageIndex: rentalPackageIndex,
+      );
     }
-    if(cityTrip) {
-      final base=math.max(119.0,119.0+math.max(0.0,km-4.0)*20.0);
-      return base+(hour>=23||hour<5?50.0:0.0);
+    return BookingFareCalculator.cabFare(
+      vehicle: selectedVehicle, distanceKm: km, cityTrip: cityTrip,
+      ac: acPreference == 'AC', pickupHour: hour,
+    );
+  }
+
+  double _fareForVehicle(String vehicle) {
+    if (routeKm == null || selectedPickup == null || selectedDrop == null) return 0;
+    final city = _isCityTrip(selectedPickup!, selectedDrop!);
+    final hour = bookingMode == 'advance' && scheduledAt != null ? scheduledAt!.hour : DateTime.now().hour;
+    if (rentalPackage) {
+      return BookingFareCalculator.rentalFare(
+        vehicle: vehicle, distanceKm: routeKm!, cityTrip: city,
+        packageIndex: rentalPackageIndex,
+      );
     }
-    return km*16.0+350.0;
+    return BookingFareCalculator.cabFare(
+      vehicle: vehicle, distanceKm: routeKm!, cityTrip: city,
+      ac: acPreference == 'AC', pickupHour: hour,
+    );
+  }
+
+  bool _isAirportRoute(Map<String, dynamic> from, Map<String, dynamic> to) {
+    final value = (from['label'].toString() + ' ' + to['label'].toString()).toLowerCase();
+    return value.contains('airport') || value.contains('ವಿಮಾನ ನಿಲ್ದಾಣ');
+  }
+
+  String _vehicleAsset(String vehicle) {
+    switch (vehicle) {
+      case 'Hatchback': return 'assets/vehicles/hatchback.png';
+      case 'Ertiga': return 'assets/vehicles/ertiga.png';
+      case 'Crysta': return 'assets/vehicles/innova.png';
+      default: return 'assets/vehicles/sedan.png';
+    }
+  }
+
+  Widget _choicePill(String label, bool active, VoidCallback onTap) {
+    return Expanded(child: GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+        decoration: BoxDecoration(
+          gradient: active ? const LinearGradient(colors: [Color(0xFFFFA23A), Color(0xFFE95B18)]) : const LinearGradient(colors: [Colors.white, Color(0xFFFFF7EF)]),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: active ? qorzOrange : const Color(0xFFE8DCCF)),
+          boxShadow: active ? [BoxShadow(color: qorzOrange.withValues(alpha: .24), blurRadius: 12, offset: const Offset(0, 5))] : const [],
+        ),
+        child: Center(child: Text(label, style: TextStyle(color: active ? Colors.white : qorzInk, fontWeight: FontWeight.w900, fontSize: 12))),
+      ),
+    ));
+  }
+
+  Widget _routePreviewCard() {
+    if (routePoints.isEmpty || routeKm == null || routeMinutes == null) return const SizedBox.shrink();
+    final bounds = LatLngBounds.fromPoints(routePoints);
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: const Color(0xFFFFFCF8), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFFFD9B8)), boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .10), blurRadius: 16, offset: const Offset(0, 6))]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: SizedBox(height: 154, child: FlutterMap(
+            options: MapOptions(initialCameraFit: CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(28)), initialZoom: 12, interactionOptions: const InteractionOptions(flags: InteractiveFlag.none)),
+            children: [
+              TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'in.qorz.customer'),
+              PolylineLayer(polylines: [Polyline(points: routePoints, strokeWidth: 5, color: qorzOrange)]),
+              MarkerLayer(markers: [
+                Marker(point: routePoints.first, width: 30, height: 30, child: const Icon(Icons.trip_origin, color: Color(0xFF23834A), size: 25)),
+                Marker(point: routePoints.last, width: 34, height: 34, child: const Icon(Icons.location_pin, color: qorzRed, size: 32)),
+              ]),
+            ],
+          )),
+        ),
+        const SizedBox(height: 10),
+        Row(children: [
+          const Icon(Icons.route_rounded, color: qorzOrange, size: 18),
+          const SizedBox(width: 7),
+          Expanded(child: Text(routeKm!.toStringAsFixed(1) + ' km road distance', style: const TextStyle(fontWeight: FontWeight.w900, color: qorzInk))),
+          const Icon(Icons.schedule_rounded, color: qorzOrange, size: 17),
+          const SizedBox(width: 5),
+          Text(routeMinutes!.round().toString() + ' min', style: const TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
+        ]),
+        Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _showRouteMap, icon: const Icon(Icons.open_in_full_rounded, size: 15), label: const Text('View route details'))),
+      ]),
+    );
+  }
+
+  Widget _vehicleSelectionList() {
+    const vehicles = ['Hatchback', 'Sedan', 'Ertiga', 'Crysta'];
+    final city = selectedPickup != null && selectedDrop != null && _isCityTrip(selectedPickup!, selectedDrop!);
+    final airport = selectedPickup != null && selectedDrop != null && _isAirportRoute(selectedPickup!, selectedDrop!);
+    final routeLabel = airport ? 'AIRPORT ROUTE' : city ? 'CITY FARE' : 'OUTSTATION FARE';
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 14),
+      Row(children: [
+        const Expanded(child: Text('Choose your cab', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: qorzInk))),
+        Text(routeLabel, style: const TextStyle(fontSize: 9, letterSpacing: .8, fontWeight: FontWeight.w900, color: qorzOrange)),
+      ]),
+      const SizedBox(height: 5),
+      ...vehicles.map((vehicle) {
+        final active = selectedVehicle == vehicle;
+        final fare = _fareForVehicle(vehicle);
+        final subtitle = vehicle == 'Hatchback' ? 'Compact • 4 seats' : vehicle == 'Sedan' ? 'Comfort • 4 seats' : vehicle == 'Ertiga' ? 'Family • 6 seats' : 'Premium • 6 seats';
+        return GestureDetector(
+          onTap: () => setState(() => selectedVehicle = vehicle),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            margin: const EdgeInsets.only(bottom: 7),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(color: active ? const Color(0xFFFFF0E2) : Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: active ? qorzOrange : const Color(0xFFEDE1D5), width: active ? 1.7 : 1), boxShadow: active ? [BoxShadow(color: qorzOrange.withValues(alpha: .15), blurRadius: 12, offset: const Offset(0, 4))] : const []),
+            child: Row(children: [
+              SizedBox(width: 94, height: 54, child: Image.asset(_vehicleAsset(vehicle), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.local_taxi_rounded, size: 38, color: qorzOrange))),
+              const SizedBox(width: 9),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(BookingFareCalculator.displayName(vehicle), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzInk, fontSize: 13)),
+                Text(subtitle, style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
+              ])),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(fare > 0 ? '₹' + fare.round().toString() : '—', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: qorzOrange)),
+                Text(active ? 'SELECTED' : 'SELECT', style: TextStyle(fontSize: 8, letterSpacing: .8, fontWeight: FontWeight.w900, color: active ? qorzOrange : const Color(0xFF8B8178))),
+              ]),
+              const SizedBox(width: 4),
+              Icon(active ? Icons.radio_button_checked : Icons.radio_button_off, color: active ? qorzOrange : const Color(0xFFB9AA9C), size: 19),
+            ]),
+          ),
+        );
+      }),
+    ]);
+  }
+
+  Future<void> _selectAdvanceSchedule() async {
+    final now = DateTime.now();
+    final initial = scheduledAt ?? now.add(const Duration(hours: 1));
+    final date = await showDatePicker(
+      context: context,
+      initialDate: DateTime(initial.year, initial.month, initial.day),
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 1, now.month, now.day),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(initial));
+    if (time == null || !mounted) return;
+    final value = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    if (!value.isAfter(DateTime.now())) {
+      _notice('Choose a future pickup date and time.', error: true);
+      return;
+    }
+    setState(() => scheduledAt = value);
   }
 
   Future<void> _findSeatSharingTrips() async {
