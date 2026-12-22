@@ -24,37 +24,6 @@ class QorzBackdrop extends StatelessWidget {
             ),
           ),
         ),
-        Positioned(
-          left: 0, right: 0, bottom: 0,
-          height: height * .40,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                colors: [Color(0xFFFFC77F), Color(0xFFFF8A24)],
-              ),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(58),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: qorzOrange.withValues(alpha: .16),
-                  blurRadius: 28, offset: const Offset(0, -8),
-                ),
-              ],
-            ),
-          ),
-        ),
-        Positioned(
-          left: -90, bottom: height * .12,
-          child: Container(
-            width: height * .26, height: height * .26,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: .10),
-            ),
-          ),
-        ),
       ]),
     );
   }
