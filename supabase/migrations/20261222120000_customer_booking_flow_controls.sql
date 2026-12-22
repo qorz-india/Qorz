@@ -75,7 +75,7 @@ for each row execute function public.qorz_block_customer_cancel_after_arrival();
 
 -- Align the existing booking update guard with the customer cancellation policy.
 -- Customers may cancel while the booking is searching or accepted/assigned, but not after arrival.
-do $
+do $guard$
 declare
   v_definition text;
   v_old text := 'old.status in (''requested'',''searching'',''accepted'',''driver_arrived'',''in_progress'')';
@@ -89,7 +89,7 @@ begin
   v_definition := replace(v_definition, v_old, v_new);
   execute v_definition;
 end;
-$;
+$guard$;
 
 create or replace function public.qorz_partner_can_receive_booking(p_booking_id uuid, p_driver_id uuid)
 returns boolean
