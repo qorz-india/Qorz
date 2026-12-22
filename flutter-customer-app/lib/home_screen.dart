@@ -891,7 +891,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: SingleChildScrollView(
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.fromLTRB(22, 12, 22, 112),
+                  padding: const EdgeInsets.fromLTRB(22, 12, 22, 190),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -923,32 +923,69 @@ class _HomeScreenState extends State<HomeScreen> {
                             _serviceChoice('Seat Sharing', Icons.event_seat_rounded),
                           ]),
                           if (service == 'Cab') ...[
-                            const SizedBox(height: 8),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: TextButton.icon(
-                                onPressed: () => setState(() => rentalPackage = !rentalPackage),
-                                icon: Icon(rentalPackage ? Icons.check_circle : Icons.car_rental_rounded, color: qorzOrange),
-                                label: Text(rentalPackage ? 'Cab Rentals Package selected' : 'Cab Rentals', style: const TextStyle(color: qorzOrange, fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 12),
+                            const Text('WHEN DO YOU NEED THE CAB?', style: TextStyle(fontSize: 10, letterSpacing: .9, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
+                            const SizedBox(height: 7),
+                            Row(children: [
+                              _choicePill('INSTANT', bookingMode == 'instant', () => setState(() { bookingMode = 'instant'; scheduledAt = null; })),
+                              const SizedBox(width: 8),
+                              _choicePill('ADVANCE', bookingMode == 'advance', () => setState(() => bookingMode = 'advance')),
+                            ]),
+                            if (bookingMode == 'advance') Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: OutlinedButton.icon(
+                                onPressed: _selectAdvanceSchedule,
+                                icon: const Icon(Icons.calendar_month_rounded, color: qorzOrange),
+                                label: Text(scheduledAt == null ? 'Select pickup date & time' : _dateTime(scheduledAt), style: const TextStyle(color: qorzInk, fontWeight: FontWeight.w800)),
                               ),
+                            ),
+                            const SizedBox(height: 9),
+                            Row(children: [
+                              Expanded(child: OutlinedButton.icon(
+                                onPressed: () => setState(() { rentalPackage = !rentalPackage; }),
+                                icon: Icon(rentalPackage ? Icons.check_circle_rounded : Icons.car_rental_rounded, color: qorzOrange),
+                                label: Text(rentalPackage ? 'RENTALS ON' : 'RENTALS OFF', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: qorzInk)),
+                                style: OutlinedButton.styleFrom(side: BorderSide(color: rentalPackage ? qorzOrange : const Color(0xFFE8DCCF))),
+                              )),
+                              const SizedBox(width: 8),
+                              Expanded(child: Row(children: [
+                                _choicePill('NON-AC', acPreference == 'Non-AC', () => setState(() => acPreference = 'Non-AC')),
+                                const SizedBox(width: 5),
+                                _choicePill('AC', acPreference == 'AC', () => setState(() => acPreference = 'AC')),
+                              ])),
+                            ]),
+                            if (rentalPackage) Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Row(children: [
+                                _choicePill('4 H / 40 KM', rentalPackageIndex == 0, () => setState(() => rentalPackageIndex = 0)),
+                                const SizedBox(width: 6),
+                                _choicePill('8 H / 80 KM', rentalPackageIndex == 1, () => setState(() => rentalPackageIndex = 1)),
+                                const SizedBox(width: 6),
+                                _choicePill('12 H / 120 KM', rentalPackageIndex == 2, () => setState(() => rentalPackageIndex = 2)),
+                              ]),
                             ),
                           ],
                           const SizedBox(height: 14),
                           _locationField('Pickup location', Icons.my_location_rounded, pickup, true),
                           Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _swapLocations, icon: const Icon(Icons.swap_vert_rounded, size: 18), label: const Text('Swap pickup and drop'))),
                           _locationField('Where to?', Icons.location_on_rounded, destination, false),
-                          if (routeKm != null) Padding(padding: const EdgeInsets.only(top: 8), child: InkWell(onTap: _showRouteMap, child: Row(children: [const Icon(Icons.route_rounded, size: 16, color: qorzOrange), const SizedBox(width: 6), Text('${routeKm!.toStringAsFixed(1)} km • ${routeMinutes!.round()} min  •  View route', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))]))) else if (routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Calculating road route…', style: TextStyle(fontSize: 11, color: Color(0xFF786F66)))),
-                          const SizedBox(height: 16),
-                          SizedBox(
-                            width: double.infinity, height: 54,
-                            child: FilledButton(
-                              style: FilledButton.styleFrom(backgroundColor: qorzOrange, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-                              onPressed: bookingBusy ? null : (service == 'Seat Sharing' ? _findSeatSharingTrips : _requestRide),
-                              child: bookingBusy
-                                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                  : Text(service == 'Seat Sharing' ? 'FIND SHARED SEATS' : 'REQUEST RIDE', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+                          if (routeKm != null && service == 'Cab') _routePreviewCard()
+                          else if (routeKm != null) Padding(padding: const EdgeInsets.only(top: 8), child: InkWell(onTap: _showRouteMap, child: Row(children: [const Icon(Icons.route_rounded, size: 16, color: qorzOrange), const SizedBox(width: 6), Text(routeKm!.toStringAsFixed(1) + ' km • ' + routeMinutes!.round().toString() + ' min • View route', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))])))
+                          else if (routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Calculating road route…', style: TextStyle(fontSize: 11, color: Color(0xFF786F66)))),
+                          if (routeKm != null && service == 'Cab') _vehicleSelectionList(),
+                          if (service != 'Cab') ...[
+                            const SizedBox(height: 16),
+                            SizedBox(
+                              width: double.infinity, height: 54,
+                              child: FilledButton(
+                                style: FilledButton.styleFrom(backgroundColor: qorzOrange, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                                onPressed: bookingBusy ? null : (service == 'Seat Sharing' ? _findSeatSharingTrips : _requestRide),
+                                child: bookingBusy
+                                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                    : Text(service == 'Seat Sharing' ? 'FIND SHARED SEATS' : 'REQUEST RIDE', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+                              ),
                             ),
-                          ),
+                          ]
                         ]),
                       ),
                       const SizedBox(height: 14),
@@ -961,6 +998,39 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
+        if (tab == 0 && service == 'Cab' && routeKm != null && selectedPickup != null && selectedDrop != null)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 84,
+            child: SafeArea(
+              top: false,
+              child: Container(
+                height: 64,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFFFD5B0)),
+                  boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .22), blurRadius: 20, offset: const Offset(0, 7))],
+                ),
+                child: Row(children: [
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                    const Text('FINAL ESTIMATED FARE', style: TextStyle(fontSize: 8, letterSpacing: .8, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
+                    Text('₹' + _fareForVehicle(selectedVehicle).round().toString(), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: qorzInk)),
+                  ])),
+                  SizedBox(
+                    height: 46,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: qorzOrange, padding: const EdgeInsets.symmetric(horizontal: 22), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                      onPressed: bookingBusy ? null : _requestRide,
+                      child: bookingBusy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('BOOK NOW', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
         Positioned(
           left: 22,
           right: 22,
