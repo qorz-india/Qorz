@@ -298,7 +298,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ],
                           const SizedBox(height: 14),
                           _locationField('Pickup location', Icons.my_location_rounded, pickup, true),
-                          const SizedBox(height: 12),
+                          Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _swapLocations, icon: const Icon(Icons.swap_vert_rounded, size: 18), label: const Text('Swap pickup and drop'))),
                           _locationField('Where to?', Icons.location_on_rounded, destination, false),
                           if (routeKm != null) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [const Icon(Icons.route_rounded, size: 16, color: qorzOrange), const SizedBox(width: 6), Text('${routeKm!.toStringAsFixed(1)} km • ${routeMinutes!.round()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))])) else if (routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Calculating road route…', style: TextStyle(fontSize: 11, color: Color(0xFF786F66)))),
                           const SizedBox(height: 16),
@@ -1030,6 +1030,22 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       setState(() { if (isPickup) pickupSuggestions = []; else dropSuggestions = []; });
     }
+  }
+
+  void _swapLocations() {
+    final oldPickupText = pickup.text;
+    final oldPickup = selectedPickup;
+    setState(() {
+      pickup.text = destination.text;
+      destination.text = oldPickupText;
+      selectedPickup = selectedDrop;
+      selectedDrop = oldPickup;
+      pickupSuggestions = [];
+      dropSuggestions = [];
+      routeKm = null;
+      routeMinutes = null;
+    });
+    _calculateRoadRoute();
   }
 
   Future<void> _calculateRoadRoute() async {
