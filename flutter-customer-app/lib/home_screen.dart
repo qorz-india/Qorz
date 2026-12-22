@@ -814,6 +814,12 @@ class _HomeScreenState extends State<HomeScreen> {
           const Text('ESTIMATED DRIVER FARE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7, color: Color(0xFF786F66))),
           Text('₹' + (city ? '299' : (1300 * _driverOutstationDays).toString()), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: qorzOrange)),
         ]))])),
+      const SizedBox(height: 12),
+      SizedBox(height: 54, width: double.infinity, child: FilledButton(
+        style: FilledButton.styleFrom(backgroundColor: qorzOrange, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+        onPressed: bookingBusy ? null : _requestRide,
+        child: bookingBusy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('BOOK NOW', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+      )),
     ]);
   }
 
