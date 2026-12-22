@@ -466,13 +466,11 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SizedBox(height: 12),
-      Row(children: [
-        pair('Instant', 'Advance', bookingMode == 'instant' ? 'Instant' : 'Advance', (v) => setState(() { bookingMode = v.toLowerCase(); scheduledAt = null; })),
-        const SizedBox(width: 6),
-        pair('City', 'Outstation', driverTripArea == 'city' ? 'City' : 'Outstation', (v) => setState(() { driverTripArea = v.toLowerCase(); driverStartDate = null; driverEndDate = null; })),
-        const SizedBox(width: 6),
-        pair('One Way', 'Round Trip', driverTripDirection == 'one_way' ? 'One Way' : 'Round Trip', (v) => setState(() => driverTripDirection = v == 'One Way' ? 'one_way' : 'round_trip')),
-      ]),
+      pair('Instant', 'Advance', bookingMode == 'instant' ? 'Instant' : 'Advance', (v) => setState(() { bookingMode = v.toLowerCase(); scheduledAt = null; })),
+      const SizedBox(height: 7),
+      pair('City', 'Outstation', driverTripArea == 'city' ? 'City' : 'Outstation', (v) => setState(() { driverTripArea = v.toLowerCase(); driverStartDate = null; driverEndDate = null; })),
+      const SizedBox(height: 7),
+      pair('One Way', 'Round Trip', driverTripDirection == 'one_way' ? 'One Way' : 'Round Trip', (v) => setState(() => driverTripDirection = v == 'One Way' ? 'one_way' : 'round_trip')),
       if (bookingMode == 'advance') Padding(
         padding: const EdgeInsets.only(top: 8),
         child: OutlinedButton.icon(
