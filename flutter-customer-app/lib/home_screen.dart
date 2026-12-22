@@ -1105,7 +1105,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 7),
               Text(elapsed.toString() + ' sec', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: qorzOrange)),
               const SizedBox(height: 8),
-              Text(timedOut ? 'No eligible Hero has accepted yet. Retry the search or cancel with a reason.' : 'Checking eligible Heroes within 5 km of your selected pickup location.', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, height: 1.45, color: Color(0xFF786F66))),
+              Text(timedOut ? 'No eligible Hero has accepted yet. Retry the search or cancel this booking.' : 'Checking eligible Heroes within 5 km of your selected pickup location.', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, height: 1.45, color: Color(0xFF786F66))),
               const SizedBox(height: 10),
               Text(booking.code.isEmpty ? booking.id : 'Booking ' + booking.code, style: const TextStyle(fontSize: 10, color: Color(0xFF8B8178))),
               const SizedBox(height: 16),
@@ -1181,38 +1181,34 @@ class _HomeScreenState extends State<HomeScreen> {
     } else if (terminalBooking != null) {
       _notice('Booking status: ' + _bookingStatus(terminalBooking!.status), error: true);
     } else if (timedOut) {
-      _notice('No Hero accepted within 60 seconds. Retry from My Bookings or cancel with a reason.', error: true);
+      _notice('No Hero accepted within 60 seconds. Retry from My Bookings or cancel this booking.', error: true);
     }
   }
 
   Future<void> _cancelBooking(CustomerBooking booking) async {
     if (!_bookingCanCancel(booking)) {
-      _notice('After Hero arrival, please call QORZ Support to request cancellation.', error: true);
+      _notice('This booking can no longer be cancelled in the app.', error: true);
       return;
     }
-    final controller = TextEditingController();
-    final reason = await showDialog<String>(
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: const Text('Cancel booking?'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Please enter the exact reason for cancellation.'),
-          const SizedBox(height: 12),
-          TextField(controller: controller, maxLines: 3, minLines: 2, decoration: const InputDecoration(hintText: 'Cancellation reason', border: OutlineInputBorder())),
-        ]),
+        content: const Text('Are you sure you want to cancel this booking?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('KEEP BOOKING')),
-          FilledButton(onPressed: () {
-            if (controller.text.trim().length < 5) return;
-            Navigator.pop(ctx, controller.text.trim());
-          }, style: FilledButton.styleFrom(backgroundColor: qorzRed), child: const Text('CONFIRM CANCEL')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('NO')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: qorzRed),
+            child: const Text('YES, CANCEL'),
+          ),
         ],
       ),
     );
-    controller.dispose();
-    if (reason == null || reason.trim().isEmpty) return;
+    if (confirmed != true || !mounted) return;
     try {
-      await data.cancelBooking(bookingId: booking.id, reason: reason);
+      await data.cancelBooking(bookingId: booking.id, reason: '');
       await _loadBookings();
       if (mounted) _notice('Booking cancelled successfully.');
     } catch (e) {
@@ -1271,11 +1267,16 @@ class _HomeScreenState extends State<HomeScreen> {
         }
         final arrived = ['driver_arrived', 'arrived', 'in_progress'].contains(current.status.toLowerCase());
         return Dialog(
-          insetPadding: EdgeInsets.zero,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
           backgroundColor: Colors.white,
-          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-          child: SizedBox(width: double.infinity, height: double.infinity, child: SafeArea(child: Column(children: [
-            Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 10), child: Row(children: [
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+          child: SizedBox(
+            width: double.infinity,
+            height: MediaQuery.of(ctx).size.height * .88,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(26),
+              child: SafeArea(child: Column(children: [
+            Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 8), child: Row(children: [
               IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.arrow_back_rounded)),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('LIVE HERO TRACKING', style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
@@ -1323,7 +1324,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ]),
                 ),
                 const SizedBox(height: 10),
-                if (arrived) const Text('Hero has confirmed arrival. In-app cancellation is disabled. Call QORZ Support and provide the exact reason.', style: TextStyle(fontSize: 11, color: qorzRed, fontWeight: FontWeight.w700)),
+                if (arrived) const Text('Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.', style: TextStyle(fontSize: 11, color: qorzRed, fontWeight: FontWeight.w700)),
                 Row(children: [
                   if (!arrived && _bookingCanCancel(current)) Expanded(child: OutlinedButton(onPressed: () { Navigator.pop(ctx); _cancelBooking(current); }, child: const Text('CANCEL BOOKING'))),
                   if (arrived) Expanded(child: FilledButton(onPressed: () => _callNumber('8147004744'), style: FilledButton.styleFrom(backgroundColor: qorzOrange), child: const Text('CALL SUPPORT'))),
@@ -1332,6 +1333,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ]),
             ),
           ]))),
+            ),
+          ),
         );
       }),
     );
