@@ -634,12 +634,16 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     setState(() => bookingBusy = true);
     try {
-      final allTrips = await data.loadSeatShareTrips();
+      final allTrips = await data.loadSeatShareTrips(
+        departureDate: requestedAt,
+        routeKind: routeKind,
+        minimumSeats: seatShareSeats,
+      );
       if (!mounted) return;
       final trips = allTrips.where((trip) {
         final departure = DateTime.tryParse(trip['departure_at']?.toString() ?? '')?.toLocal();
         final available = (trip['available_seats'] as num?)?.toInt() ?? 0;
-        if (departure == null || available < seatShareSeats || (trip['route_kind'] ?? 'outstation') != routeKind) return false;
+        if (departure == null || !departure.isAfter(DateTime.now()) || available < seatShareSeats || (trip['route_kind'] ?? 'outstation') != routeKind) return false;
         return departure.year == requestedAt.year && departure.month == requestedAt.month && departure.day == requestedAt.day;
       }).toList()..sort((a, b) {
         final at = DateTime.parse(a['departure_at'].toString()).toLocal();
