@@ -186,6 +186,23 @@ class CustomerDataService {
     return CustomerBooking.fromJson(Map<String, dynamic>.from(rows.first as Map));
   }
 
+  Future<String?> loadTripStartOtp(String bookingId) async {
+    final uri = Uri.parse('$_url/rest/v1/booking_trip_otps').replace(queryParameters: {
+      'select': 'otp_code,expires_at,used_at',
+      'booking_id': 'eq.' + bookingId,
+      'limit': '1',
+    });
+    final response = await http.get(uri, headers: await _headers()).timeout(const Duration(seconds: 15));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+    final rows = jsonDecode(response.body) as List<dynamic>;
+    if (rows.isEmpty) return null;
+    final row = Map<String, dynamic>.from(rows.first as Map);
+    final expiry = DateTime.tryParse(row['expires_at']?.toString() ?? '');
+    if (row['used_at'] != null || expiry == null || !expiry.isAfter(DateTime.now())) return null;
+    final code = row['otp_code']?.toString();
+    return code == null || code.isEmpty ? null : code;
+  }
+
   Future<void> restartCustomerSearch(CustomerBooking booking) async {
     final uid = await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
