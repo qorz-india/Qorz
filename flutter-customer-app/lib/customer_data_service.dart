@@ -186,6 +186,17 @@ class CustomerDataService {
     return CustomerBooking.fromJson(Map<String, dynamic>.from(rows.first as Map));
   }
 
+  Future<List<Map<String, dynamic>>> loadSavedLocations() async {
+    final uid = await _storage.read(key: 'customer_user_id');
+    if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
+    final uri = Uri.parse('$_url/rest/v1/customer_saved_locations').replace(queryParameters: {
+      'select': 'id,label,place,created_at', 'user_id': 'eq.$uid', 'order': 'created_at.desc', 'limit': '30',
+    });
+    final response = await http.get(uri, headers: await _headers()).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+    return (jsonDecode(response.body) as List<dynamic>).map((row) => Map<String, dynamic>.from(row as Map)).toList();
+  }
+
   Future<bool> dispatchCustomerBooking(String bookingId) async {
     final token=await _validAccessToken();
     try {
