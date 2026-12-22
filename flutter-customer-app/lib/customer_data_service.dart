@@ -285,11 +285,22 @@ class CustomerDataService {
     return (jsonDecode(response.body) as List<dynamic>).map((row) => Map<String, dynamic>.from(row as Map)).toList();
   }
 
-  Future<List<Map<String, dynamic>>> loadSeatShareTrips() async {
+  Future<List<Map<String, dynamic>>> loadSeatShareTrips({
+    required DateTime departureDate,
+    required String routeKind,
+    required int minimumSeats,
+  }) async {
+    final dayStart = DateTime(departureDate.year, departureDate.month, departureDate.day);
+    final dayEnd = dayStart.add(const Duration(days: 1));
     final uri = Uri.parse('$_url/rest/v1/seat_share_trips').replace(queryParameters: {
       'select': 'id,pickup,dropoff,departure_at,arrival_at,total_seats,available_seats,fare_per_seat,status,route_kind,pickup_stops,origin_lat,origin_lng,destination_lat,destination_lng,vehicle_type_snapshot',
-      'status': 'eq.published', 'departure_at': 'gt.${DateTime.now().toUtc().toIso8601String()}',
-      'available_seats': 'gt.0', 'order': 'departure_at.asc', 'limit': '100',
+      'status': 'eq.published',
+      'departure_at': 'gte.${dayStart.toUtc().toIso8601String()}',
+      'and': '(departure_at.lt.${dayEnd.toUtc().toIso8601String()},departure_at.gt.${DateTime.now().toUtc().toIso8601String()})',
+      'route_kind': 'eq.$routeKind',
+      'available_seats': 'gte.$minimumSeats',
+      'order': 'departure_at.asc',
+      'limit': '100',
     });
     final response = await http.get(uri, headers: await _headers()).timeout(const Duration(seconds: 25));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
