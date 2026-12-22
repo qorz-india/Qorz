@@ -1047,17 +1047,26 @@ class _HomeScreenState extends State<HomeScreen> {
     CustomerBooking? acceptedBooking;
     CustomerBooking? terminalBooking;
     late StateSetter updateDialog;
-    final dialogFuture = showDialog<void>(
-      context: context,
-      barrierDismissible: false,
+    final dialogFuture = Navigator.of(context).push<void>(MaterialPageRoute<void>(
+      fullscreenDialog: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) {
         updateDialog = setDialogState;
-        return Dialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
+        return Scaffold(
+          backgroundColor: qorzCream,
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(28),
+                    boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .12), blurRadius: 24, offset: const Offset(0, 10))],
+                  ),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
               TweenAnimationBuilder<double>(
                 tween: Tween(begin: .75, end: 1),
                 duration: const Duration(milliseconds: 850),
@@ -1103,11 +1112,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: const Text('CANCEL'),
                 )),
               ]),
-            ]),
+                  ]),
+                ),
+              ),
+            ),
           ),
         );
       }),
-    );
+    ));
 
     late Timer timer;
     timer = Timer.periodic(const Duration(seconds: 1), (t) async {
