@@ -6,6 +6,7 @@ on:
       - flutter-customer-app
     paths:
       - 'flutter-customer-app/**'
+      - 'public/Meta_AI_*.webp'
       - '.github/workflows/flutter-customer-app.yml'
   workflow_dispatch:
 
@@ -30,6 +31,14 @@ jobs:
         run: |
           python3 -m pip install --user Pillow
           python3 tooling/generate_launcher_icon.py
+      - name: Prepare original Home promotional artwork
+        run: |
+          mkdir -p assets/home_promotions
+          cp ../public/Meta_AI_939719932_1688396655992984_5624703251046627817_n_20261222_101141.webp assets/home_promotions/book_a_cab.webp
+          cp ../public/Meta_AI_939741361_1223609766906980_7860861333369958139_n_20261222_101146.webp assets/home_promotions/book_a_driver.webp
+          cp ../public/Meta_AI_939721499_1117534761302382_6210100128941854814_n_20261222_101151.webp assets/home_promotions/seat_sharing.webp
+          cp ../public/Meta_AI_939705507_1227015409987415_7087876604342353548_n_20261222_101155.webp assets/home_promotions/cab_rentals.webp
+          cp ../public/Meta_AI_939605283_1052068194162077_3357437685435053293_n_20261222_101158.webp assets/home_promotions/qorz_across_india.webp
       - name: Resolve Flutter packages
         run: flutter pub get
       - name: Generate Android launcher icon resources
