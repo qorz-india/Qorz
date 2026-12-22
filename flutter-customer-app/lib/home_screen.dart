@@ -295,12 +295,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(width: 12),
                     const Expanded(
                       child: Padding(
-                        padding: EdgeInsets.only(left: 2, right: 8),
+                        padding: EdgeInsets.only(left: 10, right: 8),
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: Image(
                             image: AssetImage('assets/qorz_uploaded_logo.png'),
-                            height: 48, width: 205, fit: BoxFit.contain,
+                            height: 38, width: 160, fit: BoxFit.contain,
                             alignment: Alignment.centerLeft,
                           ),
                         ),
@@ -327,14 +327,16 @@ class _HomeScreenState extends State<HomeScreen> {
                           gradient: const LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                            colors: [Colors.white, Color(0xFFFFFEFB), Color(0xFFFFF7EE)],
+                            stops: [0, .48, 1],
+                            colors: [Color(0xFFFFFFFF), Color(0xFFFFFCF5), Color(0xFFFFEBD7)],
                           ),
-                          borderRadius: BorderRadius.circular(28),
-                          border: Border.all(color: Colors.white, width: 1.6),
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(color: Color(0xFFFFD3A8), width: 1.35),
                           boxShadow: [
-                            BoxShadow(color: qorzOrange.withValues(alpha: .16), blurRadius: 30, offset: const Offset(0, 16)),
-                            BoxShadow(color: qorzGold.withValues(alpha: .12), blurRadius: 12, offset: const Offset(-3, -3)),
-                            const BoxShadow(color: Color(0x1A7A4B2A), blurRadius: 8, offset: Offset(0, 4)),
+                            BoxShadow(color: qorzOrange.withValues(alpha: .22), blurRadius: 34, spreadRadius: 1, offset: const Offset(0, 18)),
+                            BoxShadow(color: qorzGold.withValues(alpha: .20), blurRadius: 16, offset: const Offset(-4, -4)),
+                            const BoxShadow(color: Color(0x24764A2A), blurRadius: 12, offset: Offset(0, 8)),
+                            const BoxShadow(color: Colors.white, blurRadius: 2, spreadRadius: -1, offset: Offset(-2, -2)),
                           ],
                         ),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -485,7 +487,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       blurRadius: selected ? 10 : 6,
                       offset: const Offset(0, 4),
                     ),
-                    const BoxShadow(color: Colors.white, blurRadius: 2, offset: Offset(-1, -1)),
+                    const BoxShadow(color: Colors.white, blurRadius: 3, offset: Offset(-2, -2)),
                   ],
                 ),
                 child: index == 3 ? _profileAvatarImage() : Icon(icon, size: 21, color: selected ? qorzOrange : qorzInk),
@@ -1004,13 +1006,13 @@ class _HomeScreenState extends State<HomeScreen> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: active
-                ? [const Color(0xFFFFF8EF), const Color(0xFFFFE8D2)]
-                : [Colors.white, const Color(0xFFFFFCF8)],
+                ? [const Color(0xFFFFF4E6), const Color(0xFFFFDDBB)]
+                : [Colors.white, const Color(0xFFFFF8EF)],
           ),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: active ? qorzOrange : const Color(0xFFEDE5DA), width: active ? 1.5 : 1),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: active ? qorzOrange : const Color(0xFFE8DCCF), width: active ? 1.7 : 1),
           boxShadow: [
-            BoxShadow(color: active ? qorzOrange.withValues(alpha: .16) : const Color(0x12000000), blurRadius: active ? 12 : 6, offset: const Offset(0, 4)),
+            BoxShadow(color: active ? qorzOrange.withValues(alpha: .16) : const Color(0x12000000), blurRadius: active ? 16 : 9, offset: const Offset(0, 6)),
             const BoxShadow(color: Colors.white, blurRadius: 2, offset: Offset(-1, -1)),
           ],
         ),
