@@ -28,6 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final destination = TextEditingController();
   final PageController _promotionController = PageController(viewportFraction: 1);
   Timer? _promotionTimer;
+  Timer? _bookingRefreshTimer;
   int _promotionIndex = 0;
   Timer? _pickupSearchTimer, _dropSearchTimer;
   List<Map<String, dynamic>> pickupSuggestions = [], dropSuggestions = [];
@@ -51,6 +52,10 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadBookings();
+    _bookingRefreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!mounted || tripsBusy || !bookings.any((b) => !b.isCancelled && !b.isCompleted)) return;
+      _loadBookings();
+    });
     _loadSavedLocations();
     _loadProfileAvatar();
     _promotionTimer = Timer.periodic(const Duration(seconds: 4), (_) {
@@ -371,6 +376,7 @@ class _HomeScreenState extends State<HomeScreen> {
     pickup.dispose();
     destination.dispose();
     _promotionTimer?.cancel();
+    _bookingRefreshTimer?.cancel();
     _pickupSearchTimer?.cancel();
     _dropSearchTimer?.cancel();
     _promotionController.dispose();
@@ -1195,6 +1201,7 @@ class _HomeScreenState extends State<HomeScreen> {
             else { _dropSearchTimer = Timer(const Duration(milliseconds: 350), () => _searchPlaces(value, false)); }
           }
           routeKm = null;
+          routePoints = [];
         },
         decoration: InputDecoration(
           labelText: label, prefixIcon: Icon(icon, color: qorzOrange, size: 20),
