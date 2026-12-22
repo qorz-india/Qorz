@@ -315,7 +315,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ]),
                       ),
                       const SizedBox(height: 14),
-                      SizedBox(height: 116, child: _homePromotions()),
+                      _homePromotions(),
                     ],
                   ),
                 ),
@@ -356,37 +356,31 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _homePromotions() {
-    final posters = <Widget>[
-      _promotionPoster('QORZ OFFERS', 'Special fares on your next city ride', Icons.local_offer_rounded, const Color(0xFFFF7A00), const Color(0xFFFFB347)),
-      _promotionPoster('BOOK A CAB', 'Comfortable rides, right when you need them', Icons.local_taxi_rounded, const Color(0xFFE85D04), const Color(0xFFFFA94D)),
-      _promotionPoster('BOOK A DRIVER', 'A professional Hero for your own vehicle', Icons.person_pin_circle_rounded, const Color(0xFFB84A16), const Color(0xFFFFA65A)),
-      _promotionPoster('SEAT SHARING', 'Find available seats on eligible routes', Icons.event_seat_rounded, const Color(0xFFF07818), const Color(0xFFFFC56E)),
-      _promotionPoster('QORZ ACROSS INDIA', 'Your journey, made simpler with QORZ', Icons.location_on_rounded, const Color(0xFFD95722), const Color(0xFFFFB15C)),
+    // These are the original 1536x672 promotional artworks. Keep their
+    // source aspect ratio and render the complete image without cropping.
+    const promotionAssets = <String>[
+      'assets/home_promotions/book_a_cab.webp',
+      'assets/home_promotions/book_a_driver.webp',
+      'assets/home_promotions/seat_sharing.webp',
+      'assets/home_promotions/cab_rentals.webp',
+      'assets/home_promotions/qorz_across_india.webp',
     ];
-    return PageView(
-      controller: _promotionController,
-      children: posters,
-    );
-  }
 
-  Widget _promotionPoster(String title, String subtitle, IconData icon, Color first, Color second) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 2),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [first, second]),
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [BoxShadow(color: first.withValues(alpha: .18), blurRadius: 12, offset: const Offset(0, 5))],
+    return AspectRatio(
+      aspectRatio: 1536 / 672,
+      child: PageView.builder(
+        controller: _promotionController,
+        itemCount: promotionAssets.length,
+        itemBuilder: (context, index) => Image.asset(
+          promotionAssets[index],
+          width: double.infinity,
+          height: double.infinity,
+          fit: BoxFit.contain,
+          alignment: Alignment.center,
+          filterQuality: FilterQuality.high,
+          errorBuilder: (context, error, stackTrace) => const SizedBox.expand(),
+        ),
       ),
-      child: Row(children: [
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: .7)),
-          const SizedBox(height: 4),
-          Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
-        ])),
-        const SizedBox(width: 10),
-        Icon(icon, color: Colors.white.withValues(alpha: .95), size: 42),
-      ]),
     );
   }
 
