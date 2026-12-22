@@ -574,9 +574,11 @@ class _HomeScreenState extends State<HomeScreen> {
         'route_points': routePoints.map((p) => {'lat': p.latitude, 'lng': p.longitude}).toList(),
         'vehicle_type': serviceKey == 'driver' ? 'Driver (Sedan)' : selectedVehicle,
         'ac_preference': serviceKey == 'driver' ? null : acPreference,
-        'rental_package': rentalPackage && cityTrip ? '$rentalHours hours / $rentalKm km' : null,
+        'rental_package': rentalPackage ? (cityTrip ? '$rentalHours hours / $rentalKm km' : rentalDays.toString() + ' day(s)') : null,
         'rental_included_hours': rentalPackage && cityTrip ? rentalHours : null,
         'rental_included_km': rentalPackage && cityTrip ? rentalKm : null,
+        'rental_extra_km_charge': rentalPackage && cityTrip ? BookingFareCalculator.rentalExtraKmRate(selectedVehicle) : null,
+        'rental_extra_hour_charge': rentalPackage && cityTrip ? BookingFareCalculator.rentalExtraHourRate(selectedVehicle) : null,
         'rental_days': rentalPackage && !cityTrip ? rentalDays : null,
         if (bookingMode == 'instant') 'search_started_at': DateTime.now().toUtc().toIso8601String(),
       };
