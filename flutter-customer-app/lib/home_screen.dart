@@ -1850,7 +1850,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             )),
           )
-        else if (tab == 0 && service == 'Cab' && routeKm != null && selectedPickup != null && selectedDrop != null)
+        else if (tab == 0 && service == 'Cab' && routeKm != null)
           Positioned(
             left: 16,
             right: 16,
