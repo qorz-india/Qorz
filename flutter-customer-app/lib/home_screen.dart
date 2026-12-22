@@ -46,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String acPreference = 'Non-AC';
   String selectedVehicle = 'Sedan';
   int rentalPackageIndex = 1;
+  int rentalDays = 1;
   DateTime? scheduledAt;
   int tab = 0;
   int? pressedNavIndex;
@@ -260,6 +261,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return BookingFareCalculator.rentalFare(
         vehicle: selectedVehicle, distanceKm: km, cityTrip: cityTrip,
         packageIndex: rentalPackageIndex,
+        days: rentalDays,
       );
     }
     return BookingFareCalculator.cabFare(
@@ -276,6 +278,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return BookingFareCalculator.rentalFare(
         vehicle: vehicle, distanceKm: routeKm!, cityTrip: city,
         packageIndex: rentalPackageIndex,
+        days: rentalDays,
       );
     }
     return BookingFareCalculator.cabFare(
@@ -392,6 +395,18 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       }),
     ]);
+  }
+
+  Widget _outstationRentalDaysSelector() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(children: [
+        const Expanded(child: Text('OUTSTATION RENTAL DAYS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .7, color: Color(0xFF786F66)))),
+        IconButton(onPressed: rentalDays > 1 ? () => setState(() => rentalDays--) : null, icon: const Icon(Icons.remove_circle_outline, color: qorzOrange)),
+        Text(rentalDays.toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        IconButton(onPressed: rentalDays < 30 ? () => setState(() => rentalDays++) : null, icon: const Icon(Icons.add_circle_outline, color: qorzOrange)),
+      ]),
+    );
   }
 
   Future<void> _selectAdvanceSchedule() async {
@@ -562,6 +577,7 @@ class _HomeScreenState extends State<HomeScreen> {
         'rental_package': rentalPackage && cityTrip ? '$rentalHours hours / $rentalKm km' : null,
         'rental_included_hours': rentalPackage && cityTrip ? rentalHours : null,
         'rental_included_km': rentalPackage && cityTrip ? rentalKm : null,
+        'rental_days': rentalPackage && !cityTrip ? rentalDays : null,
         if (bookingMode == 'instant') 'search_started_at': DateTime.now().toUtc().toIso8601String(),
       };
       final item = await data.createBooking(
@@ -1140,6 +1156,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           if (routeKm != null && service == 'Cab') _routePreviewCard()
                           else if (routeKm != null) Padding(padding: const EdgeInsets.only(top: 8), child: InkWell(onTap: _showRouteMap, child: Row(children: [const Icon(Icons.route_rounded, size: 16, color: qorzOrange), const SizedBox(width: 6), Text(routeKm!.toStringAsFixed(1) + ' km • ' + routeMinutes!.round().toString() + ' min • View route', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))])))
                           else if (routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Calculating road route…', style: TextStyle(fontSize: 11, color: Color(0xFF786F66)))),
+                          if (rentalPackage && routeKm != null && selectedPickup != null && selectedDrop != null && !_isCityTrip(selectedPickup!, selectedDrop!)) _outstationRentalDaysSelector(),
                           if (routeKm != null && service == 'Cab') _vehicleSelectionList(),
                           if (service != 'Cab') ...[
                             const SizedBox(height: 16),
