@@ -193,10 +193,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 final routeStops = <Map<String, dynamic>>[origin, ...stops, destinationStop];
                 final departure = DateTime.tryParse(trip['departure_at']?.toString() ?? '')?.toLocal();
                 final fare = (trip['fare_per_seat'] as num?)?.toDouble() ?? 0;
+                var selectedPickupStop = routeStops.first;
+                var selectedDropStop = routeStops.last;
+                var seats = 1;
                 return StatefulBuilder(builder: (cardContext, setCardState) {
-                  var selectedPickupStop = routeStops.first;
-                  var selectedDropStop = routeStops.last;
-                  var seats = 1;
                   return Card(
                     margin: const EdgeInsets.only(bottom: 13), elevation: 1,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
