@@ -44,6 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? tripsError;
   String profileGender = '';
   List<Map<String, dynamic>> savedLocations = [];
+  List<LatLng> routePoints = [];
   bool locationBusy = false;
 
   @override
@@ -519,7 +520,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _swapLocations, icon: const Icon(Icons.swap_vert_rounded, size: 18), label: const Text('Swap pickup and drop'))),
                           Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => _chooseSavedLocation(false), icon: const Icon(Icons.bookmarks_outlined, size: 17), label: const Text('Saved drop locations'))),
                           _locationField('Where to?', Icons.location_on_rounded, destination, false),
-                          if (routeKm != null) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [const Icon(Icons.route_rounded, size: 16, color: qorzOrange), const SizedBox(width: 6), Text('${routeKm!.toStringAsFixed(1)} km • ${routeMinutes!.round()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))])) else if (routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Calculating road route…', style: TextStyle(fontSize: 11, color: Color(0xFF786F66)))),
+                          if (routeKm != null) Padding(padding: const EdgeInsets.only(top: 8), child: InkWell(onTap: _showRouteMap, child: Row(children: [const Icon(Icons.route_rounded, size: 16, color: qorzOrange), const SizedBox(width: 6), Text('${routeKm!.toStringAsFixed(1)} km • ${routeMinutes!.round()} min  •  View route', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))]))) else if (routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Calculating road route…', style: TextStyle(fontSize: 11, color: Color(0xFF786F66)))),
                           const SizedBox(height: 16),
                           SizedBox(
                             width: double.infinity, height: 54,
@@ -1278,13 +1279,41 @@ class _HomeScreenState extends State<HomeScreen> {
     _calculateRoadRoute();
   }
 
+  List<LatLng> _decodeRoute(String encoded) {
+    final points = <LatLng>[]; var index = 0, lat = 0, lon = 0;
+    while (index < encoded.length) {
+      var result = 0, shift = 0, byte = 0;
+      do { byte = encoded.codeUnitAt(index++) - 63; result |= (byte & 0x1f) << shift; shift += 5; } while (byte >= 0x20 && index < encoded.length);
+      final dLat = (result & 1) != 0 ? ~(result >> 1) : (result >> 1); lat += dLat;
+      result = 0; shift = 0;
+      do { byte = encoded.codeUnitAt(index++) - 63; result |= (byte & 0x1f) << shift; shift += 5; } while (byte >= 0x20 && index < encoded.length);
+      final dLon = (result & 1) != 0 ? ~(result >> 1) : (result >> 1); lon += dLon;
+      points.add(LatLng(lat / 1e5, lon / 1e5));
+    }
+    return points;
+  }
+
+  Future<void> _showRouteMap() async {
+    if (routePoints.isEmpty) return;
+    final bounds = LatLngBounds.fromPoints(routePoints);
+    final controller = MapController();
+    await showModalBottomSheet<void>(context: context, isScrollControlled: true, backgroundColor: Colors.white, builder: (ctx) => SizedBox(height: MediaQuery.of(ctx).size.height * .78, child: Column(children: [
+      Padding(padding: const EdgeInsets.all(14), child: Text('${routeKm?.toStringAsFixed(1)} km • ${routeMinutes?.round()} min', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+      Expanded(child: FlutterMap(mapController: controller, options: MapOptions(initialCameraFit: CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(35)), initialZoom: 12), children: [
+        TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'in.qorz.customer'),
+        PolylineLayer(polylines: [Polyline(points: routePoints, strokeWidth: 5, color: qorzOrange)]),
+        MarkerLayer(markers: [Marker(point: routePoints.first, width: 34, height: 34, child: const Icon(Icons.trip_origin, color: Colors.green, size: 28)), Marker(point: routePoints.last, width: 34, height: 34, child: const Icon(Icons.location_pin, color: qorzRed, size: 34))]),
+      ]))),
+      SafeArea(child: TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CLOSE'))),
+    ])));
+  }
   Future<void> _calculateRoadRoute() async {
     final from = selectedPickup; final to = selectedDrop;
     if (from == null || to == null) return;
     setState(() { routeLoading = true; routeKm = null; routeMinutes = null; });
     try {
       final coordinates = '${from['lon']},${from['lat']};${to['lon']},${to['lat']}';
-      final uri = Uri.https('router.project-osrm.org', '/route/v1/driving/$coordinates', {'overview': 'false', 'steps': 'false'});
+      final uri = Uri.https('router.project-osrm.org', '/route/v1/driving/$coordinates', {'overview': 'full', 'geometries': 'polyline', 'steps': 'false'});
       final response = await http.get(uri).timeout(const Duration(seconds: 15));
       if (response.statusCode != 200) throw Exception('Route service unavailable');
       final body = jsonDecode(response.body) as Map<String, dynamic>;
@@ -1292,7 +1321,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (routes.isEmpty) throw Exception('No road route found');
       final route = routes.first as Map<String, dynamic>;
       if (!mounted) return;
-      setState(() { routeKm = (route['distance'] as num).toDouble() / 1000; routeMinutes = (route['duration'] as num).toDouble() / 60; });
+      setState(() { routeKm = (route['distance'] as num).toDouble() / 1000; routeMinutes = (route['duration'] as num).toDouble() / 60; routePoints = _decodeRoute(route['geometry']?.toString() ?? ''); });
     } catch (_) {
       if (mounted) _notice('Could not calculate the road route. Please try again.', error: true);
     } finally {
