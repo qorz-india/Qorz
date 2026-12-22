@@ -122,6 +122,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       key: scaffoldKey,
+      resizeToAvoidBottomInset: false,
       backgroundColor: qorzCream,
       drawer: Drawer(
         backgroundColor: Colors.white,
