@@ -193,7 +193,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final pLat=(from['lat'] as num?)?.toDouble(), pLon=(from['lon'] as num?)?.toDouble();
     final dLat=(to['lat'] as num?)?.toDouble(), dLon=(to['lon'] as num?)?.toDouble();
     if(pLat==null||pLon==null||dLat==null||dLon==null) return false;
-    String norm(dynamic v)=>v.toString().trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'),' ').replaceAll(RegExp(r'\\s+'),' ');
+    String norm(dynamic v)=>v.toString().trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'),' ').replaceAll(RegExp(r'\s+'),' ');
     final pState=norm(from['state']), dState=norm(to['state']);
     if(pState.isNotEmpty&&dState.isNotEmpty&&pState!=dState) return false;
     String city(dynamic v) { final x=norm(v); return {'bangalore':'bengaluru','bengaluru urban':'bengaluru','bangalore urban':'bengaluru'}[x]??x; }
