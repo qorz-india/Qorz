@@ -175,15 +175,28 @@ class CustomerDataService {
     return CustomerProfile.fromJson(Map<String, dynamic>.from(rows.first as Map));
   }
 
-  Future<CustomerBooking> createBooking({required String userId, required String serviceType, required String pickup, required String dropoff}) async {
+  Future<CustomerBooking> createBooking({required String userId, required String serviceType, required String pickup, required String dropoff, required double estimatedFare, required String vehicleType, required Map<String,dynamic> bookingDetails}) async {
     final response = await http.post(Uri.parse('$_url/rest/v1/bookings?select=id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,booking_details'),
       headers: {...await _headers(), 'Prefer': 'return=representation'},
-      body: jsonEncode({'user_id': userId, 'service_type': serviceType, 'pickup': pickup.trim(), 'dropoff': dropoff.trim(), 'estimated_fare': 0, 'status': 'requested', 'booking_details': {'source': 'qorz_flutter_customer'}}),
+      body: jsonEncode({'user_id': userId, 'service_type': serviceType, 'vehicle_type': vehicleType, 'pickup': pickup.trim(), 'dropoff': dropoff.trim(), 'estimated_fare': estimatedFare, 'status': 'requested', 'booking_details': bookingDetails}),
     ).timeout(const Duration(seconds: 25));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     final rows = jsonDecode(response.body) as List<dynamic>;
     if (rows.isEmpty) throw Exception('Server did not return the new booking.');
     return CustomerBooking.fromJson(Map<String, dynamic>.from(rows.first as Map));
+  }
+
+  Future<bool> dispatchCustomerBooking(String bookingId) async {
+    final token=await _validAccessToken();
+    try {
+      final response=await http.post(Uri.parse('https://hero.qorz.in/ws/dispatch'),
+        headers:{'Authorization':'Bearer $token','Content-Type':'application/json','Accept':'application/json'},
+        body:jsonEncode({'booking_id':bookingId}),
+      ).timeout(const Duration(seconds:20));
+      if(response.statusCode<200||response.statusCode>=300) return false;
+      final body=jsonDecode(response.body);
+      return body is! Map || (body['success']!=false && body['ok']!=false);
+    } catch (_) { return false; }
   }
 
   Future<List<CustomerBooking>> loadMyBookings() async {
