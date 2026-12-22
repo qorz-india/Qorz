@@ -493,57 +493,299 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _requestRide() async {
-    final from=pickup.text.trim(), to=destination.text.trim();
-    if(from.isEmpty||to.isEmpty){_notice('Enter pickup and destination.',error:true);return;}
-    if(from.toLowerCase()==to.toLowerCase()){_notice('Pickup and destination must be different.',error:true);return;}
-    final origin=selectedPickup, target=selectedDrop;
-    if(origin==null||target==null||routeKm==null||routeKm!<=0){_notice('Select both locations from suggestions and wait for the road route calculation.',error:true);return;}
-    if(service=='Seat Sharing'){_notice('Seat Sharing search needs its own trip and stop selection flow; it is not submitted as a cab booking.',error:true);return;}
-    setState(()=>bookingBusy=true);
+    final from = pickup.text.trim();
+    final to = destination.text.trim();
+    if (from.isEmpty || to.isEmpty) { _notice('Enter pickup and destination.', error: true); return; }
+    if (from.toLowerCase() == to.toLowerCase()) { _notice('Pickup and destination must be different.', error: true); return; }
+    final origin = selectedPickup;
+    final target = selectedDrop;
+    if (origin == null || target == null || routeKm == null || routeKm! <= 0) {
+      _notice('Select both locations from suggestions and wait for the road route calculation.', error: true);
+      return;
+    }
+    if (service == 'Seat Sharing') { _findSeatSharingTrips(); return; }
+    if (service == 'Cab' && bookingMode == 'advance' && scheduledAt == null) {
+      _notice('Choose the advance pickup date and time.', error: true);
+      return;
+    }
+    setState(() => bookingBusy = true);
     try {
       await _loadBookings();
       final active = bookings.where((b) => !b.isCancelled && !b.isCompleted).toList();
       if (active.isNotEmpty) throw Exception('You already have an active booking. Check My Bookings before creating another.');
-      final uid=await storage.read(key:'customer_user_id');
-      if(uid==null||uid.isEmpty) throw Exception('Customer session is missing. Please log in again.');
-      final cityTrip=_isCityTrip(origin,target);
-      final area=cityTrip?'city':'outstation';
-      final serviceKey=service=='Driver'?'driver':rentalPackage?'rental':'cab';
-      final type='${serviceKey}_${area}';
-      final hour=DateTime.now().hour;
-      final fare=_estimateFare(cityTrip:cityTrip,km:routeKm!,hour:hour);
-      if(fare<=0||!fare.isFinite) throw Exception('Fare could not be calculated for this route.');
-      final details=<String,dynamic>{
-        'source':'qorz_flutter_customer',
-        'service':serviceKey,
-        'area':area,
-        'trip_type':serviceKey=='cab'?'one-way':'round-trip',
-        'distance_km':routeKm,
-        'eta_minutes':routeMinutes,
-        'pickup_lat':origin['lat'],
-        'pickup_lng':origin['lon'],
-        'drop_lat':target['lat'],
-        'drop_lng':target['lon'],
-        'vehicle_type':'Sedan',
-        'ac_preference':serviceKey=='driver'?null:'Non-AC',
-        'rental_package':rentalPackage&&cityTrip?'8 hours / 80 km':null,
-        'rental_included_hours':rentalPackage&&cityTrip?8:null,
-        'rental_included_km':rentalPackage&&cityTrip?80:null,
-        'search_started_at':DateTime.now().toUtc().toIso8601String(),
+      final uid = await storage.read(key: 'customer_user_id');
+      if (uid == null || uid.isEmpty) throw Exception('Customer session is missing. Please log in again.');
+      final cityTrip = _isCityTrip(origin, target);
+      final area = cityTrip ? 'city' : 'outstation';
+      final serviceKey = service == 'Driver' ? 'driver' : rentalPackage ? 'rental' : 'cab';
+      final type = serviceKey + '_' + area;
+      final hour = bookingMode == 'advance' && scheduledAt != null ? scheduledAt!.hour : DateTime.now().hour;
+      final fare = _estimateFare(cityTrip: cityTrip, km: routeKm!, hour: hour);
+      if (fare <= 0 || !fare.isFinite) throw Exception('Fare could not be calculated for this route.');
+      final rentalHours = [4, 8, 12][rentalPackageIndex];
+      final rentalKm = [40, 80, 120][rentalPackageIndex];
+      final airportRoute = _isAirportRoute(origin, target);
+      final details = <String, dynamic>{
+        'source': 'qorz_flutter_customer',
+        'service': serviceKey,
+        'area': area,
+        'route_kind': airportRoute ? 'airport' : area,
+        'booking_mode': bookingMode,
+        'trip_type': rentalPackage ? 'round-trip' : 'one-way',
+        'distance_km': routeKm,
+        'eta_minutes': routeMinutes,
+        'pickup_lat': origin['lat'],
+        'pickup_lng': origin['lon'],
+        'drop_lat': target['lat'],
+        'drop_lng': target['lon'],
+        'route_points': routePoints.map((p) => {'lat': p.latitude, 'lng': p.longitude}).toList(),
+        'vehicle_type': serviceKey == 'driver' ? 'Driver (Sedan)' : selectedVehicle,
+        'ac_preference': serviceKey == 'driver' ? null : acPreference,
+        'rental_package': rentalPackage && cityTrip ? '$rentalHours hours / $rentalKm km' : null,
+        'rental_included_hours': rentalPackage && cityTrip ? rentalHours : null,
+        'rental_included_km': rentalPackage && cityTrip ? rentalKm : null,
+        if (bookingMode == 'instant') 'search_started_at': DateTime.now().toUtc().toIso8601String(),
       };
-      final item=await data.createBooking(userId:uid,serviceType:type,pickup:from,dropoff:to,estimatedFare:fare,vehicleType:serviceKey=='driver'?'Driver (Sedan)':'Sedan',bookingDetails:details);
-      final dispatch=await data.dispatchCustomerBooking(item.id);
+      final item = await data.createBooking(
+        userId: uid,
+        serviceType: type,
+        pickup: from,
+        dropoff: to,
+        estimatedFare: fare,
+        vehicleType: serviceKey == 'driver' ? 'Driver (Sedan)' : selectedVehicle,
+        bookingDetails: details,
+        scheduledAt: bookingMode == 'advance' ? scheduledAt : null,
+      );
       await _loadBookings();
-      if(!mounted)return;
-      setState(()=>tab=1);
-      if(dispatch){
-        _notice('Booking ${item.code.isEmpty?item.id:item.code} created. Searching for an available Hero.');
-        pickup.clear();destination.clear();selectedPickup=null;selectedDrop=null;routeKm=null;routeMinutes=null;
+      if (!mounted) return;
+      setState(() => tab = 1);
+      if (bookingMode == 'instant') {
+        await data.dispatchCustomerBooking(item.id);
+        if (!mounted) return;
+        await _showInstantSearchDialog(item);
       } else {
-        _notice('Booking ${item.code.isEmpty?item.id:item.code} was saved, but Hero search did not start. Your locations are kept; do not submit again until status is checked.',error:true);
+        await _showAdvanceAssignmentDialog(item);
       }
-    } catch(e){_notice(e.toString().replaceFirst('Exception: ',''),error:true);} finally{if(mounted)setState(()=>bookingBusy=false);}
+      if (!mounted) return;
+      setState(() {
+        pickup.clear();
+        destination.clear();
+        selectedPickup = null;
+        selectedDrop = null;
+        routeKm = null;
+        routeMinutes = null;
+        routePoints = [];
+        scheduledAt = null;
+        bookingMode = 'instant';
+      });
+    } catch (e) {
+      _notice(e.toString().replaceFirst('Exception: ', ''), error: true);
+    } finally {
+      if (mounted) setState(() => bookingBusy = false);
+    }
   }
+
+  Future<void> _showAdvanceAssignmentDialog(CustomerBooking booking) async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: .78, end: 1),
+              duration: const Duration(milliseconds: 900),
+              curve: Curves.elasticOut,
+              builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+              child: Container(
+                width: 104, height: 104,
+                decoration: BoxDecoration(shape: BoxShape.circle, gradient: const LinearGradient(colors: [Color(0xFFFFE4C8), Color(0xFFFFA23A)]), boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .28), blurRadius: 24, spreadRadius: 2)]),
+                child: const Icon(Icons.event_available_rounded, color: Colors.white, size: 48),
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text('ADVANCE BOOKING RECEIVED', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: qorzInk)),
+            const SizedBox(height: 8),
+            const Text('Your booking is saved. Eligible Heroes will receive it in the scheduled pickup window. We will show the same trip details when a Hero accepts.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF786F66))),
+            const SizedBox(height: 12),
+            Text(_dateTime(booking.scheduledAt), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzOrange)),
+            const SizedBox(height: 5),
+            Text(booking.code.isEmpty ? booking.id : booking.code, style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
+            const SizedBox(height: 18),
+            SizedBox(width: double.infinity, child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: qorzOrange, padding: const EdgeInsets.symmetric(vertical: 14)),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('CONTINUE'),
+            )),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showInstantSearchDialog(CustomerBooking booking) async {
+    int elapsed = 0;
+    bool timedOut = false;
+    bool polling = false;
+    CustomerBooking? acceptedBooking;
+    CustomerBooking? terminalBooking;
+    late StateSetter updateDialog;
+    final dialogFuture = showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) {
+        updateDialog = setDialogState;
+        return Dialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: .75, end: 1),
+                duration: const Duration(milliseconds: 850),
+                curve: Curves.elasticOut,
+                builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+                child: SizedBox(width: 132, height: 132, child: Stack(alignment: Alignment.center, children: [
+                  Container(width: 128, height: 128, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: qorzOrange.withValues(alpha: .22), width: 2))),
+                  Container(width: 92, height: 92, decoration: BoxDecoration(shape: BoxShape.circle, color: qorzOrange.withValues(alpha: .10))),
+                  Container(width: 58, height: 58, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFFFFA23A), Color(0xFFE95B18)]), boxShadow: [BoxShadow(color: Color(0x55F47716), blurRadius: 20)]), child: const Icon(Icons.local_taxi_rounded, color: Colors.white, size: 30)),
+                  const Positioned(top: 8, right: 15, child: Icon(Icons.radar_rounded, color: qorzOrange, size: 22)),
+                ])),
+              ),
+              const SizedBox(height: 18),
+              const Text('SEARCHING FOR NEARBY HEROES', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: qorzInk)),
+              const SizedBox(height: 7),
+              Text(elapsed.toString() + ' sec', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: qorzOrange)),
+              const SizedBox(height: 8),
+              Text(timedOut ? 'No eligible Hero has accepted yet. Retry the search or cancel with a reason.' : 'Checking eligible Heroes within 5 km of your selected pickup location.', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, height: 1.45, color: Color(0xFF786F66))),
+              const SizedBox(height: 10),
+              Text(booking.code.isEmpty ? booking.id : 'Booking ' + booking.code, style: const TextStyle(fontSize: 10, color: Color(0xFF8B8178))),
+              const SizedBox(height: 16),
+              if (!timedOut) SizedBox(width: double.infinity, child: OutlinedButton(
+                onPressed: () { Navigator.pop(ctx); _cancelBooking(booking); },
+                child: const Text('CANCEL SEARCH'),
+              )) else Row(children: [
+                Expanded(child: OutlinedButton(
+                  onPressed: () async {
+                    setDialogState(() { elapsed = 0; timedOut = false; });
+                    final ok = await data.dispatchCustomerBooking(booking.id);
+                    if (!ok && mounted) _notice('Search retry could not reach the dispatch service.', error: true);
+                  },
+                  child: const Text('RETRY'),
+                )),
+                const SizedBox(width: 8),
+                Expanded(child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: qorzOrange),
+                  onPressed: () { Navigator.pop(ctx); _cancelBooking(booking); },
+                  child: const Text('CANCEL'),
+                )),
+              ]),
+            ]),
+          ),
+        );
+      }),
+    );
+
+    late Timer timer;
+    timer = Timer.periodic(const Duration(seconds: 1), (t) async {
+      elapsed++;
+      if (elapsed % 5 == 0 && !polling && !timedOut) {
+        polling = true;
+        try {
+          final rows = await data.loadMyBookings();
+          CustomerBooking? latest;
+          for (final row in rows) {
+            if (row.id == booking.id) { latest = row; break; }
+          }
+          if (latest != null) {
+            final status = latest.status.toLowerCase();
+            if (['accepted', 'assigned', 'driver_assigned', 'driver_arrived', 'in_progress', 'completed'].contains(status)) {
+              acceptedBooking = latest;
+              t.cancel();
+              if (mounted) Navigator.of(context, rootNavigator: true).pop();
+            } else if (['cancelled', 'rejected', 'expired'].contains(status)) {
+              terminalBooking = latest;
+              t.cancel();
+              if (mounted) Navigator.of(context, rootNavigator: true).pop();
+            }
+          }
+        } catch (_) {
+          // A failed refresh does not dismiss the search screen.
+        } finally {
+          polling = false;
+        }
+      }
+      if (elapsed >= 60 && acceptedBooking == null && terminalBooking == null) timedOut = true;
+      try { updateDialog(() {}); } catch (_) {}
+    });
+
+    await dialogFuture;
+    timer.cancel();
+    await _loadBookings();
+    if (!mounted) return;
+    if (acceptedBooking != null) {
+      _showBookingDetails(acceptedBooking!);
+    } else if (terminalBooking != null) {
+      _notice('Booking status: ' + _bookingStatus(terminalBooking!.status), error: true);
+    } else if (timedOut) {
+      _notice('No Hero accepted within 60 seconds. Retry from My Bookings or cancel with a reason.', error: true);
+    }
+  }
+
+  Future<void> _cancelBooking(CustomerBooking booking) async {
+    if (!_bookingCanCancel(booking)) {
+      _notice('After Hero arrival, please call QORZ Support to request cancellation.', error: true);
+      return;
+    }
+    final controller = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancel booking?'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Please enter the exact reason for cancellation.'),
+          const SizedBox(height: 12),
+          TextField(controller: controller, maxLines: 3, minLines: 2, decoration: const InputDecoration(hintText: 'Cancellation reason', border: OutlineInputBorder())),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('KEEP BOOKING')),
+          FilledButton(onPressed: () {
+            if (controller.text.trim().length < 5) return;
+            Navigator.pop(ctx, controller.text.trim());
+          }, style: FilledButton.styleFrom(backgroundColor: qorzRed), child: const Text('CONFIRM CANCEL')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (reason == null || reason.trim().isEmpty) return;
+    try {
+      await data.cancelBooking(bookingId: booking.id, reason: reason);
+      await _loadBookings();
+      if (mounted) _notice('Booking cancelled successfully.');
+    } catch (e) {
+      if (mounted) _notice(e.toString().replaceFirst('Exception: ', ''), error: true);
+    }
+  }
+
+  bool _bookingCanCancel(CustomerBooking booking) {
+    return const ['requested', 'searching', 'accepted', 'assigned', 'driver_assigned'].contains(booking.status.toLowerCase());
+  }
+
+  Future<void> _showCancellationPolicy() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('QORZ Cancellation Policy'),
+        content: const Text('You may cancel a booking in the app before the Hero confirms arrival at your pickup location. A cancellation reason is required. Once the Hero confirms arrival, the in-app cancellation option is disabled. If cancellation is still necessary, call QORZ Support at 8147004744 and provide the exact reason. Support will record and handle the request.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CLOSE'))],
+      ),
+    );
+  }
+
   void _notice(String s,{bool error=false}){if(!mounted)return;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s),backgroundColor:error?qorzRed:const Color(0xFF287A43)));}
   @override
   void dispose() {
