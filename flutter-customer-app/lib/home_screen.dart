@@ -123,6 +123,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       key: scaffoldKey,
       resizeToAvoidBottomInset: false,
+      resizeToAvoidBottomInset: false,
       backgroundColor: qorzCream,
       drawer: Drawer(
         backgroundColor: Colors.white,
@@ -266,17 +267,24 @@ class _HomeScreenState extends State<HomeScreen> {
           bottom: 8,
           child: SafeArea(
             top: false,
-            child: SizedBox(
+            child: Container(
               height: 70,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                child: Row(children: [
-                  _bottomItem(0, 'Home', Icons.home_rounded, () => setState(() => tab = 0)),
-                  _bottomItem(1, 'Bookings', Icons.receipt_long_rounded, () { setState(() => tab = 1); _showTrips(); }),
-                  _bottomItem(2, 'Support', Icons.support_agent_rounded, _showSupport),
-                  _bottomItem(3, 'Profile', Icons.person_rounded, _showProfile),
-                ]),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFD9B8),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: Colors.white.withValues(alpha: .9), width: 1.2),
+                boxShadow: [
+                  BoxShadow(color: qorzOrange.withValues(alpha: .20), blurRadius: 18, offset: const Offset(0, 7)),
+                  const BoxShadow(color: Colors.white, blurRadius: 4, offset: Offset(-2, -2)),
+                ],
               ),
+              child: Row(children: [
+                _bottomItem(0, 'Home', Icons.home_rounded, () => setState(() => tab = 0)),
+                _bottomItem(1, 'My Bookings', Icons.receipt_long_rounded, () { setState(() => tab = 1); _showTrips(); }),
+                _bottomItem(2, 'Support', Icons.support_agent_rounded, _showSupport),
+                _bottomItem(3, 'Profile', Icons.person_rounded, _showProfile),
+              ]),
             ),
           ),
         ),
