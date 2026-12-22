@@ -186,6 +186,31 @@ class CustomerDataService {
     return CustomerBooking.fromJson(Map<String, dynamic>.from(rows.first as Map));
   }
 
+  Future<void> restartCustomerSearch(CustomerBooking booking) async {
+    final uid = await _storage.read(key: 'customer_user_id');
+    if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
+    final retries = (booking.details['search_retry_count'] as num?)?.toInt() ?? 0;
+    final details = <String, dynamic>{
+      ...booking.details,
+      'search_started_at': DateTime.now().toUtc().toIso8601String(),
+      'search_retry_count': retries + 1,
+    };
+    final uri = Uri.parse('$_url/rest/v1/bookings').replace(queryParameters: {
+      'id': 'eq.' + booking.id,
+      'user_id': 'eq.' + uid,
+      'status': 'in.(requested,searching)',
+      'select': 'id',
+    });
+    final response = await http.patch(
+      uri,
+      headers: {...await _headers(), 'Prefer': 'return=representation'},
+      body: jsonEncode({'booking_details': details}),
+    ).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+    final rows = jsonDecode(response.body) as List<dynamic>;
+    if (rows.isEmpty) throw Exception('This booking can no longer be searched. Refresh My Bookings.');
+  }
+
   Future<void> cancelBooking({required String bookingId, required String reason}) async {
     if (reason.trim().length < 5) throw Exception('Please enter a clear cancellation reason.');
     final token = await _validAccessToken();
