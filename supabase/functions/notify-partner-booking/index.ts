@@ -104,7 +104,7 @@ Deno.serve(async (req) => {
     .in("partner_user_id", calculatedTargetIds);
   if (declineLookupError) return json({ error: "Could not filter previously declined Partners: " + declineLookupError.message }, 500);
   const declinedIds = new Set((declines || []).map((row: any) => String(row.partner_user_id)));
-  const targetIds = calculatedTargetIds.filter((id: string) => !declinedIds.has(String(id)));
+  let targetIds = calculatedTargetIds.filter((id: string) => !declinedIds.has(String(id)));
   if (!targetIds.length) return json({ message: "All eligible Partners have already declined this booking", eligible_partners: 0, sent: 0 });
 
   const { data: tokens, error: tokenError } = await admin
