@@ -521,7 +521,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ],
                           const SizedBox(height: 14),
-                          if (savedLocations.isNotEmpty) Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => _chooseSavedLocation(true), icon: const Icon(Icons.bookmarks_outlined, size: 17), label: const Text('Saved pickup locations'))),
+                          Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => _chooseSavedLocation(true), icon: const Icon(Icons.bookmarks_outlined, size: 17), label: const Text('Saved pickup locations'))),
                           _locationField('Pickup location', Icons.my_location_rounded, pickup, true),
                           Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _swapLocations, icon: const Icon(Icons.swap_vert_rounded, size: 18), label: const Text('Swap pickup and drop'))),
                           Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => _chooseSavedLocation(false), icon: const Icon(Icons.bookmarks_outlined, size: 17), label: const Text('Saved drop locations'))),
