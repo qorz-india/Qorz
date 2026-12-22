@@ -6,6 +6,7 @@ import 'package:file_saver/file_saver.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:convert';
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 import 'main.dart';
 import 'login_screen.dart';
@@ -79,20 +80,84 @@ class _HomeScreenState extends State<HomeScreen> {
     catch (e) { if (mounted) setState(() => tripsError = e.toString().replaceFirst('Exception: ', '')); }
     finally { if (mounted) setState(() => tripsBusy = false); }
   }
+  bool _isCityTrip(Map<String, dynamic> from, Map<String, dynamic> to) {
+    final pLat=(from['lat'] as num?)?.toDouble(), pLon=(from['lon'] as num?)?.toDouble();
+    final dLat=(to['lat'] as num?)?.toDouble(), dLon=(to['lon'] as num?)?.toDouble();
+    if(pLat==null||pLon==null||dLat==null||dLon==null) return false;
+    String norm(dynamic v)=>v.toString().trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'),' ').replaceAll(RegExp(r'\\s+'),' ');
+    final pState=norm(from['state']), dState=norm(to['state']);
+    if(pState.isNotEmpty&&dState.isNotEmpty&&pState!=dState) return false;
+    String city(dynamic v) { final x=norm(v); return {'bangalore':'bengaluru','bengaluru urban':'bengaluru','bangalore urban':'bengaluru'}[x]??x; }
+    final pCity=city(from['city']), dCity=city(to['city']);
+    final bengaluru=pLat>=12.70&&pLat<=13.30&&pLon>=77.25&&pLon<=77.95&&dLat>=12.70&&dLat<=13.30&&dLon>=77.25&&dLon<=77.95;
+    if(bengaluru||(pCity=='bengaluru'&&dCity=='bengaluru')) return true;
+    if(pCity.isNotEmpty&&dCity.isNotEmpty&&pCity!=dCity) return false;
+    const rad=0.017453292519943295;
+    final a=(dLat-pLat)*rad, b=(dLon-pLon)*rad;
+    final q=(1-(a/2)*(a/2))*0; // keeps the calculation below explicit and stable
+    final sinLat=math.sin(a/2), sinLon=math.sin(b/2);
+    final hav=sinLat*sinLat+math.cos(pLat*rad)*math.cos(dLat*rad)*sinLon*sinLon;
+    final straight=6371*2*math.atan2(math.sqrt(hav),math.sqrt(1-hav));
+    return straight<=35;
+  }
+
+  double _estimateFare({required bool cityTrip, required double km, required int hour}) {
+    if(service=='Driver') return cityTrip ? 299.0 : 1300.0;
+    if(rentalPackage) {
+      if(cityTrip) return 2400.0; // Native default: Sedan, 8 hours / 80 km.
+      return math.max(km*2,300.0)*13.0+350.0;
+    }
+    if(cityTrip) {
+      final base=math.max(119.0,119.0+math.max(0.0,km-4.0)*20.0);
+      return base+(hour>=23||hour<5?50.0:0.0);
+    }
+    return km*16.0+350.0;
+  }
+
   Future<void> _requestRide() async {
     final from=pickup.text.trim(), to=destination.text.trim();
     if(from.isEmpty||to.isEmpty){_notice('Enter pickup and destination.',error:true);return;}
     if(from.toLowerCase()==to.toLowerCase()){_notice('Pickup and destination must be different.',error:true);return;}
+    final origin=selectedPickup, target=selectedDrop;
+    if(origin==null||target==null||routeKm==null||routeKm!<=0){_notice('Select both locations from suggestions and wait for the road route calculation.',error:true);return;}
+    if(service=='Seat Sharing'){_notice('Seat Sharing search needs its own trip and stop selection flow; it is not submitted as a cab booking.',error:true);return;}
     setState(()=>bookingBusy=true);
     try {
-      final uid=await storage.read(key:'customer_user_id'); if(uid==null||uid.isEmpty) throw Exception('Customer session is missing. Please log in again.');
-      if (service == 'Seat Sharing') {
-        throw Exception('Seat Sharing requires a published Hero route search. It cannot be submitted as a normal cab request.');
-      }
-      final type=service=='Driver'?'driver_city':rentalPackage?'rental_city':'cab_city';
-      final item=await data.createBooking(userId:uid,serviceType:type,pickup:from,dropoff:to);
-      pickup.clear();destination.clear();await _loadBookings();if(!mounted)return;setState(()=>tab=1);
-      _notice('Ride request ${item.code.isEmpty?'submitted':item.code} successfully.');
+      final uid=await storage.read(key:'customer_user_id');
+      if(uid==null||uid.isEmpty) throw Exception('Customer session is missing. Please log in again.');
+      final cityTrip=_isCityTrip(origin,target);
+      final area=cityTrip?'city':'outstation';
+      final serviceKey=service=='Driver'?'driver':rentalPackage?'rental':'cab';
+      final type='${serviceKey}_${area}';
+      final hour=DateTime.now().hour;
+      final fare=_estimateFare(cityTrip:cityTrip,km:routeKm!,hour:hour);
+      if(fare<=0||!fare.isFinite) throw Exception('Fare could not be calculated for this route.');
+      final details=<String,dynamic>{
+        'source':'qorz_flutter_customer',
+        'service':serviceKey,
+        'area':area,
+        'trip_type':serviceKey=='cab'?'one-way':'round-trip',
+        'distance_km':routeKm,
+        'eta_minutes':routeMinutes,
+        'pickup_lat':origin['lat'],
+        'pickup_lng':origin['lon'],
+        'drop_lat':target['lat'],
+        'drop_lng':target['lon'],
+        'vehicle_type':'Sedan',
+        'ac_preference':serviceKey=='driver'?null:'Non-AC',
+        'rental_package':rentalPackage&&cityTrip?'8 hours / 80 km':null,
+        'rental_included_hours':rentalPackage&&cityTrip?8:null,
+        'rental_included_km':rentalPackage&&cityTrip?80:null,
+        'search_started_at':DateTime.now().toUtc().toIso8601String(),
+      };
+      final item=await data.createBooking(userId:uid,serviceType:type,pickup:from,dropoff:to,estimatedFare:fare,vehicleType:serviceKey=='driver'?'Driver (Sedan)':'Sedan',bookingDetails:details);
+      final dispatch=await data.dispatchCustomerBooking(item.id);
+      await _loadBookings();
+      if(!mounted)return;
+      setState(()=>tab=1);
+      if(dispatch){_notice('Booking ${item.code.isEmpty?item.id:item.code} created. Searching for an available Hero.');}
+      else {_notice('Booking ${item.code.isEmpty?item.id:item.code} saved, but Hero search could not start. Please retry from support.',error:true);}
+      pickup.clear();destination.clear();selectedPickup=null;selectedDrop=null;routeKm=null;routeMinutes=null;
     } catch(e){_notice(e.toString().replaceFirst('Exception: ',''),error:true);} finally{if(mounted)setState(()=>bookingBusy=false);}
   }
   void _notice(String s,{bool error=false}){if(!mounted)return;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s),backgroundColor:error?qorzRed:const Color(0xFF287A43)));}
