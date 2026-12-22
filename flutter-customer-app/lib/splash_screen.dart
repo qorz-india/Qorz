@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -12,11 +11,10 @@ class SplashScreen extends StatefulWidget {
   @override
   State<SplashScreen> createState() => _SplashScreenState();
 }
-class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMixin {
-  late final AnimationController intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..forward();
-  late final AnimationController orbit = AnimationController(vsync: this, duration: const Duration(seconds: 16))..repeat();
-  late final Animation<double> scale = CurvedAnimation(parent: intro, curve: Curves.easeOutBack);
-  late final Animation<double> fade = CurvedAnimation(parent: intro, curve: Curves.easeIn);
+class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+  late final AnimationController intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 1250))..forward();
+  late final Animation<double> scale = CurvedAnimation(parent: intro, curve: Curves.easeOutCubic);
+  late final Animation<double> fade = CurvedAnimation(parent: intro, curve: Curves.easeInOut);
   @override
   void initState() {
     super.initState();
@@ -45,7 +43,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     });
   }
   @override
-  void dispose() { intro.dispose(); orbit.dispose(); super.dispose(); }
+  void dispose() { intro.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -78,118 +76,52 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
           ),
           Center(
             child: AnimatedBuilder(
-              animation: Listenable.merge([intro, orbit]),
+              animation: intro,
               builder: (context, _) {
+                final progress = scale.value;
                 return Opacity(
                   opacity: fade.value,
-                  child: Transform.scale(
-                    scale: scale.value,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: 290,
-                          height: 270,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Transform.rotate(
-                                angle: orbit.value * 2 * math.pi,
-                                child: Container(
-                                  width: 248,
-                                  height: 248,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: qorzOrange.withValues(alpha: .18),
-                                      width: 1.4,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: qorzOrange.withValues(alpha: .10),
-                                        blurRadius: 35,
-                                        spreadRadius: 5,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              Transform.rotate(
-                                angle: -orbit.value * 2 * math.pi,
-                                child: Container(
-                                  width: 212,
-                                  height: 212,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: qorzGold.withValues(alpha: .45),
-                                      width: 2,
-                                    ),
-                                    gradient: SweepGradient(
-                                      colors: [
-                                        Colors.transparent,
-                                        qorzGold.withValues(alpha: .45),
-                                        Colors.transparent,
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                width: 178,
-                                height: 178,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Colors.white.withValues(alpha: .55),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: qorzOrange.withValues(alpha: .16),
-                                      blurRadius: 42,
-                                      spreadRadius: 3,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Image.asset(
-                                'assets/qorz_uploaded_logo.png',
-                                width: 160,
-                                height: 160,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => const Text(
-                                  'QORZ',
-                                  style: TextStyle(
-                                    fontSize: 48,
-                                    fontWeight: FontWeight.w900,
-                                    color: qorzOrange,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Your Ride Your Fun, Just QORZ It',
-                          style: TextStyle(
-                            color: qorzInk,
-                            fontSize: 14,
-                            letterSpacing: .35,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 34),
-                        SizedBox(
-                          width: 34,
-                          height: 3,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(5),
-                            child: const LinearProgressIndicator(
-                              color: qorzOrange,
-                              backgroundColor: Color(0xFFFFE1C5),
+                  child: Transform.translate(
+                    offset: Offset(0, 18 * (1 - progress)),
+                    child: Transform.scale(
+                      scale: .94 + (.06 * progress),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Image.asset(
+                            'assets/qorz_uploaded_logo.png',
+                            width: 236,
+                            height: 112,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const Text(
+                              'QORZ',
+                              style: TextStyle(fontSize: 48, fontWeight: FontWeight.w900, color: qorzOrange),
                             ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Your Ride Your Fun, Just QORZ It',
+                            style: TextStyle(
+                              color: qorzInk,
+                              fontSize: 14,
+                              letterSpacing: .35,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 34),
+                          SizedBox(
+                            width: 34,
+                            height: 3,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(5),
+                              child: const LinearProgressIndicator(
+                                color: qorzOrange,
+                                backgroundColor: Color(0xFFFFE1C5),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 );
