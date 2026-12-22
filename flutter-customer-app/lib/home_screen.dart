@@ -930,7 +930,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       setState(() => tab = 1);
       if (bookingMode == 'instant') {
-        await data.dispatchCustomerBooking(item.id);
+        try { await data.dispatchCustomerBooking(item.id); } catch (_) {}
         if (!mounted) return;
         await _showInstantSearchDialog(item);
       } else {
