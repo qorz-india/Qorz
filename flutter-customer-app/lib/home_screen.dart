@@ -8,6 +8,9 @@ import 'dart:convert';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:http/http.dart' as http;
+import 'package:geolocator/geolocator.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'main.dart';
 import 'login_screen.dart';
 import 'customer_data_service.dart';
@@ -41,6 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? tripsError;
   String profileGender = '';
   List<Map<String, dynamic>> savedLocations = [];
+  bool locationBusy = false;
 
   @override
   void initState() {
@@ -105,6 +109,53 @@ class _HomeScreenState extends State<HomeScreen> {
     _calculateRoadRoute();
   }
 
+  Future<Map<String, dynamic>> _reverseGeocode(double lat, double lon) async {
+    final uri = Uri.https('photon.komoot.io', '/reverse', {'lat': '$lat', 'lon': '$lon', 'lang': 'en'});
+    final response = await http.get(uri, headers: {'User-Agent': 'QORZ-Customer-App/1.0'}).timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) throw Exception('Could not resolve this location.');
+    final features = (jsonDecode(response.body) as Map<String, dynamic>)['features'] as List<dynamic>? ?? [];
+    if (features.isEmpty) throw Exception('No address found for this location.');
+    final props = Map<String, dynamic>.from((features.first as Map)['properties'] as Map? ?? {});
+    final name = [props['name'], props['street'], props['city'] ?? props['district'], props['state']].where((v) => v != null && v.toString().trim().isNotEmpty).map((v) => v.toString()).toSet().join(', ');
+    return {'label': name.isEmpty ? 'Selected location' : name, 'lat': lat, 'lon': lon, 'city': props['city'] ?? props['district'] ?? '', 'state': props['state'] ?? ''};
+  }
+
+  Future<void> _useCurrentLocation(bool isPickup) async {
+    if (locationBusy) return;
+    setState(() => locationBusy = true);
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) throw Exception('Allow location permission to use your current location.');
+      if (!await Geolocator.isLocationServiceEnabled()) throw Exception('Turn on device location and try again.');
+      final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
+      final place = await _reverseGeocode(pos.latitude, pos.longitude);
+      if (!mounted) return;
+      setState(() { if (isPickup) { pickup.text = place['label']; selectedPickup = place; pickupSuggestions = []; } else { destination.text = place['label']; selectedDrop = place; dropSuggestions = []; } routeKm = null; routeMinutes = null; });
+      await _calculateRoadRoute();
+    } catch (e) { if (mounted) _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
+    finally { if (mounted) setState(() => locationBusy = false); }
+  }
+
+  Future<void> _chooseMapPin(bool isPickup) async {
+    final current = isPickup ? selectedPickup : selectedDrop;
+    LatLng point = current == null ? const LatLng(12.9716, 77.5946) : LatLng((current['lat'] as num).toDouble(), (current['lon'] as num).toDouble());
+    final controller = MapController();
+    final chosen = await showModalBottomSheet<LatLng>(context: context, isScrollControlled: true, backgroundColor: Colors.white, builder: (ctx) => SizedBox(height: MediaQuery.of(ctx).size.height * .78, child: Column(children: [
+      const Padding(padding: EdgeInsets.all(12), child: Text('Tap the map to pin your location', style: TextStyle(fontWeight: FontWeight.w800))),
+      Expanded(child: StatefulBuilder(builder: (ctx, refresh) => FlutterMap(mapController: controller, options: MapOptions(initialCenter: point, initialZoom: 13, onTap: (tap, pos) { point = pos; refresh(() {}); }), children: [
+        TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'in.qorz.customer'),
+        MarkerLayer(markers: [Marker(point: point, width: 42, height: 42, child: const Icon(Icons.location_pin, color: qorzRed, size: 40))]),
+      ]))),
+      SafeArea(child: Padding(padding: const EdgeInsets.all(12), child: SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(ctx, point), child: const Text('USE THIS LOCATION'))))),
+    ])));
+    if (chosen == null || !mounted) return;
+    try {
+      final place = await _reverseGeocode(chosen.latitude, chosen.longitude);
+      setState(() { if (isPickup) { pickup.text = place['label']; selectedPickup = place; } else { destination.text = place['label']; selectedDrop = place; } routeKm = null; routeMinutes = null; });
+      await _calculateRoadRoute();
+    } catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
+  }
   Future<void> _loadProfileAvatar() async {
     try {
       final profile = await data.loadProfile();
@@ -1152,6 +1203,7 @@ class _HomeScreenState extends State<HomeScreen> {
           focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: qorzOrange, width: 1.5)),
         ),
       ),
+      Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [TextButton.icon(onPressed: locationBusy ? null : () => _useCurrentLocation(isPickup), icon: const Icon(Icons.my_location, size: 16), label: Text(locationBusy ? 'Getting location…' : 'Use current location')), TextButton.icon(onPressed: () => _chooseMapPin(isPickup), icon: const Icon(Icons.map_outlined, size: 16), label: const Text('Pin on map'))])),
       if (suggestions.isNotEmpty) Container(
         margin: const EdgeInsets.only(top: 5), constraints: const BoxConstraints(maxHeight: 180),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFECE2D7))),
