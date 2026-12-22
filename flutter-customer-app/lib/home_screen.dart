@@ -524,7 +524,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Widget _choicePill(String label, bool active, VoidCallback onTap) {
+  Widget _choicePill(String label, bool active, VoidCallback onTap, {IconData? icon}) {
     return Expanded(child: Material(
       color: Colors.transparent,
       child: InkWell(
@@ -548,9 +548,15 @@ class _HomeScreenState extends State<HomeScreen> {
                    const BoxShadow(color: Color(0x22FFFFFF), blurRadius: 2, offset: Offset(-1, -1))]
                 : const [BoxShadow(color: Color(0x10000000), blurRadius: 6, offset: Offset(0, 3))],
           ),
-          child: Center(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: active ? Colors.white : qorzInk, fontWeight: FontWeight.w900, fontSize: 11))),
+          child: Center(child: icon == null
+              ? Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                  style: TextStyle(color: active ? Colors.white : qorzInk, fontWeight: FontWeight.w900, fontSize: 11))
+              : FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(icon, size: 15, color: active ? Colors.white : qorzOrange),
+                  const SizedBox(width: 4),
+                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: active ? Colors.white : qorzInk, fontWeight: FontWeight.w900, fontSize: 10)),
+                ]))),
         ),
       ),
     ));
@@ -789,8 +795,9 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(color: const Color(0xFFFFEBDD), borderRadius: BorderRadius.circular(22),
         boxShadow: const [BoxShadow(color: Color(0x18000000), blurRadius: 9, offset: Offset(0, 4))]),
       child: Row(children: [
-        Expanded(child: _choicePill(left, !rightSelected, () => change(false))),
-        const SizedBox(width: 4), Expanded(child: _choicePill(right, rightSelected, () => change(true))),
+        _choicePill(left, !rightSelected, () => change(false)),
+        const SizedBox(width: 4),
+        _choicePill(right, rightSelected, () => change(true)),
       ]),
     );
     Widget dateTile(String title, String value, IconData icon, VoidCallback tap) => Expanded(
@@ -819,16 +826,22 @@ class _HomeScreenState extends State<HomeScreen> {
       const SizedBox(height: 13),
       const Text('VEHICLE TYPE', style: TextStyle(fontSize: 10, letterSpacing: .9, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
       const SizedBox(height: 7),
-      Row(children: ['Hatchback', 'Sedan', 'SUV', 'Luxury']
-          .map((v) => _choicePill(v, driverVehicleType == v,
-              () => setState(() => driverVehicleType = v)))
-          .toList()),
+      Row(children: [
+        _choicePill('HATCHBACK', driverVehicleType == 'Hatchback', () => setState(() => driverVehicleType = 'Hatchback'), icon: Icons.directions_car_filled_rounded),
+        const SizedBox(width: 4),
+        _choicePill('SEDAN', driverVehicleType == 'Sedan', () => setState(() => driverVehicleType = 'Sedan'), icon: Icons.directions_car_rounded),
+        const SizedBox(width: 4),
+        _choicePill('SUV', driverVehicleType == 'SUV', () => setState(() => driverVehicleType = 'SUV'), icon: Icons.airport_shuttle_rounded),
+        const SizedBox(width: 4),
+        _choicePill('LUXURY', driverVehicleType == 'Luxury', () => setState(() => driverVehicleType = 'Luxury'), icon: Icons.car_rental_rounded),
+      ]),
       const SizedBox(height: 12),
       const Text('TRANSMISSION', style: TextStyle(fontSize: 10, letterSpacing: .9, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
       const SizedBox(height: 7),
       Row(children: [
-        Expanded(child: _choicePill('Manual', driverTransmission == 'Manual', () => setState(() => driverTransmission = 'Manual'))),
-        const SizedBox(width: 8), Expanded(child: _choicePill('Automatic', driverTransmission == 'Automatic', () => setState(() => driverTransmission = 'Automatic'))),
+        _choicePill('MANUAL', driverTransmission == 'Manual', () => setState(() => driverTransmission = 'Manual'), icon: Icons.settings_rounded),
+        const SizedBox(width: 8),
+        _choicePill('AUTO', driverTransmission == 'Automatic', () => setState(() => driverTransmission = 'Automatic'), icon: Icons.auto_mode_rounded),
       ]),
       const SizedBox(height: 13),
       const Text('START SCHEDULE', style: TextStyle(fontSize: 10, letterSpacing: .9, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
