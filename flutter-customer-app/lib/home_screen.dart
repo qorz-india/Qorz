@@ -625,6 +625,59 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => scheduledAt = value);
   }
 
+  double? _seatShareCoordinate(Map<String, dynamic> row, List<String> keys) {
+    for (final key in keys) {
+      final value = row[key];
+      if (value is num) return value.toDouble();
+      if (value is String) {
+        final parsed = double.tryParse(value);
+        if (parsed != null) return parsed;
+      }
+    }
+    return null;
+  }
+
+  bool _seatShareStopMatches(Map<String, dynamic> requested, Map<String, dynamic> announced) {
+    String normalize(dynamic value) => value.toString().trim().toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ').replaceAll(RegExp(r'\\s+'), ' ');
+    final requestedLabel = normalize(requested['label'] ?? requested['name']);
+    final announcedLabel = normalize(announced['label'] ?? announced['name'] ?? announced['address']);
+    if (requestedLabel.isNotEmpty && announcedLabel.isNotEmpty &&
+        (requestedLabel == announcedLabel || requestedLabel.contains(announcedLabel) ||
+         announcedLabel.contains(requestedLabel))) return true;
+    final userLat = _seatShareCoordinate(requested, ['lat', 'latitude']);
+    final userLon = _seatShareCoordinate(requested, ['lon', 'lng', 'longitude']);
+    final stopLat = _seatShareCoordinate(announced, ['lat', 'latitude']);
+    final stopLon = _seatShareCoordinate(announced, ['lon', 'lng', 'longitude']);
+    if (userLat == null || userLon == null || stopLat == null || stopLon == null) return false;
+    const rad = 0.017453292519943295;
+    final dLat = (stopLat - userLat) * rad;
+    final dLon = (stopLon - userLon) * rad;
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(userLat * rad) * math.cos(stopLat * rad) *
+        math.sin(dLon / 2) * math.sin(dLon / 2);
+    final km = 6371 * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return km <= 5;
+  }
+
+  List<int>? _seatShareMatchingStopIndices(Map<String, dynamic> trip) {
+    if (selectedPickup == null || selectedDrop == null) return null;
+    final raw = trip['pickup_stops'];
+    final stops = raw is List ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
+    final route = <Map<String, dynamic>>[
+      {'kind': 'origin', 'label': trip['pickup'], 'lat': trip['origin_lat'], 'lon': trip['origin_lng']},
+      ...stops,
+      {'kind': 'destination', 'label': trip['dropoff'], 'lat': trip['destination_lat'], 'lon': trip['destination_lng']},
+    ];
+    for (var pickupIndex = 0; pickupIndex < route.length - 1; pickupIndex++) {
+      if (!_seatShareStopMatches(selectedPickup!, route[pickupIndex])) continue;
+      for (var dropIndex = pickupIndex + 1; dropIndex < route.length; dropIndex++) {
+        if (_seatShareStopMatches(selectedDrop!, route[dropIndex])) return [pickupIndex, dropIndex];
+      }
+    }
+    return null;
+  }
+
   Future<void> _findSeatSharingTrips() async {
     final requestedAt = seatShareDepartureAt;
     final routeKind = _seatShareRouteKind();
@@ -644,6 +697,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final departure = DateTime.tryParse(trip['departure_at']?.toString() ?? '')?.toLocal();
         final available = (trip['available_seats'] as num?)?.toInt() ?? 0;
         if (departure == null || !departure.isAfter(DateTime.now()) || available < seatShareSeats || (trip['route_kind'] ?? 'outstation') != routeKind) return false;
+        if (_seatShareMatchingStopIndices(trip) == null) return false;
         return departure.year == requestedAt.year && departure.month == requestedAt.month && departure.day == requestedAt.day;
       }).toList()..sort((a, b) {
         final at = DateTime.parse(a['departure_at'].toString()).toLocal();
@@ -681,8 +735,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 final routeStops = <Map<String, dynamic>>[origin, ...stops, destinationStop];
                 final departure = DateTime.tryParse(trip['departure_at']?.toString() ?? '')?.toLocal();
                 final fare = (trip['fare_per_seat'] as num?)?.toDouble() ?? 0;
-                var pickupStop = routeStops.first;
-                var dropStop = routeStops.last;
+                final matchedIndices = _seatShareMatchingStopIndices(trip) ?? [0, routeStops.length - 1];
+                var pickupStop = routeStops[matchedIndices[0]];
+                var dropStop = routeStops[matchedIndices[1]];
                 var selected = false;
                 return StatefulBuilder(builder: (cardContext, setCardState) {
                   final available = (trip['available_seats'] as num?)?.toInt() ?? 0;
