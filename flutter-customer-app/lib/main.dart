@@ -41,7 +41,7 @@ class QorzBackdrop extends StatelessWidget {
                   const Color(0xFFFFD3B0).withValues(alpha: .88),
                 ],
               ),
-              borderRadius: const BorderRadius.vertical(
+              borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(42),
                 topRight: Radius.circular(42),
               ),
