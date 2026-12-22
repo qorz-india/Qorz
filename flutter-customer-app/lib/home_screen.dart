@@ -775,6 +775,116 @@ class _HomeScreenState extends State<HomeScreen> {
     return const ['requested', 'searching', 'accepted', 'assigned', 'driver_assigned'].contains(booking.status.toLowerCase());
   }
 
+  Future<void> _showLiveTracking(CustomerBooking booking) async {
+    var current = booking;
+    late StateSetter refreshDialog;
+    final dialogFuture = showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) {
+        refreshDialog = setDialogState;
+        final d = current.details;
+        double? number(dynamic value) => value == null ? null : double.tryParse(value.toString());
+        final driverLat = number(d['driver_latitude']);
+        final driverLng = number(d['driver_longitude']);
+        final pickupLat = number(d['pickup_lat']);
+        final pickupLng = number(d['pickup_lng']);
+        final dropLat = number(d['drop_lat']);
+        final dropLng = number(d['drop_lng']);
+        final center = driverLat != null && driverLng != null
+            ? LatLng(driverLat, driverLng)
+            : pickupLat != null && pickupLng != null ? LatLng(pickupLat, pickupLng) : const LatLng(12.9716, 77.5946);
+        final markers = <Marker>[];
+        if (pickupLat != null && pickupLng != null) markers.add(Marker(point: LatLng(pickupLat, pickupLng), width: 34, height: 34, child: const Icon(Icons.trip_origin, color: Color(0xFF23834A), size: 28)));
+        if (dropLat != null && dropLng != null) markers.add(Marker(point: LatLng(dropLat, dropLng), width: 34, height: 34, child: const Icon(Icons.location_pin, color: qorzRed, size: 34)));
+        if (driverLat != null && driverLng != null) markers.add(Marker(point: LatLng(driverLat, driverLng), width: 44, height: 44, child: Container(decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .35), blurRadius: 12)]), child: const Icon(Icons.local_taxi_rounded, color: qorzOrange, size: 28))));
+        final rawRoute = d['route_points'];
+        final route = <LatLng>[];
+        if (rawRoute is List) {
+          for (final point in rawRoute) {
+            if (point is Map) {
+              final lat = number(point['lat']);
+              final lng = number(point['lng']);
+              if (lat != null && lng != null) route.add(LatLng(lat, lng));
+            }
+          }
+        }
+        final arrived = ['driver_arrived', 'arrived'].contains(current.status.toLowerCase());
+        return Dialog(
+          insetPadding: EdgeInsets.zero,
+          backgroundColor: Colors.white,
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+          child: SizedBox(width: double.infinity, height: double.infinity, child: SafeArea(child: Column(children: [
+            Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 10), child: Row(children: [
+              IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.arrow_back_rounded)),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('LIVE HERO TRACKING', style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
+                Text(current.code.isEmpty ? current.id : current.code, style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
+              ])),
+              const Icon(Icons.circle, color: Color(0xFF23834A), size: 9),
+              const SizedBox(width: 5),
+              const Text('LIVE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF23834A))),
+            ])),
+            Expanded(child: FlutterMap(
+              options: MapOptions(initialCenter: center, initialZoom: 14),
+              children: [
+                TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'in.qorz.customer'),
+                if (route.length > 1) PolylineLayer(polylines: [Polyline(points: route, strokeWidth: 4, color: qorzOrange.withValues(alpha: .75))])
+                else if (pickupLat != null && pickupLng != null && dropLat != null && dropLng != null)
+                  PolylineLayer(polylines: [Polyline(points: [LatLng(pickupLat, pickupLng), LatLng(dropLat, dropLng)], strokeWidth: 4, color: qorzOrange.withValues(alpha: .75))]),
+                MarkerLayer(markers: markers),
+              ],
+            )),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+              decoration: const BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: Color(0x16000000), blurRadius: 12, offset: Offset(0, -4))]),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(_bookingStatus(current.status), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzOrange)),
+                const SizedBox(height: 6),
+                Text((d['driver_name'] ?? 'QORZ Hero').toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: qorzInk)),
+                Text((d['driver_vehicle_type'] ?? d['vehicle_type'] ?? 'Vehicle').toString() + ' • ' + (d['driver_vehicle_number'] ?? 'Number updating').toString(), style: const TextStyle(fontSize: 12, color: Color(0xFF786F66))),
+                const SizedBox(height: 7),
+                Row(children: [
+                  Expanded(child: Text('ETA  ' + (d['driver_eta_minutes'] ?? 'Updating').toString() + ' min', style: const TextStyle(fontWeight: FontWeight.w800))),
+                  Expanded(child: Text('Distance  ' + (d['driver_distance_km'] ?? 'Updating').toString() + ' km', textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800))),
+                ]),
+                const SizedBox(height: 10),
+                if (arrived) const Text('Hero has confirmed arrival. In-app cancellation is disabled. Call QORZ Support and provide the exact reason.', style: TextStyle(fontSize: 11, color: qorzRed, fontWeight: FontWeight.w700)),
+                Row(children: [
+                  if (!arrived && _bookingCanCancel(current)) Expanded(child: OutlinedButton(onPressed: () { Navigator.pop(ctx); _cancelBooking(current); }, child: const Text('CANCEL BOOKING'))),
+                  if (arrived) Expanded(child: FilledButton(onPressed: () => _callNumber('8147004744'), style: FilledButton.styleFrom(backgroundColor: qorzOrange), child: const Text('CALL SUPPORT'))),
+                  if (d['driver_phone'] != null) Expanded(child: FilledButton.icon(onPressed: () => _callNumber(d['driver_phone'].toString()), icon: const Icon(Icons.call_rounded, size: 17), label: const Text('CALL HERO'), style: FilledButton.styleFrom(backgroundColor: qorzOrange))),
+                ]),
+              ]),
+            ),
+          ]))),
+        );
+      }),
+    );
+
+    late Timer timer;
+    timer = Timer.periodic(const Duration(seconds: 5), (_) async {
+      try {
+        final rows = await data.loadMyBookings();
+        for (final row in rows) {
+          if (row.id == booking.id) {
+            current = row;
+            try { refreshDialog(() {}); } catch (_) {}
+            if (row.isCancelled || row.isCompleted) {
+              timer.cancel();
+              if (mounted) Navigator.of(context, rootNavigator: true).pop();
+              await _loadBookings();
+            }
+            break;
+          }
+        }
+      } catch (_) {}
+    });
+    await dialogFuture;
+    timer.cancel();
+  }
+
   Future<void> _showCancellationPolicy() async {
     await showDialog<void>(
       context: context,
@@ -847,6 +957,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 leading: const Icon(Icons.person_outline_rounded, color: qorzOrange),
                 title: const Text('Account'),
                 onTap: () { Navigator.pop(context); setState(() => tab = 2); },
+              ),
+              ListTile(
+                leading: const Icon(Icons.policy_outlined, color: qorzOrange),
+                title: const Text('Cancellation Policy'),
+                onTap: () { Navigator.pop(context); _showCancellationPolicy(); },
               ),
               const Spacer(),
               const Divider(height: 1),
@@ -1552,6 +1667,26 @@ class _HomeScreenState extends State<HomeScreen> {
               _bookingDetailRow('Booking date & time', _dateTime(b.createdAt)),
               _bookingDetailRow('Pickup location', b.pickup),
               _bookingDetailRow('Drop location', b.dropoff),
+              if (b.scheduledAt != null) _bookingDetailRow('Scheduled pickup', _dateTime(b.scheduledAt)),
+              if (!cancelled && !completed) ...[
+                const SizedBox(height: 14),
+                Row(children: [
+                  Expanded(child: FilledButton.icon(
+                    onPressed: () { Navigator.pop(dialogContext); _showLiveTracking(b); },
+                    icon: const Icon(Icons.location_searching_rounded, size: 17),
+                    label: const Text('LIVE TRACKING'),
+                    style: FilledButton.styleFrom(backgroundColor: qorzOrange),
+                  )),
+                  const SizedBox(width: 8),
+                  if (_bookingCanCancel(b)) Expanded(child: OutlinedButton(
+                    onPressed: () { Navigator.pop(dialogContext); _cancelBooking(b); },
+                    child: const Text('CANCEL'),
+                  )) else if (['driver_arrived', 'arrived'].contains(b.status.toLowerCase())) Expanded(child: OutlinedButton(
+                    onPressed: () => _callNumber('8147004744'),
+                    child: const Text('CALL SUPPORT'),
+                  )),
+                ]),
+              ],
               if (completed) ...[
                 const Divider(height: 24),
                 const Text('TRIP DETAILS', style: TextStyle(color: qorzOrange, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
