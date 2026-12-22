@@ -459,9 +459,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _driverBookingOptions() {
     Widget pair(String first, String second, String selected, ValueChanged<String> onChanged) {
       return Row(children: [
-        Expanded(child: _choicePill(first, selected == first, () => onChanged(first))),
+        _choicePill(first, selected == first, () => onChanged(first)),
         const SizedBox(width: 6),
-        Expanded(child: _choicePill(second, selected == second, () => onChanged(second))),
+        _choicePill(second, selected == second, () => onChanged(second)),
       ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -506,10 +506,7 @@ class _HomeScreenState extends State<HomeScreen> {
       const SizedBox(height: 14),
       const Text('VEHICLE TYPE', style: TextStyle(fontSize: 10, letterSpacing: .8, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
       const SizedBox(height: 7),
-      Row(children: types.map((type) => Expanded(child: Padding(
-        padding: const EdgeInsets.only(right: 5),
-        child: _choicePill(type, driverVehicleType == type, () => setState(() => driverVehicleType = type)),
-      ))).toList()),
+      Row(children: types.map((type) => _choicePill(type, driverVehicleType == type, () => setState(() => driverVehicleType = type))).toList()),
       const SizedBox(height: 10),
       const Text('TRANSMISSION', style: TextStyle(fontSize: 10, letterSpacing: .8, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
       const SizedBox(height: 7),
