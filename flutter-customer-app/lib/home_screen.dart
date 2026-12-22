@@ -1314,6 +1314,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ]),
                             ),
                           ],
+                          if (service == 'Driver') _driverBookingOptions(),
                           const SizedBox(height: 14),
                           _locationField('Pickup location', Icons.my_location_rounded, pickup, true),
                           Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _swapLocations, icon: const Icon(Icons.swap_vert_rounded, size: 18), label: const Text('Swap pickup and drop'))),
@@ -1323,6 +1324,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           else if (routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Calculating road route…', style: TextStyle(fontSize: 11, color: Color(0xFF786F66)))),
                           if (rentalPackage && routeKm != null && selectedPickup != null && selectedDrop != null && !_isCityTrip(selectedPickup!, selectedDrop!)) _outstationRentalDaysSelector(),
                           if (routeKm != null && service == 'Cab') _vehicleSelectionList(),
+                          if (routeKm != null && service == 'Driver') _driverVehicleOptions(),
                           if (service != 'Cab') ...[
                             const SizedBox(height: 16),
                             SizedBox(
