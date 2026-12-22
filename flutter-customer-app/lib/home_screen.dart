@@ -203,7 +203,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   return;
                 }
                 final mail = email.text.trim();
-                if (mail.isNotEmpty && !RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+
+                if (mail.isNotEmpty && !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+
     try {
       final rows = await data.loadSavedLocations();
       if (mounted) setState(() => savedLocations = rows);
@@ -795,7 +795,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _seatShareStopMatches(Map<String, dynamic> requested, Map<String, dynamic> announced) {
     String normalize(dynamic value) => value.toString().trim().toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ').replaceAll(RegExp(r'\\s+'), ' ');
+        .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ').replaceAll(RegExp(r'\s+'), ' ');
     final requestedLabel = normalize(requested['label'] ?? requested['name']);
     final announcedLabel = normalize(announced['label'] ?? announced['name'] ?? announced['address']);
     if (requestedLabel.isNotEmpty && announcedLabel.isNotEmpty &&
@@ -1989,6 +1989,10 @@ class _HomeScreenState extends State<HomeScreen> {
     catch (e) { error = e.toString().replaceFirst('Exception: ', ''); }
     if (!mounted) return;
     if (profile != null) setState(() => profileGender = profile!.gender.toLowerCase());
+    if (profile != null && (profile.name.trim().isEmpty || profile.gender.isEmpty || (profile.dateOfBirth ?? '').isEmpty)) {
+      await _showProfileSetup(profile);
+      return;
+    }
     await showModalBottomSheet<void>(
       context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
@@ -3255,7 +3259,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _seatShareStopMatches(Map<String, dynamic> requested, Map<String, dynamic> announced) {
     String normalize(dynamic value) => value.toString().trim().toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ').replaceAll(RegExp(r'\\s+'), ' ');
+        .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ').replaceAll(RegExp(r'\s+'), ' ');
     final requestedLabel = normalize(requested['label'] ?? requested['name']);
     final announcedLabel = normalize(announced['label'] ?? announced['name'] ?? announced['address']);
     if (requestedLabel.isNotEmpty && announcedLabel.isNotEmpty &&
