@@ -196,7 +196,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: SingleChildScrollView(
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.fromLTRB(22, 12, 22, 12),
+                  padding: const EdgeInsets.fromLTRB(22, 12, 22, 112),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -249,40 +249,34 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ]),
                       ),
+                      const SizedBox(height: 14),
+                      SizedBox(height: 116, child: _homePromotions()),
                     ],
                   ),
                 ),
               ),
-              SizedBox(
-                height: 116,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 2, 22, 8),
-                  child: _homePromotions(),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(22, 0, 22, MediaQuery.of(context).padding.bottom > 0 ? 8 : 12),
-                child: Container(
-                  height: 70,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFD9B8),
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(color: Colors.white.withValues(alpha: .9), width: 1.2),
-                    boxShadow: [
-                      BoxShadow(color: qorzOrange.withValues(alpha: .22), blurRadius: 20, offset: const Offset(0, 8)),
-                      const BoxShadow(color: Colors.white, blurRadius: 4, offset: Offset(-2, -2)),
-                    ],
-                  ),
-                  child: Row(children: [
-                    _bottomItem(0, 'Home', Icons.home_rounded, () => setState(() => tab = 0)),
-                    _bottomItem(1, 'Bookings', Icons.receipt_long_rounded, () { setState(() => tab = 1); _showTrips(); }),
-                    _bottomItem(2, 'Support', Icons.support_agent_rounded, _showSupport),
-                    _bottomItem(3, 'Profile', Icons.person_rounded, _showProfile),
-                  ]),
-                ),
-              ),
+
             ],
+          ),
+        ),
+        Positioned(
+          left: 22,
+          right: 22,
+          bottom: 8,
+          child: SafeArea(
+            top: false,
+            child: SizedBox(
+              height: 70,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                child: Row(children: [
+                  _bottomItem(0, 'Home', Icons.home_rounded, () => setState(() => tab = 0)),
+                  _bottomItem(1, 'Bookings', Icons.receipt_long_rounded, () { setState(() => tab = 1); _showTrips(); }),
+                  _bottomItem(2, 'Support', Icons.support_agent_rounded, _showSupport),
+                  _bottomItem(3, 'Profile', Icons.person_rounded, _showProfile),
+                ]),
+              ),
+            ),
           ),
         ),
       ]),
