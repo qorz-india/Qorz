@@ -37,8 +37,8 @@ class QorzBackdrop extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  const Color(0xFFFFE1C7).withValues(alpha: .78),
-                  const Color(0xFFFFD3B0).withValues(alpha: .88),
+                  const Color(0xFFFFC99D).withValues(alpha: .88),
+                  const Color(0xFFFFBE88).withValues(alpha: .94),
                 ],
               ),
               borderRadius: const BorderRadius.only(
