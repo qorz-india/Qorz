@@ -653,9 +653,31 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     if (service == 'Seat Sharing') { _findSeatSharingTrips(); return; }
-    if (service == 'Cab' && bookingMode == 'advance' && scheduledAt == null) {
+    if (bookingMode == 'advance' && scheduledAt == null) {
       _notice('Choose the advance pickup date and time.', error: true);
       return;
+    }
+    if (service == 'Driver' && driverTripArea == 'outstation' && (driverStartDate == null || driverEndDate == null)) {
+      _notice('Choose outstation start and end dates.', error: true);
+      return;
+    }
+    if (service == 'Driver' && driverTripArea == 'outstation' && driverEndDate!.isBefore(driverStartDate!)) {
+      _notice('End date must be on or after the start date.', error: true);
+      return;
+    }
+    if (service == 'Driver' && driverTripDirection == 'one_way') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Confirm locations'),
+          content: Text('Pickup: ' + from + '\nDrop: ' + to + '\n\nDo you want the driver service for these locations?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('EDIT')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('YES, CONTINUE')),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
     }
     setState(() => bookingBusy = true);
     try {
@@ -664,7 +686,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (active.isNotEmpty) throw Exception('You already have an active booking. Check My Bookings before creating another.');
       final uid = await storage.read(key: 'customer_user_id');
       if (uid == null || uid.isEmpty) throw Exception('Customer session is missing. Please log in again.');
-      final cityTrip = _isCityTrip(origin, target);
+      final cityTrip = service == 'Driver' ? driverTripArea == 'city' : _isCityTrip(origin, target);
       final area = cityTrip ? 'city' : 'outstation';
       final serviceKey = service == 'Driver' ? 'driver' : rentalPackage ? 'rental' : 'cab';
       final type = serviceKey + '_' + area;
@@ -680,7 +702,14 @@ class _HomeScreenState extends State<HomeScreen> {
         'area': area,
         'route_kind': airportRoute ? 'airport' : area,
         'booking_mode': bookingMode,
-        'trip_type': rentalPackage ? 'round-trip' : 'one-way',
+        'trip_type': service == 'Driver' ? driverTripDirection.replaceAll('_', '-') : rentalPackage ? 'round-trip' : 'one-way',
+        if (service == 'Driver') 'driver_trip_area': driverTripArea,
+        if (service == 'Driver') 'driver_vehicle_category': driverVehicleType,
+        if (service == 'Driver') 'transmission': driverTransmission,
+        if (service == 'Driver' && driverTripArea == 'outstation') 'start_date': _dateOnly(driverStartDate),
+        if (service == 'Driver' && driverTripArea == 'outstation') 'end_date': _dateOnly(driverEndDate),
+        if (service == 'Driver' && driverTripArea == 'outstation') 'trip_days': _driverOutstationDays,
+        if (service == 'Driver' && driverTripDirection == 'round_trip') 'round_trip_return_radius_km': 1,
         'distance_km': routeKm,
         'eta_minutes': routeMinutes,
         'pickup_lat': origin['lat'],
@@ -688,7 +717,7 @@ class _HomeScreenState extends State<HomeScreen> {
         'drop_lat': target['lat'],
         'drop_lng': target['lon'],
         'route_points': routePoints.map((p) => {'lat': p.latitude, 'lng': p.longitude}).toList(),
-        'vehicle_type': serviceKey == 'driver' ? 'Driver (Sedan)' : selectedVehicle,
+        'vehicle_type': serviceKey == 'driver' ? 'Driver (' + driverVehicleType + ')' : selectedVehicle,
         'ac_preference': serviceKey == 'driver' ? null : acPreference,
         'rental_package': rentalPackage ? (cityTrip ? '$rentalHours hours / $rentalKm km' : rentalDays.toString() + ' day(s)') : null,
         'rental_included_hours': rentalPackage && cityTrip ? rentalHours : null,
@@ -704,7 +733,7 @@ class _HomeScreenState extends State<HomeScreen> {
         pickup: from,
         dropoff: to,
         estimatedFare: fare,
-        vehicleType: serviceKey == 'driver' ? 'Driver (Sedan)' : selectedVehicle,
+        vehicleType: serviceKey == 'driver' ? 'Driver (' + driverVehicleType + ' - ' + driverTransmission + ')' : selectedVehicle,
         bookingDetails: details,
         scheduledAt: bookingMode == 'advance' ? scheduledAt : null,
       );
