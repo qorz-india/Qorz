@@ -68,6 +68,7 @@ class _LoginScreenState extends State<LoginScreen> {
       await storage.write(key: 'customer_access_token', value: access);
       await storage.write(key: 'customer_refresh_token', value: refresh);
       await storage.write(key: 'customer_user_id', value: userId);
+      await storage.write(key: 'customer_phone', value: phone.text.trim());
       verified = true;
       if (mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const HomeScreen()), (_) => false);
     } on PlatformException catch (e) { showMessage(e.message ?? 'OTP verification failed.', error: true); }
