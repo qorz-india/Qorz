@@ -8,11 +8,15 @@ class CustomerBooking {
     required this.status, required this.createdAt, required this.scheduledAt,
     required this.estimatedFare, required this.paymentAmount, required this.paymentStatus,
     required this.paymentMethod, required this.details, this.assignedDriverId,
+    this.finalFare = 0, this.distanceKm = 0, this.pickupLat, this.pickupLng, this.dropLat, this.dropLng,
   });
   final String id, code, pickup, dropoff, status;
   final DateTime? createdAt, scheduledAt;
   final double estimatedFare, paymentAmount;
   final String? paymentStatus, paymentMethod, assignedDriverId;
+  final double finalFare, distanceKm;
+  final double? pickupLat, pickupLng, dropLat, dropLng;
+  double get billAmount => finalFare > 0 ? finalFare : paymentAmount;
   final Map<String, dynamic> details;
   factory CustomerBooking.fromJson(Map<String, dynamic> j) {
     DateTime? date(dynamic value) => value == null ? null : DateTime.tryParse(value.toString())?.toLocal();
@@ -25,6 +29,11 @@ class CustomerBooking {
       paymentAmount: number(j['payment_amount']), paymentStatus: j['payment_status']?.toString(),
       paymentMethod: j['payment_method']?.toString(),
       assignedDriverId: j['assigned_driver_id']?.toString(),
+      finalFare: number(j['final_fare']), distanceKm: number(j['distance_km']),
+      pickupLat: j['pickup_lat'] == null ? null : number(j['pickup_lat']),
+      pickupLng: j['pickup_lng'] == null ? null : number(j['pickup_lng']),
+      dropLat: j['drop_lat'] == null ? null : number(j['drop_lat']),
+      dropLng: j['drop_lng'] == null ? null : number(j['drop_lng']),
       details: j['booking_details'] is Map ? Map<String, dynamic>.from(j['booking_details'] as Map) : <String, dynamic>{},
     );
   }
@@ -220,10 +229,10 @@ class CustomerDataService {
     return CustomerProfile.fromJson(Map<String, dynamic>.from(rows.first as Map));
   }
 
-  Future<CustomerBooking> createBooking({required String userId, required String serviceType, required String pickup, required String dropoff, required double estimatedFare, required String vehicleType, required Map<String,dynamic> bookingDetails, DateTime? scheduledAt}) async {
-    final response = await http.post(Uri.parse('$_url/rest/v1/bookings?select=id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,booking_details'),
+  Future<CustomerBooking> createBooking({required String userId, required String serviceType, required String pickup, required String dropoff, required double estimatedFare, required String vehicleType, required Map<String,dynamic> bookingDetails, DateTime? scheduledAt, double? pickupLat, double? pickupLng, double? dropLat, double? dropLng, double distanceKm = 0}) async {
+    final response = await http.post(Uri.parse('$_url/rest/v1/bookings?select=id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,assigned_driver_id,booking_details,final_fare,distance_km,pickup_lat,pickup_lng,drop_lat,drop_lng'),
       headers: {...await _headers(), 'Prefer': 'return=representation'},
-      body: jsonEncode({'user_id': userId, 'service_type': serviceType, 'vehicle_type': vehicleType, 'pickup': pickup.trim(), 'dropoff': dropoff.trim(), 'scheduled_at': scheduledAt?.toUtc().toIso8601String(), 'estimated_fare': estimatedFare, 'status': 'requested', 'booking_details': bookingDetails}),
+      body: jsonEncode({'user_id': userId, 'service_type': serviceType, 'vehicle_type': vehicleType, 'pickup': pickup.trim(), 'dropoff': dropoff.trim(), 'scheduled_at': scheduledAt?.toUtc().toIso8601String(), 'estimated_fare': estimatedFare, 'status': 'requested', 'booking_details': bookingDetails, 'pickup_lat': pickupLat, 'pickup_lng': pickupLng, 'drop_lat': dropLat, 'drop_lng': dropLng, 'distance_km': distanceKm}),
     ).timeout(const Duration(seconds: 25));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     final rows = jsonDecode(response.body) as List<dynamic>;
@@ -411,7 +420,7 @@ class CustomerDataService {
     final uid = await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
     final uri = Uri.parse('$_url/rest/v1/bookings').replace(queryParameters: {
-      'select': 'id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,assigned_driver_id,booking_details',
+      'select': 'id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,assigned_driver_id,booking_details,final_fare,distance_km,pickup_lat,pickup_lng,drop_lat,drop_lng',
       'user_id': 'eq.$uid', 'order': 'created_at.desc', 'limit': '50',
     });
     final response = await http.get(uri, headers: await _headers()).timeout(const Duration(seconds: 20));
