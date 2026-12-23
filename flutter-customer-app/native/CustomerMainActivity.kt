@@ -50,14 +50,10 @@ class MainActivity : FlutterActivity() {
                 "sendOtp" -> Thread {
                     try {
                         val phone = call.argument<String>("phone").orEmpty()
-                        val config = getQorz("/api/partner/whatsapp-widget/config")
-                        if (config.first !in 200..299) throw IllegalStateException(config.second.optString("error", "MSG91 configuration failed"))
-                        val widgetId = config.second.optString("widgetId")
-                        val tokenAuth = config.second.optString("tokenAuth")
-                        if (widgetId.isBlank() || tokenAuth.isBlank()) throw IllegalStateException("MSG91 OTP Widget is not configured.")
-                        val response = JSONObject(OTPWidget.sendOTP(widgetId, tokenAuth, "91$phone").toString())
-                        val reqId = response.optString("message").ifBlank { response.optString("reqId") }.ifBlank { response.optString("request_id") }
-                        if (response.optString("type") == "error" || reqId.isBlank()) throw IllegalStateException(response.optString("message", "MSG91 could not send SMS."))
+                        val response = postQorz("/api/auth/whatsapp-otp/send", JSONObject().put("phone", phone))
+                        if (response.first !in 200..299) throw IllegalStateException(response.second.optString("error", "MSG91 could not send SMS OTP."))
+                        val reqId = response.second.optString("reqId").ifBlank { response.second.optString("request_id") }
+                        if (reqId.isBlank()) throw IllegalStateException("MSG91 did not return an OTP request ID.")
                         runOnUiThread { result.success(mapOf("ok" to true, "reqId" to reqId)) }
                     } catch (e: Exception) { runOnUiThread { result.success(mapOf("ok" to false, "message" to (e.message ?: "SMS OTP send failed"))) } }
                 }.start()
