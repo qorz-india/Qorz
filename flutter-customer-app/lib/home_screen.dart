@@ -629,7 +629,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(subtitle, style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
               ])),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(fare > 0 ? '₹' + fare.round().toString() : '—', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: qorzOrange)),
+                Text(fare > 0 ? '₹' + fare.round().toString() : vehicle == 'Auto' ? 'FARE SETUP' : '—', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: qorzOrange)),
                 Text(active ? 'SELECTED' : 'SELECT', style: TextStyle(fontSize: 8, letterSpacing: .8, fontWeight: FontWeight.w900, color: active ? qorzOrange : const Color(0xFF8B8178))),
               ]),
               const SizedBox(width: 4),
@@ -1162,6 +1162,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final isDriver = service == 'Driver';
     final isDriverOutstationRound = isDriver && driverTripArea == 'outstation' && driverTripDirection == 'round_trip';
     if (from.isEmpty || enteredDestination.isEmpty) { _notice(isDriverOutstationRound ? 'Enter pickup and the outstation travel destination.' : 'Enter pickup and destination.', error: true); return; }
+    if (service == 'Cab' && selectedVehicle == 'Auto') { _notice('Auto fare is not configured yet. Please select another cab type until the Auto tariff is added.', error: true); return; }
     if (from.toLowerCase() == enteredDestination.toLowerCase() && !isDriverOutstationRound) { _notice('Pickup and destination must be different.', error: true); return; }
     final origin = selectedPickup;
     final enteredTarget = selectedDrop;
@@ -2029,7 +2030,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             )),
           )
-        else if (tab == 0 && routeKm != null && selectedPickup != null && selectedDrop != null && (service == 'Cab' || service == 'Driver' || service == 'Seat Sharing'))
+        else if (tab == 0 && selectedPickup != null && selectedDrop != null && (service == 'Cab' || service == 'Driver' || service == 'Seat Sharing'))
           Positioned(
             left: 16, right: 16, bottom: 84,
             child: SafeArea(top: false, child: Container(
@@ -2041,17 +2042,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (service != 'Seat Sharing') Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text(service == 'Driver' ? 'ESTIMATED DRIVER FARE' : 'FINAL ESTIMATED FARE',
                     style: const TextStyle(fontSize: 8, letterSpacing: .7, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
-                  Text('₹' + (service == 'Driver'
-                    ? (driverTripArea == 'city' ? 299 : 1300 * _driverOutstationDays).toString()
-                    : _fareForVehicle(selectedVehicle).round().toString()),
-                    style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: qorzInk)),
+                  Text(service == 'Driver'
+                    ? '₹' + (driverTripArea == 'city' ? 299 : 1300 * _driverOutstationDays).toString()
+                    : service == 'Cab' && selectedVehicle == 'Auto'
+                      ? 'Fare not set'
+                      : '₹' + _fareForVehicle(selectedVehicle).round().toString(),
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: qorzInk)),
                 ])) else const Expanded(child: Text('Find available Hero trips', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: qorzInk))),
                 SizedBox(height: 46, child: FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: qorzOrange, padding: const EdgeInsets.symmetric(horizontal: 20),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                  onPressed: bookingBusy ? null : _requestRide,
-                  child: bookingBusy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : Text(service == 'Seat Sharing' ? 'FIND SHARED SEATS' : 'BOOK NOW', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
+                  onPressed: bookingBusy || routeKm == null || (service == 'Cab' && selectedVehicle == 'Auto')
+                    ? (routeLoading ? null : () => _calculateRoadRoute()) : _requestRide,
+                  child: bookingBusy || routeLoading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : Text(routeKm == null ? 'RETRY ROUTE' : service == 'Seat Sharing' ? 'FIND SHARED SEATS' : 'BOOK NOW', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
                 )),
               ]),
             )),
@@ -2938,7 +2942,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (routes.isEmpty) throw Exception('No road route found');
       final route = routes.first as Map<String, dynamic>;
       if (!mounted || requestId != _routeRequestId || !identical(from, selectedPickup) || !identical(to, selectedDrop)) return;
-      setState(() { routeKm = (route['distance'] as num).toDouble() / 1000; routeMinutes = (route['duration'] as num).toDouble() / 60; routePoints = _decodeRoute(route['geometry']?.toString() ?? ''); driverTripArea = _isCityTrip(from, to) ? 'city' : 'outstation'; });
+      setState(() { routeKm = (route['distance'] as num).toDouble() / 1000; routeMinutes = (route['duration'] as num).toDouble() / 60; routePoints = _decodeRoute(route['geometry']?.toString() ?? ''); if (service == 'Cab') driverTripArea = _isCityTrip(from, to) ? 'city' : 'outstation'; });
     } catch (_) {
       if (mounted && requestId == _routeRequestId) _notice('Could not calculate the road route. Please try again.', error: true);
     } finally {
