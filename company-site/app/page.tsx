@@ -2,7 +2,7 @@ export default function Home() {
   return (
     <main>
       <header>
-        <div className="logo">Q<span>ORZ</span> Technologies</div>
+        <img src="/qorz-main-logo.png" alt="QORZ Technologies" className="logo-img" />
         <nav>
           <a href="#build">What We Build</a>
           <a href="#works">How It Works</a>
@@ -65,7 +65,7 @@ export default function Home() {
       <footer id="contact">
         <div><b>Support</b><p>admin@qorz.in</p></div>
         <div><b>Contact</b><p>QORZ Technologies, India</p></div>
-        <div className="logo">Q<span>ORZ</span></div>
+        <img src="/qorz-main-logo.png" alt="QORZ" className="logo-img footer-logo" />
       </footer>
     </main>
   );
