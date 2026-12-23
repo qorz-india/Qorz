@@ -269,3 +269,7 @@
 
 .co-company-core{animation:co-company-float 5s ease-in-out infinite}
 @keyframes co-company-float{0%,100%{transform:translate(-50%,-50%) translateY(0) translateZ(50px)}50%{transform:translate(-50%,-50%) translateY(-13px) translateZ(65px)}}
+
+@media(max-width:700px){
+ .co-hero{background:radial-gradient(ellipse at 60% 66%,#ffe1bd 0%,#fff5e8 38%,#fffaf3 75%)}
+}
