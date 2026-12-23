@@ -39,6 +39,7 @@ jobs:
           cp ../public/Meta_AI_939721499_1117534761302382_6210100128941854814_n_20261222_101151.webp assets/home_promotions/seat_sharing.webp
           cp ../public/Meta_AI_939705507_1227015409987415_7087876604342353548_n_20261222_101155.webp assets/home_promotions/cab_rentals.webp
           cp ../public/Meta_AI_939605283_1052068194162077_3357437685435053293_n_20261222_101158.webp assets/home_promotions/qorz_across_india.webp
+          cp ../public/qorz-assets/autorikshaw_right_side_cutout.png assets/vehicles/autorikshaw_right_side_cutout.png
       - name: Resolve Flutter packages
         run: flutter pub get
       - name: Generate Android launcher icon resources
