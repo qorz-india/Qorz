@@ -6,6 +6,7 @@ on:
       - flutter-customer-app
     paths:
       - 'flutter-customer-app/**'
+      - 'app/api/auth/whatsapp-otp/**'
       - 'public/Meta_AI_*.webp'
       - '.github/workflows/flutter-customer-app.yml'
   workflow_dispatch:
