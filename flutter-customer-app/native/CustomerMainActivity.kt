@@ -109,7 +109,7 @@ class MainActivity : FlutterActivity() {
         }
     }
     private fun postQorz(path: String, body: JSONObject): Pair<Int, JSONObject> {
-        val request = Request.Builder().url("https://qorz.in$path").post(body.toString().toRequestBody(jsonType)).header("Accept", "application/json").build()
+        val request = Request.Builder().url("https://customer.qorz.in$path").post(body.toString().toRequestBody(jsonType)).header("Accept", "application/json").build()
         client.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
             val parsed = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
