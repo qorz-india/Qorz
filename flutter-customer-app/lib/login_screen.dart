@@ -1,25 +1,36 @@
 import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+import 'package:sendotp_flutter_sdk/sendotp_flutter_sdk.dart';
+
 import 'main.dart';
 import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
+
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
+
 class _LoginScreenState extends State<LoginScreen> {
   static const channel = MethodChannel('in.qorz.customer/auth');
   static const storage = FlutterSecureStorage();
+
   final phone = TextEditingController();
   final otp = TextEditingController();
+
   bool otpVisible = false, busy = false, verified = false;
+  bool widgetReady = false;
   String requestId = '', message = '';
   bool messageError = false;
   Timer? resendTimer;
   int resendSeconds = 0;
+
   @override
   void initState() {
     super.initState();
@@ -27,7 +38,10 @@ class _LoginScreenState extends State<LoginScreen> {
       if (call.method == 'otpReceived' && call.arguments is String) {
         final code = call.arguments as String;
         if (RegExp(r'^\d{4}$').hasMatch(code) && mounted && !verified) {
-          otp.value = TextEditingValue(text: code, selection: TextSelection.collapsed(offset: code.length));
+          otp.value = TextEditingValue(
+            text: code,
+            selection: TextSelection.collapsed(offset: code.length),
+          );
           await verifyOtp();
         }
       } else if (call.method == 'smsRetrieverTimeout' && mounted && otpVisible) {
@@ -35,55 +49,189 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     });
   }
+
   @override
-  void dispose() { resendTimer?.cancel(); phone.dispose(); otp.dispose(); super.dispose(); }
+  void dispose() {
+    resendTimer?.cancel();
+    phone.dispose();
+    otp.dispose();
+    super.dispose();
+  }
+
+  // MSG91 client side: initialize widget once with widgetId + tokenAuth.
+  Future<void> ensureWidget() async {
+    if (widgetReady) return;
+    final res = await http
+        .get(Uri.parse('https://qorz.in/api/partner/whatsapp-widget/config'))
+        .timeout(const Duration(seconds: 20));
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final widgetId = data['widgetId']?.toString() ?? '';
+    final tokenAuth = data['tokenAuth']?.toString() ?? '';
+    if (res.statusCode < 200 || res.statusCode > 299 || widgetId.isEmpty || tokenAuth.isEmpty) {
+      throw Exception(data['error']?.toString() ?? 'MSG91 configuration failed.');
+    }
+    OTPWidget.initializeWidget(widgetId, tokenAuth);
+    widgetReady = true;
+  }
+
+  String findValue(dynamic value, List<String> keys) {
+    if (value is Map) {
+      for (final key in keys) {
+        final found = value[key]?.toString() ?? '';
+        if (found.isNotEmpty) return found;
+      }
+      for (final entry in value.values) {
+        final found = findValue(entry, keys);
+        if (found.isNotEmpty) return found;
+      }
+    }
+    return '';
+  }
+
+  String findJwt(dynamic value) {
+    if (value is String && value.split('.').length == 3 && value.length >= 20) {
+      return value;
+    }
+    if (value is Map) {
+      for (final entry in value.values) {
+        final found = findJwt(entry);
+        if (found.isNotEmpty) return found;
+      }
+    }
+    if (value is List) {
+      for (final entry in value) {
+        final found = findJwt(entry);
+        if (found.isNotEmpty) return found;
+      }
+    }
+    return '';
+  }
+
   Future<void> sendOtp() async {
     final number = phone.text.trim();
-    if (!RegExp(r'^[6-9][0-9]{9}$').hasMatch(number)) { showMessage('Enter a valid 10-digit mobile number.', error: true); return; }
-    setState(() { busy = true; message = ''; });
+    if (!RegExp(r'^[6-9][0-9]{9}$').hasMatch(number)) {
+      showMessage('Enter a valid 10-digit mobile number.', error: true);
+      return;
+    }
+    setState(() {
+      busy = true;
+      message = '';
+    });
     try {
-      await channel.invokeMethod('startSmsRetriever').timeout(const Duration(seconds: 10));
-      final result = await channel.invokeMapMethod<String, dynamic>('sendOtp', {'phone': number}).timeout(const Duration(seconds: 40), onTimeout: () => throw TimeoutException('OTP request timed out. Please try again.'));
-      if (result == null || result['ok'] != true) throw Exception(result?['message'] ?? 'Unable to send SMS OTP.');
-      requestId = result['reqId']?.toString() ?? '';
-      if (requestId.isEmpty) throw Exception('MSG91 did not return an OTP request ID.');
-      setState(() { otpVisible = true; otp.clear(); });
-      showMessage('4-digit SMS OTP sent to +91 $number'); startResendTimer();
-    } on PlatformException catch (e) { showMessage(e.message ?? 'SMS auto-detection could not start. Enter OTP manually.', error: true); }
-      catch (e) { showMessage(e.toString().replaceFirst('Exception: ', ''), error: true); }
-    finally { if (mounted) setState(() => busy = false); }
+      try {
+        await channel.invokeMethod('startSmsRetriever').timeout(const Duration(seconds: 10));
+      } catch (_) {}
+      await ensureWidget();
+      // Client side send. Identifier needs country code without +.
+      final response = await OTPWidget.sendOTP({'identifier': '91$number'})
+          .timeout(const Duration(seconds: 40));
+      final type = findValue(response, ['type']);
+      var reqId = findValue(response, ['reqId', 'request_id', 'requestId']);
+      if (reqId.isEmpty) {
+        final msg = findValue(response, ['message']);
+        if (msg.length >= 10 && !msg.contains(' ')) reqId = msg;
+      }
+      if (type.toLowerCase() == 'error' || reqId.isEmpty) {
+        throw Exception(findValue(response, ['message', 'error']).isEmpty
+            ? 'MSG91 could not send SMS OTP.'
+            : findValue(response, ['message', 'error']));
+      }
+      requestId = reqId;
+      setState(() {
+        otpVisible = true;
+        otp.clear();
+      });
+      showMessage('4-digit SMS OTP sent to +91 $number');
+      startResendTimer();
+    } catch (e) {
+      showMessage(e.toString().replaceFirst('Exception: ', ''), error: true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
+
   Future<void> verifyOtp() async {
     if (busy || verified) return;
     final code = otp.text.replaceAll(RegExp(r'\D'), '');
     if (code.length != 4) return;
-    setState(() { busy = true; message = ''; });
+    setState(() {
+      busy = true;
+      message = '';
+    });
     try {
-      final result = await channel.invokeMapMethod<String, dynamic>('verifyOtp', {'phone': phone.text.trim(), 'reqId': requestId, 'otp': code}).timeout(const Duration(seconds: 45), onTimeout: () => throw TimeoutException('Login verification is taking too long. Check your connection and tap VERIFY & LOGIN to retry.'));
-      if (result == null || result['ok'] != true) throw Exception(result?['message'] ?? 'OTP verification failed.');
-      final access = result['accessToken']?.toString() ?? '';
-      final refresh = result['refreshToken']?.toString() ?? '';
-      final userId = result['userId']?.toString() ?? '';
-      if (access.isEmpty || refresh.isEmpty || userId.isEmpty) throw Exception('QORZ login session is incomplete.');
+      await ensureWidget();
+      final response = await OTPWidget.verifyOTP({'reqId': requestId, 'otp': code})
+          .timeout(const Duration(seconds: 40));
+      final jwt = findJwt(response);
+      if (jwt.isEmpty) {
+        final msg = findValue(response, ['message', 'error']);
+        throw Exception(msg.isEmpty ? 'OTP verification failed.' : msg);
+      }
+      final res = await http
+          .post(
+            Uri.parse('https://qorz.in/api/auth/widget-verify'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'phone': phone.text.trim(),
+              'accessToken': jwt,
+              'accountType': 'customer',
+            }),
+          )
+          .timeout(const Duration(seconds: 30));
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      if (res.statusCode < 200 || res.statusCode > 299) {
+        throw Exception(data['error']?.toString() ?? data['message']?.toString() ?? 'QORZ login failed.');
+      }
+      final session = data['session'] as Map<String, dynamic>?;
+      final access = session?['access_token']?.toString() ?? '';
+      final refresh = session?['refresh_token']?.toString() ?? '';
+      final userId = data['userId']?.toString() ?? '';
+      if (access.isEmpty || refresh.isEmpty || userId.isEmpty) {
+        throw Exception('QORZ login session is incomplete.');
+      }
       await storage.write(key: 'customer_access_token', value: access);
       await storage.write(key: 'customer_refresh_token', value: refresh);
       await storage.write(key: 'customer_user_id', value: userId);
       await storage.write(key: 'customer_phone', value: phone.text.trim());
       verified = true;
-      if (mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const HomeScreen()), (_) => false);
-    } on PlatformException catch (e) { showMessage(e.message ?? 'OTP verification failed.', error: true); }
-      catch (e) { showMessage(e.toString().replaceFirst('Exception: ', ''), error: true); }
-    finally { if (mounted) setState(() => busy = false); }
+      if (mounted) {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const HomeScreen()),
+          (_) => false,
+        );
+      }
+    } catch (e) {
+      showMessage(e.toString().replaceFirst('Exception: ', ''), error: true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
+
   void startResendTimer() {
-    resendTimer?.cancel(); setState(() => resendSeconds = 60);
+    resendTimer?.cancel();
+    setState(() => resendSeconds = 30);
     resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) { timer.cancel(); return; }
-      if (resendSeconds <= 1) { timer.cancel(); setState(() => resendSeconds = 0); }
-      else setState(() => resendSeconds--);
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (resendSeconds <= 1) {
+        timer.cancel();
+        setState(() => resendSeconds = 0);
+      } else {
+        setState(() => resendSeconds--);
+      }
     });
   }
-  void showMessage(String text, {bool error = false}) { if (!mounted) return; setState(() { message = text; messageError = error; }); }
+
+  void showMessage(String text, {bool error = false}) {
+    if (!mounted) return;
+    setState(() {
+      message = text;
+      messageError = error;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -194,7 +342,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 const SizedBox(height: 14),
                                 _LoginButton(
-                                  label: otpVisible ? 'VERIFY & LOGIN' : 'LOGIN',
+                                  label: otpVisible ? 'VERIFY & LOGIN' : 'SEND OTP',
                                   loading: busy,
                                   onPressed: busy ? null : (otpVisible ? verifyOtp : sendOtp),
                                 ),
@@ -220,12 +368,19 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  InputDecoration _decoration(String label, {String? prefix}) => InputDecoration(labelText: label, prefixText: prefix == null ? null : '$prefix  ', filled: true,
-    fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFF0E2D3))),
-    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFF0E2D3))),
-    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: qorzOrange, width: 1.7)), counterText: '');
+  InputDecoration _decoration(String label, {String? prefix}) => InputDecoration(
+        labelText: label,
+        prefixText: prefix == null ? null : '$prefix ',
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFF0E2D3))),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFF0E2D3))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: qorzOrange, width: 1.7)),
+        counterText: '',
+      );
 }
+
 class _LoginButton extends StatefulWidget {
   const _LoginButton({
     required this.label,
@@ -257,16 +412,10 @@ class _LoginButtonState extends State<_LoginButton> {
           height: 56,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [qorzOrange, Color(0xFFFF8A24)],
-              ),
+              gradient: const LinearGradient(colors: [qorzOrange, Color(0xFFFF8A24)]),
               borderRadius: BorderRadius.circular(17),
               boxShadow: [
-                BoxShadow(
-                  color: qorzOrange.withValues(alpha: 0.28),
-                  blurRadius: 16,
-                  offset: const Offset(0, 8),
-                ),
+                BoxShadow(color: qorzOrange.withValues(alpha: 0.28), blurRadius: 16, offset: const Offset(0, 8)),
               ],
             ),
             child: Material(
@@ -276,22 +425,8 @@ class _LoginButtonState extends State<_LoginButton> {
                 onTap: widget.onPressed,
                 child: Center(
                   child: widget.loading
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(
-                          widget.label,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
+                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : Text(widget.label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 0.8)),
                 ),
               ),
             ),
