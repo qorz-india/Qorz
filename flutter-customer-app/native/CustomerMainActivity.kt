@@ -50,6 +50,7 @@ class MainActivity : FlutterActivity() {
                 "sendOtp" -> Thread {
                     try {
                         val phone = call.argument<String>("phone").orEmpty()
+                        // Send through QORZ server; MSG91 account authkey is applied server-side.
                         // Send through QORZ server so MSG91 credentials stay server-side.
                         val response = postQorz("/api/auth/whatsapp-otp/send", JSONObject().put("phone", phone))
                         if (response.first !in 200..299) throw IllegalStateException(response.second.optString("error", "MSG91 could not send SMS OTP."))
