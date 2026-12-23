@@ -1,12 +1,9 @@
 import "./globals.css";
+import type { Metadata } from "next";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "QORZ Technologies | We Build Digital Platforms",
-  description:
-    "QORZ Technologies builds software platforms, customer apps, partner apps and admin panels for businesses.",
-  icons: {
-    icon: "/qorz_main_logo.png",
-  },
+  description: "QORZ Technologies builds powerful, practical software platforms.",
 };
 
 export default function RootLayout({
