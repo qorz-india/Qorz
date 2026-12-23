@@ -12,21 +12,28 @@ export async function POST(request: NextRequest) {
     }
 
     const widgetId = (process.env.MSG91_WIDGET_ID || process.env.NEXT_PUBLIC_MSG91_WIDGET_ID || "").trim();
+    const authkey = (process.env.MSG91_AUTHKEY || process.env.MSG91_AUTH_KEY || "").trim();
     const tokenAuth = (process.env.MSG91_TOKEN_AUTH || process.env.MSG91_WIDGET_TOKEN_AUTH || process.env.MSG91_OTP_WIDGET_TOKEN || "").trim();
-    if (!widgetId || !tokenAuth) {
+    if (!widgetId || (!authkey && !tokenAuth)) {
       return NextResponse.json({
-        error: "MSG91 OTP is not configured. Check MSG91_WIDGET_ID and MSG91_TOKEN_AUTH in Vercel."
+        error: "MSG91 OTP is not configured. Check the widget ID and MSG91 server authentication in Vercel."
       }, { status: 503 });
     }
 
+    // Prefer the account authkey header when configured. MSG91 documents this
+    // as the server-side authentication method; widget token is the fallback.
+    const payload: Record<string, string> = {
+      widgetId,
+      identifier: `91${digits}`
+    };
+    if (!authkey) payload.tokenAuth = tokenAuth;
     const upstream = await fetch("https://api.msg91.com/api/v5/widget/sendOtp", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        widgetId,
-        identifier: `91${digits}`,
-        tokenAuth
-      }),
+      headers: {
+        "Content-Type": "application/json",
+        ...(authkey ? { authkey } : {})
+      },
+      body: JSON.stringify(payload),
       cache: "no-store"
     });
     const result = await upstream.json().catch(() => ({}));
