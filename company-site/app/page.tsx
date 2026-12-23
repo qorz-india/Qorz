@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import {
-  ArrowRight, ArrowUpRight, Smartphone, CarFront, LayoutDashboard,
+  ArrowRight, ArrowUpRight, Download, Smartphone, CarFront, LayoutDashboard,
   PanelsTopLeft, Lightbulb, Code2, Rocket, Headset, Users, ShieldCheck,
   MapPinned, Building2, Route, CheckCircle2
 } from "lucide-react";
@@ -132,7 +132,7 @@ export default function Home() {
           </div>
           <div className="product-download">
             <div><span className="download-label">GET THE APP</span><strong>Start with QORZ Customer</strong><small>Android application package</small></div>
-            <a className="button product-download-button" href="/downloads/QORZ-Customer.apk" download="QORZ-Customer.apk">Download Customer App APK <ArrowDownUp size={17} /></a>
+            <a className="button product-download-button" href="/downloads/QORZ-Customer.apk" download="QORZ-Customer.apk">Download Customer App APK <Download size={17} /></a>
           </div>
         </div>
       </section>
