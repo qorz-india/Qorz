@@ -74,7 +74,7 @@ export default function Home() {
       </section>
 
       <section className="section-wrap build-section" id="what-we-build">
-        <div className="section-label">01 — WHAT WE BUILD</div>
+        <div className="section-label">02 — WHAT WE BUILD</div>
         <div className="section-heading">
           <div><h2>Technology for<br /><em>your kind of business.</em></h2></div>
           <p>We create complete digital platforms like our mobility app for other businesses too — shaped around your idea, your brand and the way you work.</p>
@@ -91,7 +91,7 @@ export default function Home() {
 
       <section className="platform-section process-section" id="how-it-works">
         <div className="section-wrap">
-          <div className="section-label">02 — HOW IT WORKS</div>
+          <div className="section-label">03 — HOW IT WORKS</div>
           <div className="section-heading">
             <div><h2>From your idea<br /><em>to your own platform.</em></h2></div>
             <p>A clear process from the first conversation through launch and ongoing software support.</p>
@@ -110,7 +110,7 @@ export default function Home() {
       <section className="product-section" id="first-product">
         <div className="product-glow product-glow-one" /><div className="product-glow product-glow-two" />
         <div className="product-wrap">
-          <div className="section-label">03 — OUR FIRST PRODUCT</div>
+          <div className="section-label">04 — OUR FIRST PRODUCT</div>
           <div className="product-heading">
             <div><span className="product-overline">INTRODUCING</span><h2>QORZ <em>Mobility</em></h2><h3>Driver &amp; Cab Booking Platform</h3></div>
             <p>Our first product brings the complete mobility journey into one connected platform. Customer books, Hero accepts, Admin controls everything.</p>
@@ -138,7 +138,7 @@ export default function Home() {
       </section>
 
       <section className="ambition-section section-wrap" id="ambition">
-        <div className="section-label">04 — OUR AMBITION</div>
+        <div className="section-label">05 — OUR AMBITION</div>
         <div className="ambition-content">
           <div><h2>Big-company technology.<br /><em>For every business.</em></h2></div>
           <div><p>Small businesses should get big-company technology. Every town and every business can have its own platform.</p><div className="ambition-note"><CheckCircle2 size={18} /> Your business. Your brand. Your digital platform.</div></div>
@@ -147,7 +147,7 @@ export default function Home() {
 
       <section className="contact-section company-contact" id="contact">
         <div className="contact-inner">
-          <div className="section-label">05 — GET IN TOUCH</div>
+          <div className="section-label">06 — GET IN TOUCH</div>
           <div className="contact-columns">
             <div><h2>Support</h2><p>Need help with a QORZ product or platform? Our team is here to assist.</p><a className="contact-email" href="mailto:admin@qorz.in">admin@qorz.in <ArrowUpRight size={16} /></a></div>
             <div><h2>Contact</h2><p>Have a business idea or want to build a digital platform? Start a conversation with us.</p><a className="button button-light" href="mailto:admin@qorz.in">Contact Us <ArrowRight size={17} /></a></div>
