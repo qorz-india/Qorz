@@ -1269,6 +1269,11 @@ class _HomeScreenState extends State<HomeScreen> {
         estimatedFare: fare,
         vehicleType: serviceKey == 'driver' ? 'Driver (' + driverVehicleType + ' - ' + driverTransmission + ')' : selectedVehicle,
         bookingDetails: details,
+        pickupLat: (origin['lat'] as num?)?.toDouble(),
+        pickupLng: (origin['lon'] as num?)?.toDouble(),
+        dropLat: (target['lat'] as num?)?.toDouble(),
+        dropLng: (target['lon'] as num?)?.toDouble(),
+        distanceKm: routeKm ?? 0,
         scheduledAt: isDriver && driverStartDate != null && driverStartTime != null ? DateTime(driverStartDate!.year, driverStartDate!.month, driverStartDate!.day, driverStartTime!.hour, driverStartTime!.minute) : bookingMode == 'advance' ? scheduledAt : null,
       );
       await _loadBookings();
@@ -2623,7 +2628,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _bookingDetailRow('Pickup time', _detailTime(d['trip_started_at'])),
                 _bookingDetailRow('Drop time', _detailTime(d['trip_finished_at'])),
                 _bookingDetailRow('Scheduled pickup', _dateTime(b.scheduledAt)),
-                _bookingDetailRow('Fare', 'INR ' + (b.paymentAmount > 0 ? b.paymentAmount : b.estimatedFare).toStringAsFixed(2)),
+                _bookingDetailRow('Fare', 'INR ' + (b.billAmount > 0 ? b.billAmount : b.estimatedFare).toStringAsFixed(2)),
                 _bookingDetailRow('Payment status', b.paymentStatus ?? 'Not recorded'),
                 _bookingDetailRow('Payment method', b.paymentMethod ?? d['payment_mode']?.toString() ?? 'Not recorded'),
                 const SizedBox(height: 18),
@@ -2654,7 +2659,7 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final d = b.details;
       final pdf = pw.Document();
-      final fare = b.paymentAmount > 0 ? b.paymentAmount : b.estimatedFare;
+      final fare = b.billAmount > 0 ? b.billAmount : b.estimatedFare;
       pdf.addPage(pw.Page(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(36),
