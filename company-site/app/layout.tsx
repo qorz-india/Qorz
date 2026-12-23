@@ -6,11 +6,7 @@ export const metadata: Metadata = {
   description: "QORZ Technologies builds powerful, practical software platforms.",
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <body>{children}</body>
