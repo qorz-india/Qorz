@@ -66,7 +66,7 @@ class MainActivity : FlutterActivity() {
                         val phone = call.argument<String>("phone").orEmpty()
                         val reqId = call.argument<String>("reqId").orEmpty()
                         val otp = call.argument<String>("otp").orEmpty()
-                        val config = postQorz("/api/auth/msg91/widget-config", JSONObject())
+                        val config = getQorz("/api/partner/whatsapp-widget/config")
                         if (config.first !in 200..299) throw IllegalStateException(config.second.optString("error", "MSG91 configuration failed"))
                         val widgetId = config.second.optString("widgetId")
                         val tokenAuth = config.second.optString("tokenAuth")
@@ -101,7 +101,7 @@ class MainActivity : FlutterActivity() {
         super.onStop()
     }
     private fun getQorz(path: String): Pair<Int, JSONObject> {
-        val request = Request.Builder().url("https://qorz.in$path").get().header("Accept", "application/json").build()
+        val request = Request.Builder().url("https://customer.qorz.in$path").get().header("Accept", "application/json").build()
         client.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
             val parsed = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
