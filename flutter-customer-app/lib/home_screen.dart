@@ -867,18 +867,6 @@ class _HomeScreenState extends State<HomeScreen> {
         _choicePill(right, rightSelected, () => change(true)),
       ]),
     );
-    Widget dateTile(String title, String value, IconData icon, VoidCallback tap) => Expanded(
-      child: InkWell(onTap: tap, borderRadius: BorderRadius.circular(15), child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(gradient: const LinearGradient(colors: [Colors.white, Color(0xFFFFF1E5)]),
-          borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFFFD6B5)),
-          boxShadow: const [BoxShadow(color: Color(0x16000000), blurRadius: 9, offset: Offset(0, 4))]),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Icon(icon, color: qorzOrange, size: 16), const SizedBox(width: 5), Text(title, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Color(0xFF786F66)))]),
-          const SizedBox(height: 7), Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: qorzInk)),
-        ]),
-      )),
-    );
     final city = driverTripArea == 'city';
     final roundTrip = driverTripDirection == 'round_trip';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
