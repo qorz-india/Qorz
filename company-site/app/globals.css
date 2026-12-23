@@ -43,3 +43,5 @@ footer{padding:45px 6%;border-top:1px solid #222;display:flex;justify-content:sp
 .ring2{inset:28px;border-color:rgba(255,45,85,.55);animation-duration:10s;animation-direction:reverse}
 @keyframes logo3d{0%,100%{transform:rotateY(-14deg) rotateX(6deg) translateY(0)}50%{transform:rotateY(14deg) rotateX(-6deg) translateY(-18px)}}
 @keyframes spin{to{transform:rotateX(68deg) rotateZ(360deg)}}
+.orb-wrap{height:230px}
+.orb-logo{inset:auto;left:20px;right:20px;top:55px;width:260px;height:120px;padding:14px;border-radius:28px}
