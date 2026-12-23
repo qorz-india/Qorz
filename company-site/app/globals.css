@@ -150,3 +150,10 @@ h1{font-size:46px}
 
 @keyframes phoneFloat{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(-3deg) translateY(-13px)}}
 @keyframes sparkFloat{0%,100%{transform:rotate(8deg) translateY(0)}50%{transform:rotate(8deg) translateY(-11px)}}
+
+.card,.miniCard,.step{min-width:0}
+@media(max-width:620px){
+.contactGrid{grid-template-columns:1fr}
+.contactGrid .btn2,.contactGrid .whats{white-space:normal;text-align:center;overflow-wrap:anywhere}
+.contactBtns .whats,.contactBtns .btn2{flex:1 1 100%}
+}
