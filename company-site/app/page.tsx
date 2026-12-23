@@ -112,7 +112,7 @@ export default function Page() {
         <div className="secHead"><span>05</span><i></i></div>
         <h2>Talk to <span>QORZ</span></h2>
         <p className="sub">Have a business idea, or want a platform for your business? Reach out — we would love to hear from you.</p>
-        <div className="grid2">
+        <div className="grid2 contactGrid">
           <div className="card"><span className="icon">🎧</span><h3 style={{ marginTop: 18 }}>Support</h3><p>Already using a QORZ platform and need help? Write to us and our team will get back to you.</p><p style={{ marginTop: 20 }}><a className="btn2" href="mailto:admin@qorz.in">✉ admin@qorz.in</a></p></div>
           <div className="card"><span className="icon">💬</span><h3 style={{ marginTop: 18 }}>Contact</h3><p>Want your own platform, or curious about QORZ Mobility for your town? Message us on WhatsApp or email us any time.</p><p className="contactBtns"><a className="whats" href="https://wa.me/918147004744">💬 Chat on WhatsApp</a><a className="btn2" href="mailto:admin@qorz.in">Email Us</a></p></div>
         </div>
