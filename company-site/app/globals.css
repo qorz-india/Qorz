@@ -5,7 +5,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 body{background:#07060a;color:#fff;font-family:Arial,Helvetica,sans-serif}
 a{color:inherit;text-decoration:none}
 .site{width:100%;max-width:100%;overflow-x:hidden;background:radial-gradient(900px 600px at 85% 0%,rgba(255,122,0,.28),transparent 60%),radial-gradient(800px 600px at 0% 30%,rgba(124,58,237,.22),transparent 60%),#07060a}
-.nav{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px clamp(16px,4vw,56px);background:rgba(7,6,10,.88);backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.08)}
+.nav{position:fixed;top:0;left:0;right:0;width:100%;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px clamp(16px,4vw,56px);background:rgba(7,6,10,.88);backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.08)}
 .navLinks{display:flex;gap:26px;font-size:14px;color:#ddd}
 .btn{display:inline-block;background:linear-gradient(90deg,#ff8a00,#ffb020);color:#160b00;font-weight:900;padding:13px 24px;border-radius:999px;box-shadow:0 10px 30px rgba(255,138,0,.35);white-space:nowrap}
 .btn2{display:inline-block;border:1px solid rgba(255,255,255,.35);padding:13px 24px;border-radius:999px;font-weight:800;white-space:nowrap}
@@ -101,3 +101,38 @@ h1{font-size:44px}
 .notch{width:92px;height:24px;background:#e8e8e8;border-radius:999px;display:inline-block}
 @media(max-width:900px){.hamburger{display:grid}.navBtn{display:none}}
 @media(max-width:560px){.brandIcon{width:46px;height:46px}.brandText{font-size:20px}.brandText small{font-size:8px;letter-spacing:2px}.checkList{font-size:16px}}
+
+.routeSvg{position:absolute;inset:0;width:100%;height:100%}
+.pin{color:#fff;font-size:28px;font-weight:900}
+.mapBox{background:radial-gradient(220px 140px at 80% 20%,rgba(255,138,0,.18),transparent),linear-gradient(135deg,#211d15,#0d0f16)}
+
+.hamburger{background:transparent;color:#fff;cursor:pointer}
+.checkList{display:grid;grid-template-columns:1fr 1fr;gap:16px 28px;font-size:18px;color:#ddd;max-width:520px}
+.notch{width:92px;height:24px;background:#e8e8e8;border-radius:999px;display:inline-block}
+.routeSvg{position:absolute;inset:0;width:100%;height:100%}
+@media(max-width:900px){
+.nav{flex-wrap:wrap}
+.navBtn{display:none}
+.hamburger{display:grid}
+.navLinks{display:none;width:100%;flex-direction:column;gap:0;padding:10px 0}
+.navLinks.open{display:flex}
+.navLinks a{padding:14px 6px;border-top:1px solid rgba(255,255,255,.08);font-size:16px}
+}
+@media(max-width:560px){.checkList{font-size:16px}}
+
+.site{padding-top:78px}
+@media(max-width:560px){.site{padding-top:70px}}
+
+@keyframes dashmove{to{stroke-dashoffset:-76}}
+.routeSvg path{animation:dashmove 1.6s linear infinite}
+@keyframes barGrow{from{transform:scaleY(.55)}to{transform:scaleY(1)}}
+.bars i{transform-origin:bottom;animation:barGrow 1.4s ease-in-out infinite alternate}
+.bars i:nth-child(2){animation-delay:.15s}.bars i:nth-child(3){animation-delay:.3s}.bars i:nth-child(4){animation-delay:.45s}.bars i:nth-child(5){animation-delay:.6s}.bars i:nth-child(6){animation-delay:.75s}.bars i:nth-child(7){animation-delay:.9s}
+@keyframes pinPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,138,0,.55)}50%{box-shadow:0 0 0 16px rgba(255,138,0,0)}}
+.pin{animation:pinPulse 1.8s ease-out infinite}
+@keyframes tickPop{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.tick{animation:tickPop 2s ease-in-out infinite}
+.card{transition:transform .35s ease,border-color .35s ease}
+.card:hover{transform:translateY(-6px);border-color:rgba(255,176,32,.55)}
+.btn,.btn2{transition:transform .25s ease}
+.btn:hover,.btn2:hover{transform:translateY(-2px)}
