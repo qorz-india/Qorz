@@ -7,8 +7,8 @@ export default function Page() {
           <span>QORZ<small>TECHNOLOGIES</small></span>
         </a>
         <nav className="navLinks">
-          <a href="#about">Company</a>
           <a href="#build">What We Build</a>
+          <a href="#how">How It Works</a>
           <a href="#mobility">QORZ Mobility</a>
           <a href="#contact">Contact</a>
         </nav>
@@ -17,77 +17,82 @@ export default function Page() {
 
       <section className="hero">
         <div>
-          <div className="eyebrow">QORZ TECHNOLOGIES</div>
-          <h1>We Build <span>Digital Platforms</span> For Real Businesses.</h1>
-          <p className="lead">
-            QORZ Technologies is a software company creating powerful,
-            practical platforms for mobility and growing businesses across India.
-          </p>
+          <div className="eyebrow">● QORZ TECHNOLOGIES · SOFTWARE</div>
+          <h1>We Build <span>Digital Platforms.</span><br />You Run The Business.</h1>
+          <p className="lead">QORZ Technologies builds powerful, practical software platforms that help businesses turn ideas into connected digital experiences.</p>
           <div className="actions">
             <a className="btn" href="#mobility">Explore QORZ Mobility</a>
             <a className="btn2" href="#build">What We Build</a>
           </div>
+          <div className="stats">
+            <div className="stat"><b>01</b><span>First Product Live</span></div>
+            <div className="stat"><b>3 Apps</b><span>Customer · Hero · Admin</span></div>
+            <div className="stat"><b>India</b><span>Built For Every Town</span></div>
+          </div>
         </div>
         <div className="orbWrap">
           <div className="ring"></div>
-          <div className="orb">
-            <img src="/qorz_main_logo.png" alt="QORZ" />
-          </div>
+          <div className="ring2"></div>
+          <div className="orb"><img src="/qorz_main_logo.png" alt="QORZ" /></div>
         </div>
       </section>
 
-      <section className="section" id="about">
-        <div className="eyebrow">THE COMPANY</div>
-        <h2>Built To Create. Built To Grow.</h2>
-        <p>
-          We design and develop complete digital products, from customer apps
-          and partner apps to admin systems, live tracking, bookings and payments.
-        </p>
-      </section>
+      <div className="marquee"><div>SOFTWARE THAT MOVES BUSINESS FORWARD ✦ QORZ TECHNOLOGIES ✦ WE BUILD DIGITAL PLATFORMS ✦ SOFTWARE THAT MOVES BUSINESS FORWARD ✦ QORZ TECHNOLOGIES ✦ WE BUILD DIGITAL PLATFORMS ✦&nbsp;</div></div>
 
       <section className="section" id="build">
-        <div className="eyebrow">WHAT WE BUILD</div>
-        <h2>One Company. Many Platforms.</h2>
-        <div className="grid">
-          <div className="card">
-            <h3>Mobility Platforms</h3>
-            <p>Cab, driver and transport booking systems with live location and smart operations.</p>
-          </div>
-          <div className="card">
-                        <h3>Business Apps</h3>
-            <p>Customer, partner and admin apps designed to work together as one system.</p>
-          </div>
-          <div className="card">
-            <h3>Custom Software</h3>
-            <p>Digital platforms built around your business, your customers and your growth.</p>
-          </div>
+        <div className="eyebrow">02 / WHAT WE BUILD</div>
+        <h2>Technology for your kind of business.</h2>
+        <p>We create complete digital platforms like our mobility app for other businesses too, shaped around your idea, your brand and the way you work.</p>
+        <div className="grid4">
+          <div className="card"><div className="num">01</div><h3>Mobility Platforms</h3><p>Connected platforms that bring customers, service professionals and business operations together.</p></div>
+          <div className="card"><div className="num">02</div><h3>Customer Apps</h3><p>Polished mobile experiences that make it simple for people to discover and use your services.</p></div>
+          <div className="card"><div className="num">03</div><h3>Partner / Hero Apps</h3><p>Purpose-built apps that help your teams and service partners manage their work.</p></div>
+          <div className="card"><div className="num">04</div><h3>Admin Panels</h3><p>Centralised control panels to manage activity, people, workflows and business operations.</p></div>
+        </div>
+      </section>
+
+      <section className="section" id="how">
+        <div className="eyebrow">03 / HOW IT WORKS</div>
+        <h2>From your idea to your own platform.</h2>
+        <div className="grid4">
+          <div className="card"><div className="num">01</div><h3>Idea</h3><p>Tell us your business idea and what you want your digital platform to do.</p></div>
+          <div className="card"><div className="num">02</div><h3>We Build</h3><p>We create the apps, website and admin panel around your business workflow.</p></div>
+          <div className="card"><div className="num">03</div><h3>Launch</h3><p>Launch your platform in your own business name and brand.</p></div>
+          <div className="card"><div className="num">04</div><h3>We Support</h3><p>After launch, software support and updates are handled by our team.</p></div>
         </div>
       </section>
 
       <section className="product" id="mobility">
-        <div className="eyebrow">OUR FIRST PRODUCT</div>
+        <div className="eyebrow">04 / OUR FIRST PRODUCT · INTRODUCING</div>
         <h2>QORZ Mobility</h2>
-        <p className="lead">
-          Our first launched platform for cab and driver booking.
-          Your Ride. Your Fun. Just QORZ It.
-        </p>
-        <a className="btn" href="#">Download Customer App</a>
+        <p className="lead">Driver &amp; Cab Booking Platform. Our first product brings the complete mobility journey into one connected platform.</p>
+        <div className="flow"><span>Customer books</span><span>→</span><span>Hero accepts</span><span>→</span><span>Admin controls</span></div>
+        <div className="grid">
+          <div className="card"><h3>QORZ Customer</h3><p>A clear, convenient experience for customers to book and manage journeys.</p></div>
+          <div className="card"><h3>QORZ Hero</h3><p>A dedicated app for drivers and service partners to receive and manage trips.</p></div>
+          <div className="card"><h3>QORZ Operations</h3><p>A central operations panel for oversight, coordination and administration.</p></div>
+        </div>
+        <p style={{ marginTop: 30 }}><a className="btn" href="#">Download Customer App</a></p>
+      </section>
+
+      <section className="section">
+        <div className="eyebrow">05 / OUR AMBITION</div>
+        <h2>Big-company technology. For every business.</h2>
+        <p>Small businesses should get big-company technology. Every town and every business can have its own platform.</p>
+        <p style={{ marginTop: 22, color: "#ffb020", fontWeight: 900 }}>● Your business. Your brand. Your digital platform.</p>
       </section>
 
       <section className="section" id="contact">
-        <div className="eyebrow">CONTACT</div>
-        <h2>Let&apos;s Build Your Platform.</h2>
-        <p>Tell us about your business idea. We will build the technology behind it.</p>
-        <p style={{ marginTop: 24 }}>
-          <a className="btn" href="mailto:admin@qorz.in">admin@qorz.in</a>
-        </p>
+        <div className="eyebrow">06 / GET IN TOUCH</div>
+        <h2>Support &amp; Contact</h2>
+        <div className="grid">
+          <div className="card"><h3>Support</h3><p>Need help with a QORZ product or platform? Our team is here to assist.</p><p style={{ marginTop: 18 }}><a className="btn2" href="mailto:admin@qorz.in">admin@qorz.in</a></p></div>
+          <div className="card"><h3>Contact</h3><p>Have a business idea or want to build a digital platform? Start a conversation with us.</p><p style={{ marginTop: 18 }}><a className="btn" href="mailto:admin@qorz.in">Contact Us</a></p></div>
+        </div>
       </section>
 
       <footer className="footer">
-        <div>
-          <img src="/qorz_main_logo.png" alt="QORZ Technologies" />
-          <p>QORZ Technologies</p>
-        </div>
+        <div><img src="/qorz_main_logo.png" alt="QORZ Technologies" /><p>QORZ Technologies</p></div>
         <p>We Build Digital Platforms.</p>
         <p>© 2026 QORZ Technologies</p>
       </footer>
