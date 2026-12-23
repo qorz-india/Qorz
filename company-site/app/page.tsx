@@ -21,6 +21,11 @@ export default function Home() {
         </div>
         <div className="hero-tag">01 / 06&nbsp;&nbsp; SOFTWARE THAT MOVES BUSINESS FORWARD</div>
       </section>
+      <div className="orb-wrap">
+  <div className="ring ring1"></div>
+  <div className="ring ring2"></div>
+  <img src="/qorz_main_logo.png" alt="QORZ Technologies" className="orb-logo" />
+</div>
 
       <section id="build">
         <div className="small">02 / WHAT WE BUILD</div>
