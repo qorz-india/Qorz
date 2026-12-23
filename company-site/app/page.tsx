@@ -3,8 +3,7 @@ export default function Page() {
     <main className="site">
       <header className="nav">
         <a className="brand" href="#">
-          <span className="brandIcon">Q</span>
-          <span className="brandText">QORZ <b>Technologies</b><small>SOFTWARE · PLATFORMS · APPS</small></span>
+          <img src="/qorz_main_logo.png" alt="QORZ Technologies" style={{ width: 118, height: 40, objectFit: "contain", background: "#ffffff", borderRadius: 10, padding: "4px 8px", display: "block" }} />
         </a>
         <nav className="navLinks">
           <a href="#build">What We Build</a>
@@ -12,29 +11,31 @@ export default function Page() {
           <a href="#mobility">QORZ Mobility</a>
           <a href="#contact">Contact</a>
         </nav>
-        <a className="btn navBtn" href="#contact">Start With Us</a><span className="hamburger">☰</span>
+        <a className="btn" href="#contact">Start With Us</a>
       </header>
 
       <section className="hero">
         <div>
           <div className="eyebrow">● QORZ TECHNOLOGIES · SOFTWARE</div>
           <h1>We Build <span>Digital Platforms.</span><br />You Run The Business.</h1>
-          <p className="lead">QORZ Technologies is a software company. We design and build complete digital platforms — customer apps, partner apps and admin panels — so businesses of every size can operate like the big companies.</p>
+          <p className="lead">QORZ Technologies builds powerful, practical software platforms that help businesses turn ideas into connected digital experiences.</p>
           <div className="actions">
-            <a className="btn" href="#mobility">Our First Product →</a>
-            <a className="btn2" href="#contact">Contact Us</a>
+            <a className="btn" href="#mobility">Explore QORZ Mobility</a>
+            <a className="btn2" href="#build">What We Build</a>
           </div>
-          <div className="checkList">
-            <span>✓ Customer Apps</span><span>✓ Partner Apps</span><span>✓ Admin Panels</span>
+          <div className="stats">
+            <div className="stat"><b>01</b><span>First Product Live</span></div>
+            <div className="stat"><b>3 Apps</b><span>Customer · Hero · Admin</span></div>
+            <div className="stat"><b>India</b><span>Built For Every Town</span></div>
           </div>
         </div>
         <div className="phoneWrap">
           <div className="sparkle">✦</div>
           <div className="phone">
-            <div className="phoneTop"><span>9:41</span><span className="notch"></span><span>🔔</span></div>
+            <div className="phoneTop"><span>QORZ</span><span>🔔</span></div>
             <h3>Where are you<br />going today?</h3>
             <div className="mapBox"><div className="routeLine"></div><div className="pin">📍</div><div className="navArrow">➤</div></div>
-            <div className="heroCard"><div className="carIcon">🚗</div><div><b>Your Hero ...</b><span>Arriving in 4 min</span></div></div>
+            <div className="heroCard"><div className="carIcon">🚗</div><div><b>Your Hero is coming</b><span>Arriving in 4 min</span></div></div>
             <div className="bookBtn">Book Now</div>
           </div>
           <div className="floatCard confirmCard"><div className="tick">✓</div><div><b>Booking confirmed</b><span>Hero accepted · just now</span></div></div>
