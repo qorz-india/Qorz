@@ -2,29 +2,36 @@
 html{scroll-behavior:smooth}
 body{background:#07070d;color:#fff;overflow-x:hidden}
 a{text-decoration:none;color:#fff}
-header{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;padding:18px 6%;background:rgba(7,7,13,.85);backdrop-filter:blur(14px)}
-.logo{font-size:24px;font-weight:900;letter-spacing:2px}
+header{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;padding:18px 6%;background:rgba(7,7,13,.9);backdrop-filter:blur(14px)}
+.logo{font-size:22px;font-weight:900;letter-spacing:1px}
 .logo span{background:linear-gradient(90deg,#ff7a00,#ff2d55,#ffc400);-webkit-background-clip:text;color:transparent}
 nav a{margin-left:22px;font-size:14px;opacity:.85}
-section{padding:80px 6%}
-.hero{min-height:92vh;display:flex;flex-direction:column;justify-content:center;position:relative}
-.hero:before{content:"";position:absolute;width:520px;height:520px;right:-160px;top:40px;border-radius:50%;background:radial-gradient(circle,#ff7a00,#ff2d55 45%,transparent 70%);filter:blur(35px);opacity:.55;animation:float 5s ease-in-out infinite}
-@keyframes float{50%{transform:translateY(-28px) scale(1.05)}}
-.small{color:#ffc400;letter-spacing:4px;font-size:12px;font-weight:700}
-h1{font-size:clamp(42px,8vw,86px);line-height:1.02;margin:18px 0;max-width:850px;position:relative}
+section{padding:70px 6%}
+.hero{min-height:auto;padding:90px 6% 70px;display:flex;flex-direction:column;justify-content:center;position:relative}
+.hero:before{content:"";position:absolute;width:420px;height:420px;right:-170px;top:-60px;border-radius:50%;background:radial-gradient(circle,#ff7a00,#ff2d55 45%,transparent 70%);filter:blur(35px);opacity:.5;animation:float 5s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-24px) scale(1.05)}}
+.small{color:#ffc400;letter-spacing:4px;font-size:12px;font-weight:700;position:relative}
+h1{font-size:clamp(40px,8vw,86px);line-height:1.05;margin:18px 0;max-width:850px;position:relative}
 h1 span{background:linear-gradient(90deg,#ff7a00,#ff2d55,#ffc400);-webkit-background-clip:text;color:transparent}
-p{color:#cfcfda;line-height:1.7;max-width:680px}
-.btns{margin-top:32px;display:flex;gap:14px;flex-wrap:wrap;position:relative}
+p{color:#cfcfda;line-height:1.7;max-width:680px;font-size:16px}
+.btns{margin-top:30px;display:flex;gap:14px;flex-wrap:wrap;position:relative}
 .btn{display:inline-block;padding:15px 26px;border-radius:50px;font-weight:800;background:linear-gradient(90deg,#ff7a00,#ff2d55);box-shadow:0 10px 35px rgba(255,80,0,.4)}
 .btn2{background:transparent;border:1px solid #555}
-h2{font-size:clamp(32px,5vw,52px);margin:12px 0 34px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+h2{font-size:clamp(32px,6vw,52px);line-height:1.15;margin:12px 0 30px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
 .card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:24px;padding:28px;transition:.3s}
 .card:hover{transform:translateY(-6px);border-color:#ff7a00}
 .card b{font-size:20px;display:block;margin-bottom:10px}
 .num{font-size:42px;font-weight:900;color:#ff7a00}
-.product{margin:0 6%;padding:55px 6%;border-radius:34px;background:linear-gradient(135deg,rgba(255,122,0,.22),rgba(255,45,85,.16),rgba(255,196,0,.12));border:1px solid rgba(255,150,0,.55);box-shadow:0 0 60px rgba(255,90,0,.25)}
+.product{margin:0 6%;padding:50px 6%;border-radius:34px;background:linear-gradient(135deg,rgba(255,122,0,.22),rgba(255,45,85,.16),rgba(255,196,0,.12));border:1px solid rgba(255,150,0,.55);box-shadow:0 0 60px rgba(255,90,0,.25)}
 .tags{display:flex;gap:12px;flex-wrap:wrap;margin:26px 0}
 .tag{padding:11px 18px;border-radius:50px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.2)}
-footer{padding:60px 6%;border-top:1px solid #222;display:flex;justify-content:space-between;flex-wrap:wrap;gap:24px}
-@media(max-width:640px){nav{display:none}section{padding:60px 6%}}
+footer{padding:55px 6%;border-top:1px solid #222;display:flex;justify-content:space-between;flex-wrap:wrap;gap:24px}
+@media(max-width:900px){
+  nav{display:none}
+  .hero{padding:70px 6% 55px}
+  section{padding:55px 6%}
+  .grid{grid-template-columns:1fr}
+  h1{font-size:44px}
+  .logo{font-size:20px}
+}
