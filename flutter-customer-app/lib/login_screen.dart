@@ -62,7 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> ensureWidget() async {
     if (widgetReady) return;
     final res = await http
-        .get(Uri.parse('https://qorz.in/api/partner/whatsapp-widget/config'))
+        .get(Uri.parse('https://hero.qorz.in/api/partner/whatsapp-widget/config'))
         .timeout(const Duration(seconds: 20));
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     final widgetId = data['widgetId']?.toString() ?? '';
@@ -169,7 +169,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       final res = await http
           .post(
-            Uri.parse('https://qorz.in/api/auth/widget-verify'),
+            Uri.parse('https://hero.qorz.in/api/auth/widget-verify'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
               'phone': phone.text.trim(),
