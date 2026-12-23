@@ -3,8 +3,7 @@ export default function Page() {
     <main className="site">
       <header className="nav">
         <a className="brand" href="#">
-          <img src="/qorz_main_logo.png" alt="QORZ Technologies" />
-          <span>QORZ<small>TECHNOLOGIES</small></span>
+          <img src="/qorz_main_logo.png" alt="QORZ Technologies" style={{ width: 118, height: 40, objectFit: "contain", background: "#ffffff", borderRadius: 10, padding: "4px 8px", display: "block" }} />
         </a>
         <nav className="navLinks">
           <a href="#build">What We Build</a>
@@ -92,7 +91,7 @@ export default function Page() {
       </section>
 
       <footer className="footer">
-        <div><img src="/qorz_main_logo.png" alt="QORZ Technologies" /><p>QORZ Technologies</p></div>
+        <div><img src="/qorz_main_logo.png" alt="QORZ Technologies" style={{ width: 170, height: 56, objectFit: "contain", background: "#ffffff", borderRadius: 12, padding: "6px 10px", display: "block" }} /><p>QORZ Technologies</p></div>
         <p>We Build Digital Platforms.</p>
         <p>© 2026 QORZ Technologies</p>
       </footer>
