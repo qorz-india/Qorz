@@ -46,11 +46,11 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "startSmsRetriever" -> SmsRetriever.getClient(this).startSmsRetriever()
                     .addOnSuccessListener { result.success(true) }
-                    .addOnFailureListener { result.error("SMS_RETRIEVER", it.message, null) }
+                    .addOnFailureListener { result.success(false) }
                 "sendOtp" -> Thread {
                     try {
                         val phone = call.argument<String>("phone").orEmpty()
-                        val config = postQorz("/api/auth/msg91/widget-config", JSONObject())
+                        val config = getQorz("/api/partner/whatsapp-widget/config")
                         if (config.first !in 200..299) throw IllegalStateException(config.second.optString("error", "MSG91 configuration failed"))
                         val widgetId = config.second.optString("widgetId")
                         val tokenAuth = config.second.optString("tokenAuth")
@@ -75,7 +75,7 @@ class MainActivity : FlutterActivity() {
                         if (!verified.optString("type").equals("success", true) || jwt.isBlank()) throw IllegalStateException("MSG91 did not return a valid verification token.")
                         val normalizedPhone = phone.filter(Char::isDigit).takeLast(10)
                         if (!normalizedPhone.matches(Regex("^[6-9][0-9]{9}$"))) throw IllegalStateException("Invalid mobile number.")
-                        val auth = postQorz("/api/auth/msg91/verify", JSONObject().put("phone", normalizedPhone).put("accessToken", jwt))
+                        val auth = postQorz("/api/auth/widget-verify", JSONObject().put("phone", normalizedPhone).put("accessToken", jwt).put("accountType", "customer"))
                         if (auth.first !in 200..299) throw IllegalStateException(auth.second.optString("error", auth.second.optString("message", "QORZ login failed.")))
                         val session = auth.second.optJSONObject("session")
                         val access = session?.optString("access_token").orEmpty()
@@ -99,6 +99,14 @@ class MainActivity : FlutterActivity() {
     override fun onStop() {
         if (receiverRegistered) { runCatching { unregisterReceiver(smsReceiver) }; receiverRegistered = false }
         super.onStop()
+    }
+    private fun getQorz(path: String): Pair<Int, JSONObject> {
+        val request = Request.Builder().url("https://qorz.in$path").get().header("Accept", "application/json").build()
+        client.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            val parsed = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+            return response.code to parsed
+        }
     }
     private fun postQorz(path: String, body: JSONObject): Pair<Int, JSONObject> {
         val request = Request.Builder().url("https://qorz.in$path").post(body.toString().toRequestBody(jsonType)).header("Accept", "application/json").build()
