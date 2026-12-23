@@ -1686,8 +1686,13 @@ class _HomeScreenState extends State<HomeScreen> {
             try { refreshDialog(() {}); } catch (_) {}
             if (row.isCancelled || row.isCompleted) {
               timer.cancel();
+              final finished = row;
               if (mounted) Navigator.of(context, rootNavigator: true).pop();
               await _loadBookings();
+              if (finished.isCompleted && mounted) {
+                await Future<void>.delayed(const Duration(milliseconds: 350));
+                if (mounted) await _showBill(finished);
+              }
             }
             break;
           }
@@ -1696,6 +1701,34 @@ class _HomeScreenState extends State<HomeScreen> {
     });
     await dialogFuture;
     timer.cancel();
+  }
+
+  Future<void> _showBill(CustomerBooking b) async {
+    final amount = b.billAmount > 0 ? b.billAmount : b.estimatedFare;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        title: const Text('Trip Completed', style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('PLEASE PAY TO HERO', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2, color: qorzOrange)),
+          const SizedBox(height: 8),
+          Text('₹' + amount.toStringAsFixed(0), style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w900, color: qorzInk)),
+          const SizedBox(height: 6),
+          Text(b.distanceKm > 0 ? b.distanceKm.toStringAsFixed(1) + ' km  •  Cash / UPI to Hero' : 'Cash / UPI to Hero', style: const TextStyle(fontSize: 12, color: Color(0xFF786F66), fontWeight: FontWeight.w700)),
+          const SizedBox(height: 14),
+          Text(b.pickup + '  →  ' + b.dropoff, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        ]),
+        actions: [
+          SizedBox(width: double.infinity, child: FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: qorzOrange, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('DONE', style: TextStyle(fontWeight: FontWeight.w900)),
+          )),
+        ],
+      ),
+    );
   }
 
   Future<void> _showSavedLocations() async {
