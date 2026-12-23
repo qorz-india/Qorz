@@ -3,3 +3,105 @@
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#fff;color:var(--ink);font-family:'DM Sans',sans-serif}a{color:inherit;text-decoration:none}.site-header{height:82px;padding:0 7.2%;display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,.94);border-bottom:1px solid #f0ece5;position:relative;z-index:5}.brand{display:flex;align-items:center;gap:0;font-family:'Manrope',sans-serif;font-weight:800;letter-spacing:-1.6px}.brand-symbol{width:35px;height:35px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--yellow),var(--orange) 65%,var(--red));color:white;font-size:25px;font-weight:800;margin-right:7px}.brand-word{font-size:27px}.brand-word span{color:var(--orange)}.brand-divider{height:24px;width:1px;background:#d9d3ca;margin:0 11px}.brand-caption{font-size:9px;letter-spacing:1.8px;font-weight:700;color:#625e57}.desktop-nav{display:flex;gap:38px;font-size:13px;color:#625e57}.desktop-nav a:hover,.footer-links a:hover{color:var(--orange)}.header-cta{display:flex;align-items:center;gap:10px;background:var(--ink);color:white;padding:13px 18px;border-radius:3px;font-size:12px;font-weight:700}.hero{min-height:690px;background:var(--cream);position:relative;overflow:hidden;padding:110px 7.2% 80px;display:flex;align-items:center}.hero-inner{width:56%;max-width:720px;position:relative;z-index:2}.eyebrow,.section-label{font-size:10px;font-weight:700;letter-spacing:2px;color:#8d8170}.eyebrow{display:flex;align-items:center;gap:10px}.eyebrow-dot{width:8px;height:8px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 5px #ff74171a}.hero h1{font:800 clamp(48px,6.1vw,82px)/1.06 'Manrope',sans-serif;letter-spacing:-5px;margin:30px 0 22px}.hero h1 span,.intro h2 em,.section-heading h2 em,.principles h2 em,.contact-inner h2 em{font-style:normal;background:linear-gradient(90deg,var(--orange),var(--red));background-clip:text;-webkit-background-clip:text;color:transparent}.hero-copy{font-size:16px;line-height:1.85;color:#716b62;max-width:540px}.hero-actions{display:flex;align-items:center;gap:28px;margin-top:34px}.button{display:inline-flex;align-items:center;gap:18px;padding:16px 21px;font-size:12px;font-weight:700}.button-dark{background:var(--ink);color:white}.button-dark:hover{background:var(--orange)}.text-link{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700}.hero-note{display:flex;align-items:center;gap:12px;margin-top:70px;color:#938a7e;font-size:11px}.note-line{height:1px;width:35px;background:var(--orange)}.hero-art{position:absolute;width:48%;height:540px;right:1.5%;top:65px}.hero-glow{position:absolute;border-radius:50%;filter:blur(1px)}.glow-one{width:460px;height:460px;right:9%;top:12%;background:radial-gradient(circle,#ffd88d66,transparent 68%)}.glow-two{width:270px;height:270px;right:0;bottom:0;background:radial-gradient(circle,#ffb3a04a,transparent 70%)}.orbit{position:absolute;border:1px solid #edc98d80;border-radius:50%;transform:rotate(-24deg)}.orbit-a{width:440px;height:300px;left:13%;top:18%}.orbit-b{width:350px;height:470px;left:25%;top:6%;transform:rotate(42deg)}.route{position:absolute;border:1px dashed #eaa14d;opacity:.8;border-radius:50%}.route-one{width:390px;height:230px;left:18%;top:30%;transform:rotate(25deg)}.route-two{width:270px;height:390px;left:31%;top:14%;transform:rotate(-52deg)}.art-center{position:absolute;left:46%;top:43%;transform:translate(-50%,-50%);width:145px;height:145px;border-radius:50%;background:linear-gradient(140deg,#ffcf65,#ff791c 62%,#e94b32);box-shadow:0 24px 70px #e77a3450,inset 0 2px 3px #fff8;display:flex;flex-direction:column;align-items:center;justify-content:center;color:white}.art-q{font:800 76px/.85 'Manrope',sans-serif}.art-center span{font-size:11px;font-weight:800;letter-spacing:3px;margin-top:7px}.art-card{position:absolute;background:#ffffffd9;backdrop-filter:blur(10px);border:1px solid #fff;box-shadow:0 15px 40px #4a342014;padding:17px 20px;min-width:210px}.card-top{top:11%;right:7%}.card-kicker{display:block;font-size:8px;letter-spacing:1.5px;color:#9b8d7a}.art-card strong{display:block;font:700 17px 'Manrope',sans-serif;margin:9px 0 5px}.art-card strong i{font-style:normal;color:var(--orange)}.art-card small{font-size:10px;color:#8a8277}.card-bottom{bottom:13%;left:12%;display:flex;align-items:center;gap:12px}.card-bottom strong{font-size:12px;margin:0 0 5px}.pin-dot{width:12px;height:12px;background:var(--orange);border-radius:50%;box-shadow:0 0 0 6px #ff74171b}.art-tag{position:absolute;bottom:11%;right:5%;display:flex;align-items:center;gap:8px;color:#8e7c64;font-size:9px;letter-spacing:1.4px}.hero-footer{position:absolute;bottom:25px;left:7.2%;right:7.2%;display:flex;justify-content:space-between;color:#a49a8c;font-size:9px;letter-spacing:1.4px}.section-wrap{padding-left:9%;padding-right:9%}.intro{padding-top:125px;padding-bottom:135px}.intro-content{display:grid;grid-template-columns:1.1fr .9fr;gap:10%;margin-top:36px}.intro h2,.section-heading h2,.principles h2,.contact-inner h2{font:800 clamp(36px,4.5vw,58px)/1.13 'Manrope',sans-serif;letter-spacing:-2.8px;margin:0}.intro-content>div{padding-top:5px}.intro-content p,.section-heading>p,.principles-head>p{font-size:14px;line-height:1.9;color:var(--muted);margin:0 0 16px}.platform-section{background:#f8f5ef;padding:115px 0 125px}.section-heading{display:flex;align-items:end;justify-content:space-between;gap:50px;margin:32px 0 55px}.section-heading>p{max-width:330px}.platform-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:17px}.platform-card{background:#fff;padding:31px 29px 27px;min-height:260px;border:1px solid #eee8de;transition:transform .25s,box-shadow .25s}.platform-card:hover{transform:translateY(-5px);box-shadow:0 20px 40px #3b2b1410}.platform-top{display:flex;justify-content:space-between;color:#9c9388}.platform-top svg{color:var(--orange)}.platform-card h3{font:700 21px 'Manrope',sans-serif;margin:36px 0 10px}.platform-card p{font-size:12px;line-height:1.8;color:var(--muted);min-height:65px}.platform-card>a{display:inline-flex;align-items:center;gap:9px;font-size:11px;font-weight:700;margin-top:15px}.platform-card>a svg{color:var(--orange)}.principles{padding-top:125px;padding-bottom:130px}.principles-head{display:flex;justify-content:space-between;align-items:end;gap:40px;margin:35px 0 60px}.principles-head>p{max-width:350px}.principle-list{border-top:1px solid var(--line)}.principle-list>div{display:grid;grid-template-columns:80px 1fr 30px;align-items:center;padding:25px 5px;border-bottom:1px solid var(--line)}.principle-list>div>span{font-size:11px;color:#b1a89d}.principle-list h3{font:700 17px 'Manrope',sans-serif;margin:0 0 5px}.principle-list p{font-size:12px;color:var(--muted);margin:0}.principle-list svg{color:var(--orange)}.contact-section{background:var(--ink);color:white;overflow:hidden;position:relative;padding:100px 9%}.contact-inner{position:relative;z-index:1}.contact-inner .section-label{color:#c4a98a}.contact-inner h2{font-size:clamp(48px,6vw,76px);margin:30px 0 18px}.contact-inner>p{max-width:420px;color:#b7b1a8;font-size:14px;line-height:1.8}.button-light{background:linear-gradient(100deg,var(--yellow),var(--orange));color:#211b14;margin-top:20px}.contact-orbit{position:absolute;right:7%;top:-60px;font:800 360px/.9 'Manrope',sans-serif;color:#ffffff08}.site-footer{padding:36px 7.2% 22px;background:#12110f;color:#fff}.footer-top{display:flex;align-items:center;justify-content:space-between;padding-bottom:30px;border-bottom:1px solid #ffffff1b}.brand-footer .brand-caption{color:#bcb5aa}.brand-footer .brand-divider{background:#ffffff40}.footer-top>p{font-size:11px;color:#aaa198}.footer-links{display:flex;gap:25px;font-size:11px;color:#d0c9c0}.footer-bottom{display:flex;justify-content:space-between;padding-top:20px;color:#817a72;font-size:9px;letter-spacing:.5px}
 @media(max-width:900px){.site-header{padding:0 5%;height:72px}.desktop-nav{gap:18px}.hero{padding:85px 6% 100px;min-height:700px}.hero-inner{width:70%}.hero-art{width:53%;right:-12%;opacity:.62}.hero h1{font-size:64px}.section-wrap{padding-left:7%;padding-right:7%}.intro-content{gap:6%}.platform-grid{gap:10px}.platform-card{padding:25px 20px}.hero-footer{left:6%;right:6%}}
 @media(max-width:640px){.site-header{height:68px;padding:0 5%}.brand-symbol{width:29px;height:29px;font-size:21px}.brand-word{font-size:23px}.brand-divider{height:19px;margin:0 7px}.brand-caption{font-size:7px;letter-spacing:1px}.desktop-nav{display:none}.header-cta{padding:11px 12px;font-size:10px}.hero{min-height:750px;align-items:flex-start;padding:85px 6% 100px}.hero-inner{width:100%}.hero h1{font-size:clamp(46px,12vw,64px);letter-spacing:-3px;margin-top:25px}.hero-copy{font-size:14px;max-width:440px}.hero-art{width:100%;height:330px;top:auto;bottom:35px;right:-15%;opacity:.45}.art-center{width:100px;height:100px}.art-q{font-size:55px}.art-center span{font-size:8px}.art-card{min-width:160px;padding:12px}.card-top{top:2%;right:13%}.card-bottom{bottom:5%;left:0}.art-tag{display:none}.hero-note{margin-top:38px}.hero-footer{bottom:15px;font-size:7px;letter-spacing:.7px}.hero-footer span:nth-child(2){display:none}.intro{padding-top:85px;padding-bottom:90px}.intro-content{display:block;margin-top:27px}.intro h2,.section-heading h2,.principles h2{font-size:39px}.intro-content>div{margin-top:25px}.platform-section{padding:85px 0}.section-heading{display:block;margin:25px 0 35px}.section-heading>p{margin-top:20px}.platform-grid{grid-template-columns:1fr}.platform-card{min-height:0;padding:25px}.platform-card h3{margin-top:24px}.platform-card p{min-height:0}.principles{padding-top:85px;padding-bottom:90px}.principles-head{display:block;margin:27px 0 38px}.principles-head>p{margin-top:20px}.principle-list>div{grid-template-columns:38px 1fr 24px;padding:20px 0}.principle-list h3{font-size:15px}.principle-list p{font-size:11px;line-height:1.7}.contact-section{padding:80px 7%}.contact-inner h2{font-size:54px}.contact-orbit{font-size:220px;right:-15%;top:0}.footer-top{align-items:flex-start;gap:18px;flex-wrap:wrap}.footer-top>p{order:3;width:100%;margin:0}.footer-links{gap:16px}.footer-bottom{gap:15px;line-height:1.6;flex-wrap:wrap}.footer-bottom span:last-child{display:none}}
+
+
+/* QORZ Technologies corporate homepage refresh — preserve the existing visual language. */
+.company-home .company-kicker{margin:18px 0 -12px;color:#9a7654;font-size:9px;font-weight:800;letter-spacing:2px}
+.company-home .company-hero{min-height:710px}
+.company-home .company-hero-art{right:1.5%}
+.company-home .build-section{padding-top:112px;padding-bottom:120px}
+.company-home .build-section .section-heading{margin-top:32px}
+.company-home .build-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.company-home .build-card{min-height:250px}
+.company-home .build-card h3{font-size:18px}
+.company-home .build-card p{min-height:90px}
+.company-home .process-section{background:#fff8ed}
+.company-home .process-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.company-home .process-card{padding:28px 24px 30px;min-height:225px;background:linear-gradient(145deg,#fff 0%,#fffaf2 100%);border:1px solid #f0e4d5;box-shadow:0 14px 34px #76502a0b;transition:transform .25s,box-shadow .25s}
+.company-home .process-card:hover{transform:translateY(-5px);box-shadow:0 22px 44px #76502a18}
+.company-home .process-card-top{display:flex;justify-content:space-between;color:#a69a8c}
+.company-home .process-card-top svg{color:var(--orange)}
+.company-home .process-card h3{font:700 21px 'Manrope',sans-serif;margin:38px 0 10px}
+.company-home .process-card p{font-size:12px;line-height:1.8;color:var(--muted);margin:0}
+.company-home .product-section{position:relative;overflow:hidden;padding:125px 7.5% 130px;background:linear-gradient(135deg,#fffaf1 0%,#fff2df 48%,#fff8ef 100%);border-top:1px solid #f4e5d2;border-bottom:1px solid #f4e5d2}
+.company-home .product-wrap{max-width:1180px;margin:0 auto;position:relative;z-index:1}
+.company-home .product-section>.section-label{color:#9b7552}
+.company-home .product-glow{position:absolute;border-radius:50%;pointer-events:none;filter:blur(2px)}
+.company-home .product-glow-one{width:520px;height:520px;right:-110px;top:20px;background:radial-gradient(circle,#ffc76d55,transparent 68%)}
+.company-home .product-glow-two{width:360px;height:360px;left:-120px;bottom:-130px;background:radial-gradient(circle,#f58a5930,transparent 70%)}
+.company-home .product-heading{display:flex;justify-content:space-between;align-items:end;gap:55px;margin:32px 0 42px}
+.company-home .product-overline{font-size:10px;font-weight:800;letter-spacing:2.2px;color:#a48b6c}
+.company-home .product-heading h2{font:800 clamp(54px,7vw,88px)/1 'Manrope',sans-serif;letter-spacing:-5px;margin:13px 0 12px;color:#211a13}
+.company-home .product-heading h2 em{font-style:normal;background:linear-gradient(90deg,var(--orange),var(--red));background-clip:text;-webkit-background-clip:text;color:transparent}
+.company-home .product-heading h3{font:700 19px 'Manrope',sans-serif;margin:0;color:#76614c}
+.company-home .product-heading>p{max-width:390px;font-size:15px;line-height:1.9;color:#74695d;margin:0 0 5px}
+.company-home .product-flow{display:flex;align-items:center;justify-content:center;gap:20px;padding:24px;margin:0 0 22px;border:1px solid #f0dfc8;border-radius:22px;background:#ffffffb8;box-shadow:0 20px 55px #714d2010;backdrop-filter:blur(12px)}
+.company-home .flow-node{display:flex;align-items:center;gap:10px;color:#493c2f;font-size:13px;font-weight:800}
+.company-home .flow-node svg{color:var(--orange)}
+.company-home .flow-arrow{color:#d5a46b}
+.company-home .product-parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.company-home .product-part{display:flex;align-items:flex-start;gap:16px;padding:25px 23px;border:1px solid #f0e2d1;border-radius:18px;background:#fffdf9;box-shadow:0 14px 36px #76502a0b}
+.company-home .product-part-icon{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(145deg,#fff0d4,#ffe1c1);color:#ed6a1b;box-shadow:inset 0 1px 1px #fff}
+.company-home .product-part h4{font:800 16px 'Manrope',sans-serif;margin:2px 0 8px}
+.company-home .product-part p{font-size:12px;line-height:1.75;color:#786f65;margin:0}
+.company-home .product-download{display:flex;justify-content:space-between;align-items:center;gap:24px;margin-top:24px;padding:25px 28px;border-radius:20px;background:linear-gradient(110deg,#fff 0%,#fff5e9 100%);border:1px solid #f0dfca;box-shadow:0 18px 42px #714d2010}
+.company-home .download-label{display:block;margin-bottom:7px;color:#b17a43;font-size:9px;font-weight:800;letter-spacing:1.8px}
+.company-home .product-download strong{display:block;font:800 19px 'Manrope',sans-serif}
+.company-home .product-download small{display:block;margin-top:5px;color:#82776b;font-size:11px}
+.company-home .product-download-button{background:linear-gradient(100deg,var(--yellow),var(--orange),var(--red));color:#fff;border-radius:8px;box-shadow:0 10px 24px #ee751e30;transition:transform .2s,box-shadow .2s}
+.company-home .product-download-button:hover{transform:translateY(-3px);box-shadow:0 15px 30px #ee751e40}
+.company-home .ambition-section{padding-top:120px;padding-bottom:125px}
+.company-home .ambition-content{display:grid;grid-template-columns:1.1fr .9fr;gap:9%;align-items:end;margin-top:35px}
+.company-home .ambition-content h2{font:800 clamp(39px,4.7vw,62px)/1.12 'Manrope',sans-serif;letter-spacing:-3px;margin:0}
+.company-home .ambition-content h2 em{font-style:normal;background:linear-gradient(90deg,var(--orange),var(--red));background-clip:text;-webkit-background-clip:text;color:transparent}
+.company-home .ambition-content>div:last-child>p{font-size:15px;line-height:1.9;color:var(--muted);margin:0 0 20px}
+.company-home .ambition-note{display:flex;align-items:center;gap:10px;color:#9b5b25;font-size:12px;font-weight:800}
+.company-home .company-contact{background:linear-gradient(125deg,#fff5e8,#fffaf3 58%,#fff0df);color:var(--ink);padding:92px 9%;border-top:1px solid #f1e1ce}
+.company-home .company-contact .section-label{color:#a17b57}
+.company-home .contact-columns{display:grid;grid-template-columns:1fr 1fr;gap:12%;margin-top:32px;position:relative;z-index:2}
+.company-home .contact-columns h2{font:800 clamp(36px,4.2vw,54px)/1.1 'Manrope',sans-serif;letter-spacing:-2px;margin:0 0 17px;color:#211a13}
+.company-home .contact-columns p{max-width:390px;color:#766d63;font-size:14px;line-height:1.85}
+.company-home .contact-email{display:inline-flex;align-items:center;gap:10px;margin-top:10px;color:#d95716;font-weight:800;font-size:15px}
+.company-home .contact-columns .button-light{border-radius:6px}
+.company-home .company-contact .contact-orbit{color:#f0a45b12}
+.company-home .company-footer{background:#fffaf2;color:#28221b;border-top:1px solid #eee3d5}
+.company-home .company-footer .brand-caption{color:#766d63}
+.company-home .company-footer .brand-divider{background:#d9d3ca}
+.company-home .company-footer .footer-top{border-bottom:1px solid #e9dfd3}
+.company-home .company-footer .footer-top>p{color:#82776b}
+.company-home .company-footer .footer-links{color:#655c52}
+.company-home .company-footer .footer-bottom{color:#8a8075}
+@media(max-width:900px){
+ .company-home .build-grid,.company-home .process-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .company-home .product-heading{gap:30px}
+ .company-home .product-flow{gap:12px}
+}
+@media(max-width:640px){
+ .company-home .company-hero{min-height:760px}
+ .company-home .company-kicker{font-size:8px;letter-spacing:1.2px;margin-bottom:-6px}
+ .company-home .build-section{padding-top:85px;padding-bottom:90px}
+ .company-home .build-grid,.company-home .process-grid{grid-template-columns:1fr}
+ .company-home .build-card{min-height:0}
+ .company-home .build-card p{min-height:0}
+ .company-home .process-section{padding:85px 0}
+ .company-home .process-card{min-height:0}
+ .company-home .product-section{padding:85px 6% 90px}
+ .company-home .product-heading{display:block;margin:25px 0 30px}
+ .company-home .product-heading h2{font-size:58px;letter-spacing:-3px}
+ .company-home .product-heading>p{margin-top:20px;font-size:13px}
+ .company-home .product-flow{flex-direction:column;align-items:stretch;gap:10px;padding:18px}
+ .company-home .flow-node{padding:8px 0}
+ .company-home .flow-arrow{transform:rotate(90deg);align-self:center}
+ .company-home .product-parts{grid-template-columns:1fr}
+ .company-home .product-part{padding:20px}
+ .company-home .product-download{align-items:stretch;flex-direction:column;padding:22px}
+ .company-home .product-download-button{justify-content:center}
+ .company-home .ambition-section{padding-top:85px;padding-bottom:90px}
+ .company-home .ambition-content{display:block;margin-top:27px}
+ .company-home .ambition-content h2{font-size:40px;letter-spacing:-2px}
+ .company-home .ambition-content>div:last-child{margin-top:24px}
+ .company-home .company-contact{padding:80px 7%}
+ .company-home .contact-columns{grid-template-columns:1fr;gap:42px;margin-top:27px}
+ .company-home .contact-columns h2{font-size:42px}
+ .company-home .company-footer .footer-top{align-items:flex-start}
+}
