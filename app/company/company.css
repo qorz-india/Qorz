@@ -266,3 +266,6 @@
  .co-ambition{padding-top:88px;padding-bottom:90px}.co-ambition-grid{display:block;margin-top:27px}.co-ambition-grid h2{font-size:42px;letter-spacing:-2px}.co-ambition-grid>div{margin-top:24px}
  .co-contact{padding:85px 7% 95px}.co-contact-columns{grid-template-columns:1fr;gap:40px;margin-top:27px}.co-contact-columns h2{font-size:43px}
 }
+
+.co-company-core{animation:co-company-float 5s ease-in-out infinite}
+@keyframes co-company-float{0%,100%{transform:translate(-50%,-50%) translateY(0) translateZ(50px)}50%{transform:translate(-50%,-50%) translateY(-13px) translateZ(65px)}}
