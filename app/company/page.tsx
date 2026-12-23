@@ -1,12 +1,30 @@
 "use client";
 
 import { useEffect } from "react";
-import { ArrowDown, ArrowRight, ArrowUpRight, CarFront, MapPin, Navigation, ShieldCheck, Smartphone, Sparkles, Route, Users } from "lucide-react";
+import {
+  ArrowRight, ArrowUpRight, Download, Smartphone, CarFront,
+  LayoutDashboard, Route, Lightbulb, Code2, Rocket, Headset,
+  Users, ShieldCheck, PanelsTopLeft, Building2, CheckCircle2
+} from "lucide-react";
 
-const platforms = [
-  { n: "01", title: "QORZ Customer", copy: "A simpler way to discover mobility, plan journeys and manage every booking.", href: "https://customer.qorz.in", action: "Explore customer app", icon: Smartphone, tag: "FOR EVERY JOURNEY" },
-  { n: "02", title: "QORZ Hero", copy: "Powerful tools for professional Heroes to manage trips, availability and earnings.", href: "https://hero.qorz.in", action: "Explore Hero platform", icon: CarFront, tag: "FOR THE PEOPLE WHO MOVE US" },
-  { n: "03", title: "QORZ Operations", copy: "A connected command centre for platform operations, service quality and oversight.", href: "https://admin.qorz.in", action: "Open operations", icon: ShieldCheck, tag: "FOR THE BIG PICTURE" }
+const buildCards = [
+  { n: "01", title: "Mobility Platforms", copy: "Connected platforms that bring customers, service professionals and business operations together.", icon: Route },
+  { n: "02", title: "Customer Apps", copy: "Polished mobile experiences that make it simple for people to discover and use your services.", icon: Smartphone },
+  { n: "03", title: "Partner / Hero Apps", copy: "Purpose-built apps that help your teams and service partners manage their work.", icon: Users },
+  { n: "04", title: "Admin Panels", copy: "Centralised control panels to manage activity, people, workflows and business operations.", icon: LayoutDashboard }
+];
+
+const processSteps = [
+  { n: "01", title: "Idea", copy: "Tell us your business idea and what you want your digital platform to do.", icon: Lightbulb },
+  { n: "02", title: "We Build", copy: "We create the apps, website and admin panel around your business workflow.", icon: Code2 },
+  { n: "03", title: "Launch", copy: "Launch your platform in your own business name and brand.", icon: Rocket },
+  { n: "04", title: "We Support", copy: "After launch, software support and updates are handled by our team.", icon: Headset }
+];
+
+const productParts = [
+  { title: "QORZ Customer", copy: "A clear, convenient experience for customers to book and manage journeys.", icon: Smartphone },
+  { title: "QORZ Hero", copy: "A dedicated app for drivers and service partners to receive and manage trips.", icon: CarFront },
+  { title: "QORZ Operations", copy: "A central operations panel for oversight, coordination and administration.", icon: PanelsTopLeft }
 ];
 
 export default function CompanyHome() {
@@ -28,8 +46,10 @@ export default function CompanyHome() {
     <main className="company-site co-premium">
       <header className="co-header">
         <a href="/" className="co-brand" aria-label="QORZ Technologies home"><img src="/qorz_portrait_logo.png" alt="QORZ Technologies" /></a>
-        <nav aria-label="Main navigation"><a href="#vision">Our vision</a><a href="#ecosystem">Ecosystem</a><a href="#about">About QORZ</a></nav>
-        <a className="co-header-cta" href="#contact">Let's talk <ArrowUpRight size={16}/></a>
+        <nav aria-label="Main navigation">
+          <a href="#what-we-build">What We Build</a><a href="#how-it-works">How It Works</a><a href="#first-product">Our First Product</a>
+        </nav>
+        <a className="co-header-cta" href="#contact">Contact Us <ArrowUpRight size={16}/></a>
       </header>
 
       <section className="co-hero">
@@ -37,57 +57,98 @@ export default function CompanyHome() {
         <div className="co-hero-orb co-orb-a" aria-hidden="true" />
         <div className="co-hero-orb co-orb-b" aria-hidden="true" />
         <div className="co-hero-copy">
-          <div className="co-eyebrow"><span className="co-live-dot"/> THE NEXT MOVE IN MOBILITY <b>·</b> INDIA</div>
-          <h1>Move beyond<br/><em>the ordinary.</em></h1>
-          <p>One connected mobility ecosystem. Thoughtfully designed to bring people, places and possibilities closer together.</p>
-          <div className="co-actions"><a className="co-button co-button-hot" href="#ecosystem">Discover QORZ <ArrowRight size={18}/></a><a className="co-scroll-link" href="#vision"><span className="co-scroll-icon"><ArrowDown size={15}/></span> Explore our vision</a></div>
-          <div className="co-hero-meta"><span>01 <i>/</i> 04</span><span>TECHNOLOGY THAT MOVES WITH YOU</span></div>
+          <div className="co-eyebrow"><span className="co-live-dot"/> QORZ TECHNOLOGIES <b>·</b> SOFTWARE</div>
+          <h1>We Build Digital<br/><em>Platforms.</em><br/>You Run The Business.</h1>
+          <p>QORZ Technologies builds powerful, practical software platforms that help businesses turn ideas into connected digital experiences.</p>
+          <div className="co-actions">
+            <a className="co-button co-button-hot" href="#first-product">Our First Product <ArrowRight size={18}/></a>
+            <a className="co-scroll-link" href="#contact"><span className="co-scroll-icon"><ArrowUpRight size={15}/></span> Contact Us</a>
+          </div>
+          <div className="co-hero-meta"><span>01 <i>/</i> 06</span><span>SOFTWARE THAT MOVES BUSINESS FORWARD</span></div>
         </div>
 
-        <div className="co-stage" aria-label="QORZ mobility 3D visual">
+        <div className="co-stage co-company-stage" aria-label="QORZ Technologies digital platform visual">
           <div className="co-stage-halo"/>
           <div className="co-stage-grid"/>
           <div className="co-stage-ring co-ring-one"/>
           <div className="co-stage-ring co-ring-two"/>
           <div className="co-stage-ring co-ring-three"/>
           <div className="co-stage-route"><span/><span/><span/><span/></div>
-          <div className="co-stage-pin pin-one"><MapPin size={16}/><b>BENGALURU</b></div>
-          <div className="co-stage-pin pin-two"><MapPin size={16}/><b>YOUR NEXT STOP</b></div>
-          <div className="co-car-wrap"><div className="co-car-light"/><img className="co-hero-car" src="/qorz-assets/crysta_car_rightside_cutout.png" alt="Premium vehicle representing QORZ mobility" /></div>
-          <div className="co-stage-caption"><span className="co-caption-icon"><Navigation size={15}/></span><div><b>Every route. One network.</b><small>CONNECTED MOBILITY · QORZ</small></div><span className="co-caption-pulse"/></div>
-          <div className="co-floating-chip co-chip-top"><Sparkles size={14}/><span>Intelligence in motion</span></div>
-          <div className="co-floating-chip co-chip-side"><span className="co-chip-bars"><i/><i/><i/><i/></span><span>Designed for real life</span></div>
+          <div className="co-company-core"><span>Q</span><b>QORZ</b><small>TECHNOLOGIES</small></div>
+          <div className="co-stage-pin pin-one"><Building2 size={16}/><b>YOUR BUSINESS</b></div>
+          <div className="co-stage-pin pin-two"><PanelsTopLeft size={16}/><b>YOUR PLATFORM</b></div>
+          <div className="co-stage-caption"><span className="co-caption-icon"><Code2 size={15}/></span><div><b>Ideas into digital platforms.</b><small>SOFTWARE · APPS · OPERATIONS</small></div><span className="co-caption-pulse"/></div>
+          <div className="co-floating-chip co-chip-top"><Lightbulb size={14}/><span>Built around your idea</span></div>
+          <div className="co-floating-chip co-chip-side"><span className="co-chip-bars"><i/><i/><i/><i/></span><span>One connected platform</span></div>
         </div>
         <div className="co-hero-bottom"><span>SCROLL TO EXPLORE</span><div className="co-scroll-line"><i/></div><span>QORZ TECHNOLOGIES</span></div>
       </section>
 
-      <section className="co-marquee" aria-label="QORZ principles"><div><span>PEOPLE</span><i>✳</i><span>PLACES</span><i>✳</i><span>POSSIBILITIES</span><i>✳</i><span>PROGRESS</span><i>✳</i><span>PEOPLE</span><i>✳</i><span>PLACES</span><i>✳</i></div></section>
-
-      <section className="co-section co-vision" id="vision">
-        <div className="co-section-kicker co-reveal"><span>01</span> / A DIFFERENT WAY FORWARD</div>
-        <div className="co-vision-grid">
-          <h2 className="co-reveal">Mobility is not<br/>just movement.<br/><em>It is momentum.</em></h2>
-          <div className="co-vision-copy co-reveal"><p className="co-big-copy">We believe the best journeys happen when every part of the experience works together.</p><p>QORZ is building a connected platform that makes mobility simpler for customers, more empowering for Heroes and more seamless to operate.</p><a className="co-inline-link" href="#about">Get to know QORZ <ArrowUpRight size={17}/></a></div>
-        </div>
-        <div className="co-stat-row co-reveal"><div><b>01</b><span>CONNECTED<br/>ECOSYSTEM</span></div><div><b>360°</b><span>JOURNEY-LED<br/>THINKING</span></div><div><b>∞</b><span>POSSIBILITIES<br/>IN MOTION</span></div></div>
-      </section>
-
-      <section className="co-ecosystem" id="ecosystem">
-        <div className="co-section co-ecosystem-inner">
-          <div className="co-section-kicker co-reveal"><span>02</span> / THE QORZ ECOSYSTEM</div>
-          <div className="co-ecosystem-heading co-reveal"><h2>One network.<br/><em>Many ways to move.</em></h2><p>Purpose-built experiences, connected by one platform. Find the one that moves you.</p></div>
-          <div className="co-platform-grid">{platforms.map((item) => { const Icon = item.icon; return <article className="co-platform-card co-reveal" key={item.n}><div className="co-card-top"><span>{item.n} — {item.tag}</span><Icon size={23}/></div><div className="co-card-orb"/><h3>{item.title}</h3><p>{item.copy}</p><a href={item.href} target="_blank" rel="noreferrer">{item.action}<span><ArrowUpRight size={17}/></span></a></article>; })}</div>
+      <section className="co-section co-build" id="what-we-build">
+        <div className="co-section-kicker co-reveal"><span>02</span> / WHAT WE BUILD</div>
+        <div className="co-section-heading co-reveal"><h2>Technology for<br/><em>your kind of business.</em></h2><p>We create complete digital platforms like our mobility app for other businesses too — shaped around your idea, your brand and the way you work.</p></div>
+        <div className="co-platform-grid co-build-grid">
+          {buildCards.map((item) => { const Icon = item.icon; return <article className="co-platform-card co-reveal" key={item.n}><div className="co-card-top"><span>{item.n} — QORZ TECHNOLOGIES</span><Icon size={23}/></div><div className="co-card-orb"/><h3>{item.title}</h3><p>{item.copy}</p></article>; })}
         </div>
       </section>
 
-      <section className="co-about co-section" id="about">
-        <div className="co-about-visual co-reveal"><div className="co-about-orbit orbit-a"/><div className="co-about-orbit orbit-b"/><div className="co-about-core"><span>Q</span><b>QORZ</b></div><div className="co-about-tag tag-a">PEOPLE FIRST</div><div className="co-about-tag tag-b">TECH WITH PURPOSE</div></div>
-        <div className="co-about-copy co-reveal"><div className="co-section-kicker"><span>03</span> / WHO WE ARE</div><h2>Built for people.<br/><em>Ready for what’s next.</em></h2><p>QORZ Technologies is a mobility-focused technology company bringing customers, professional Heroes and service operations together through one connected digital ecosystem.</p><div className="co-values"><div><Users size={18}/><span><b>Human by design</b><small>Experiences shaped around people.</small></span></div><div><Route size={18}/><span><b>Connected by technology</b><small>One ecosystem, working as one.</small></span></div></div></div>
+      <section className="co-process" id="how-it-works">
+        <div className="co-section">
+          <div className="co-section-kicker co-reveal"><span>03</span> / HOW IT WORKS</div>
+          <div className="co-section-heading co-reveal"><h2>From your idea<br/><em>to your own platform.</em></h2><p>A clear process from the first conversation through launch and ongoing software support.</p></div>
+          <div className="co-process-grid">
+            {processSteps.map((item) => { const Icon = item.icon; return <article className="co-process-card co-reveal" key={item.n}><div className="co-process-top"><span>{item.n}</span><Icon size={24}/></div><h3>{item.title}</h3><p>{item.copy}</p></article>; })}
+          </div>
+        </div>
       </section>
 
-      <section className="co-contact" id="contact"><div className="co-contact-grid"/><div className="co-contact-inner co-reveal"><div className="co-section-kicker"><span>04</span> / START A CONVERSATION</div><h2>The future is<br/><em>going places.</em></h2><p>Have a question, an idea or a collaboration in mind? Let’s make the next move together.</p><a className="co-button co-button-hot" href="mailto:hello@qorz.in">Connect with QORZ <ArrowUpRight size={18}/></a><span className="co-contact-watermark">Q</span></div></section>
+      <section className="co-product" id="first-product">
+        <div className="co-product-glow co-product-glow-a"/><div className="co-product-glow co-product-glow-b"/>
+        <div className="co-product-inner">
+          <div className="co-section-kicker co-reveal"><span>04</span> / OUR FIRST PRODUCT</div>
+          <div className="co-product-heading co-reveal">
+            <div><span className="co-product-overline">INTRODUCING</span><h2>QORZ <em>Mobility</em></h2><h3>Driver &amp; Cab Booking Platform</h3></div>
+            <p>Our first product brings the complete mobility journey into one connected platform. Customer books, Hero accepts, Admin controls everything.</p>
+          </div>
+          <div className="co-product-flow co-reveal">
+            <div><Smartphone size={20}/><span>Customer books</span></div><ArrowRight className="co-flow-arrow" size={21}/>
+            <div><CarFront size={20}/><span>Hero accepts</span></div><ArrowRight className="co-flow-arrow" size={21}/>
+            <div><ShieldCheck size={20}/><span>Admin controls</span></div>
+          </div>
+          <div className="co-product-parts">
+            {productParts.map((item) => { const Icon = item.icon; return <article className="co-product-part co-reveal" key={item.title}><span className="co-product-part-icon"><Icon size={25}/></span><div><h4>{item.title}</h4><p>{item.copy}</p></div></article>; })}
+          </div>
+          <div className="co-product-download co-reveal">
+            <div><span>GET THE APP</span><b>Start with QORZ Customer</b><small>Android application package</small></div>
+            <a className="co-button co-button-hot" href="/downloads/QORZ-Customer.apk" download="QORZ-Customer.apk">Download Customer App APK <Download size={17}/></a>
+          </div>
+        </div>
+      </section>
 
-      <footer className="co-footer"><div className="co-footer-top"><a className="co-footer-brand" href="/"><img src="/qorz_portrait_logo.png" alt="QORZ Technologies"/></a><p>Mobility, connected.</p><div className="co-footer-links"><a href="#vision">Vision</a><a href="#ecosystem">Ecosystem</a><a href="#about">About</a><a href="#contact">Contact</a></div></div><div className="co-footer-bottom"><span>© {new Date().getFullYear()} QORZ Technologies. All rights reserved.</span><span>BUILT FOR THE WAY FORWARD <b>↗</b></span></div></footer>
+      <section className="co-ambition co-section" id="ambition">
+        <div className="co-section-kicker co-reveal"><span>05</span> / OUR AMBITION</div>
+        <div className="co-ambition-grid co-reveal">
+          <h2>Big-company technology.<br/><em>For every business.</em></h2>
+          <div><p>Small businesses should get big-company technology. Every town and every business can have its own platform.</p><span><CheckCircle2 size={18}/> Your business. Your brand. Your digital platform.</span></div>
+        </div>
+      </section>
+
+      <section className="co-contact" id="contact">
+        <div className="co-contact-grid"/>
+        <div className="co-contact-inner co-reveal">
+          <div className="co-section-kicker"><span>06</span> / GET IN TOUCH</div>
+          <div className="co-contact-columns">
+            <div><h2>Support</h2><p>Need help with a QORZ product or platform? Our team is here to assist.</p><a className="co-contact-email" href="mailto:admin@qorz.in">admin@qorz.in <ArrowUpRight size={16}/></a></div>
+            <div><h2>Contact</h2><p>Have a business idea or want to build a digital platform? Start a conversation with us.</p><a className="co-button co-button-hot" href="mailto:admin@qorz.in">Contact Us <ArrowRight size={17}/></a></div>
+          </div>
+          <span className="co-contact-watermark">Q</span>
+        </div>
+      </section>
+
+      <footer className="co-footer">
+        <div className="co-footer-top"><a className="co-footer-brand" href="/"><img src="/qorz_portrait_logo.png" alt="QORZ Technologies"/></a><p>Digital platforms for real businesses.</p><div className="co-footer-links"><a href="#what-we-build">What We Build</a><a href="#first-product">QORZ Mobility</a><a href="#contact">Contact</a></div></div>
+        <div className="co-footer-bottom"><span>© {new Date().getFullYear()} QORZ Technologies. All rights reserved.</span><span>BUILT FOR BUSINESSES WITH AMBITION <b>↗</b></span></div>
+      </footer>
     </main>
   );
 }
