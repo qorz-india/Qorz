@@ -2,7 +2,7 @@ export default function Home() {
   return (
     <main>
       <header>
-        <img src="/qorz_main_logo(1).png" alt="QORZ Technologies" className="logo-img" />
+        <img src="/qorz_main_logo.png" alt="QORZ Technologies" className="logo-img" />
         <nav>
           <a href="#build">What We Build</a>
           <a href="#works">How It Works</a>
@@ -86,7 +86,7 @@ export default function Home() {
       </section>
 
       <footer>
-        <img src="/qorz_main_logo(1).png" alt="QORZ Technologies" className="logo-img footer-logo" />
+        <img src="/qorz_main_logo.png" alt="QORZ Technologies" className="logo-img footer-logo" />
         <p>Digital platforms for real businesses.</p>
         <p>© 2026 QORZ Technologies. All rights reserved.</p>
       </footer>
