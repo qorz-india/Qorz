@@ -933,7 +933,10 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             tripsLoading = false
         }
     }
+    var dashboardRefreshing by remember { mutableStateOf(false) }
     suspend fun refresh(showLoader: Boolean = true) {
+        if (dashboardRefreshing) return
+        dashboardRefreshing = true
         if (showLoader) { loading = true; message = "" }
         try {
             val result = activity.authenticatedGet("/api/partner/native-dashboard")
@@ -944,7 +947,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             }
             else { message = result.message; if (message.contains("Session expired", true) || message.contains("sign-in required", true)) onLogout() }
         } catch (e: Exception) { message = e.message ?: "Could not load dashboard." }
-        finally { if (showLoader) loading = false }
+        finally { if (showLoader) loading = false; dashboardRefreshing = false }
     }
     LaunchedEffect(Unit) {
         refresh()
