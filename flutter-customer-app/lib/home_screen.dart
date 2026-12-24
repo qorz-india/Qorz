@@ -1287,9 +1287,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ));
       } else if (bookingMode == 'instant') {
         final dispatch = data.dispatchCustomerBooking(item.id).catchError((_) => false);
-        await _showInstantSearchDialog(item, dispatchReady: true);
-        await dispatch;
-        if (mounted) await _loadBookings();
+        await _showInstantSearchDialog(item, dispatch: dispatch);
       } else {
         await _showAdvanceAssignmentDialog(item);
       }
@@ -1356,10 +1354,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _showInstantSearchDialog(CustomerBooking booking, {bool dispatchReady = true}) async {
-    int elapsed = dispatchReady ? 0 : 60;
-    bool timedOut = !dispatchReady;
-    bool dispatchFailed = !dispatchReady;
+  Future<void> _showInstantSearchDialog(CustomerBooking booking, {Future<bool>? dispatch}) async {
+    int elapsed = 0;
+    bool timedOut = false;
+    bool dispatchFailed = false;
+    bool dialogOpen = true;
     bool polling = false;
     CustomerBooking? acceptedBooking;
     CustomerBooking? terminalBooking;
@@ -1452,6 +1451,13 @@ class _HomeScreenState extends State<HomeScreen> {
       }),
     ));
 
+    dispatch?.then((ok) {
+      if (!dialogOpen || !mounted || ok) return;
+      dispatchFailed = true;
+      timedOut = true;
+      try { updateDialog(() {}); } catch (_) {}
+    });
+
     late Timer timer;
     timer = Timer.periodic(const Duration(seconds: 1), (t) async {
       elapsed++;
@@ -1486,6 +1492,7 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     await dialogFuture;
+    dialogOpen = false;
     timer.cancel();
     await _loadBookings();
     if (!mounted) return;
