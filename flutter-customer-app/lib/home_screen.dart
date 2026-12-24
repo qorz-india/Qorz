@@ -1276,7 +1276,6 @@ class _HomeScreenState extends State<HomeScreen> {
         distanceKm: routeKm ?? 0,
         scheduledAt: isDriver && driverStartDate != null && driverStartTime != null ? DateTime(driverStartDate!.year, driverStartDate!.month, driverStartDate!.day, driverStartTime!.hour, driverStartTime!.minute) : bookingMode == 'advance' ? scheduledAt : null,
       );
-      await _loadBookings();
       if (!mounted) return;
       setState(() => tab = 1);
       if (isDriver) {
@@ -1287,10 +1286,10 @@ class _HomeScreenState extends State<HomeScreen> {
           actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
         ));
       } else if (bookingMode == 'instant') {
-        var dispatchReady = false;
-        try { dispatchReady = await data.dispatchCustomerBooking(item.id); } catch (_) { dispatchReady = false; }
-        if (!mounted) return;
-        await _showInstantSearchDialog(item, dispatchReady: dispatchReady);
+        final dispatch = data.dispatchCustomerBooking(item.id).catchError((_) => false);
+        await _showInstantSearchDialog(item, dispatchReady: true);
+        await dispatch;
+        if (mounted) await _loadBookings();
       } else {
         await _showAdvanceAssignmentDialog(item);
       }
