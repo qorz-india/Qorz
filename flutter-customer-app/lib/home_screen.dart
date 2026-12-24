@@ -2055,7 +2055,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        if (tab == 0 && _activeTrackingBooking() != null)
+        if (tab == 0 && _activeTrackingBooking() != null && !(selectedPickup != null && selectedDrop != null && (service == 'Cab' || service == 'Driver' || service == 'Seat Sharing')))
           Positioned(
             left: 16, right: 16, bottom: 84,
             child: SafeArea(top: false, child: SizedBox(
@@ -2090,8 +2090,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 SizedBox(height: 46, child: FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: qorzOrange, padding: const EdgeInsets.symmetric(horizontal: 20),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                  onPressed: bookingBusy || routeKm == null || (service == 'Cab' && selectedVehicle == 'Auto')
-                    ? (routeLoading ? null : () => _calculateRoadRoute()) : _requestRide,
+                  onPressed: bookingBusy || routeLoading ? null
+                    : routeKm == null ? _calculateRoadRoute : _requestRide,
                   child: bookingBusy || routeLoading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                     : Text(routeKm == null ? 'RETRY ROUTE' : service == 'Seat Sharing' ? 'FIND SHARED SEATS' : 'BOOK NOW', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
                 )),
