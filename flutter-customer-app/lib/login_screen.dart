@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+final http.Client _qorzHttp = http.Client();
 import 'package:sendotp_flutter_sdk/sendotp_flutter_sdk.dart';
 
 import 'main.dart';
