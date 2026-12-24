@@ -580,21 +580,17 @@ private val qorzAuthHttpClient = qorzHttpClient.newBuilder()
     .build()
 
 private suspend fun getQorz(path: String, accessToken: String): ApiResult = withContext(Dispatchers.IO) {
-    val connection = (URL("$QORZ_API$path").openConnection() as HttpURLConnection).apply {
-        requestMethod = "GET"
-        connectTimeout = 15000
-        readTimeout = 20000
-        setRequestProperty("Accept", "application/json")
-        setRequestProperty("Authorization", "Bearer $accessToken")
-        setRequestProperty("Cache-Control", "no-store")
-    }
-    try {
-        val code = connection.responseCode
-        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-        val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+    val request = okhttp3.Request.Builder()
+        .url("$QORZ_API$path")
+        .header("Accept", "application/json")
+        .header("Authorization", "Bearer $accessToken")
+        .header("Cache-Control", "no-store")
+        .build()
+    qorzHttpClient.newCall(request).execute().use { response ->
+        val raw = response.body?.string().orEmpty()
         val json = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
-        ApiResult(code in 200..299, json, json.optString("error").ifBlank { "Request failed ($code)." })
-    } finally { connection.disconnect() }
+        ApiResult(response.isSuccessful, json, json.optString("error").ifBlank { "Request failed (${response.code})." })
+    }
 }
 
 private suspend fun postQorz(path: String, payload: JSONObject, accessToken: String? = null, baseUrl: String = QORZ_API): ApiResult = withContext(Dispatchers.IO) {
