@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+final http.Client _qorzHttp = http.Client();
 
 class CustomerBooking {
   const CustomerBooking({
@@ -77,7 +78,7 @@ class CustomerDataService {
     final refreshToken = await _storage.read(key: 'customer_refresh_token');
     if (refreshToken == null || refreshToken.isEmpty) return null;
     try {
-      final response = await http.post(
+      final response = await _qorzHttp.post(
         Uri.parse('$_url/auth/v1/token?grant_type=refresh_token'),
         headers: {'apikey': _key, 'Content-Type': 'application/json'},
         body: jsonEncode({'refresh_token': refreshToken}),
@@ -129,7 +130,7 @@ class CustomerDataService {
     final uri = Uri.parse('$_url/rest/v1/customers').replace(queryParameters: {
       'select': 'id,full_name,gender,date_of_birth,phone,phone_verified,email', 'id': 'eq.$uid', 'limit': '1',
     });
-    final response = await http.get(uri, headers: await _headers()).timeout(const Duration(seconds: 20));
+    final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 20));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     final rows = jsonDecode(response.body) as List<dynamic>;
     if (rows.isEmpty) throw Exception('Customer profile was not found.');
@@ -145,7 +146,7 @@ class CustomerDataService {
     final uid = await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
     final phone = await _storage.read(key: 'customer_phone') ?? '';
-    final response = await http.post(
+    final response = await _qorzHttp.post(
       Uri.parse('$_url/rest/v1/customers?on_conflict=id&select=id,full_name,gender,date_of_birth,phone,phone_verified,email'),
       headers: {...await _headers(), 'Prefer': 'resolution=merge-duplicates,return=representation'},
       body: jsonEncode({'id': uid, 'full_name': '', 'phone': phone.isEmpty ? null : '+91$phone', 'phone_verified': true}),
@@ -164,7 +165,7 @@ class CustomerDataService {
     if (dateOfBirth.trim().isEmpty) throw Exception('Select your date of birth.');
     final uid = await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
-    final response = await http.post(
+    final response = await _qorzHttp.post(
       Uri.parse('$_url/rest/v1/customers?on_conflict=id&select=id,full_name,gender,date_of_birth,phone,phone_verified,email'),
       headers: {...await _headers(), 'Prefer': 'resolution=merge-duplicates,return=representation'},
       body: jsonEncode({
@@ -187,7 +188,7 @@ class CustomerDataService {
     final uri = Uri.parse('$_url/rest/v1/customers').replace(queryParameters: {
       'id': 'eq.$uid', 'select': 'id,full_name,gender,date_of_birth,phone,phone_verified,email',
     });
-    final response = await http.patch(uri,
+    final response = await _qorzHttp.patch(uri,
       headers: {...await _headers(), 'Prefer': 'return=representation'},
       body: jsonEncode({'full_name': name.trim(), 'gender': gender.toLowerCase(), 'email': (email == null || email.trim().isEmpty) ? null : email.trim(), if (dateOfBirth != null) 'date_of_birth': dateOfBirth}),
     ).timeout(const Duration(seconds: 20));
@@ -199,7 +200,7 @@ class CustomerDataService {
 
   Future<void> requestPhoneChange(String phoneDigits) async {
     if (!RegExp(r'^[6-9][0-9]{9}$').hasMatch(phoneDigits)) throw Exception('Enter a valid 10-digit Indian mobile number.');
-    final response = await http.patch(Uri.parse('$_url/auth/v1/user'),
+    final response = await _qorzHttp.patch(Uri.parse('$_url/auth/v1/user'),
       headers: await _headers(), body: jsonEncode({'phone': '+91$phoneDigits'}),
     ).timeout(const Duration(seconds: 25));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
@@ -209,7 +210,7 @@ class CustomerDataService {
     if (!RegExp(r'^[6-9][0-9]{9}$').hasMatch(phoneDigits) || !RegExp(r'^\d{6}$').hasMatch(otp)) {
       throw Exception('Enter a valid mobile number and 6-digit OTP.');
     }
-    final verify = await http.post(Uri.parse('$_url/auth/v1/verify'),
+    final verify = await _qorzHttp.post(Uri.parse('$_url/auth/v1/verify'),
       headers: await _headers(), body: jsonEncode({'type': 'phone_change', 'phone': '+91$phoneDigits', 'token': otp}),
     ).timeout(const Duration(seconds: 25));
     if (verify.statusCode < 200 || verify.statusCode >= 300) throw Exception(_error(verify));
@@ -218,7 +219,7 @@ class CustomerDataService {
     if (authResult['refresh_token'] is String) await _storage.write(key: 'customer_refresh_token', value: authResult['refresh_token'] as String);
     final uid = await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
-    final patch = await http.patch(Uri.parse('$_url/rest/v1/customers').replace(queryParameters: {
+    final patch = await _qorzHttp.patch(Uri.parse('$_url/rest/v1/customers').replace(queryParameters: {
       'id': 'eq.$uid', 'select': 'id,full_name,gender,date_of_birth,phone,phone_verified,email',
     }), headers: {...await _headers(), 'Prefer': 'return=representation'},
       body: jsonEncode({'phone': '+91$phoneDigits', 'phone_verified': true}),
@@ -230,7 +231,7 @@ class CustomerDataService {
   }
 
   Future<CustomerBooking> createBooking({required String userId, required String serviceType, required String pickup, required String dropoff, required double estimatedFare, required String vehicleType, required Map<String,dynamic> bookingDetails, DateTime? scheduledAt, double? pickupLat, double? pickupLng, double? dropLat, double? dropLng, double distanceKm = 0}) async {
-    final response = await http.post(Uri.parse('$_url/rest/v1/bookings?select=id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,assigned_driver_id,booking_details,final_fare,distance_km,pickup_lat,pickup_lng,drop_lat,drop_lng'),
+    final response = await _qorzHttp.post(Uri.parse('$_url/rest/v1/bookings?select=id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,assigned_driver_id,booking_details,final_fare,distance_km,pickup_lat,pickup_lng,drop_lat,drop_lng'),
       headers: {...await _headers(), 'Prefer': 'return=representation'},
       body: jsonEncode({'user_id': userId, 'service_type': serviceType, 'vehicle_type': vehicleType, 'pickup': pickup.trim(), 'dropoff': dropoff.trim(), 'scheduled_at': scheduledAt?.toUtc().toIso8601String(), 'estimated_fare': estimatedFare, 'status': 'requested', 'booking_details': bookingDetails, 'pickup_lat': pickupLat, 'pickup_lng': pickupLng, 'drop_lat': dropLat, 'drop_lng': dropLng, 'distance_km': distanceKm}),
     ).timeout(const Duration(seconds: 25));
@@ -246,7 +247,7 @@ class CustomerDataService {
       'user_id': 'eq.' + driverId,
       'limit': '1',
     });
-    final response = await http.get(uri, headers: await _headers()).timeout(const Duration(seconds: 15));
+    final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 15));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     final rows = jsonDecode(response.body) as List<dynamic>;
     if (rows.isEmpty) return null;
@@ -260,7 +261,7 @@ class CustomerDataService {
       'order': 'recorded_at.asc',
       'limit': '2500',
     });
-    final response = await http.get(uri, headers: await _headers()).timeout(const Duration(seconds: 20));
+    final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 20));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     return (jsonDecode(response.body) as List<dynamic>).map((row) => Map<String, dynamic>.from(row as Map)).toList();
   }
@@ -271,7 +272,7 @@ class CustomerDataService {
       'booking_id': 'eq.' + bookingId,
       'limit': '1',
     });
-    final response = await http.get(uri, headers: await _headers()).timeout(const Duration(seconds: 15));
+    final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 15));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     final rows = jsonDecode(response.body) as List<dynamic>;
     if (rows.isEmpty) return null;
@@ -297,7 +298,7 @@ class CustomerDataService {
       'status': 'in.(requested,searching)',
       'select': 'id',
     });
-    final response = await http.patch(
+    final response = await _qorzHttp.patch(
       uri,
       headers: {...await _headers(), 'Prefer': 'return=representation'},
       body: jsonEncode({'booking_details': details}),
@@ -309,14 +310,14 @@ class CustomerDataService {
 
   Future<void> cancelBooking({required String bookingId, String reason = ''}) async {
     final token = await _validAccessToken();
-    final response = await http.post(
+    final response = await _qorzHttp.post(
       Uri.parse('$_url/rest/v1/rpc/customer_cancel_booking'),
       headers: {...await _headers(), 'Authorization': 'Bearer $token'},
       body: jsonEncode({'p_booking_id': bookingId, 'p_reason': reason.trim().isEmpty ? 'Customer cancelled' : reason.trim()}),
     ).timeout(const Duration(seconds: 25));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     try {
-      await http.post(
+      await _qorzHttp.post(
         Uri.parse('https://hero.qorz.in/ws/cancel'),
         headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json', 'Accept': 'application/json'},
         body: jsonEncode({'booking_id': bookingId}),
@@ -332,7 +333,7 @@ class CustomerDataService {
     final uri = Uri.parse('$_url/rest/v1/customer_saved_locations').replace(queryParameters: {
       'select': 'id,label,place,created_at', 'user_id': 'eq.$uid', 'order': 'created_at.desc', 'limit': '30',
     });
-    final response = await http.get(uri, headers: await _headers()).timeout(const Duration(seconds: 20));
+    final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 20));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     return (jsonDecode(response.body) as List<dynamic>).map((row) => Map<String, dynamic>.from(row as Map)).toList();
   }
@@ -346,14 +347,14 @@ class CustomerDataService {
       'select': 'id,label,place',
     });
     final response = editing
-        ? await http.patch(uri, headers: {...await _headers(), 'Prefer': 'return=minimal'}, body: jsonEncode({'label': label.trim(), 'place': place.trim()})).timeout(const Duration(seconds: 20))
-        : await http.post(uri, headers: {...await _headers(), 'Prefer': 'return=minimal'}, body: jsonEncode({'user_id': uid, 'label': label.trim(), 'place': place.trim()})).timeout(const Duration(seconds: 20));
+        ? await _qorzHttp.patch(uri, headers: {...await _headers(), 'Prefer': 'return=minimal'}, body: jsonEncode({'label': label.trim(), 'place': place.trim()})).timeout(const Duration(seconds: 20))
+        : await _qorzHttp.post(uri, headers: {...await _headers(), 'Prefer': 'return=minimal'}, body: jsonEncode({'user_id': uid, 'label': label.trim(), 'place': place.trim()})).timeout(const Duration(seconds: 20));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
   }
 
   Future<void> deleteCustomerLocation(String id) async {
     final uri = Uri.parse('$_url/rest/v1/customer_saved_locations').replace(queryParameters: {'id': 'eq.$id'});
-    final response = await http.delete(uri, headers: {...await _headers(), 'Prefer': 'return=minimal'}).timeout(const Duration(seconds: 20));
+    final response = await _qorzHttp.delete(uri, headers: {...await _headers(), 'Prefer': 'return=minimal'}).timeout(const Duration(seconds: 20));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
   }
 
@@ -374,7 +375,7 @@ class CustomerDataService {
       'order': 'departure_at.asc',
       'limit': '100',
     });
-    final response = await http.get(uri, headers: await _headers()).timeout(const Duration(seconds: 25));
+    final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 25));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     return (jsonDecode(response.body) as List<dynamic>).map((row) => Map<String, dynamic>.from(row as Map)).toList();
   }
@@ -385,7 +386,7 @@ class CustomerDataService {
     required Map<String, dynamic> pickupStop,
     required Map<String, dynamic> dropoffStop,
   }) async {
-    final response = await http.post(Uri.parse('$_url/rest/v1/rpc/book_seat_share_trip'),
+    final response = await _qorzHttp.post(Uri.parse('$_url/rest/v1/rpc/book_seat_share_trip'),
       headers: await _headers(),
       body: jsonEncode({'p_trip_id': tripId, 'p_seats': seats, 'p_pickup_stop': pickupStop, 'p_dropoff_stop': dropoffStop}),
     ).timeout(const Duration(seconds: 30));
@@ -397,7 +398,7 @@ class CustomerDataService {
   }
 
   Future<void> cancelSeatShareBooking(String bookingId) async {
-    final response = await http.post(Uri.parse('$_url/rest/v1/rpc/cancel_seat_share_booking'),
+    final response = await _qorzHttp.post(Uri.parse('$_url/rest/v1/rpc/cancel_seat_share_booking'),
       headers: await _headers(), body: jsonEncode({'p_booking_id': bookingId}),
     ).timeout(const Duration(seconds: 25));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
@@ -406,7 +407,7 @@ class CustomerDataService {
   Future<bool> dispatchCustomerBooking(String bookingId) async {
     final token=await _validAccessToken();
     try {
-      final response=await http.post(Uri.parse('https://hero.qorz.in/ws/dispatch'),
+      final response=await _qorzHttp.post(Uri.parse('https://hero.qorz.in/ws/dispatch'),
         headers:{'Authorization':'Bearer $token','Content-Type':'application/json','Accept':'application/json'},
         body:jsonEncode({'booking_id':bookingId}),
       ).timeout(const Duration(seconds:20));
@@ -423,7 +424,7 @@ class CustomerDataService {
       'select': 'id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,assigned_driver_id,booking_details,final_fare,distance_km,pickup_lat,pickup_lng,drop_lat,drop_lng',
       'user_id': 'eq.$uid', 'order': 'created_at.desc', 'limit': '50',
     });
-    final response = await http.get(uri, headers: await _headers()).timeout(const Duration(seconds: 20));
+    final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 20));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     return (jsonDecode(response.body) as List<dynamic>).map((e) => CustomerBooking.fromJson(Map<String, dynamic>.from(e as Map))).toList();
   }
