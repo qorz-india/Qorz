@@ -566,6 +566,19 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
 
 data class ApiResult(val ok: Boolean, val body: JSONObject, val message: String)
 
+// Reuse the connection pool across dashboard, wallet, map and authentication calls.
+private val qorzHttpClient = okhttp3.OkHttpClient.Builder()
+    .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+    .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+    .followRedirects(true)
+    .followSslRedirects(true)
+    .build()
+private val qorzAuthHttpClient = qorzHttpClient.newBuilder()
+    .connectTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+    .readTimeout(90, java.util.concurrent.TimeUnit.SECONDS)
+    .callTimeout(100, java.util.concurrent.TimeUnit.SECONDS)
+    .build()
+
 private suspend fun getQorz(path: String, accessToken: String): ApiResult = withContext(Dispatchers.IO) {
     val connection = (URL("$QORZ_API$path").openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
@@ -585,14 +598,7 @@ private suspend fun getQorz(path: String, accessToken: String): ApiResult = with
 }
 
 private suspend fun postQorz(path: String, payload: JSONObject, accessToken: String? = null, baseUrl: String = QORZ_API): ApiResult = withContext(Dispatchers.IO) {
-    // OkHttp follows HTTP 308 redirects for POST requests and preserves the request body.
-    // HttpURLConnection did not follow the production domain's POST redirect in the prior implementation.
-    val client = okhttp3.OkHttpClient.Builder()
-        .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
-        .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
-        .followRedirects(true)
-        .followSslRedirects(true)
-        .build()
+    val client = qorzHttpClient
     val requestBody = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
     val builder = okhttp3.Request.Builder()
         .url("$baseUrl$path")
@@ -610,13 +616,7 @@ private suspend fun postQorz(path: String, payload: JSONObject, accessToken: Str
 
 // Match the working Customer app's longer authentication request window.
 private suspend fun postQorzAuth(path: String, payload: JSONObject, baseUrl: String = QORZ_AUTH_API): ApiResult = withContext(Dispatchers.IO) {
-    val client = okhttp3.OkHttpClient.Builder()
-        .connectTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
-        .readTimeout(90, java.util.concurrent.TimeUnit.SECONDS)
-        .callTimeout(100, java.util.concurrent.TimeUnit.SECONDS)
-        .followRedirects(true)
-        .followSslRedirects(true)
-        .build()
+    val client = qorzAuthHttpClient
     val requestBody = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
     val request = okhttp3.Request.Builder()
         .url("$baseUrl$path")
