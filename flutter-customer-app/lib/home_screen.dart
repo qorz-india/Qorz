@@ -1855,30 +1855,34 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Future<T?> _qorzMenuDialog<T>(BuildContext ctx, {required Widget child, required List<Widget> actions, bool orange = false}) => showDialog<T>(
-    context: ctx, barrierDismissible: false,
-    builder: (dialogContext) => PopScope(canPop: false, child: Dialog(
-      backgroundColor: Colors.white, surfaceTintColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-      child: ConstrainedBox(constraints: BoxConstraints(maxWidth: 480, maxHeight: MediaQuery.sizeOf(dialogContext).height * .82),
-        child: Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  // UI only: menu options open like My Profile (bottom sheet).
+  // Swipe down, back press and outside tap close it. Return values are unchanged,
+  // so Supabase / data.* calls that use the result work exactly as before.
+  Future<T?> _qorzMenuDialog<T>(BuildContext ctx, {required Widget child, required List<Widget> actions, bool orange = false}) => showModalBottomSheet<T>(
+    context: ctx, isScrollControlled: true, isDismissible: true, enableDrag: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) => DraggableScrollableSheet(
+      initialChildSize: .8, minChildSize: .45, maxChildSize: .95, expand: false,
+      builder: (sheetContext, scroll) => Container(
+        decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+        child: ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(22, 10, 22, 26), children: [
+          Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: const Color(0xFFE3D8CC), borderRadius: BorderRadius.circular(99)))),
+          const SizedBox(height: 14),
           Row(children: [
             Image.asset('assets/qorz_tm_popup.png', width: 130, height: 48, fit: BoxFit.contain),
-            const Spacer(),
-            IconButton(tooltip: 'Close', onPressed: () => Navigator.pop(dialogContext), icon: const Icon(Icons.close_rounded, color: Colors.black)),
           ]),
           const Divider(),
-          Flexible(child: SingleChildScrollView(child: DefaultTextStyle.merge(style: TextStyle(color: orange ? qorzOrange : Colors.black), child: child))),
-          const SizedBox(height: 12),
-          Theme(data: Theme.of(dialogContext).copyWith(textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: Colors.black)), filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: qorzOrange, foregroundColor: Colors.white))), child: Wrap(alignment: WrapAlignment.end, children: actions)),
-        ])),
+          DefaultTextStyle.merge(style: TextStyle(color: orange ? qorzOrange : Colors.black, height: 1.45), child: child),
+          const SizedBox(height: 16),
+          Theme(data: Theme.of(sheetContext).copyWith(textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: Colors.black)), filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: qorzOrange, foregroundColor: Colors.white))), child: Wrap(alignment: WrapAlignment.end, spacing: 8, children: actions)),
+        ]),
       ),
-    )),
+    ),
   );
   Future<void> _showPolicyPicker() async {
     final choice = await _qorzMenuDialog<String>(context, child: Column(mainAxisSize: MainAxisSize.min, children: [
       const Text('Policies', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-      for (final name in ['Cancellation Policy', 'Booking Policy', 'Privacy Policy'])
+      for (final name in ['Cancellation Policy', 'Booking Policy', 'Privacy Policy', 'Refund Policy', 'Safety Policy'])
         ListTile(title: Text(name), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context, rootNavigator: true).pop(name)),
     ]), actions: [TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop(), child: const Text('CLOSE'))]);
     if (!mounted || choice == null) return;
@@ -1889,20 +1893,53 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _showBookingPolicy() async {
     await _qorzMenuDialog<void>(context, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('QORZ Booking Policy', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), const Text(
-        'Please verify your pickup and drop locations, selected service, vehicle option, fare estimate and booking time before confirming. Booking requests are subject to Hero availability and confirmation. Keep your registered phone reachable for trip updates. Do not share your trip-start OTP until you are physically with the assigned Hero and ready to begin the trip. Cancellation is subject to the QORZ Cancellation Policy. Final fare and trip details are shown in the booking and trip records.'
+      const Text('QORZ Booking Policy', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), const SizedBox(height: 10), const Text(
+        'A booking is confirmed only after a Hero accepts your ride.\n\n'
+        'Please verify pickup and drop locations, selected service, vehicle option, fare estimate and booking time before confirming.\n\n'
+        'Please be ready at the pickup location when the Hero arrives. First 5 minutes waiting is free. After that, waiting charge of Rs.1.5 per minute may apply.\n\n'
+        'Please check vehicle number and Hero details before starting the trip. Do not share your trip-start OTP until you are physically with the assigned Hero and ready to begin the trip.\n\n'
+        'Extra stops, route change or extra distance may change the final fare. Toll and parking, if any, are extra.\n\n'
+        'For seat sharing, pickup and drop points may be shared with other passengers on the same route. For airport rides, please book early and keep extra time for traffic.\n\n'
+        'Keep your registered phone reachable for trip updates. Cancellation is subject to the QORZ Cancellation Policy.'
       ) ]), actions: [TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop(), child: const Text('CLOSE'))],
     );
   }
 
+  String _legalText(String title) {
+    if (title == 'Privacy Policy') return
+      'QORZ collects your name, mobile number, email (if added), pickup/drop location and booking details to provide ride service.\n\n'
+      'Your live location is used only for booking, pickup, trip tracking and safety.\n\n'
+      'Your mobile number may be shared with the assigned Hero only for trip coordination.\n\n'
+      'QORZ does not sell your personal data. Booking history is stored to improve service, support and safety.\n\n'
+      'You can contact QORZ Support at 8147004744 to update or delete your account details.\n\n'
+      'By using QORZ, you agree to receive OTP, booking updates and service messages on call, SMS or WhatsApp.';
+    if (title == 'Refund Policy') return
+      'Trip payment made directly to the Hero is normally non-refundable after trip completion.\n\n'
+      'If any amount is paid through the app and the trip is cancelled by QORZ or the Hero, eligible refund will be processed to the original payment method.\n\n'
+      'Refund time may depend on bank / payment provider.\n\n'
+      'For payment issues, contact QORZ Support at 8147004744 with booking details.';
+    if (title == 'Safety Policy') return
+      'Always verify vehicle number before boarding.\n\n'
+      'Share trip details with family or friends when needed.\n\n'
+      'Do not ask the Hero to break traffic rules or overspeed.\n\n'
+      'In emergency, contact local police / emergency services first, then inform QORZ Support at 8147004744.\n\n'
+      'Heroes and customers must treat each other with respect.';
+    return
+      'Welcome to QORZ. By using the QORZ app, you agree to these Terms & Conditions.\n\n'
+      'QORZ provides a platform to book cabs, drivers, seat sharing and airport rides.\n\n'
+      'You must provide correct name, mobile number and pickup/drop details.\n\n'
+      'Ride fare shown in the app is an estimate. Final fare may change based on actual distance, time, toll, parking and waiting.\n\n'
+      'Payment for the trip is to be made directly to the Hero/driver unless the app shows another payment option.\n\n'
+      'Misbehaviour, damage to vehicle, or illegal activity during the trip is strictly not allowed.\n\n'
+      'QORZ may suspend or block an account for misuse, fake bookings or repeated cancellations.\n\n'
+      'QORZ is a technology platform connecting customers and Heroes. The trip service is provided by the Hero.\n\n'
+      'For support, contact QORZ at 8147004744 or visit qorz.in.';
+  }
+
   Future<void> _showLegalInfo(String title) async {
     await _qorzMenuDialog<void>(context, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), Text('For the current official $title, please visit qorz.in or contact QORZ Support at 8147004744.') ]), actions: [
+      Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), const SizedBox(height: 10), Text(_legalText(title)) ]), actions: [
         TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop(), child: const Text('CLOSE')),
-        FilledButton(onPressed: () {
-          Navigator.of(context, rootNavigator: true).pop();
-          launchUrl(Uri.parse('https://qorz.in'), mode: LaunchMode.externalApplication);
-        }, child: const Text('OPEN QORZ WEBSITE')),
       ],
     );
   }
@@ -1928,7 +1965,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _showCancellationPolicy() async {
     await _qorzMenuDialog<void>(context, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('QORZ Cancellation Policy', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: qorzOrange)), const Text('You may cancel a booking in the app before the Hero confirms arrival at your pickup location. Once the Hero confirms arrival, the in-app cancellation option is disabled. If cancellation is still necessary, call QORZ Support at 8147004744. Support will record and handle the request.', style: TextStyle(color: qorzOrange)) ]), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('CLOSE'))], orange: true,
+        const Text('QORZ Cancellation Policy', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: qorzOrange)), const SizedBox(height: 10), const Text('You may cancel a booking in the app before the Hero confirms arrival at your pickup location.\n\nOnce the Hero confirms arrival, the in-app cancellation option is disabled. If cancellation is still necessary, call QORZ Support at 8147004744. Support will record and handle the request.\n\nPlease cancel only if necessary after a Hero accepts. Repeated cancellations may restrict your account.\n\nIf the Hero cancels or does not arrive, you can book again. No charge will apply from your side for that cancelled trip.\n\nQORZ may cancel a booking due to safety, wrong location, unreachable customer or misuse.', style: TextStyle(color: qorzOrange)) ]), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('CLOSE'))], orange: true,
     );
   }
 
@@ -2413,15 +2450,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       : const Icon(Icons.person, size: 52),
                 ))),
                 const SizedBox(height: 8),
-                Center(child: Text(currentProfile.name.isEmpty ? 'QORZ Customer' : currentProfile.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+                Center(child: Text(currentProfile.name.isEmpty ? 'QORZ Customer' : _titleCase(currentProfile.name), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
                 const SizedBox(height: 16),
-                _profileRow('Name', currentProfile.name.isEmpty ? 'Not added' : currentProfile.name, () async {
+                _profileRow('Name', currentProfile.name.isEmpty ? 'Not added' : _titleCase(currentProfile.name), () async {
                   final value = await _profileInput('Edit name', currentProfile.name);
                   if (value == null || value.trim().isEmpty) return;
                   try { final p = await data.updateProfile(name: value.trim(), gender: currentProfile.gender, email: currentProfile.email); refresh(() => profile = p); if (mounted) setState(() => profileGender = p.gender.toLowerCase()); }
                   catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
                 }),
-                _profileRow('Gender', currentProfile.gender.isEmpty ? 'Select gender' : currentProfile.gender.toUpperCase(), () async {
+                _profileRow('Gender', currentProfile.gender.isEmpty ? 'Select gender' : _titleCase(currentProfile.gender), () async {
                   final choice = await showModalBottomSheet<String>(context: ctx, builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
                     ListTile(leading: const Icon(Icons.male), title: const Text('Male'), onTap: () => Navigator.pop(c, 'male')),
                     ListTile(leading: const Icon(Icons.female), title: const Text('Female'), onTap: () => Navigator.pop(c, 'female')),
@@ -2445,7 +2482,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     refresh(() => profile = p); if (mounted) setState(() => profileGender = p.gender.toLowerCase());
                     _notice('Phone number verified successfully.');
                   } catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
-                }, trailing: currentProfile.phoneVerified ? const Text('VERIFIED', style: TextStyle(color: Colors.green, fontWeight: FontWeight.w800)) : const Text('NOT VERIFIED', style: TextStyle(color: qorzRed, fontWeight: FontWeight.w800))),
+                }, trailing: currentProfile.phoneVerified ? const Text('✓ VERIFIED', style: TextStyle(color: Colors.green, fontWeight: FontWeight.w800)) : const Text('NOT VERIFIED', style: TextStyle(color: qorzRed, fontWeight: FontWeight.w800))),
                 _profileRow('Email ID', currentProfile.email ?? 'Not added', () async {
                   final input = await _profileInput('Email address', currentProfile.email ?? '', keyboard: TextInputType.emailAddress);
                   if (input == null) return;
@@ -2453,7 +2490,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   if (email.isNotEmpty && !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) { _notice('Enter a valid email address.', error: true); return; }
                   try { final p = await data.updateProfile(name: currentProfile.name, gender: currentProfile.gender, email: email); refresh(() => profile = p); if (mounted) setState(() => profileGender = p.gender.toLowerCase()); }
                   catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
-                }),
+                }, actionLabel: (currentProfile.email == null || currentProfile.email!.isEmpty) ? 'ADD' : 'EDIT'),
               ],
             ]),
             );
@@ -2462,6 +2499,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
     );
   }
+
+  String _titleCase(String v) => v.trim().split(RegExp(r'\s+')).map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1).toLowerCase()).join(' ');
 
   Future<String?> _profileInput(String title, String initial, {TextInputType keyboard = TextInputType.text}) async {
     final controller = TextEditingController(text: initial);
@@ -2477,13 +2516,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return result;
   }
 
-  Widget _profileRow(String label, String value, VoidCallback edit, {Widget? trailing}) => ListTile(
+  Widget _profileRow(String label, String value, VoidCallback edit, {Widget? trailing, String actionLabel = 'EDIT'}) => ListTile(
     contentPadding: EdgeInsets.zero,
+    shape: const Border(bottom: BorderSide(color: Color(0xFFF1E4D6))),
     title: Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
     subtitle: Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: qorzInk)),
     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
       if (trailing != null) trailing,
-      TextButton(onPressed: edit, child: const Text('EDIT', style: TextStyle(color: qorzOrange))),
+      TextButton(onPressed: edit, child: Text(actionLabel, style: const TextStyle(color: qorzOrange, fontWeight: FontWeight.w800))),
     ]),
   );
 
