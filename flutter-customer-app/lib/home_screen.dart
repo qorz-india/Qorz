@@ -24,6 +24,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   static const storage = FlutterSecureStorage();
+  static const _mapboxToken = String.fromEnvironment('QORZ_CUSTOMER_MAPBOX_TOKEN');
   final scaffoldKey = GlobalKey<ScaffoldState>();
   final pickup = TextEditingController();
   final destination = TextEditingController();
@@ -265,7 +266,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final chosen = await showModalBottomSheet<LatLng>(context: context, isScrollControlled: true, backgroundColor: Colors.white, builder: (ctx) => SizedBox(height: MediaQuery.of(ctx).size.height * .78, child: Column(children: [
       const Padding(padding: EdgeInsets.all(12), child: Text('Tap the map to pin your location', style: TextStyle(fontWeight: FontWeight.w800))),
       Expanded(child: StatefulBuilder(builder: (ctx, refresh) => FlutterMap(mapController: controller, options: MapOptions(initialCenter: point, initialZoom: 13, onTap: (tap, pos) { point = pos; refresh(() {}); }), children: [
-        TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'in.qorz.customer'),
+        TileLayer(urlTemplate: 'https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/{z}/{x}/{y}@2x?access_token={accessToken}', additionalOptions: const {'accessToken': _mapboxToken}, userAgentPackageName: 'in.qorz.customer'),
         MarkerLayer(markers: [Marker(point: point, width: 42, height: 42, child: const Icon(Icons.location_pin, color: qorzRed, size: 40))]),
       ]))),
       SafeArea(child: Padding(padding: const EdgeInsets.all(12), child: SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(context, point), child: const Text('USE THIS LOCATION'))))),
@@ -3133,7 +3134,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() { routeLoading = true; routeKm = null; routeMinutes = null; routePoints = []; });
     try {
       final coordinates = '${from['lon']},${from['lat']};${to['lon']},${to['lat']}';
-      final uri = Uri.https('router.project-osrm.org', '/route/v1/driving/$coordinates', {'overview': 'full', 'geometries': 'polyline', 'steps': 'false'});
+      if (_mapboxToken.isEmpty) throw Exception('Mapbox token missing');
+      final uri = Uri.https('api.mapbox.com', '/directions/v5/mapbox/driving/$coordinates', {'overview': 'full', 'geometries': 'polyline', 'steps': 'false', 'access_token': _mapboxToken});
       final response = await http.get(uri).timeout(const Duration(seconds: 15));
       if (response.statusCode != 200) throw Exception('Route service unavailable');
       final body = jsonDecode(response.body) as Map<String, dynamic>;
