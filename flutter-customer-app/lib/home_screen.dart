@@ -60,8 +60,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int tab = 0;
   int? pressedNavIndex;
   final data = CustomerDataService();
-  List<Map<String, dynamic>> _autoTariffs = [];
-  bool _autoTariffsLoading = true;
   bool bookingBusy = false, tripsBusy = false;
   List<CustomerBooking> bookings = [];
   final Set<String> _shownAdvanceAssignmentBookings = {};
@@ -89,7 +87,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _loadBookings();
     });
     _loadSavedLocations();
-    _loadAutoTariffs();
     _loadProfileAvatar();
     _promotionTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!mounted || !_promotionController.hasClients || _pickupFocus.hasFocus || _dropFocus.hasFocus) return;
@@ -366,43 +363,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _loadAutoTariffs() async {
-    try { final rows = await data.loadGovernmentAutoTariffs(); if (mounted) setState(() { _autoTariffs = rows; _autoTariffsLoading = false; }); }
-    catch (_) { if (mounted) setState(() => _autoTariffsLoading = false); }
-  }
-
-  Map<String, dynamic>? _autoTariff() {
-    final city = (selectedPickup?['city'] ?? '').toString().trim().toLowerCase();
-    final state = (selectedPickup?['state'] ?? '').toString().trim().toLowerCase();
-    if (city.isEmpty || state.isEmpty) return null;
-    final date = _autoPickupDate();
-    for (final row in _autoTariffs) {
-      final effective = DateTime.tryParse(row['effective_from']?.toString() ?? '');
-      if (effective == null || date.isBefore(effective) || row['state'].toString().toLowerCase() != state) continue;
-      final aliases = (row['city_aliases'] as List).map((e) => e.toString().toLowerCase());
-      if (aliases.contains(city)) return row;
-    }
-    return null;
-  }
-
-  DateTime _autoPickupDate() => bookingMode == 'advance' && scheduledAt != null ? scheduledAt! : DateTime.now();
-
-  double _autoFare() {
-    final tariff = _autoTariff();
-    if (tariff == null || routeKm == null || routeKm! <= 0) return 0;
-    final minKm = (tariff['minimum_km'] as num).toDouble();
-    final base = (tariff['minimum_fare'] as num).toDouble();
-    final rate = (tariff['per_km'] as num).toDouble();
-    final date = _autoPickupDate();
-    final start = (tariff['night_start'] as num).toInt(), end = (tariff['night_end'] as num).toInt();
-    final night = start > end ? date.hour >= start || date.hour < end : date.hour >= start && date.hour < end;
-    final multiplier = night ? (tariff['night_multiplier'] as num).toDouble() : 1.0;
-    return double.parse(((base + math.max(0, routeKm! - minKm) * rate) * multiplier).toStringAsFixed(2));
-  }
-
   double _fareForVehicle(String vehicle) {
     if (routeKm == null || selectedPickup == null || selectedDrop == null) return 0;
-    if (vehicle == 'Auto') return _autoFare();
     final city = _isCityTrip(selectedPickup!, selectedDrop!);
     final hour = bookingMode == 'advance' && scheduledAt != null ? scheduledAt!.hour : DateTime.now().hour;
     if (rentalPackage) {
@@ -663,7 +625,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final fare = _fareForVehicle(vehicle);
         final subtitle = vehicle == 'Auto' ? 'Auto rickshaw • 3 seats' : vehicle == 'Hatchback' ? 'Compact • 4 seats' : vehicle == 'Sedan' ? 'Comfort • 4 seats' : vehicle == 'Ertiga' ? 'Family • 6 seats' : 'Premium • 6 seats';
         return GestureDetector(
-          onTap: () => setState(() { selectedVehicle = vehicle; if (vehicle == 'Auto') rentalPackage = false; }),
+          onTap: () => setState(() => selectedVehicle = vehicle),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             margin: const EdgeInsets.only(bottom: 5),
@@ -677,7 +639,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Text(subtitle, style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
               ])),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(fare > 0 ? '₹' + (vehicle == 'Auto' ? fare.toStringAsFixed(2) : fare.round().toString()) : vehicle == 'Auto' ? (_autoTariffsLoading ? 'LOADING' : 'UNAVAILABLE') : '—', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: qorzOrange)),
+                Text(fare > 0 ? '₹' + fare.round().toString() : vehicle == 'Auto' ? 'FARE SETUP' : '—', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: qorzOrange)),
                 Text(active ? 'SELECTED' : 'SELECT', style: TextStyle(fontSize: 8, letterSpacing: .8, fontWeight: FontWeight.w900, color: active ? qorzOrange : const Color(0xFF8B8178))),
               ]),
               const SizedBox(width: 4),
@@ -1208,21 +1170,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _bookOrCalculate() async {
-    if (service != 'Seat Sharing' && routeKm == null) {
-      await _calculateRoadRoute();
-      if (!mounted || routeKm == null || routeKm! <= 0) return;
-    }
-    await _requestRide();
-  }
-
   Future<void> _requestRide() async {
     final from = pickup.text.trim();
     final enteredDestination = destination.text.trim();
     final isDriver = service == 'Driver';
     final isDriverOutstationRound = isDriver && driverTripArea == 'outstation' && driverTripDirection == 'round_trip';
     if (from.isEmpty || enteredDestination.isEmpty) { _notice(isDriverOutstationRound ? 'Enter pickup and the outstation travel destination.' : 'Enter pickup and destination.', error: true); return; }
-    if (service == 'Cab' && selectedVehicle == 'Auto' && _autoFare() <= 0) { _notice('Government Auto tariff is not available for this pickup location. Please select another service.', error: true); return; }
+    if (service == 'Cab' && selectedVehicle == 'Auto') { _notice('Auto fare is not configured yet. Please select another cab type until the Auto tariff is added.', error: true); return; }
     if (from.toLowerCase() == enteredDestination.toLowerCase() && !isDriverOutstationRound) { _notice('Pickup and destination must be different.', error: true); return; }
     final origin = selectedPickup;
     final enteredTarget = selectedDrop;
@@ -1279,17 +1233,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (uid == null || uid.isEmpty) throw Exception('Customer session is missing. Please log in again.');
       final cityTrip = service == 'Driver' ? driverTripArea == 'city' : _isCityTrip(origin, target);
       final area = cityTrip ? 'city' : 'outstation';
-      final serviceKey = service == 'Driver' ? 'driver' : rentalPackage && selectedVehicle != 'Auto' ? 'rental' : 'cab';
+      final serviceKey = service == 'Driver' ? 'driver' : rentalPackage ? 'rental' : 'cab';
       final type = serviceKey + '_' + area;
       final hour = isDriver ? (driverStartTime?.hour ?? DateTime.now().hour) : bookingMode == 'advance' && scheduledAt != null ? scheduledAt!.hour : DateTime.now().hour;
-      final fare = isDriver ? (cityTrip ? 299.0 : 1300.0 * _driverOutstationDays) : selectedVehicle == 'Auto' ? _autoFare() : _estimateFare(cityTrip: cityTrip, km: routeKm!, hour: hour);
+      final fare = isDriver ? (cityTrip ? 299.0 : 1300.0 * _driverOutstationDays) : _estimateFare(cityTrip: cityTrip, km: routeKm!, hour: hour);
       if (fare <= 0 || !fare.isFinite) throw Exception('Fare could not be calculated for this route.');
       final rentalHours = [4, 8, 12][rentalPackageIndex];
       final rentalKm = [40, 80, 120][rentalPackageIndex];
       final airportRoute = _isAirportRoute(origin, target);
       final details = <String, dynamic>{
         'source': 'qorz_flutter_customer',
-        if (!isDriver && selectedVehicle == 'Auto') 'government_auto_tariff': {..._autoTariff()!, 'quoted_fare': fare, 'pickup_local_time': _autoPickupDate().toIso8601String()},
         'service': serviceKey,
         'area': area,
         'route_kind': airportRoute ? 'airport' : area,
@@ -2071,11 +2024,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ListTile(leading: const Icon(Icons.description_outlined, color: qorzOrange), title: const Text('Terms & Conditions'), onTap: () { Navigator.pop(context); _showLegalInfo('Terms & Conditions'); }),
               ])),
               const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 16, 22, 22),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Follow us', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: qorzInk)),
+                  const SizedBox(height: 2),
+                  const Text('@qorzapp', style: TextStyle(fontSize: 11, color: Color(0xFF786F66))),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    _socialButton(icon: Icons.play_arrow_rounded, color: const Color(0xFFFF0000), tooltip: 'YouTube', url: 'https://www.youtube.com/@qorzapp'),
+                    const SizedBox(width: 12),
+                    _socialButton(icon: Icons.facebook_rounded, color: const Color(0xFF1877F2), tooltip: 'Facebook', url: 'https://www.facebook.com/qorzapp'),
+                    const SizedBox(width: 12),
+                    _socialButton(icon: Icons.camera_alt_rounded, color: const Color(0xFFE1306C), tooltip: 'Instagram', url: 'https://www.instagram.com/qorzapp'),
+                  ]),
+                ]),
+              ),
+              const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.logout_rounded, color: qorzRed),
                 title: const Text('Logout'),
                 onTap: _confirmLogout,
               ),
+
             ],
           ),
         ),
@@ -2157,7 +2128,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             ),
                             _locationField('Where to?', Icons.location_on_rounded, destination, false),
                             if (service != 'Seat Sharing' && routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 2)),
-                            if (service != 'Seat Sharing' && routeKm != null && selectedPickup != null && selectedDrop != null) ...[_routePreviewCard(), if (service == 'Cab') _sharedBookingOptions()],
+                            if (service != 'Seat Sharing' && routeKm != null && selectedPickup != null && selectedDrop != null) ...[_routePreviewCard(), _sharedBookingOptions()],
                             if (service == 'Seat Sharing') _seatSharingBookingOptions(),
                             if (rentalPackage && routeKm != null && service == 'Cab' && !_isCityTrip(selectedPickup!, selectedDrop!)) _outstationRentalDaysSelector(),
                             if (routeKm != null && service == 'Cab') _vehicleSelectionList(),
@@ -2207,7 +2178,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     : service == 'Driver'
                     ? '₹' + (driverTripArea == 'city' ? 299 : 1300 * _driverOutstationDays).toString()
                     : service == 'Cab' && selectedVehicle == 'Auto'
-                      ? (_autoFare() > 0 ? '₹' + _autoFare().toStringAsFixed(2) : _autoTariffsLoading ? 'Loading tariff…' : 'Tariff unavailable')
+                      ? 'Fare not set'
                       : '₹' + _fareForVehicle(selectedVehicle).round().toString(),
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: qorzInk)),
                 ])) else const Expanded(child: Text('Find available Hero trips', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: qorzInk))),
@@ -2215,13 +2186,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   style: FilledButton.styleFrom(backgroundColor: qorzOrange, padding: const EdgeInsets.symmetric(horizontal: 20),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                   onPressed: bookingBusy || (routeLoading && service != 'Seat Sharing') ? null
-                    : _bookOrCalculate,
+                    : service == 'Seat Sharing' ? _requestRide : routeKm == null ? _calculateRoadRoute : _requestRide,
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     if (bookingBusy || (routeLoading && service != 'Seat Sharing')) ...[
                       const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
                       const SizedBox(width: 8),
                     ],
-                    Text(service == 'Seat Sharing' ? 'SEARCH' : 'BOOK NOW', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
+                    Text(service == 'Seat Sharing' ? 'SEARCH TRIPS' : 'BOOK NOW', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
                   ]),
                 )),
               ]),
@@ -2574,6 +2545,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ]),
   );
 
+  Widget _socialButton({required IconData icon, required Color color, required String tooltip, required String url}) {
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Tooltip(
+      message: tooltip,
+      child: Material(
+        color: color,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+          child: SizedBox(width: 46, height: 46, child: Icon(icon, color: Colors.white, size: 24)),
+        ),
+      ),
+      ),
+      const SizedBox(height: 4),
+      Text(tooltip, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: qorzInk)),
+    ]);
+  }
+
   Widget _headerBubble({required IconData icon, required String tooltip, required VoidCallback onTap}) {
     return Tooltip(
       message: tooltip,
@@ -2869,6 +2859,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Expanded(child: InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: () {
+        if (label == 'Seat Sharing' && selectedPickup != null && selectedDrop != null && !_seatSharingEligible) {
+          _notice('Please select a different service. Seat Sharing is available only for Airport and Outstation trips.', error: true);
+          return;
+        }
         if (service != label) {
           _pickupFocus.unfocus();
           _dropFocus.unfocus();
@@ -2876,7 +2870,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _dropSearchTimer?.cancel();
           setState(() {
             service = label;
-            // Pickup, drop and route are shared by all booking services.
+            pickup.clear(); destination.clear();
+            selectedPickup = null; selectedDrop = null;
+            pickupSuggestions = []; dropSuggestions = [];
+            routeKm = null; routeMinutes = null; routePoints = [];
+            routeLoading = false; _routeRequestId++;
             _pickupFocused = false; _dropFocused = false;
             if (label != 'Cab') rentalPackage = false;
           });
