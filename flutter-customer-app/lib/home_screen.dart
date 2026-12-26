@@ -1892,7 +1892,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       const Text('QORZ Booking Policy', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), const Text(
         'Please verify your pickup and drop locations, selected service, vehicle option, fare estimate and booking time before confirming. Booking requests are subject to Hero availability and confirmation. Keep your registered phone reachable for trip updates. Do not share your trip-start OTP until you are physically with the assigned Hero and ready to begin the trip. Cancellation is subject to the QORZ Cancellation Policy. Final fare and trip details are shown in the booking and trip records.'
       ) ]), actions: [TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop(), child: const Text('CLOSE'))],
-    ));
+    );
   }
 
   Future<void> _showLegalInfo(String title) async {
@@ -1904,7 +1904,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           launchUrl(Uri.parse('https://qorz.in'), mode: LaunchMode.externalApplication);
         }, child: const Text('OPEN QORZ WEBSITE')),
       ],
-    ));
+    );
   }
 
   Future<void> _confirmLogout() async {
@@ -1915,7 +1915,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         FilledButton(style: FilledButton.styleFrom(backgroundColor: qorzRed),
           onPressed: () => Navigator.of(context, rootNavigator: true).pop(true), child: const Text('YES, LOG OUT')),
       ],
-    ));
+    );
     if (yes == true) await logout();
   }
 
@@ -1923,7 +1923,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     Navigator.of(context, rootNavigator: true).pop();
     await _qorzMenuDialog<void>(context, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('QORZ Wallet', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), const Text('The customer wallet is not connected in this app yet. No wallet balance or payment details are available to display.') ]), actions: [TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop(), child: const Text('CLOSE'))],
-    ));
+    );
   }
 
   Future<void> _showCancellationPolicy() async {
