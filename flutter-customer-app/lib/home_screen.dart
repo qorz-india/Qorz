@@ -1799,7 +1799,7 @@ class _HomeScreenState extends State<HomeScreen> {
           decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
           child: Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(20, 20, 12, 12), child: Row(children: [
-              Expanded(child: Image.asset('assets/qorz_uploaded_logo.png', width: 130, height: 48, alignment: Alignment.centerLeft)),
+              Expanded(child: Image.asset('assets/qorz_tm_popup.png', width: 130, height: 48, alignment: Alignment.centerLeft)),
               const Expanded(child: Text('Saved Locations', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: qorzInk))),
               IconButton(onPressed: () => edit(), icon: const Icon(Icons.add_location_alt_rounded, color: qorzOrange), tooltip: 'Add location'),
               IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close_rounded)),
@@ -1846,7 +1846,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: ConstrainedBox(constraints: BoxConstraints(maxWidth: 480, maxHeight: MediaQuery.sizeOf(dialogContext).height * .82),
         child: Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Image.asset('assets/qorz_uploaded_logo.png', width: 130, height: 48, fit: BoxFit.contain),
+            Image.asset('assets/qorz_tm_popup.png', width: 130, height: 48, fit: BoxFit.contain),
             const Spacer(),
             IconButton(tooltip: 'Close', onPressed: () => Navigator.pop(dialogContext), icon: const Icon(Icons.close_rounded, color: Colors.black)),
           ]),
@@ -1872,9 +1872,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _showBookingPolicy() async {
     await _qorzMenuDialog<void>(context, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('QORZ Booking Policy', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), const SingleChildScrollView(child: Text(
+      const Text('QORZ Booking Policy', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), const Text(
         'Please verify your pickup and drop locations, selected service, vehicle option, fare estimate and booking time before confirming. Booking requests are subject to Hero availability and confirmation. Keep your registered phone reachable for trip updates. Do not share your trip-start OTP until you are physically with the assigned Hero and ready to begin the trip. Cancellation is subject to the QORZ Cancellation Policy. Final fare and trip details are shown in the booking and trip records.'
-      )) ]), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('CLOSE'))],
+      ) ]), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('CLOSE'))],
     ));
   }
 
@@ -1956,7 +1956,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(22, 30, 22, 24),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Image.asset('assets/qorz_uploaded_logo.png', width: 178, height: 58, fit: BoxFit.contain, alignment: Alignment.centerLeft),
+                  Image.asset('assets/qorz_tm_popup.png', width: 178, height: 58, fit: BoxFit.contain, alignment: Alignment.centerLeft),
                   const SizedBox(height: 8),
                   const Text('YOUR JOURNEY STARTS HERE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: qorzOrange)),
                 ]),
@@ -1996,7 +1996,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: Image(
-                            image: AssetImage('assets/qorz_uploaded_logo.png'),
+                            image: AssetImage('assets/qorz_tm_popup.png'),
                             height: 38, width: 160, fit: BoxFit.contain,
                             alignment: Alignment.centerLeft,
                           ),

@@ -29,13 +29,14 @@ flutter:
   uses-material-design: true
   assets:
     - assets/qorz_uploaded_logo.png
+    - assets/qorz_tm_popup.png
     - assets/home_promotions/
     - assets/vehicles/
 
 flutter_launcher_icons:
   android: true
   ios: false
-  image_path: "assets/qorz_launcher_icon.png"
+  image_path: "assets/qorz_tm_launcher.png"
   adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: "assets/qorz_launcher_foreground.png"
+  adaptive_icon_foreground: "assets/qorz_tm_launcher.png"
   min_sdk_android: 23
