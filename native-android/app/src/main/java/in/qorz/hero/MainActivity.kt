@@ -151,7 +151,7 @@ object QorzI18n {
         "TOTAL FARE" to listOf("ಒಟ್ಟು ದರ", "कुल किराया", "மொத்த கட்டணம்", "మొత్తం ఛార్జీ"),
         "ACTIVE TRIP" to listOf("ಪ್ರಸ್ತುತ ಪ್ರಯಾಣ", "सक्रिय यात्रा", "நடப்பு பயணம்", "ప్రస్తుత ట్రిప్"),
         "ARRIVED" to listOf("ತಲುಪಿದ್ದೇನೆ", "पहुंच गए", "வந்துவிட்டேன்", "చేరుకున్నాను"),
-        "Customer 6-digit OTP" to listOf("ಗ್ರಾಹಕರ 6 ಅಂಕಿಯ OTP", "ग्राहक का 6 अंकों का OTP", "வாடிக்கையாளரின் 6 இலக்க OTP", "కస్టమర్ 6 అంకెల OTP"),
+        "Customer 4-digit OTP" to listOf("ಗ್ರಾಹಕರ 4 ಅಂಕಿಯ OTP", "ग्राहक का 4 अंकों का OTP", "வாடிக்கையாளரின் 4 இலக்க OTP", "కస్టమర్ 4 అంకెల OTP"),
         "VERIFY OTP & START TRIP" to listOf("OTP ಪರಿಶೀಲಿಸಿ ಪ್ರಯಾಣ ಪ್ರಾರಂಭಿಸಿ", "OTP सत्यापित करें और यात्रा शुरू करें", "OTP சரிபார்த்து பயணத்தைத் தொடங்கு", "OTP ధృవీకరించి ట్రిప్ ప్రారంభించు"),
         "Rewards" to listOf("ಬಹುಮಾನಗಳು", "इनाम", "வெகுமதிகள்", "రివార్డులు"),
         "COMPLETED TRIPS" to listOf("ಪೂರ್ಣಗೊಂಡ ಪ್ರಯಾಣಗಳು", "पूरी हुई यात्राएं", "முடிந்த பயணங்கள்", "పూర్తయిన ట్రిప్‌లు"),
@@ -1124,9 +1124,9 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                                 booking = activeBooking!!,
                                 otp = tripOtp,
                                 onOtpChange = { value ->
-                                    val wasComplete = tripOtp.length == 6
+                                    val wasComplete = tripOtp.length == 4
                                     tripOtp = value
-                                    if (value.length == 6 && !wasComplete && !tripActionBusy) {
+                                    if (value.length == 4 && !wasComplete && !tripActionBusy) {
                                         scope.launch { performTripAction("start") }
                                     }
                                 },
@@ -1788,7 +1788,7 @@ private fun ActiveTripScreen(
             when (status) {
                 "accepted" -> SwipeTripAction(label = "REACHED PICKUP", busy = busy, onComplete = { onAction("arrived") })
                 "driver_arrived" -> {
-                    OutlinedTextField(value = otp, onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) onOtpChange(it) },
+                    OutlinedTextField(value = otp, onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) onOtpChange(it) },
                         modifier = Modifier.fillMaxWidth(), label = { Text(QorzI18n.t("ENTER CUSTOMER OTP")) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     Spacer(Modifier.height(8.dp))
@@ -2437,8 +2437,8 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                         Button(onClick = { onTripAction("arrived") }, enabled = !tripActionBusy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text(QorzI18n.t("ARRIVED")) }
                     }
                     if (status == "driver_arrived") {
-                        OutlinedTextField(value = tripOtp, onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) onOtpChange(it) }, label = { Text(QorzI18n.t("Customer 6-digit OTP")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                        Button(onClick = { onTripAction("start") }, enabled = !tripActionBusy && tripOtp.length == 6, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168A50))) { Text(QorzI18n.t("VERIFY OTP & START TRIP")) }
+                        OutlinedTextField(value = tripOtp, onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) onOtpChange(it) }, label = { Text(QorzI18n.t("Customer 4-digit OTP")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                        Button(onClick = { onTripAction("start") }, enabled = !tripActionBusy && tripOtp.length == 4, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168A50))) { Text(QorzI18n.t("VERIFY OTP & START TRIP")) }
                     }
                     if (status == "in_progress") {
                         Text(QorzI18n.t("In-app navigation is active. Follow the orange route and turn guidance above."), color = Muted, fontSize = 12.sp)
@@ -3462,7 +3462,10 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     }
 
     LaunchedEffect(otp, otpSent, busy) {
-        if (otpSent && otp.length == 4 && !busy && !autoVerifyAttempted) verifyOtp()
+        if (otpSent && otp.length == 4 && !busy && !autoVerifyAttempted) {
+            autoVerifyAttempted = true
+            verifyOtp()
+        }
         if (otp.length < 4) autoVerifyAttempted = false
     }
 
