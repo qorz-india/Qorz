@@ -29,10 +29,46 @@ jobs:
           cache: true
       - name: Generate Android project and install native MSG91 bridge
         run: bash tooling/prepare_android.sh
-      - name: Install image tooling and generate launcher artwork
+      - name: Checkout approved branding from main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: brand-source
+          sparse-checkout: |
+            public/qorztm_customer_app_icon.webp
+            public/qorz_tm_only_logo.webp
+            public/qorz_technologies_tm_logo.png
+          sparse-checkout-cone-mode: false
+      - name: Generate Customer icon and sharp brand logo from GitHub originals
         run: |
           python3 -m pip install --user Pillow
-          python3 tooling/generate_launcher_icon.py
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          source = Path('../brand-source/public')
+          out = Path('assets')
+          icon = Image.open(source/'qorztm_customer_app_icon.webp').convert('RGBA')
+          assert icon.width == icon.height and icon.width >= 1024, f'Invalid Customer icon: {icon.size}'
+          icon.save(out/'qorz_tm_launcher.png', optimize=True)
+          side = icon.width
+          foreground = Image.new('RGBA', (side, side), (255,255,255,0))
+          safe = round(side * 0.72)
+          resized = icon.resize((safe,safe), Image.Resampling.LANCZOS)
+          foreground.alpha_composite(resized, ((side-safe)//2,(side-safe)//2))
+          foreground.save(out/'qorz_launcher_foreground.png', optimize=True)
+          candidates = []
+          for name in ('qorz_tm_only_logo.webp','qorz_technologies_tm_logo.png'):
+              image = Image.open(source/name).convert('RGBA')
+              box = image.getchannel('A').getbbox()
+              if box: image = image.crop(box)
+              candidates.append(image)
+          logo = max(candidates, key=lambda image: image.width / image.height)
+          assert logo.width / logo.height > 1.2, f'No horizontal logo: {logo.size}'
+          logo.thumbnail((2200,1000), Image.Resampling.LANCZOS)
+          logo.save(out/'qorz_tm_popup.png', optimize=True)
+          logo.save(out/'qorz_uploaded_logo.png', optimize=True)
+          print(f'Customer icon {icon.size}, logo {logo.size}')
+          PY
       - name: Prepare original Home promotional artwork
         run: |
           mkdir -p assets/home_promotions
