@@ -2118,7 +2118,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 if (service != 'Seat Sharing') Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text(service == 'Driver' ? 'ESTIMATED DRIVER FARE' : 'FINAL ESTIMATED FARE',
                     style: const TextStyle(fontSize: 8, letterSpacing: .7, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
-                  Text(service == 'Driver'
+                  Text(routeKm == null && service == 'Cab'
+                    ? 'Calculating…'
+                    : service == 'Driver'
                     ? '₹' + (driverTripArea == 'city' ? 299 : 1300 * _driverOutstationDays).toString()
                     : service == 'Cab' && selectedVehicle == 'Auto'
                       ? 'Fare not set'
@@ -2130,8 +2132,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                   onPressed: bookingBusy || (routeLoading && service != 'Seat Sharing') ? null
                     : service == 'Seat Sharing' ? _requestRide : routeKm == null ? _calculateRoadRoute : _requestRide,
-                  child: bookingBusy || (routeLoading && service != 'Seat Sharing') ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : Text(service == 'Seat Sharing' ? 'SEARCH TRIPS' : routeKm == null ? 'RETRY ROUTE' : 'BOOK NOW', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (bookingBusy || (routeLoading && service != 'Seat Sharing')) ...[
+                      const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
+                      const SizedBox(width: 8),
+                    ],
+                    Text(service == 'Seat Sharing' ? 'SEARCH TRIPS' : 'BOOK NOW', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
+                  ]),
                 )),
               ]),
             )),
@@ -3020,7 +3027,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (!mounted || requestId != _routeRequestId || !identical(from, selectedPickup) || !identical(to, selectedDrop)) return;
       setState(() { routeKm = (route['distance'] as num).toDouble() / 1000; routeMinutes = (route['duration'] as num).toDouble() / 60; routePoints = _decodeRoute(route['geometry']?.toString() ?? ''); if (service == 'Cab') driverTripArea = _isCityTrip(from, to) ? 'city' : 'outstation'; });
     } catch (_) {
-      if (mounted && requestId == _routeRequestId) _notice('Could not calculate the road route. Tap RETRY ROUTE to try again.', error: true);
+      if (mounted && requestId == _routeRequestId) _notice('Could not calculate the road route. Tap BOOK NOW to retry the route.', error: true);
     } finally {
       if (mounted && requestId == _routeRequestId) setState(() => routeLoading = false);
     }
