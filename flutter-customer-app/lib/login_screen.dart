@@ -69,7 +69,7 @@ class _LoginScreenState extends State<LoginScreen> {
   // MSG91 client side: initialize widget once with widgetId + tokenAuth.
   Future<void> ensureWidget() async {
     if (widgetReady) return;
-    final res = await http
+    final res = await _qorzHttp
         .get(Uri.parse('https://customer.qorz.in/api/customer/whatsapp-widget/config'))
         .timeout(const Duration(seconds: 20));
     final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -185,7 +185,7 @@ class _LoginScreenState extends State<LoginScreen> {
         final msg = findValue(response, ['message', 'error']);
         throw Exception(msg.isEmpty ? 'OTP verification failed.' : msg);
       }
-      final res = await http
+      final res = await _qorzHttp
           .post(
             Uri.parse('https://customer.qorz.in/api/auth/widget-verify'),
             headers: {'Content-Type': 'application/json'},
