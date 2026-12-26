@@ -3165,14 +3165,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
       final params = {'overview': 'full', 'geometries': 'polyline', 'steps': 'false'};
       Map<String, dynamic> route;
-      var provider = 'Mapbox';
       Object? primaryError;
       try {
         if (!_mapboxToken.startsWith('pk.')) throw Exception('Mapbox public token not configured');
         route = await fetchRoute(Uri.https('api.mapbox.com', '/directions/v5/mapbox/driving/$coordinates', {...params, 'access_token': _mapboxToken}));
       } catch (e) {
         primaryError = e;
-        provider = 'OSRM fallback';
         try {
           route = await fetchRoute(Uri.https('router.project-osrm.org', '/route/v1/driving/$coordinates', params));
         } catch (fallbackError) {
