@@ -41,7 +41,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool routeLoading = false;
   int _routeRequestId = 0;
   String service = 'Cab';
-  final Map<String, (String, String, Map<String, dynamic>?, Map<String, dynamic>?)> _serviceLocations = {};
   bool rentalPackage = false;
   String bookingMode = 'instant';
   String acPreference = 'Non-AC';
@@ -928,7 +927,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       const SizedBox(height: 13),
       const Text('LOCATION DETAILS', style: TextStyle(fontSize: 10, letterSpacing: .9, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
       const SizedBox(height: 7),
-      _locationField(service == 'Seat Sharing' ? 'Seat Sharing pickup location' : 'Pickup location', Icons.my_location_rounded, pickup, true),
+      _locationField('Pickup location', Icons.my_location_rounded, pickup, true),
       const SizedBox(height: 8),
       _locationField(!city && roundTrip ? 'Where are you travelling?' : 'Drop location', Icons.location_on_rounded, destination, false),
       if (!city && roundTrip) const Padding(padding: EdgeInsets.only(top: 4), child: Text('Your return drop will be the same as your pickup location.', style: TextStyle(fontSize: 10, color: Color(0xFF786F66)))),
@@ -2117,9 +2116,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 onPressed: _swapLocations, icon: const Icon(Icons.swap_vert_rounded, size: 18),
                                 label: const Text('Swap pickup and drop'))),
                             ),
-                            _locationField(service == 'Seat Sharing' ? 'Seat Sharing drop location' : 'Where to?', Icons.location_on_rounded, destination, false),
+                            _locationField('Where to?', Icons.location_on_rounded, destination, false),
                             if (service != 'Seat Sharing' && routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 2)),
-                            if (service != 'Seat Sharing' && routeKm != null && selectedPickup != null && selectedDrop != null) ...[_routePreviewCard(), _sharedBookingOptions()],
+                            if (service != 'Seat Sharing' && routeKm != null && selectedPickup != null && selectedDrop != null) ...[_routePreviewCard(), if (service == 'Cab') _sharedBookingOptions()],
                             if (service == 'Seat Sharing') _seatSharingBookingOptions(),
                             if (rentalPackage && routeKm != null && service == 'Cab' && !_isCityTrip(selectedPickup!, selectedDrop!)) _outstationRentalDaysSelector(),
                             if (routeKm != null && service == 'Cab') _vehicleSelectionList(),
@@ -2183,7 +2182,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
                       const SizedBox(width: 8),
                     ],
-                    Text(service == 'Seat Sharing' ? 'SEARCH TRIPS' : 'BOOK NOW', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
+                    Text(service == 'Seat Sharing' ? 'SEARCH' : 'BOOK NOW', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
                   ]),
                 )),
               ]),
@@ -2836,19 +2835,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _dropFocus.unfocus();
           _pickupSearchTimer?.cancel();
           _dropSearchTimer?.cancel();
-          _serviceLocations[service] = (pickup.text, destination.text, selectedPickup, selectedDrop);
-          final saved = _serviceLocations[label];
           setState(() {
             service = label;
-            pickup.text = saved?.$1 ?? ''; destination.text = saved?.$2 ?? '';
-            selectedPickup = saved?.$3; selectedDrop = saved?.$4;
-            pickupSuggestions = []; dropSuggestions = [];
-            routeKm = null; routeMinutes = null; routePoints = [];
-            routeLoading = false; _routeRequestId++;
+            // Pickup, drop and route are shared by all booking services.
             _pickupFocused = false; _dropFocused = false;
             if (label != 'Cab') rentalPackage = false;
           });
-          if (selectedPickup != null && selectedDrop != null && label != 'Seat Sharing') _calculateRoadRoute();
         }
       },
       child: AnimatedContainer(
