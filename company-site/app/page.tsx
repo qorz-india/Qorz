@@ -7,7 +7,7 @@ export default function Page() {
   return (
     <main className="site">
       <header className="nav">
-        <a className="brand" href="#"><img src="/qorz_technologies_tm_logo.png" alt="QORZ Technologies" /></a>
+        <a className="brand" href="#"><img src="/qorz_technologies_tm_logo.png" alt="QORZ™ Technologies" style={{ width: 175, height: 54, objectFit: "cover", objectPosition: "center", display: "block", borderRadius: 10, background: "#fff" }} /></a>
         <nav className={menuOpen ? "navLinks open" : "navLinks"}>
           <a href="#build" onClick={close}>What We Build</a>
           <a href="#how" onClick={close}>How It Works</a>
@@ -73,7 +73,7 @@ export default function Page() {
         </div>
       </section>
 
-      <section className="section" id="mobility">
+      <img src="/qorz_mobility_tm_logo.png" alt="QORZ™ Mobility" style={{ width: 320, maxWidth: "88%", height: 96, objectFit: "cover", objectPosition: "center", display: "block", borderRadius: 16, background: "#fff", marginBottom: 18 }} />
         <div className="secHead"><span>03</span><i></i></div>
         <h2>Our First <span>Product</span></h2>
         <div className="product">
@@ -120,7 +120,7 @@ export default function Page() {
 
       <footer className="footer">
         <div className="footTop">
-          <img src="/qorz_technologies_tm_logo.png" alt="QORZ Technologies" />
+          <img src="/qorz_technologies_tm_logo.png" alt="QORZ™ Technologies" style={{ width: 215, height: 64, objectFit: "cover", objectPosition: "center", display: "block", borderRadius: 12, background: "#fff" }} />
           <nav><a href="#build">What We Build</a><a href="#how">How It Works</a><a href="#mobility">QORZ Mobility</a><a href="#ambition">Our Ambition</a><a href="#contact">Contact</a></nav>
           <a className="topLink" href="#">Back to top ↑</a>
         </div>
