@@ -328,6 +328,12 @@ class CustomerDataService {
     }
   }
 
+  Future<List<Map<String, dynamic>>> loadGovernmentAutoTariffs() async {
+    final response = await _qorzHttp.get(Uri.parse('$_url/rest/v1/government_auto_tariffs?select=*&active=eq.true'), headers: await _headers()).timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) throw Exception('Government auto tariff unavailable');
+    return (jsonDecode(response.body) as List).cast<Map<String, dynamic>>();
+  }
+
   Future<List<Map<String, dynamic>>> loadSavedLocations() async {
     final uid = await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
