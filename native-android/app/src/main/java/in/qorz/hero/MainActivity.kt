@@ -2463,22 +2463,9 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                             mapReady = false
                             mapError = "Map failed to load. Check your internet connection and retry."
                         }
-                        getMapAsync { map ->
-                            map.setStyle(
-                                org.maplibre.android.maps.Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")
-                            ) { style ->
-                                mapStyle = style
-                                installPoiLayer(style)
-                                configureMapCompass(map)
-                                map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                                    .target(currentLocation?.let { org.maplibre.android.geometry.LatLng(it.latitude, it.longitude) }
-                                        ?: org.maplibre.android.geometry.LatLng(12.9716, 77.5946))
-                                    .zoom(15.0).build()
-                                enableDriverCompass(style)
-                                mapReady = true
-                                mapError = ""
-                            }
-                        }
+                        // Use the same initializer for first load and retry so GPS,
+                        // navigation and POI layers are installed consistently.
+                        loadMapStyle()
                     }
                 }
             )
@@ -3476,7 +3463,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
 
     LaunchedEffect(otp, otpSent, busy) {
         if (otpSent && otp.length == 4 && !busy && !autoVerifyAttempted) verifyOtp()
-        if (otp.length < 6) autoVerifyAttempted = false
+        if (otp.length < 4) autoVerifyAttempted = false
     }
 
     Box(
