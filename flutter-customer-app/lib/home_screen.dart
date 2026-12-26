@@ -41,6 +41,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool routeLoading = false;
   int _routeRequestId = 0;
   String service = 'Cab';
+  final Map<String, (String, String, Map<String, dynamic>?, Map<String, dynamic>?)> _serviceLocations = {};
   bool rentalPackage = false;
   String bookingMode = 'instant';
   String acPreference = 'Non-AC';
@@ -927,7 +928,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       const SizedBox(height: 13),
       const Text('LOCATION DETAILS', style: TextStyle(fontSize: 10, letterSpacing: .9, fontWeight: FontWeight.w900, color: Color(0xFF786F66))),
       const SizedBox(height: 7),
-      _locationField('Pickup location', Icons.my_location_rounded, pickup, true),
+      _locationField(service == 'Seat Sharing' ? 'Seat Sharing pickup location' : 'Pickup location', Icons.my_location_rounded, pickup, true),
       const SizedBox(height: 8),
       _locationField(!city && roundTrip ? 'Where are you travelling?' : 'Drop location', Icons.location_on_rounded, destination, false),
       if (!city && roundTrip) const Padding(padding: EdgeInsets.only(top: 4), child: Text('Your return drop will be the same as your pickup location.', style: TextStyle(fontSize: 10, color: Color(0xFF786F66)))),
@@ -1168,6 +1169,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     } finally {
       if (mounted) setState(() => bookingBusy = false);
     }
+  }
+
+  Future<void> _bookOrCalculate() async {
+    if (service != 'Seat Sharing' && routeKm == null) {
+      await _calculateRoadRoute();
+      if (!mounted || routeKm == null || routeKm! <= 0) return;
+    }
+    await _requestRide();
   }
 
   Future<void> _requestRide() async {
@@ -2108,7 +2117,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 onPressed: _swapLocations, icon: const Icon(Icons.swap_vert_rounded, size: 18),
                                 label: const Text('Swap pickup and drop'))),
                             ),
-                            _locationField('Where to?', Icons.location_on_rounded, destination, false),
+                            _locationField(service == 'Seat Sharing' ? 'Seat Sharing drop location' : 'Where to?', Icons.location_on_rounded, destination, false),
                             if (service != 'Seat Sharing' && routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 2)),
                             if (service != 'Seat Sharing' && routeKm != null && selectedPickup != null && selectedDrop != null) ...[_routePreviewCard(), _sharedBookingOptions()],
                             if (service == 'Seat Sharing') _seatSharingBookingOptions(),
@@ -2168,7 +2177,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   style: FilledButton.styleFrom(backgroundColor: qorzOrange, padding: const EdgeInsets.symmetric(horizontal: 20),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                   onPressed: bookingBusy || (routeLoading && service != 'Seat Sharing') ? null
-                    : service == 'Seat Sharing' ? _requestRide : routeKm == null ? _calculateRoadRoute : _requestRide,
+                    : _bookOrCalculate,
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     if (bookingBusy || (routeLoading && service != 'Seat Sharing')) ...[
                       const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
@@ -2822,25 +2831,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Expanded(child: InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: () {
-        if (label == 'Seat Sharing' && selectedPickup != null && selectedDrop != null && !_seatSharingEligible) {
-          _notice('Please select a different service. Seat Sharing is available only for Airport and Outstation trips.', error: true);
-          return;
-        }
         if (service != label) {
           _pickupFocus.unfocus();
           _dropFocus.unfocus();
           _pickupSearchTimer?.cancel();
           _dropSearchTimer?.cancel();
+          _serviceLocations[service] = (pickup.text, destination.text, selectedPickup, selectedDrop);
+          final saved = _serviceLocations[label];
           setState(() {
             service = label;
-            pickup.clear(); destination.clear();
-            selectedPickup = null; selectedDrop = null;
+            pickup.text = saved?.$1 ?? ''; destination.text = saved?.$2 ?? '';
+            selectedPickup = saved?.$3; selectedDrop = saved?.$4;
             pickupSuggestions = []; dropSuggestions = [];
             routeKm = null; routeMinutes = null; routePoints = [];
             routeLoading = false; _routeRequestId++;
             _pickupFocused = false; _dropFocused = false;
             if (label != 'Cab') rentalPackage = false;
           });
+          if (selectedPickup != null && selectedDrop != null && label != 'Seat Sharing') _calculateRoadRoute();
         }
       },
       child: AnimatedContainer(
