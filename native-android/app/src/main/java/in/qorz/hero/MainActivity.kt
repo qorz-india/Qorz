@@ -66,6 +66,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -326,6 +328,9 @@ private val Ink = Color(0xFF24282D)
 private val Muted = Color(0xFF747B83)
 private val Orange = Color(0xFFE76523)
 private val Line = Color(0xFFE3E6E9)
+private val QorzSuccess = Color(0xFF218838)
+private val QorzDanger = Color(0xFFB23A32)
+private val QorzPeach = Color(0xFFFFF0E6)
 
 private fun qorzRoundedFare(value: Double): String {
     if (!value.isFinite()) return "0"
@@ -2564,7 +2569,7 @@ private fun PartnerTripsContent(data: JSONObject?, loading: Boolean, error: Stri
         try { java.time.OffsetDateTime.parse(raw).atZoneSameInstant(ZoneId.of("Asia/Kolkata")).format(formatter) }
         catch (_: Exception) { raw.take(16).replace("T", " ") }
     }
-    Column(Modifier.fillMaxSize().background(Color(0xFFF6F7F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),
+    Column(Modifier.fillMaxSize().background(QorzSoftBackground).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(QorzI18n.t("My Trips"), Modifier.weight(1f), color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
@@ -2777,6 +2782,20 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  var ssTrips by remember { mutableStateOf(listOf<JSONObject>()) }
  var ssBusy by remember { mutableStateOf(false) }
  var ssMessage by remember { mutableStateOf("") }
+ var ssPinTarget by remember { mutableStateOf("") }
+ var ssRecent by remember { mutableStateOf(runCatching{ val a=org.json.JSONArray(prefs.getString("ss_recent_places","[]")); (0 until a.length()).mapNotNull{a.optJSONObject(it)} }.getOrDefault(emptyList())) }
+ fun ssSaveRecent(item:JSONObject){ val label=item.optString("label"); if(label.isBlank())return; ssRecent=(listOf(item)+ssRecent.filter{it.optString("label")!=label}).take(6); prefs.edit().putString("ss_recent_places",org.json.JSONArray(ssRecent).toString()).apply() }
+ fun ssApplyPlace(target:String,item:JSONObject){ ssSaveRecent(item); if(target=="origin"){ssOrigin=item.optString("label");ssOriginCity=item.optString("city");ssOriginAirport=item.optBoolean("airport");ssOriginLat=item.optDouble("lat");ssOriginLng=item.optDouble("lng");ssOriginSuggestions=emptyList();ssOriginFocused=false}else{ssDestination=item.optString("label");ssDestinationCity=item.optString("city");ssDestinationAirport=item.optBoolean("airport");ssDestinationLat=item.optDouble("lat");ssDestinationLng=item.optDouble("lng");ssDestinationSuggestions=emptyList();ssDestinationFocused=false}; ssRouteOptions=emptyList();ssRouteConfirmed=false }
+ suspend fun ssReversePlace(lat:Double,lng:Double):JSONObject = withContext(Dispatchers.IO){
+  val url="https://photon.komoot.io/reverse?lat="+lat+"&lon="+lng+"&lang=en"
+  val c=URL(url).openConnection() as HttpURLConnection; c.connectTimeout=12000;c.readTimeout=15000;c.setRequestProperty("User-Agent","QORZ-Hero-Android/1.0 (support@qorz.in)")
+  try{ val f=JSONObject(c.inputStream.bufferedReader().use{it.readText()}).optJSONArray("features")?.optJSONObject(0); val pr=f?.optJSONObject("properties")?:JSONObject()
+   val name=pr.optString("name").ifBlank{pr.optString("street")}.ifBlank{"Pinned location"}
+   val city=listOf("city","town","village","municipality","county","district").map{pr.optString(it)}.firstOrNull{it.isNotBlank()}?:""
+   val label=listOf(name,city,pr.optString("state"),pr.optString("country")).filter{it.isNotBlank()}.distinct().joinToString(", ")
+   JSONObject().put("label",label).put("name",name).put("city",city).put("lat",lat).put("lng",lng).put("airport",name.contains("airport",true))
+  } finally{c.disconnect()}
+ }
  val vehicleCapacity=when { p.optString("vehicleType").contains("auto",true)->3; p.optString("vehicleType").contains("hatch",true)||p.optString("vehicleType").contains("sedan",true)->4; listOf("ertiga","innova","suv","crysta").any{p.optString("vehicleType").contains(it,true)}->6; else->0 }
  suspend fun qorzSeatSharePlaceSearch(query:String):List<JSONObject> = withContext(Dispatchers.IO) {
   val url="https://photon.komoot.io/api/?q="+URLEncoder.encode(query,"UTF-8")+"&limit=8&lang=en"
@@ -2848,6 +2867,26 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  Column(Modifier.fillMaxSize().background(Color(0xFFF6F7F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   when(page){
    "seat_share"->{
+    if(ssPinTarget.isNotBlank()){
+     val pinMapView=remember(ssPinTarget){ org.maplibre.android.MapLibre.getInstance(context); MapView(context) }
+     var pinLat by remember(ssPinTarget){ mutableDoubleStateOf(if(ssPinTarget=="origin"&&ssOriginLat.isFinite())ssOriginLat else if(ssPinTarget=="destination"&&ssDestinationLat.isFinite())ssDestinationLat else activity.lastKnownLocationForPresence()?.latitude ?: 12.9716) }
+     var pinLng by remember(ssPinTarget){ mutableDoubleStateOf(if(ssPinTarget=="origin"&&ssOriginLng.isFinite())ssOriginLng else if(ssPinTarget=="destination"&&ssDestinationLng.isFinite())ssDestinationLng else activity.lastKnownLocationForPresence()?.longitude ?: 77.5946) }
+     DisposableEffect(pinMapView){ pinMapView.onCreate(null);pinMapView.onStart();pinMapView.onResume();pinMapView.getMapAsync{map->map.setStyle(org.maplibre.android.maps.Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty"));map.cameraPosition=org.maplibre.android.camera.CameraPosition.Builder().target(org.maplibre.android.geometry.LatLng(pinLat,pinLng)).zoom(15.0).build();map.addOnCameraIdleListener{val t=map.cameraPosition.target;if(t!=null){pinLat=t.latitude;pinLng=t.longitude}}}; onDispose{pinMapView.onPause();pinMapView.onStop();pinMapView.onDestroy()} }
+     androidx.compose.ui.window.Dialog(onDismissRequest={ssPinTarget=""}){
+      Card(shape=RoundedCornerShape(24.dp),colors=CardDefaults.cardColors(containerColor=Color.White)){
+       Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Text(if(ssPinTarget=="origin")"Pin pickup location" else "Pin destination",color=Ink,fontSize=18.sp,fontWeight=FontWeight.Bold)
+        Text("Move the map. The pin stays in the centre.",color=Muted,fontSize=12.sp)
+        Box(Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(18.dp))){
+         AndroidView(factory={pinMapView},modifier=Modifier.fillMaxSize())
+         Text("📍",Modifier.align(Alignment.Center).padding(bottom=28.dp),fontSize=36.sp)
+        }
+        Button(onClick={val target=ssPinTarget;scope.launch{ssBusy=true;runCatching{ssReversePlace(pinLat,pinLng)}.onSuccess{ssApplyPlace(target,it);ssPinTarget=""}.onFailure{ssMessage="Could not get this pin location name."};ssBusy=false}},enabled=!ssBusy,modifier=Modifier.fillMaxWidth().height(52.dp),shape=RoundedCornerShape(18.dp),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(ssBusy)"PLEASE WAIT…" else "CONFIRM PIN LOCATION",color=Color.White,fontWeight=FontWeight.ExtraBold,maxLines=1)}
+        TextButton(onClick={ssPinTarget=""},modifier=Modifier.fillMaxWidth()){Text("CANCEL",color=Ink,fontWeight=FontWeight.Bold)}
+       }
+      }
+     }
+    }
     header(if(ssEditingTripId.isBlank())"Announce Trip" else "Edit Announcement")
     card {
      Text("YOUR VEHICLE",color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
@@ -2856,12 +2895,17 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     card {
      Text("TRIP LOCATIONS",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
-     OutlinedTextField(value=ssOrigin,onValueChange={ssOrigin=it;ssOriginCity="";ssOriginLat=Double.NaN;ssOriginLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssOriginFocused=true},modifier=Modifier.fillMaxWidth(),label={Text("From location")},singleLine=true)
-     if(ssOriginSuggestions.isNotEmpty() && ssOriginFocused) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { ssOriginSuggestions.forEach { item -> Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssOrigin=item.optString("label");ssOriginCity=item.optString("city");ssOriginAirport=item.optBoolean("airport");ssOriginLat=item.optDouble("lat");ssOriginLng=item.optDouble("lng");ssOriginSuggestions=emptyList();ssOriginFocused=false}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
+     OutlinedTextField(value=ssOrigin,onValueChange={ssOrigin=it;ssOriginCity="";ssOriginLat=Double.NaN;ssOriginLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssOriginFocused=true},modifier=Modifier.fillMaxWidth().onFocusChanged{ssOriginFocused=it.isFocused},label={Text("From location")},placeholder={Text("Search pickup location")},singleLine=true,shape=RoundedCornerShape(16.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Orange,unfocusedBorderColor=Line,cursorColor=Orange))
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){TextButton(onClick={ssPinTarget="origin"}){Text("📍 Pin location on map",color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)};TextButton(onClick={val loc=activity.lastKnownLocationForPresence();if(loc==null)ssMessage="Turn on GPS and wait for your location." else scope.launch{ssBusy=true;runCatching{ssReversePlace(loc.latitude,loc.longitude)}.onSuccess{ssApplyPlace("origin",it)}.onFailure{ssMessage="Could not get current location name."};ssBusy=false}}){Text("Use current location",color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)}}
+     if(ssOriginFocused && ssOrigin.trim().length<2 && ssRecent.isNotEmpty()) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { Text("RECENT SEARCHES",Modifier.padding(start=14.dp,top=10.dp),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold); ssRecent.forEach { item -> Text("↺  "+item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("origin",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
+     if(ssOriginSuggestions.isNotEmpty() && ssOriginFocused) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { ssOriginSuggestions.forEach { item -> Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("origin",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
     }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center){Surface(onClick={val t1=ssOrigin;val t2=ssOriginCity;val t3=ssOriginAirport;val t4=ssOriginLat;val t5=ssOriginLng;ssOrigin=ssDestination;ssOriginCity=ssDestinationCity;ssOriginAirport=ssDestinationAirport;ssOriginLat=ssDestinationLat;ssOriginLng=ssDestinationLng;ssDestination=t1;ssDestinationCity=t2;ssDestinationAirport=t3;ssDestinationLat=t4;ssDestinationLng=t5;ssRouteOptions=emptyList();ssRouteConfirmed=false},shape=RoundedCornerShape(50),color=QorzPeach,border=androidx.compose.foundation.BorderStroke(1.dp,Orange)){Text("⇅  Swap",Modifier.padding(horizontal=16.dp,vertical=7.dp),color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)}}
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
-     OutlinedTextField(value=ssDestination,onValueChange={ssDestination=it;ssDestinationCity="";ssDestinationLat=Double.NaN;ssDestinationLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssDestinationFocused=true},modifier=Modifier.fillMaxWidth(),label={Text("Destination")},singleLine=true)
-     if(ssDestinationSuggestions.isNotEmpty() && ssDestinationFocused) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { ssDestinationSuggestions.forEach { item -> Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssDestination=item.optString("label");ssDestinationCity=item.optString("city");ssDestinationAirport=item.optBoolean("airport");ssDestinationLat=item.optDouble("lat");ssDestinationLng=item.optDouble("lng");ssDestinationSuggestions=emptyList();ssDestinationFocused=false}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
+     OutlinedTextField(value=ssDestination,onValueChange={ssDestination=it;ssDestinationCity="";ssDestinationLat=Double.NaN;ssDestinationLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssDestinationFocused=true},modifier=Modifier.fillMaxWidth().onFocusChanged{ssDestinationFocused=it.isFocused},label={Text("Destination")},placeholder={Text("Search destination")},singleLine=true,shape=RoundedCornerShape(16.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Orange,unfocusedBorderColor=Line,cursorColor=Orange))
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Start){TextButton(onClick={ssPinTarget="destination"}){Text("📍 Pin location on map",color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)}}
+     if(ssDestinationFocused && ssDestination.trim().length<2 && ssRecent.isNotEmpty()) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { Text("RECENT SEARCHES",Modifier.padding(start=14.dp,top=10.dp),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold); ssRecent.forEach { item -> Text("↺  "+item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("destination",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
+     if(ssDestinationSuggestions.isNotEmpty() && ssDestinationFocused) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { ssDestinationSuggestions.forEach { item -> Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("destination",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
     }
     Button(onClick={
      scope.launch{
@@ -2909,7 +2953,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
       }catch(e:Exception){ssMessage=e.message?: "Could not find route options."}
       ssBusy=false
      }
-    },enabled=!ssBusy&&ssOrigin.isNotBlank()&&ssDestination.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(ssBusy)"SEARCHING…" else "SELECT ROUTES",color=Color.White)}
+    },enabled=!ssBusy&&ssOrigin.isNotBlank()&&ssDestination.isNotBlank(),modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text(if(ssBusy)"SEARCHING…" else "SELECT ROUTES",color=Color.White,fontWeight=FontWeight.ExtraBold,maxLines=1)}
      if(ssMessage.isNotBlank()) Text(ssMessage,color=if(ssMessage.contains("found",true)||ssMessage.contains("route option",true))Color(0xFF2E7D32) else Color(0xFFB3261E),fontSize=12.sp,lineHeight=16.sp)
     }
     if(ssShowRouteDialog) androidx.compose.ui.window.Dialog(onDismissRequest={ssShowRouteDialog=false}){
@@ -3040,7 +3084,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
        Text("${trip.optString("pickup")} → ${trip.optString("dropoff")}",color=Ink,fontWeight=FontWeight.Bold)
        Text("${trip.optString("departure_at").replace("T"," ").take(16)} · ${trip.optInt("available_seats")} / ${trip.optInt("total_seats")} seats available",color=Muted,fontSize=11.sp)
        val actionsAllowed=runCatching{java.time.Instant.parse(trip.optString("departure_at")).toEpochMilli()-System.currentTimeMillis()>30*60*1000L}.getOrDefault(false)
-       if(actionsAllowed) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
+       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
         TextButton(enabled=!ssBusy,onClick={
          ssEditingTripId=trip.optString("id");ssOrigin=trip.optString("pickup");ssDestination=trip.optString("dropoff");ssRouteKind=trip.optString("route_kind","outstation")
          ssOriginLat=trip.optDouble("origin_lat",Double.NaN);ssOriginLng=trip.optDouble("origin_lng",Double.NaN);ssDestinationLat=trip.optDouble("destination_lat",Double.NaN);ssDestinationLng=trip.optDouble("destination_lng",Double.NaN)
@@ -3471,7 +3515,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     }
 
     Box(
-        Modifier.fillMaxSize().background(CanvasCream).statusBarsPadding().imePadding().padding(horizontal = 22.dp),
+        Modifier.fillMaxSize().background(QorzSoftBackground).statusBarsPadding().imePadding().padding(horizontal = 22.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -3515,10 +3559,10 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("spare_driver" to "Spare Driver", "cab_driver" to "Cab Driver").forEach { (role, title) ->
                                 val chosen = selectedPartnerType == role
-                                OutlinedButton(onClick = { selectedPartnerType = role }, modifier = Modifier.weight(1f),
+                                OutlinedButton(onClick = { selectedPartnerType = role }, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp), contentPadding = PaddingValues(horizontal = 4.dp),
                                     colors = ButtonDefaults.outlinedButtonColors(containerColor = if (chosen) Color(0xFFFFF0E6) else Color.White, contentColor = if (chosen) Orange else Ink),
                                     border = androidx.compose.foundation.BorderStroke(1.dp, if (chosen) Orange else Line)
-                                ) { Text(title, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal) }
+                                ) { Text(title, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal, fontSize = 14.sp, maxLines = 1) }
                             }
                         }
                         Button(onClick = { completeHeroRegistration() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -3530,7 +3574,8 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     if (!registrationOtpVerified) Row(
                         Modifier.fillMaxWidth().height(64.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White),
+                            .background(QorzPeach)
+                            .border(1.dp, Line, RoundedCornerShape(16.dp)),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(QorzI18n.t("+91"), Modifier.padding(start = 14.dp, end = 10.dp), color = Ink, fontWeight = FontWeight.SemiBold)
@@ -3629,7 +3674,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                                 registerMode -> "VERIFY PHONE NUMBER"
                                 else -> "VERIFY & LOGIN"
                             },
-                            fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp
+                            fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp, maxLines = 1
                         )
                     }
                     if (phoneChecked && !otpSent) {
@@ -3662,10 +3707,10 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             if (registerMode) "Already have an account? Login" else "Create Hero Account",
                             color = Orange,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp
+                            fontSize = 15.sp, maxLines = 1
                         )
                     }
-                    if (statusMessage.isNotBlank()) Text(statusMessage, color = Color(0xFF218838), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp)
+                    if (statusMessage.isNotBlank() && !otpSent && !registrationOtpVerified) Text(statusMessage, color = Color(0xFF218838), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp)
                     if (error.isNotBlank()) Text(error, color = Color(0xFFB23A32), fontSize = 15.sp, lineHeight = 21.sp)
                 }
             }
