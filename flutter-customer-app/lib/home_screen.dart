@@ -22,7 +22,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   static const storage = FlutterSecureStorage();
   final scaffoldKey = GlobalKey<ScaffoldState>();
   final pickup = TextEditingController();
@@ -73,6 +73,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _promptForProfileIfNeeded());
     _pickupFocus.addListener(() {
       if (mounted) setState(() => _pickupFocused = _pickupFocus.hasFocus);
@@ -94,6 +95,15 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    if (!tripsBusy) _loadBookings();
+    if (selectedPickup != null && selectedDrop != null && routeKm == null && !routeLoading) {
+      _calculateRoadRoute();
+    }
+  }
 
   Future<void> _promptForProfileIfNeeded() async {
     if (_profilePromptChecked || !mounted) return;
@@ -1046,7 +1056,11 @@ class _HomeScreenState extends State<HomeScreen> {
         return at.difference(requestedAt).inMinutes.abs().compareTo(bt.difference(requestedAt).inMinutes.abs());
       });
       if (trips.isEmpty) {
-        _notice('No Hero announcements match your selected date, route type and seat requirement.');
+        await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+          title: const Text('No trips available'),
+          content: const Text('No Hero announcements match your selected route, date and seat requirement right now. Please try another date or check again later.'),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CLOSE'))],
+        ));
         return;
       }
       await showModalBottomSheet<void>(
@@ -1166,8 +1180,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (from.toLowerCase() == enteredDestination.toLowerCase() && !isDriverOutstationRound) { _notice('Pickup and destination must be different.', error: true); return; }
     final origin = selectedPickup;
     final enteredTarget = selectedDrop;
-    if (origin == null || enteredTarget == null || routeKm == null || routeKm! <= 0) {
-      _notice('Select the location details from suggestions and wait for the route calculation.', error: true);
+    if (origin == null || enteredTarget == null) {
+      _notice('Select pickup and drop locations from the suggestions.', error: true);
       return;
     }
     final target = isDriverOutstationRound ? origin : enteredTarget;
@@ -1181,7 +1195,11 @@ class _HomeScreenState extends State<HomeScreen> {
         _notice('Select your departure date and time.', error: true);
         return;
       }
-      _findSeatSharingTrips();
+      await _findSeatSharingTrips();
+      return;
+    }
+    if (routeKm == null || routeKm! <= 0) {
+      _notice('The road route is not ready. Please wait or retry the route calculation.', error: true);
       return;
     }
     if (isDriver && driverStartDate == null) { _notice('Choose the driver booking start date.', error: true); return; }
@@ -1918,6 +1936,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _notice(String s,{bool error=false}){if(!mounted)return;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s),backgroundColor:error?qorzRed:const Color(0xFF287A43)));}
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pickupFocus.dispose();
     _dropFocus.dispose();
     pickup.dispose();
@@ -2110,10 +2129,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 SizedBox(height: 46, child: FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: qorzOrange, padding: const EdgeInsets.symmetric(horizontal: 20),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                  onPressed: bookingBusy || routeLoading ? null
-                    : routeKm == null ? _calculateRoadRoute : _requestRide,
-                  child: bookingBusy || routeLoading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : Text(routeKm == null ? 'RETRY ROUTE' : service == 'Seat Sharing' ? 'FIND SHARED SEATS' : 'BOOK NOW', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
+                  onPressed: bookingBusy || (routeLoading && service != 'Seat Sharing') ? null
+                    : service == 'Seat Sharing' ? _requestRide : routeKm == null ? _calculateRoadRoute : _requestRide,
+                  child: bookingBusy || (routeLoading && service != 'Seat Sharing') ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : Text(service == 'Seat Sharing' ? 'SEARCH TRIPS' : routeKm == null ? 'RETRY ROUTE' : 'BOOK NOW', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
                 )),
               ]),
             )),
@@ -3002,7 +3021,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted || requestId != _routeRequestId || !identical(from, selectedPickup) || !identical(to, selectedDrop)) return;
       setState(() { routeKm = (route['distance'] as num).toDouble() / 1000; routeMinutes = (route['duration'] as num).toDouble() / 60; routePoints = _decodeRoute(route['geometry']?.toString() ?? ''); if (service == 'Cab') driverTripArea = _isCityTrip(from, to) ? 'city' : 'outstation'; });
     } catch (_) {
-      if (mounted && requestId == _routeRequestId) _notice('Could not calculate the road route. Please try again.', error: true);
+      if (mounted && requestId == _routeRequestId) _notice('Could not calculate the road route. Tap RETRY ROUTE to try again.', error: true);
     } finally {
       if (mounted && requestId == _routeRequestId) setState(() => routeLoading = false);
     }
