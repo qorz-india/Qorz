@@ -51,7 +51,9 @@ jobs:
       - name: Run Flutter tests
         run: flutter test
       - name: Build ARM64 release APK
-        run: flutter build apk --release --target-platform android-arm64
+        env:
+          QORZ_CUSTOMER_MAPBOX_TOKEN: ${{ secrets.QORZ_CUSTOMER_MAPBOX_TOKEN }}
+        run: flutter build apk --release --target-platform android-arm64 --dart-define=QORZ_CUSTOMER_MAPBOX_TOKEN=$QORZ_CUSTOMER_MAPBOX_TOKEN
       - name: Report optimized APK size
         run: |
           apk=build/app/outputs/flutter-apk/app-release.apk
