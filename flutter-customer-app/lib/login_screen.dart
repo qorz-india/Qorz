@@ -40,7 +40,12 @@ class _LoginScreenState extends State<LoginScreen> {
     channel.setMethodCallHandler((call) async {
       if (call.method == 'otpReceived' && call.arguments is String) {
         final code = call.arguments as String;
-        if (RegExp(r'^\d{4} = TextEditingValue(
+        if (RegExp(r'^\d{4}$').hasMatch(code) && mounted && !verified) {
+          if (!otpVisible || busy || requestId.isEmpty) {
+            pendingSmsCode = code;
+            return;
+          }
+          otp.value = TextEditingValue(
             text: code,
             selection: TextSelection.collapsed(offset: code.length),
           );
