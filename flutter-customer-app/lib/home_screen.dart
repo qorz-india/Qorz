@@ -1756,7 +1756,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _showSavedLocations() async {
-    Navigator.pop(context);
+    Navigator.of(context, rootNavigator: true).pop);
     var rows = <Map<String, dynamic>>[];
     var loading = true;
     String? error;
@@ -1783,12 +1783,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 10),
                 TextFormField(controller: place, minLines: 2, maxLines: 3, decoration: const InputDecoration(labelText: 'Full address', alignLabelWithHint: true), validator: (v) => v == null || v.trim().isEmpty ? 'Enter an address.' : null),
               ])) ]), actions: [
-                TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('CANCEL')),
+                TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop, false), child: const Text('CANCEL')),
                 FilledButton(onPressed: () {
-                  if (formKey.currentState!.validate()) Navigator.pop(context, true);
+                  if (formKey.currentState!.validate()) Navigator.of(context, rootNavigator: true).pop, true);
                 }, child: const Text('SAVE')),
               ],
-            ),
           );
           if (ok == true) {
             try {
@@ -1802,8 +1801,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         Future<void> remove(Map<String, dynamic> row) async {
           final yes = await _qorzMenuDialog<bool>(sheetContext, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Delete saved location?'), Text('Delete "${row['label']}" from your saved locations?') ]), actions: [
-              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('NO')),
-              FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('YES, DELETE')),
+              TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop, false), child: const Text('NO')),
+              FilledButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop, true), child: const Text('YES, DELETE')),
             ],
           ));
           if (yes == true) {
@@ -1880,8 +1879,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final choice = await _qorzMenuDialog<String>(context, child: Column(mainAxisSize: MainAxisSize.min, children: [
       const Text('Policies', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
       for (final name in ['Cancellation Policy', 'Booking Policy', 'Privacy Policy'])
-        ListTile(title: Text(name), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.pop(context, name)),
-    ]), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('CLOSE'))]);
+        ListTile(title: Text(name), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context, rootNavigator: true).pop, name)),
+    ]), actions: [TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop), child: const Text('CLOSE'))]);
     if (!mounted || choice == null) return;
     if (choice == 'Cancellation Policy') { await _showCancellationPolicy(); }
     else if (choice == 'Booking Policy') { await _showBookingPolicy(); }
@@ -1892,16 +1891,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await _qorzMenuDialog<void>(context, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('QORZ Booking Policy', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), const Text(
         'Please verify your pickup and drop locations, selected service, vehicle option, fare estimate and booking time before confirming. Booking requests are subject to Hero availability and confirmation. Keep your registered phone reachable for trip updates. Do not share your trip-start OTP until you are physically with the assigned Hero and ready to begin the trip. Cancellation is subject to the QORZ Cancellation Policy. Final fare and trip details are shown in the booking and trip records.'
-      ) ]), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('CLOSE'))],
+      ) ]), actions: [TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop), child: const Text('CLOSE'))],
     ));
   }
 
   Future<void> _showLegalInfo(String title) async {
     await _qorzMenuDialog<void>(context, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), Text('For the current official $title, please visit qorz.in or contact QORZ Support at 8147004744.') ]), actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('CLOSE')),
+        TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop), child: const Text('CLOSE')),
         FilledButton(onPressed: () {
-          Navigator.pop(context);
+          Navigator.of(context, rootNavigator: true).pop);
           launchUrl(Uri.parse('https://qorz.in'), mode: LaunchMode.externalApplication);
         }, child: const Text('OPEN QORZ WEBSITE')),
       ],
@@ -1909,21 +1908,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _confirmLogout() async {
-    Navigator.pop(context);
+    Navigator.of(context, rootNavigator: true).pop);
     final yes = await _qorzMenuDialog<bool>(context, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('Confirm logout', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), const Text('Are you sure you want to log out of QORZ?') ]), actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('NO')),
+        TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop, false), child: const Text('NO')),
         FilledButton(style: FilledButton.styleFrom(backgroundColor: qorzRed),
-          onPressed: () => Navigator.pop(context, true), child: const Text('YES, LOG OUT')),
+          onPressed: () => Navigator.of(context, rootNavigator: true).pop, true), child: const Text('YES, LOG OUT')),
       ],
     ));
     if (yes == true) await logout();
   }
 
   Future<void> _showWalletUnavailable() async {
-    Navigator.pop(context);
+    Navigator.of(context, rootNavigator: true).pop);
     await _qorzMenuDialog<void>(context, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('QORZ Wallet', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), const Text('The customer wallet is not connected in this app yet. No wallet balance or payment details are available to display.') ]), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('CLOSE'))],
+      const Text('QORZ Wallet', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), const Text('The customer wallet is not connected in this app yet. No wallet balance or payment details are available to display.') ]), actions: [TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop), child: const Text('CLOSE'))],
     ));
   }
 
