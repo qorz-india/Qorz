@@ -52,6 +52,12 @@ jobs:
         run: flutter test
       - name: Build ARM64 release APK
         run: flutter build apk --release --target-platform android-arm64
+      - name: Report optimized APK size
+        run: |
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          test -s "$apk"
+          stat -c 'APK size: %s bytes' "$apk"
+          du -h "$apk"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
