@@ -32,6 +32,54 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Checkout approved branding from main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: brand-source
+          sparse-checkout: |
+            public/qorztm_Hero__app_icon.webp
+            public/qorz_tm_only_logo.webp
+            public/qorz_technologies_tm_logo.png
+          sparse-checkout-cone-mode: false
+      - name: Generate Hero icon and sharp brand logo from GitHub originals
+        working-directory: .
+        run: |
+          python3 -m pip install --user Pillow
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          source = Path('brand-source/public')
+          res = Path('native-android/app/src/main/res')
+          icon = Image.open(source/'qorztm_Hero__app_icon.webp').convert('RGBA')
+          assert icon.width == icon.height and icon.width >= 1024, f'Invalid Hero icon: {icon.size}'
+          for density, size in {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}.items():
+              folder = res/f'mipmap-{density}'
+              folder.mkdir(parents=True, exist_ok=True)
+              for name in ('qorz_hero_app_icon','qorz_hero_launcher'):
+                  for ext in ('png','webp'): (folder/f'{name}.{ext}').unlink(missing_ok=True)
+              legacy = icon.resize((size,size), Image.Resampling.LANCZOS)
+              legacy.save(folder/'qorz_hero_launcher.webp', lossless=True, method=6)
+              canvas_size = round(size*2.25)
+              foreground = Image.new('RGBA',(canvas_size,canvas_size),(255,255,255,0))
+              safe = round(canvas_size*0.72)
+              artwork = icon.resize((safe,safe),Image.Resampling.LANCZOS)
+              foreground.alpha_composite(artwork,((canvas_size-safe)//2,(canvas_size-safe)//2))
+              foreground.save(folder/'qorz_hero_app_icon.webp',lossless=True,method=6)
+          candidates=[]
+          for name in ('qorz_tm_only_logo.webp','qorz_technologies_tm_logo.png'):
+              image=Image.open(source/name).convert('RGBA')
+              box=image.getchannel('A').getbbox()
+              if box: image=image.crop(box)
+              candidates.append(image)
+          logo=max(candidates,key=lambda image:image.width/image.height)
+          assert logo.width/logo.height>1.2, f'No horizontal logo: {logo.size}'
+          logo.thumbnail((2200,1000),Image.Resampling.LANCZOS)
+          folder=res/'drawable-nodpi'
+          for ext in ('png','webp'): (folder/f'qorz_main_logo_vertical_new.{ext}').unlink(missing_ok=True)
+          logo.save(folder/'qorz_main_logo_vertical_new.webp',lossless=True,method=6)
+          print(f'Hero icon {icon.size}, logo {logo.size}')
+          PY
       - name: Install WebP encoder
         run: |
           # The hosted runner's Microsoft package feed can intermittently return HTTP 403.
