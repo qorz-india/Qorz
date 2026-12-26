@@ -269,7 +269,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Image.asset(
-                            'assets/qorz_uploaded_logo.png',
+                            'assets/qorz_tm_popup.png',
                             height: 42,
                             width: 100,
                             fit: BoxFit.contain,
