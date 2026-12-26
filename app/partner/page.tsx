@@ -630,7 +630,7 @@ export default function PartnerPage() {
       } else if (status === "in_progress") {
         const entered=tripOtpInput;
         if (!entered) { setBusy(false); return; }
-        if (!/^\d{6}$/.test(entered.trim())) throw new Error("Enter the customer 6-digit OTP.");
+        if (!/^\d{4}$/.test(entered.trim())) throw new Error("Enter the customer 4-digit OTP.");
         const {data,error:e}=await supabase.rpc("qorz_partner_start_trip",{p_booking_id:b.id,p_otp:entered.trim()});
         if(e) throw e;
         updated=(Array.isArray(data)?data[0]:data) as Booking;
@@ -1195,8 +1195,8 @@ export default function PartnerPage() {
           {activeTrip.status==="driver_arrived"&&<>
             <div className="partner-waiting-card"><b>Customer waiting time</b><strong>{Math.floor(waitingSeconds/60)}:{String(waitingSeconds%60).padStart(2,"0")}</strong><small>First 5 minutes free · Extra waiting: ₹{waitingCharge.toFixed(2)}</small></div>
             <label className="partner-otp-label">Customer trip OTP</label>
-            <input className="partner-otp-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={tripOtpInput} onChange={e=>setTripOtpInput(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="Enter 6-digit customer OTP"/>
-            <div className="partner-swipe-action"><b>Slide to start trip after OTP verification</b><input aria-label="Slide to start trip after OTP verification" type="range" min="0" max="100" value={tripActionSwipe} disabled={busy||tripOtpInput.length!==6} onChange={e=>{const v=Number(e.target.value);setTripActionSwipe(v);if(v>=95){setTripActionSwipe(0);void updateStatus(activeTrip,"in_progress");}}}/><small>→ Slide right to verify OTP and START TRIP</small></div>
+            <input className="partner-otp-input" inputMode="numeric" autoComplete="one-time-code" maxLength={4} value={tripOtpInput} onChange={e=>setTripOtpInput(e.target.value.replace(/\D/g,"").slice(0,4))} placeholder="Enter 4-digit customer OTP"/>
+            <div className="partner-swipe-action"><b>Slide to start trip after OTP verification</b><input aria-label="Slide to start trip after OTP verification" type="range" min="0" max="100" value={tripActionSwipe} disabled={busy||tripOtpInput.length!==4} onChange={e=>{const v=Number(e.target.value);setTripActionSwipe(v);if(v>=95){setTripActionSwipe(0);void updateStatus(activeTrip,"in_progress");}}}/><small>→ Slide right to verify OTP and START TRIP</small></div>
             <button type="button" className="partner-cancel-before-otp" disabled={busy} onClick={()=>{if(window.confirm("Cancel this booking before customer OTP verification?"))void updateStatus(activeTrip,"cancelled");}}>Cancel booking · Before OTP only</button>
           </>}
           {activeTrip.status==="in_progress"&&<>
