@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
     }
     if (action === "start") {
       if (booking.status !== "driver_arrived") return NextResponse.json({ error: "Mark arrival before starting the trip." }, { status: 409 });
-      if (typeof otp !== "string" || !/^\d{6}$/.test(otp)) return NextResponse.json({ error: "Enter the customer's 6-digit OTP." }, { status: 400 });
+      if (typeof otp !== "string" || !/^\d{4}$/.test(otp)) return NextResponse.json({ error: "Enter the customer's 4-digit OTP." }, { status: 400 });
       const { data, error } = await auth.rpc("qorz_partner_start_trip", { p_booking_id: booking_id, p_otp: otp });
       if (error) throw error;
       return NextResponse.json({ ok: true, booking: Array.isArray(data) ? data[0] : data });
