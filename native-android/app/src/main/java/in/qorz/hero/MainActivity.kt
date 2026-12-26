@@ -3378,6 +3378,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     fun verifyOtp() {
         if (busy || otp.length != 4 || (otpChannel == "sms" && msg91ReqId.isBlank())) return
         autoVerifyAttempted = true
+        autoVerifyAttempted = true
         scope.launch {
             busy = true
             error = ""
