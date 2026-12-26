@@ -263,13 +263,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final current = isPickup ? selectedPickup : selectedDrop;
     LatLng point = current == null ? const LatLng(12.9716, 77.5946) : LatLng((current['lat'] as num).toDouble(), (current['lon'] as num).toDouble());
     final controller = MapController();
-    final chosen = await showModalBottomSheet<LatLng>(context: context, isScrollControlled: true, backgroundColor: Colors.white, builder: (ctx) => SizedBox(height: MediaQuery.of(ctx).size.height * .78, child: Column(children: [
+    final chosen = await showModalBottomSheet<LatLng>(context: context, useRootNavigator: true, isScrollControlled: true, backgroundColor: Colors.white, builder: (ctx) => SizedBox(height: MediaQuery.of(ctx).size.height * .78, child: Column(children: [
       const Padding(padding: EdgeInsets.all(12), child: Text('Tap the map to pin your location', style: TextStyle(fontWeight: FontWeight.w800))),
       Expanded(child: StatefulBuilder(builder: (ctx, refresh) => FlutterMap(mapController: controller, options: MapOptions(initialCenter: point, initialZoom: 13, onTap: (tap, pos) { point = pos; refresh(() {}); }), children: [
         TileLayer(urlTemplate: 'https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/{z}/{x}/{y}@2x?access_token={accessToken}', additionalOptions: const {'accessToken': _mapboxToken}, userAgentPackageName: 'in.qorz.customer'),
         MarkerLayer(markers: [Marker(point: point, width: 42, height: 42, child: const Icon(Icons.location_pin, color: qorzRed, size: 40))]),
       ]))),
-      SafeArea(child: Padding(padding: const EdgeInsets.all(12), child: SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(context, point), child: const Text('USE THIS LOCATION'))))),
+      SafeArea(child: Padding(padding: const EdgeInsets.all(12), child: SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.of(ctx).pop(point), child: const Text('USE THIS LOCATION'))))),
     ])));
     if (chosen == null || !mounted) return;
     try {
@@ -1830,6 +1830,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 TextFormField(controller: label, decoration: const InputDecoration(labelText: 'Label (Home, Work...)'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter a label.' : null),
                 const SizedBox(height: 10),
                 TextFormField(controller: place, minLines: 2, maxLines: 3, decoration: const InputDecoration(labelText: 'Full address', alignLabelWithHint: true), validator: (v) => v == null || v.trim().isEmpty ? 'Enter an address.' : null),
+                Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () async {
+                  final chosen = await showModalBottomSheet<LatLng>(context: context, useRootNavigator: true, isScrollControlled: true, builder: (ctx) { LatLng point = const LatLng(12.9716, 77.5946); return StatefulBuilder(builder: (ctx, refresh) => SizedBox(height: MediaQuery.of(ctx).size.height * .78, child: Column(children: [const Padding(padding: EdgeInsets.all(16), child: Text('Tap the map to pin your location')), Expanded(child: FlutterMap(options: MapOptions(initialCenter: point, initialZoom: 13, onTap: (_, pos) => refresh(() => point = pos)), children: [TileLayer(urlTemplate: 'https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/{z}/{x}/{y}@2x?access_token={accessToken}', additionalOptions: const {'accessToken': _mapboxToken}, userAgentPackageName: 'in.qorz.customer', errorTileCallback: (tile, error, stackTrace) {}), MarkerLayer(markers: [Marker(point: point, width: 42, height: 42, child: const Icon(Icons.location_pin, color: qorzRed, size: 40))])])), SafeArea(child: FilledButton(onPressed: () => Navigator.of(ctx).pop(point), child: const Text('USE THIS LOCATION')))]))); });
+                  if (chosen == null) return;
+                  try { final result = await _reverseGeocode(chosen.latitude, chosen.longitude); if (sheetContext.mounted) place.text = result['label'].toString(); } catch (e) { if (mounted) _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
+                }, icon: const Icon(Icons.map_outlined), label: const Text('PIN ON MAP'))),
               ])) ]), actions: [
                 TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop(false), child: const Text('CANCEL')),
                 FilledButton(onPressed: () {
@@ -2196,7 +2201,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ],
           ),
         ),
-        if (tab == 0 && _activeTrackingBooking() != null && !(selectedPickup != null && selectedDrop != null && (service == 'Cab' || service == 'Driver' || service == 'Seat Sharing')))
+        if (MediaQuery.of(context).viewInsets.bottom == 0 && tab == 0 && _activeTrackingBooking() != null && !(selectedPickup != null && selectedDrop != null && (service == 'Cab' || service == 'Driver' || service == 'Seat Sharing')))
           Positioned(
             left: 16, right: 16, bottom: 84,
             child: SafeArea(top: false, child: SizedBox(
@@ -2209,7 +2214,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             )),
           )
-        else if (tab == 0 && selectedPickup != null && selectedDrop != null && (service == 'Cab' || service == 'Driver' || service == 'Seat Sharing'))
+        else if (MediaQuery.of(context).viewInsets.bottom == 0 && tab == 0 && selectedPickup != null && selectedDrop != null && (service == 'Cab' || service == 'Driver' || service == 'Seat Sharing'))
           Positioned(
             left: 16, right: 16, bottom: 84,
             child: SafeArea(top: false, child: Container(
@@ -2246,13 +2251,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ]),
             )),
           ),
-        Positioned(
+        if (MediaQuery.of(context).viewInsets.bottom == 0) Positioned(
           left: 22,
           right: 22,
           // Keep the floating navigation anchored to the physical screen
           // bottom when the keyboard resizes the body. The keyboard may
           // cover it while typing; it must not float above the keyboard.
-          bottom: 8 - MediaQuery.of(context).viewInsets.bottom,
+          bottom: 8,
           child: SafeArea(
             top: false,
             child: Container(
@@ -3137,15 +3142,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (_mapboxToken.isEmpty) throw Exception('Mapbox token missing');
       final uri = Uri.https('api.mapbox.com', '/directions/v5/mapbox/driving/$coordinates', {'overview': 'full', 'geometries': 'polyline', 'steps': 'false', 'access_token': _mapboxToken});
       final response = await http.get(uri).timeout(const Duration(seconds: 15));
-      if (response.statusCode != 200) throw Exception('Route service unavailable');
+      if (response.statusCode != 200) throw Exception('Mapbox Directions HTTP ${response.statusCode}');
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       final routes = body['routes'] as List<dynamic>? ?? [];
       if (routes.isEmpty) throw Exception('No road route found');
       final route = routes.first as Map<String, dynamic>;
       if (!mounted || requestId != _routeRequestId || !identical(from, selectedPickup) || !identical(to, selectedDrop)) return;
       setState(() { routeKm = (route['distance'] as num).toDouble() / 1000; routeMinutes = (route['duration'] as num).toDouble() / 60; routePoints = _decodeRoute(route['geometry']?.toString() ?? ''); if (service == 'Cab') driverTripArea = _isCityTrip(from, to) ? 'city' : 'outstation'; });
-    } catch (_) {
-      if (mounted && requestId == _routeRequestId) _notice('Could not calculate the road route. Tap BOOK NOW to retry the route.', error: true);
+    } catch (e) {
+      if (mounted && requestId == _routeRequestId) _notice('Could not calculate the road route: ${e.toString().replaceFirst('Exception: ', '')}', error: true);
     } finally {
       if (mounted && requestId == _routeRequestId) setState(() => routeLoading = false);
     }
