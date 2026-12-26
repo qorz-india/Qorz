@@ -375,13 +375,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Map<String, dynamic>? _autoTariff() {
     final city = (selectedPickup?['city'] ?? '').toString().trim().toLowerCase();
     final state = (selectedPickup?['state'] ?? '').toString().trim().toLowerCase();
-    if (city.isEmpty || state.isEmpty) return null;
+    if (selectedPickup == null) return null;
     final date = _autoPickupDate();
     for (final row in _autoTariffs) {
       final effective = DateTime.tryParse(row['effective_from']?.toString() ?? '');
-      if (effective == null || date.isBefore(effective) || row['state'].toString().toLowerCase() != state) continue;
+      if (effective == null || date.isBefore(effective) || (row['id'] != 'bengaluru' && row['state'].toString().toLowerCase() != state)) continue;
       final aliases = (row['city_aliases'] as List).map((e) => e.toString().toLowerCase());
-      if (aliases.contains(city)) return row;
+      if (aliases.contains(city) || (row['id'] == 'bengaluru' && aliases.contains('*'))) return row;
     }
     return null;
   }
