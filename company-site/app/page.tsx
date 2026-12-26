@@ -7,7 +7,7 @@ export default function Page() {
   return (
     <main className="site">
       <header className="nav">
-        <a className="brand" href="#"><img src="/qorz_technologies_tm_logo.png" alt="QORZ™ Technologies" style={{ width: 175, height: 54, objectFit: "cover", objectPosition: "center", display: "block", borderRadius: 10, background: "#fff" }} /></a>
+        <a className="brand" href="#"><span style={{ width: 175, maxWidth: "88%", height: 54, display: "block", overflow: "hidden", borderRadius: 10, background: "#fff" }}><img src="/qorz_technologies_tm_logo.png" alt="QORZ™ Technologies" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block", transform: "scale(1.45)" }} /></span></a>
         <nav className={menuOpen ? "navLinks open" : "navLinks"}>
           <a href="#build" onClick={close}>What We Build</a>
           <a href="#how" onClick={close}>How It Works</a>
@@ -74,7 +74,7 @@ export default function Page() {
       </section>
 
       <section className="section" id="mobility">
-        <img src="/qorz_mobility_tm_logo.png" alt="QORZ™ Mobility" style={{ width: 320, maxWidth: "88%", height: 96, objectFit: "cover", display: "block", borderRadius: 16, background: "#fff", marginBottom: 18 }} />
+        <span style={{ width: 320, maxWidth: "88%", height: 96, display: "block", overflow: "hidden", borderRadius: 16, background: "#fff", marginBottom: 18 }}><img src="/qorz_mobility_tm_logo.png" alt="QORZ™ Mobility" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block", transform: "scale(1.45)" }} /></span>
         <div className="secHead"><span>03</span><i></i></div>
         <h2>Our First <span>Product</span></h2>
         <div className="product">
@@ -121,9 +121,16 @@ export default function Page() {
 
       <footer className="footer">
         <div className="footTop">
-          <img src="/qorz_technologies_tm_logo.png" alt="QORZ™ Technologies" style={{ width: 215, height: 64, objectFit: "cover", objectPosition: "center", display: "block", borderRadius: 12, background: "#fff" }} />
+          <span style={{ width: 215, maxWidth: "88%", height: 64, display: "block", overflow: "hidden", borderRadius: 12, background: "#fff" }}><img src="/qorz_technologies_tm_logo.png" alt="QORZ™ Technologies" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block", transform: "scale(1.45)" }} /></span>
           <nav><a href="#build">What We Build</a><a href="#how">How It Works</a><a href="#mobility">QORZ Mobility</a><a href="#ambition">Our Ambition</a><a href="#contact">Contact</a></nav>
           <a className="topLink" href="#">Back to top ↑</a>
+        </div>
+
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", margin: "22px 0 6px" }}>
+          <span style={{ fontWeight: 800 }}>Follow us @qorzapp</span>
+          <a href="https://www.youtube.com/@qorzapp" target="_blank" rel="noreferrer" style={{ background: "#ff0000", color: "#fff", padding: "9px 16px", borderRadius: 999, fontWeight: 800, textDecoration: "none" }}>▶ YouTube</a>
+          <a href="https://www.facebook.com/qorzapp" target="_blank" rel="noreferrer" style={{ background: "#1877f2", color: "#fff", padding: "9px 16px", borderRadius: 999, fontWeight: 800, textDecoration: "none" }}>f Facebook</a>
+          <a href="https://www.instagram.com/qorzapp" target="_blank" rel="noreferrer" style={{ background: "#e1306c", color: "#fff", padding: "9px 16px", borderRadius: 999, fontWeight: 800, textDecoration: "none" }}>◎ Instagram</a>
         </div>
         <p>© 2026 QORZ Technologies · QORZ Mobility is a product of QORZ Technologies · <a href="mailto:admin@qorz.in">admin@qorz.in</a></p>
       </footer>
