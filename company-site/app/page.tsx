@@ -73,7 +73,8 @@ export default function Page() {
         </div>
       </section>
 
-      <img src="/qorz_mobility_tm_logo.png" alt="QORZ Mobility" style={{ width: 320, maxWidth: "88%", height: 96, objectFit: "cover", display: "block", borderRadius: 16, background: "#fff", marginBottom: 18 }} />
+      <section className="section" id="mobility">
+        <img src="/qorz_mobility_tm_logo.png" alt="QORZ™ Mobility" style={{ width: 320, maxWidth: "88%", height: 96, objectFit: "cover", display: "block", borderRadius: 16, background: "#fff", marginBottom: 18 }} />
         <div className="secHead"><span>03</span><i></i></div>
         <h2>Our First <span>Product</span></h2>
         <div className="product">
