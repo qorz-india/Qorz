@@ -21,7 +21,16 @@ if needle in s:
 else:
     s = s.rstrip() + "\n\n" + deps
 s = s.replace('namespace = "com.qorz.customer"', 'namespace = "in.qorz.customer"')
+release_marker = "buildTypes {"
+if release_marker not in s or "release {" not in s:
+    raise SystemExit("Cannot safely locate release build configuration")
+s = s.replace("release {", "release {\n            isMinifyEnabled = true\n            isShrinkResources = true\n            proguardFiles(getDefaultProguardFile(\"proguard-android-optimize.txt\"), \"proguard-rules.pro\")", 1)
 p.write_text(s)
+Path("android/app/proguard-rules.pro").write_text("""# Preserve the native OTP bridge and its SDK integration.
+-keep class in.qorz.customer.MainActivity { *; }
+-keep class com.msg91.** { *; }
+-keep class com.google.android.gms.auth.api.phone.** { *; }
+""")
 p = Path("android/app/src/main/AndroidManifest.xml")
 s = p.read_text().replace('android:label="customer"', 'android:label="QORZ"')
 permission = '    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n'
