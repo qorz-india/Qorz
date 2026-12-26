@@ -34,7 +34,11 @@ export async function POST(request: NextRequest) {
       if (typeof otp !== "string" || !/^\d{4}$/.test(otp)) return NextResponse.json({ error: "Enter the customer's 4-digit OTP." }, { status: 400 });
       const { data, error } = await auth.rpc("qorz_partner_start_trip", { p_booking_id: booking_id, p_otp: otp });
       if (error) throw error;
-      return NextResponse.json({ ok: true, booking: Array.isArray(data) ? data[0] : data });
+      const startedBooking = Array.isArray(data) ? data[0] : data;
+      if (!startedBooking || startedBooking.status !== "in_progress") {
+        return NextResponse.json({ error: "Incorrect or temporarily locked OTP. Please check the customer's 4-digit OTP and try again." }, { status: 409 });
+      }
+      return NextResponse.json({ ok: true, booking: startedBooking });
     }
     if (action === "location") {
       if (booking.status !== "in_progress") return NextResponse.json({ error: "GPS tracking is available only during an active trip." }, { status: 409 });
