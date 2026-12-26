@@ -60,6 +60,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int tab = 0;
   int? pressedNavIndex;
   final data = CustomerDataService();
+  List<Map<String, dynamic>> _autoTariffs = [];
+  bool _autoTariffsLoading = true;
   bool bookingBusy = false, tripsBusy = false;
   List<CustomerBooking> bookings = [];
   final Set<String> _shownAdvanceAssignmentBookings = {};
@@ -87,6 +89,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _loadBookings();
     });
     _loadSavedLocations();
+    _loadAutoTariffs();
     _loadProfileAvatar();
     _promotionTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!mounted || !_promotionController.hasClients || _pickupFocus.hasFocus || _dropFocus.hasFocus) return;
@@ -363,8 +366,43 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _loadAutoTariffs() async {
+    try { final rows = await data.loadGovernmentAutoTariffs(); if (mounted) setState(() { _autoTariffs = rows; _autoTariffsLoading = false; }); }
+    catch (_) { if (mounted) setState(() => _autoTariffsLoading = false); }
+  }
+
+  Map<String, dynamic>? _autoTariff() {
+    final city = (selectedPickup?['city'] ?? '').toString().trim().toLowerCase();
+    final state = (selectedPickup?['state'] ?? '').toString().trim().toLowerCase();
+    if (city.isEmpty || state.isEmpty) return null;
+    final date = _autoPickupDate();
+    for (final row in _autoTariffs) {
+      final effective = DateTime.tryParse(row['effective_from']?.toString() ?? '');
+      if (effective == null || date.isBefore(effective) || row['state'].toString().toLowerCase() != state) continue;
+      final aliases = (row['city_aliases'] as List).map((e) => e.toString().toLowerCase());
+      if (aliases.contains(city)) return row;
+    }
+    return null;
+  }
+
+  DateTime _autoPickupDate() => bookingMode == 'advance' && scheduledAt != null ? scheduledAt! : DateTime.now();
+
+  double _autoFare() {
+    final tariff = _autoTariff();
+    if (tariff == null || routeKm == null || routeKm! <= 0) return 0;
+    final minKm = (tariff['minimum_km'] as num).toDouble();
+    final base = (tariff['minimum_fare'] as num).toDouble();
+    final rate = (tariff['per_km'] as num).toDouble();
+    final date = _autoPickupDate();
+    final start = (tariff['night_start'] as num).toInt(), end = (tariff['night_end'] as num).toInt();
+    final night = start > end ? date.hour >= start || date.hour < end : date.hour >= start && date.hour < end;
+    final multiplier = night ? (tariff['night_multiplier'] as num).toDouble() : 1.0;
+    return double.parse(((base + math.max(0, routeKm! - minKm) * rate) * multiplier).toStringAsFixed(2));
+  }
+
   double _fareForVehicle(String vehicle) {
     if (routeKm == null || selectedPickup == null || selectedDrop == null) return 0;
+    if (vehicle == 'Auto') return _autoFare();
     final city = _isCityTrip(selectedPickup!, selectedDrop!);
     final hour = bookingMode == 'advance' && scheduledAt != null ? scheduledAt!.hour : DateTime.now().hour;
     if (rentalPackage) {
@@ -625,7 +663,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final fare = _fareForVehicle(vehicle);
         final subtitle = vehicle == 'Auto' ? 'Auto rickshaw • 3 seats' : vehicle == 'Hatchback' ? 'Compact • 4 seats' : vehicle == 'Sedan' ? 'Comfort • 4 seats' : vehicle == 'Ertiga' ? 'Family • 6 seats' : 'Premium • 6 seats';
         return GestureDetector(
-          onTap: () => setState(() => selectedVehicle = vehicle),
+          onTap: () => setState(() { selectedVehicle = vehicle; if (vehicle == 'Auto') rentalPackage = false; }),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             margin: const EdgeInsets.only(bottom: 5),
@@ -639,7 +677,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Text(subtitle, style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
               ])),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(fare > 0 ? '₹' + fare.round().toString() : vehicle == 'Auto' ? 'FARE SETUP' : '—', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: qorzOrange)),
+                Text(fare > 0 ? '₹' + (vehicle == 'Auto' ? fare.toStringAsFixed(2) : fare.round().toString()) : vehicle == 'Auto' ? (_autoTariffsLoading ? 'LOADING' : 'UNAVAILABLE') : '—', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: qorzOrange)),
                 Text(active ? 'SELECTED' : 'SELECT', style: TextStyle(fontSize: 8, letterSpacing: .8, fontWeight: FontWeight.w900, color: active ? qorzOrange : const Color(0xFF8B8178))),
               ]),
               const SizedBox(width: 4),
@@ -1184,7 +1222,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final isDriver = service == 'Driver';
     final isDriverOutstationRound = isDriver && driverTripArea == 'outstation' && driverTripDirection == 'round_trip';
     if (from.isEmpty || enteredDestination.isEmpty) { _notice(isDriverOutstationRound ? 'Enter pickup and the outstation travel destination.' : 'Enter pickup and destination.', error: true); return; }
-    if (service == 'Cab' && selectedVehicle == 'Auto') { _notice('Auto fare is not configured yet. Please select another cab type until the Auto tariff is added.', error: true); return; }
+    if (service == 'Cab' && selectedVehicle == 'Auto' && _autoFare() <= 0) { _notice('Government Auto tariff is not available for this pickup location. Please select another service.', error: true); return; }
     if (from.toLowerCase() == enteredDestination.toLowerCase() && !isDriverOutstationRound) { _notice('Pickup and destination must be different.', error: true); return; }
     final origin = selectedPickup;
     final enteredTarget = selectedDrop;
@@ -1241,16 +1279,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (uid == null || uid.isEmpty) throw Exception('Customer session is missing. Please log in again.');
       final cityTrip = service == 'Driver' ? driverTripArea == 'city' : _isCityTrip(origin, target);
       final area = cityTrip ? 'city' : 'outstation';
-      final serviceKey = service == 'Driver' ? 'driver' : rentalPackage ? 'rental' : 'cab';
+      final serviceKey = service == 'Driver' ? 'driver' : rentalPackage && selectedVehicle != 'Auto' ? 'rental' : 'cab';
       final type = serviceKey + '_' + area;
       final hour = isDriver ? (driverStartTime?.hour ?? DateTime.now().hour) : bookingMode == 'advance' && scheduledAt != null ? scheduledAt!.hour : DateTime.now().hour;
-      final fare = isDriver ? (cityTrip ? 299.0 : 1300.0 * _driverOutstationDays) : _estimateFare(cityTrip: cityTrip, km: routeKm!, hour: hour);
+      final fare = isDriver ? (cityTrip ? 299.0 : 1300.0 * _driverOutstationDays) : selectedVehicle == 'Auto' ? _autoFare() : _estimateFare(cityTrip: cityTrip, km: routeKm!, hour: hour);
       if (fare <= 0 || !fare.isFinite) throw Exception('Fare could not be calculated for this route.');
       final rentalHours = [4, 8, 12][rentalPackageIndex];
       final rentalKm = [40, 80, 120][rentalPackageIndex];
       final airportRoute = _isAirportRoute(origin, target);
       final details = <String, dynamic>{
         'source': 'qorz_flutter_customer',
+        if (!isDriver && selectedVehicle == 'Auto') 'government_auto_tariff': {..._autoTariff()!, 'quoted_fare': fare, 'pickup_local_time': _autoPickupDate().toIso8601String()},
         'service': serviceKey,
         'area': area,
         'route_kind': airportRoute ? 'airport' : area,
@@ -2168,7 +2207,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     : service == 'Driver'
                     ? '₹' + (driverTripArea == 'city' ? 299 : 1300 * _driverOutstationDays).toString()
                     : service == 'Cab' && selectedVehicle == 'Auto'
-                      ? 'Fare not set'
+                      ? (_autoFare() > 0 ? '₹' + _autoFare().toStringAsFixed(2) : _autoTariffsLoading ? 'Loading tariff…' : 'Tariff unavailable')
                       : '₹' + _fareForVehicle(selectedVehicle).round().toString(),
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: qorzInk)),
                 ])) else const Expanded(child: Text('Find available Hero trips', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: qorzInk))),
