@@ -27,7 +27,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   static const _mapboxToken = String.fromEnvironment('QORZ_CUSTOMER_MAPBOX_TOKEN');
   bool _mapboxTilesFailed = false;
   String? _routeError;
-  String? _routeProvider;
   String get _mapTileUrl => _mapboxToken.startsWith('pk.') && !_mapboxTilesFailed
       ? 'https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}?access_token={accessToken}'
       : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -3149,7 +3148,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (from == null || to == null) { if (mounted) setState(() { routeKm = null; routeMinutes = null; routePoints = []; routeLoading = false; }); return; }
     if ((from['lat'] as num?) == null || (from['lon'] as num?) == null || (to['lat'] as num?) == null || (to['lon'] as num?) == null) return;
     final requestId = ++_routeRequestId;
-    setState(() { routeLoading = true; routeKm = null; routeMinutes = null; routePoints = []; _routeError = null; _routeProvider = null; });
+    setState(() { routeLoading = true; routeKm = null; routeMinutes = null; routePoints = []; _routeError = null; });
     try {
       final coordinates = '${from['lon']},${from['lat']};${to['lon']},${to['lat']}';
       Future<Map<String, dynamic>> fetchRoute(Uri uri) async {
@@ -3183,7 +3182,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (!mounted || requestId != _routeRequestId || !identical(from, selectedPickup) || !identical(to, selectedDrop)) return;
       final points = _decodeRoute(route['geometry'] as String);
       if (points.length < 2) throw Exception('Road geometry unavailable');
-      setState(() { routeKm = (route['distance'] as num).toDouble() / 1000; routeMinutes = (route['duration'] as num).toDouble() / 60; routePoints = points; _routeProvider = provider; _routeError = null; if (service == 'Cab') driverTripArea = _isCityTrip(from, to) ? 'city' : 'outstation'; });
+      setState(() { routeKm = (route['distance'] as num).toDouble() / 1000; routeMinutes = (route['duration'] as num).toDouble() / 60; routePoints = points; _routeError = null; if (service == 'Cab') driverTripArea = _isCityTrip(from, to) ? 'city' : 'outstation'; });
     } catch (e) {
       if (mounted && requestId == _routeRequestId) { setState(() => _routeError = e.toString().replaceFirst('Exception: ', '')); _notice('Road route unavailable. Tap BOOK NOW to retry. $_routeError', error: true); }
     } finally {
