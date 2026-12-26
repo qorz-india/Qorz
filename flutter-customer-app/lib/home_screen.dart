@@ -1804,7 +1804,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop(false), child: const Text('NO')),
               FilledButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop(true), child: const Text('YES, DELETE')),
             ],
-          ));
+          );
           if (yes == true) {
             try { await data.deleteCustomerLocation(row['id'].toString()); await load(); }
             catch (e) { if (mounted) _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
