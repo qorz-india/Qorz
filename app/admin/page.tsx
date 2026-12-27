@@ -139,12 +139,17 @@ export default function AdminPage() {
     if (!pickup?.trim()) return;
     const dropoff = window.prompt("Drop location");
     if (dropoff === null) return;
-    const fareText = window.prompt("Estimated fare in INR", "0");
-    if (fareText === null || !Number.isFinite(Number(fareText)) || Number(fareText)<0) { setMessage("Enter a valid fare."); return; }
+    if (!dropoff.trim()) { setMessage("Drop location is required."); return; }
+    const fareText = window.prompt("Estimated fare in INR (must be greater than zero)", "");
+    if (fareText === null) return;
+    if (!fareText.trim() || !Number.isFinite(Number(fareText)) || Number(fareText) <= 0) { setMessage("Enter a valid fare greater than zero."); return; }
     const scheduledText = window.prompt("Scheduled date/time (optional, ISO format) or leave blank", "");
     if (scheduledText === null) return;
+    const scheduledValue = scheduledText.trim();
+    if (scheduledValue && (!Number.isFinite(Date.parse(scheduledValue)) || Date.parse(scheduledValue) <= Date.now())) { setMessage("Enter a valid future date and time, or leave blank."); return; }
+    if (!window.confirm("Create booking for " + customer.full_name + "?\\n" + pickup.trim() + " → " + dropoff.trim() + "\\nEstimated fare: ₹" + Number(fareText).toFixed(2))) return;
     setSavingId("new-booking");
-    const { error } = await supabase.from("bookings").insert({ user_id: customer.id, service_type: service_type.trim(), vehicle_type: vehicle_type.trim() || null, pickup: pickup.trim(), dropoff: dropoff.trim() || null, estimated_fare: Number(fareText), payment_amount: 0, payment_status: "pending", scheduled_at: scheduledText.trim() || null, status: "requested", booking_details: { created_by_admin: true, entry_type: "direct_admin" } });
+    const { error } = await supabase.from("bookings").insert({ user_id: customer.id, service_type: service_type.trim(), vehicle_type: vehicle_type.trim() || null, pickup: pickup.trim(), dropoff: dropoff.trim() || null, estimated_fare: Number(fareText), payment_amount: 0, payment_status: "pending", scheduled_at: scheduledValue ? new Date(scheduledValue).toISOString() : null, status: "requested", booking_details: { created_by_admin: true, entry_type: "direct_admin" } });
     if (error) setMessage(error.message);
     else { setMessage("Direct booking created."); await loadData(); }
     setSavingId("");
