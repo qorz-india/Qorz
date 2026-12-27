@@ -90,8 +90,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                         children: [
                           Image.asset(
                             'assets/qorz_tm_only_logo.png',
-                            width: 280,
-                            height: 138,
+                            width: double.infinity,
+                            height: 276,
                             fit: BoxFit.contain,
                             errorBuilder: (_, __, ___) => const Text(
                               'QORZ',
