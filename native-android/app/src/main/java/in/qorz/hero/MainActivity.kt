@@ -66,8 +66,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -322,14 +320,14 @@ private const val QORZ_AUTH_API = "https://hero-staging.qorz.in"
 private val QorzSoftBackground = androidx.compose.ui.graphics.Brush.verticalGradient(
     colors = listOf(Color(0xFFFFFDF2), Color(0xFFFFFAF6), Color(0xFFFFF3F2))
 )
-private val CanvasCream = Color(0xFFFFF8E7)
+private val CanvasCream = Color(0xFFFFFAF7)
 private val CardWhite = Color.White
-private val Ink = Color(0xFF29231F)
+private val Ink = Color(0xFF24282D)
 private val Muted = Color(0xFF747B83)
-private val Orange = Color(0xFFFF6B00)
+private val Orange = Color(0xFFE76523)
 private val Line = Color(0xFFE3E6E9)
 private val QorzSuccess = Color(0xFF218838)
-private val QorzDanger = Color(0xFFE94B35)
+private val QorzDanger = Color(0xFFB23A32)
 private val QorzPeach = Color(0xFFFFF0E6)
 
 private fun qorzRoundedFare(value: Double): String {
@@ -687,7 +685,7 @@ private fun QorzHeroApp() {
         }
     }
 
-    MaterialTheme(colorScheme = lightColorScheme(
+    MaterialTheme(typography = androidx.compose.material3.Typography(bodyLarge = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontSize = 15.sp), bodyMedium = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontSize = 14.sp), titleLarge = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontSize = 21.sp, fontWeight = FontWeight.Bold), labelLarge = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontSize = 14.sp, fontWeight = FontWeight.Bold)), colorScheme = lightColorScheme(
         primary = Orange, onPrimary = Color.White,
         background = Color.White, surface = CardWhite, onSurface = Ink
     )) {
@@ -728,9 +726,10 @@ private fun Modifier.physicalButtonFeedback(): Modifier = composed {
 @Composable
 private fun BrandLogo(modifier: Modifier = Modifier) {
     Image(
-        painter = painterResource(R.drawable.qorz_tm_only_logo),
+        painter = painterResource(R.drawable.qorz_main_logo_vertical_new),
         contentDescription = "QORZ",
-        modifier = modifier.sizeIn(maxWidth = 280.dp, maxHeight = 180.dp)
+        modifier = modifier,
+        contentScale = androidx.compose.ui.layout.ContentScale.Fit
     )
 }
 
@@ -746,7 +745,7 @@ private fun SplashScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            BrandLogo(Modifier.fillMaxWidth(.94f).height(260.dp).scale(logoScale.value))
+            BrandLogo(Modifier.width(190.dp).scale(logoScale.value))
 
         }
         Column(
@@ -793,7 +792,7 @@ private fun PartnerBellIcon() {
 
 @Composable
 private fun PartnerNotificationsContent(onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding().padding(horizontal = 22.dp)) {
+    Column(Modifier.fillMaxSize().background(QorzSoftBackground).statusBarsPadding().padding(horizontal = 22.dp)) {
         Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(QorzI18n.t("Notifications"), Modifier.weight(1f), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             TextButton(onClick = onBack, modifier = Modifier.height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)) { Text(QorzI18n.t("CLOSE"), color = Orange, fontWeight = FontWeight.Bold) }
@@ -1083,9 +1082,9 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         if (showNotifications) {
             PartnerNotificationsContent(onBack = { showNotifications = false })
         } else {
-            Column(Modifier.fillMaxSize().background(Color.White)) {
-                Row(Modifier.fillMaxWidth().height(64.dp).background(Color.White).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.qorz_tm_only_logo), "QORZ", Modifier.width(240.dp).height(152.dp))
+            Column(Modifier.fillMaxSize().background(QorzSoftBackground)) {
+                Row(Modifier.fillMaxWidth().height(64.dp).background(QorzSoftBackground).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Image(painterResource(R.drawable.qorz_main_logo_vertical_new), "QORZ", Modifier.width(84.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     Spacer(Modifier.weight(1f))
                     Surface(onClick = { showNotifications = true }, shape = RoundedCornerShape(21.dp), color = Color.White, shadowElevation = 2.dp,
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE6E8EB)), modifier = Modifier.size(42.dp).physicalButtonFeedback()) {
@@ -1105,8 +1104,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                         label = "partnerTabSlide"
                     ) { animatedTab ->
                     when {
-                        loading -> Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Orange) }
-                        p == null -> Column(Modifier.fillMaxSize().background(Color.White).padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                        loading -> Box(Modifier.fillMaxSize().background(QorzSoftBackground), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Orange) }
+                        p == null -> Column(Modifier.fillMaxSize().background(QorzSoftBackground).padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(message.ifBlank { "Hero information could not be loaded." }, color = Color(0xFFB23A32), textAlign = TextAlign.Center)
                             Button(onClick = { scope.launch { refresh() } }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text(QorzI18n.t("RETRY")) }
                             TextButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)) { Text(QorzI18n.t("LOG OUT"), color = Orange, fontWeight = FontWeight.Bold) }
@@ -1150,7 +1149,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 }
                 if (activeBooking == null) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 28.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth().background(QorzSoftBackground).padding(horizontal = 28.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
@@ -1238,7 +1237,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
     val dailyAutoRenew = dailyActive && activePlan?.optBoolean("auto_renew", false) == true
     fun money(value: Double) = "₹" + String.format("%,.2f", value)
     Column(
-        Modifier.fillMaxSize().background(Color(0xFFFFFAF4))
+        Modifier.fillMaxSize().background(QorzSoftBackground)
             .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -1624,7 +1623,7 @@ private fun ActiveTripScreen(
             map.style?.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>("qorz-trip-poi-source")?.setGeoJson(places)
         }
     }
-    Column(Modifier.fillMaxSize().background(Color.White)) {
+    Column(Modifier.fillMaxSize().background(QorzSoftBackground)) {
         Box(Modifier.fillMaxWidth().weight(if (compactScreen) 0.52f else 0.58f).padding(horizontal = 0.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
@@ -1832,7 +1831,7 @@ private fun TripBillCollectionScreen(
     val total = qorzRoundedFare(bill.optDouble("totalFare", 0.0))
     var collected by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxSize().background(Color.White).statusBarsPadding().padding(horizontal = 22.dp, vertical = 18.dp),
+        Modifier.fillMaxSize().background(QorzSoftBackground).statusBarsPadding().padding(horizontal = 22.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(QorzI18n.t("TRIP BILL SUMMARY"), color = Orange, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
@@ -2418,7 +2417,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         }
     }
 
-    Column(Modifier.fillMaxSize().background(CanvasCream), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().background(QorzSoftBackground), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         if (activeBooking != null) {
             val status = activeBooking.optString("status")
             val details = activeBooking.optJSONObject("booking_details") ?: JSONObject()
@@ -2426,8 +2425,8 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             val pickupLng = details.optDouble("pickup_lng", Double.NaN)
             val dropLat = details.optDouble("drop_lat", details.optDouble("dropoff_lat", Double.NaN))
             val dropLng = details.optDouble("drop_lng", details.optDouble("dropoff_lng", Double.NaN))
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFCF8)),
+            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1E8)),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Orange)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2451,13 +2450,13 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     }
                     if (status in listOf("accepted", "driver_arrived", "in_progress")) {
                         OutlinedButton(onClick = { onTripAction("cancel") }, enabled = !tripActionBusy, modifier = Modifier.fillMaxWidth()) {
-                            Text(QorzI18n.t("CANCEL BOOKING"), color = QorzDanger, fontWeight = FontWeight.Bold)
+                            Text(QorzI18n.t("CANCEL BOOKING"), color = Color(0xFFB23A32), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().weight(if (activeBooking != null) 0.62f else 0.72f).heightIn(min = 190.dp).padding(horizontal = 10.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFFFFEAD2))) {
+        Box(Modifier.fillMaxWidth().weight(if (activeBooking != null) 0.62f else 0.72f).heightIn(min = 190.dp).background(QorzPeach)) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = {
@@ -2520,7 +2519,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
 
 @Composable
 private fun PartnerStatCard(title: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFCF8)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEDE1D5)), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
+    Card(modifier, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E7EA)), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(value, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(title, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, lineHeight = 11.sp)
@@ -2531,7 +2530,7 @@ private fun PartnerStatCard(title: String, value: String, modifier: Modifier = M
 @Composable
 private fun PartnerRewardsContent(completedTrips:Int,loading:Boolean,error:String,onRefresh:()->Unit){
  val targets=listOf(1,10,25,50,100)
- Column(Modifier.fillMaxSize().background(Color(0xFFF2F4F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+ Column(Modifier.fillMaxSize().background(QorzSoftBackground).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
   Text(QorzI18n.t("Rewards"),color=Ink,fontSize=26.sp,fontWeight=FontWeight.Bold)
   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){
    Column(Modifier.fillMaxWidth().padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(9.dp)){
@@ -2864,7 +2863,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  @Composable fun detail(label:String,value:String){Column(Modifier.fillMaxWidth().padding(vertical=10.dp)){Text(QorzI18n.t(label).uppercase(),color=Muted,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=.6.sp);Spacer(Modifier.height(18.dp));Text(QorzI18n.t(value.ifBlank{"Not provided"}),color=Ink,fontSize=15.sp,fontWeight=FontWeight.Medium)};HorizontalDivider(color=Line)}
  @Composable fun option(title:String,detail:String="",action:()->Unit,enabled:Boolean=true){Surface(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth(),color=Color.White){Row(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(QorzI18n.t(title),color=if(enabled)Ink else Muted,fontSize=13.sp,fontWeight=FontWeight.SemiBold);if(detail.isNotBlank())Text(QorzI18n.t(detail),color=Muted,fontSize=11.sp)};Text(if(enabled)"›" else QorzI18n.t("PENDING"),color=if(enabled)Orange else Muted,fontSize=if(enabled)22.sp else 9.sp,fontWeight=FontWeight.Bold)}};HorizontalDivider(color=Line)}
  @Composable fun card(content:@Composable ColumnScope.()->Unit){Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE9EAF0)),elevation=CardDefaults.cardElevation(defaultElevation=7.dp)){Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=9.dp),content=content)}}
- Column(Modifier.fillMaxSize().background(Color(0xFFF6F7F8)).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+ Column(Modifier.fillMaxSize().background(QorzSoftBackground).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   when(page){
    "seat_share"->{
     if(ssPinTarget.isNotBlank()){
@@ -2895,14 +2894,14 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     card {
      Text("TRIP LOCATIONS",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
-     OutlinedTextField(value=ssOrigin,onValueChange={ssOrigin=it;ssOriginCity="";ssOriginLat=Double.NaN;ssOriginLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssOriginFocused=true},modifier=Modifier.fillMaxWidth().onFocusChanged{ssOriginFocused=it.isFocused},label={Text("From location")},placeholder={Text("Search pickup location")},singleLine=true,shape=RoundedCornerShape(16.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Orange,unfocusedBorderColor=Line,cursorColor=Orange))
+     OutlinedTextField(value=ssOrigin,onValueChange={ssOrigin=it;ssOriginCity="";ssOriginLat=Double.NaN;ssOriginLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssOriginFocused=true},modifier=Modifier.fillMaxWidth().androidx.compose.ui.focus.onFocusChanged{ssOriginFocused=it.isFocused},label={Text("From location")},placeholder={Text("Search pickup location")},singleLine=true,shape=RoundedCornerShape(16.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Orange,unfocusedBorderColor=Line,cursorColor=Orange))
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){TextButton(onClick={ssPinTarget="origin"}){Text("📍 Pin location on map",color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)};TextButton(onClick={val loc=activity.lastKnownLocationForPresence();if(loc==null)ssMessage="Turn on GPS and wait for your location." else scope.launch{ssBusy=true;runCatching{ssReversePlace(loc.latitude,loc.longitude)}.onSuccess{ssApplyPlace("origin",it)}.onFailure{ssMessage="Could not get current location name."};ssBusy=false}}){Text("Use current location",color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)}}
      if(ssOriginFocused && ssOrigin.trim().length<2 && ssRecent.isNotEmpty()) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { Text("RECENT SEARCHES",Modifier.padding(start=14.dp,top=10.dp),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold); ssRecent.forEach { item -> Text("↺  "+item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("origin",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
      if(ssOriginSuggestions.isNotEmpty() && ssOriginFocused) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { ssOriginSuggestions.forEach { item -> Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("origin",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center){Surface(onClick={val t1=ssOrigin;val t2=ssOriginCity;val t3=ssOriginAirport;val t4=ssOriginLat;val t5=ssOriginLng;ssOrigin=ssDestination;ssOriginCity=ssDestinationCity;ssOriginAirport=ssDestinationAirport;ssOriginLat=ssDestinationLat;ssOriginLng=ssDestinationLng;ssDestination=t1;ssDestinationCity=t2;ssDestinationAirport=t3;ssDestinationLat=t4;ssDestinationLng=t5;ssRouteOptions=emptyList();ssRouteConfirmed=false},shape=RoundedCornerShape(50),color=QorzPeach,border=androidx.compose.foundation.BorderStroke(1.dp,Orange)){Text("⇅  Swap",Modifier.padding(horizontal=16.dp,vertical=7.dp),color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)}}
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
-     OutlinedTextField(value=ssDestination,onValueChange={ssDestination=it;ssDestinationCity="";ssDestinationLat=Double.NaN;ssDestinationLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssDestinationFocused=true},modifier=Modifier.fillMaxWidth().onFocusChanged{ssDestinationFocused=it.isFocused},label={Text("Destination")},placeholder={Text("Search destination")},singleLine=true,shape=RoundedCornerShape(16.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Orange,unfocusedBorderColor=Line,cursorColor=Orange))
+     OutlinedTextField(value=ssDestination,onValueChange={ssDestination=it;ssDestinationCity="";ssDestinationLat=Double.NaN;ssDestinationLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssDestinationFocused=true},modifier=Modifier.fillMaxWidth().androidx.compose.ui.focus.onFocusChanged{ssDestinationFocused=it.isFocused},label={Text("Destination")},placeholder={Text("Search destination")},singleLine=true,shape=RoundedCornerShape(16.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Orange,unfocusedBorderColor=Line,cursorColor=Orange))
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Start){TextButton(onClick={ssPinTarget="destination"}){Text("📍 Pin location on map",color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)}}
      if(ssDestinationFocused && ssDestination.trim().length<2 && ssRecent.isNotEmpty()) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { Text("RECENT SEARCHES",Modifier.padding(start=14.dp,top=10.dp),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold); ssRecent.forEach { item -> Text("↺  "+item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("destination",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
      if(ssDestinationSuggestions.isNotEmpty() && ssDestinationFocused) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { ssDestinationSuggestions.forEach { item -> Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("destination",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
@@ -3302,7 +3301,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     var registerMode by remember { mutableStateOf(false) }
     var registrationOtpVerified by remember { mutableStateOf(false) }
     var pendingRegistrationAccessToken by remember { mutableStateOf("") }
-    var selectedPartnerType by remember { mutableStateOf<String?>(null) }
+    var selectedPartnerType by remember { mutableStateOf("cab_driver") }
     var phoneChecked by remember { mutableStateOf(false) }
     var isRegistered by remember { mutableStateOf<Boolean?>(null) }
     var msg91ReqId by remember { mutableStateOf("") }
@@ -3323,10 +3322,9 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     }
     LaunchedEffect(otpSent) {
         if (otpSent) {
-            // Wait until the animated OTP field is attached before requesting focus.
-            kotlinx.coroutines.delay(350)
-            val focused = try { otpFocusRequester.requestFocus(); true } catch (_: IllegalStateException) { false }
-            if (focused) keyboardController?.show()
+            kotlinx.coroutines.delay(180)
+            otpFocusRequester.requestFocus()
+            keyboardController?.show()
         }
     }
 
@@ -3423,6 +3421,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     fun verifyOtp() {
         if (busy || otp.length != 4 || (otpChannel == "sms" && msg91ReqId.isBlank())) return
         autoVerifyAttempted = true
+        autoVerifyAttempted = true
         scope.launch {
             busy = true
             error = ""
@@ -3482,14 +3481,14 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     }
 
     fun completeHeroRegistration() {
-        if (busy || !registrationOtpVerified || pendingRegistrationAccessToken.isBlank() || selectedPartnerType == null) return
+        if (busy || !registrationOtpVerified || pendingRegistrationAccessToken.isBlank()) return
         scope.launch {
             busy = true
             error = ""
             try {
                 val result = postQorzAuth("/api/auth/msg91-widget/verify", JSONObject()
                     .put("phone", phone).put("accessToken", pendingRegistrationAccessToken)
-                    .put("accountType", "partner").put("partnerType", selectedPartnerType.orEmpty()))
+                    .put("accountType", "partner").put("partnerType", selectedPartnerType))
                 if (!result.ok) { error = result.message.ifBlank { "Could not create your Hero account." }; return@launch }
                 val session = result.body.optJSONObject("session")
                 val access = session?.optString("access_token").orEmpty()
@@ -3526,7 +3525,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
         ) {
             // Keep the login card centered on screen; position the brand mark above it.
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                BrandLogo(Modifier.fillMaxWidth().height(180.dp))
+                BrandLogo(Modifier.width(132.dp))
             }
             Spacer(Modifier.height(4.dp))
             Card(
@@ -3543,7 +3542,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                 ) {
                     Text(
                         if (registerMode) "Create Hero Account" else "Hero Login",
-                        fontSize = 24.sp, lineHeight = 30.sp,
+                        fontSize = 34.sp, lineHeight = 40.sp,
                         fontWeight = FontWeight.Bold, color = Ink
                     )
                     if (registerMode) {
@@ -3553,8 +3552,8 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                         )
                     }
                     if (registrationOtpVerified) {
-                        Text("Phone number verified", color = Color(0xFF218838), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("+91 $phone", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Phone number verified", color = Color(0xFF218838), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("+91 $phone", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                         Text("Choose your Hero type", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("spare_driver" to "Spare Driver", "cab_driver" to "Cab Driver").forEach { (role, title) ->
@@ -3565,17 +3564,17 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                                 ) { Text(title, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal, fontSize = 14.sp, maxLines = 1) }
                             }
                         }
-                        Button(onClick = { completeHeroRegistration() }, enabled = !busy && selectedPartnerType != null, modifier = Modifier.fillMaxWidth().height(54.dp),
+                        Button(onClick = { completeHeroRegistration() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(54.dp),
                             shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
                             Text(if (busy) "PLEASE WAIT…" else "CONTINUE", color = Color.White, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                     if (!registrationOtpVerified && registerMode) Text(QorzI18n.t("Mobile number"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                     if (!registrationOtpVerified) Row(
-                        Modifier.fillMaxWidth().height(56.dp)
+                        Modifier.fillMaxWidth().height(64.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(QorzPeach)
-                            .border(1.dp, Line, RoundedCornerShape(16.dp)),
+                            .androidx.compose.foundation.border(1.dp, Line, RoundedCornerShape(16.dp)),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(QorzI18n.t("+91"), Modifier.padding(start = 14.dp, end = 10.dp), color = Ink, fontWeight = FontWeight.SemiBold)
@@ -3583,17 +3582,13 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                         androidx.compose.foundation.text.BasicTextField(
                             value = phone,
                             onValueChange = {
-                                val updatedPhone = it.filter(Char::isDigit).take(10)
-                                if (updatedPhone != phone) {
-                                    phone = updatedPhone
-                                    error = ""; phoneChecked = false; isRegistered = null; otpSent = false; otp = ""; autoVerifyAttempted = false
-                                    msg91ReqId = ""; selectedPartnerType = null; pendingRegistrationAccessToken = ""; registrationOtpVerified = false
-                                }
+                                phone = it.filter(Char::isDigit).take(10)
+                                error = ""; phoneChecked = false; isRegistered = null; otpSent = false; otp = ""; autoVerifyAttempted = false
                             },
                             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                            textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontSize = 16.sp),
+                            textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontSize = 19.sp),
                             decorationBox = { inner ->
                                 if (phone.isEmpty()) Text(QorzI18n.t("10-digit mobile number"), color = Muted, fontSize = 14.sp)
                                 inner()
@@ -3602,15 +3597,15 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     }
                     AnimatedVisibility(otpSent && !registrationOtpVerified) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(if (otpChannel == "whatsapp") "WhatsApp OTP sent. Check your WhatsApp." else "SMS OTP sent. Check your inbox.", color = Color(0xFF218838), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("Enter the OTP", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
+                            Text(if (otpChannel == "whatsapp") "WhatsApp OTP sent. Check your WhatsApp." else "SMS OTP sent. Check your inbox.", color = Color(0xFF218838), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                            Text("Enter the OTP", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                             OutlinedTextField(
                                 value = otp,
                                 onValueChange = {
                                     otp = it.filter(Char::isDigit).take(4)
                                     if (it.filter(Char::isDigit).length < 4) autoVerifyAttempted = false
                                 },
-                                modifier = Modifier.fillMaxWidth().height(64.dp).focusRequester(otpFocusRequester),
+                                modifier = Modifier.fillMaxWidth().height(78.dp).focusRequester(otpFocusRequester),
                                 singleLine = true,
                                 placeholder = { Text(QorzI18n.t("•  •  •  •"), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -3697,8 +3692,6 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     if (!registrationOtpVerified) TextButton(
                         onClick = {
                             registerMode = !registerMode
-                            selectedPartnerType = null
-                            msg91ReqId = ""
                             registrationOtpVerified = false
                             pendingRegistrationAccessToken = ""
                             phoneChecked = false
