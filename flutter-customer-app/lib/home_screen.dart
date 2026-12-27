@@ -372,10 +372,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   double _estimateFare({required bool cityTrip, required double km, required int hour}) {
     if (service == 'Driver') {
-      final days = driverTripArea == 'outstation' && driverStartDate != null && driverEndDate != null
-          ? driverEndDate!.difference(DateTime(driverStartDate!.year, driverStartDate!.month, driverStartDate!.day)).inDays + 1
-          : 1;
-      return driverTripArea == 'city' ? 299.0 : 1300.0 * days;
+      return driverTripArea == 'city' ? 299.0 : 1300.0 * _driverOutstationDays;
     }
     if (rentalPackage) {
       return BookingFareCalculator.rentalFare(
@@ -434,6 +431,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   double _fareForVehicle(String vehicle) {
     if (routeKm == null || selectedPickup == null || selectedDrop == null) return 0;
+    if (service == 'Driver') return driverTripArea == 'city' ? 299.0 : 1300.0 * _driverOutstationDays;
     if (vehicle == 'Auto') return _autoFare();
     final city = _isCityTrip(selectedPickup!, selectedDrop!);
     final hour = bookingMode == 'advance' && scheduledAt != null ? scheduledAt!.hour : DateTime.now().hour;
@@ -1282,10 +1280,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     if (isDriver && driverStartDate == null) { _notice('Choose the driver booking start date.', error: true); return; }
     if (isDriver && driverStartTime == null) { _notice('Choose the driver booking start time.', error: true); return; }
+    if (isDriver && !DateTime(driverStartDate!.year, driverStartDate!.month, driverStartDate!.day, driverStartTime!.hour, driverStartTime!.minute).isAfter(DateTime.now())) { _notice('Choose a future driver pickup date and time.', error: true); return; }
     if (isDriver && isDriverOutstationRound && driverEndDate == null) { _notice('Choose the outstation return date.', error: true); return; }
     if (isDriver && driverEndDate != null && driverEndDate!.isBefore(driverStartDate!)) { _notice('Return date must be on or after the start date.', error: true); return; }
     if (!isDriver && bookingMode == 'advance' && scheduledAt == null) {
       _notice('Choose the advance pickup date and time.', error: true);
+      return;
+    }
+    if (!isDriver && bookingMode == 'advance' && !scheduledAt!.isAfter(DateTime.now())) {
+      _notice('Choose a future advance pickup date and time.', error: true);
       return;
     }
     if (service == 'Driver' && driverTripDirection == 'one_way') {
@@ -1309,12 +1312,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (active.isNotEmpty) throw Exception('You already have an active booking. Check My Bookings before creating another.');
       final uid = await storage.read(key: 'customer_user_id');
       if (uid == null || uid.isEmpty) throw Exception('Customer session is missing. Please log in again.');
-      final cityTrip = service == 'Driver' ? driverTripArea == 'city' : _isCityTrip(origin, target);
+      final cityTrip = isDriver ? driverTripArea == 'city' : _isCityTrip(origin, enteredTarget);
       final area = cityTrip ? 'city' : 'outstation';
       final serviceKey = service == 'Driver' ? 'driver' : rentalPackage && selectedVehicle != 'Auto' ? 'rental' : 'cab';
       final type = serviceKey + '_' + area;
       final hour = isDriver ? (driverStartTime?.hour ?? DateTime.now().hour) : bookingMode == 'advance' && scheduledAt != null ? scheduledAt!.hour : DateTime.now().hour;
-      final fare = isDriver ? (cityTrip ? 299.0 : 1300.0 * _driverOutstationDays) : selectedVehicle == 'Auto' ? _autoFare() : _estimateFare(cityTrip: cityTrip, km: routeKm!, hour: hour);
+      final fare = isDriver ? _estimateFare(cityTrip: cityTrip, km: routeKm!, hour: hour) : selectedVehicle == 'Auto' ? _autoFare() : _estimateFare(cityTrip: cityTrip, km: routeKm!, hour: hour);
       if (fare <= 0 || !fare.isFinite) throw Exception('Fare could not be calculated for this route.');
       final rentalHours = [4, 8, 12][rentalPackageIndex];
       final rentalKm = [40, 80, 120][rentalPackageIndex];
