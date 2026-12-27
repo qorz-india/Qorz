@@ -20,5 +20,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: npm ci
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
+            npm ci
+          else
+            echo '::warning::No committed npm lockfile; using npm install as a temporary CI fallback. Commit a generated package-lock.json for reproducible builds.'
+            npm install --no-package-lock
+          fi
       - run: npx tsc --noEmit
