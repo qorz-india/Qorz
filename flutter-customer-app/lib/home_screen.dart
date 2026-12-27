@@ -1900,7 +1900,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
           child: Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(20, 20, 12, 12), child: Row(children: [
-              Expanded(child: Image.asset('assets/qorz_tm_only_logo.png', width: 165, height: 60, alignment: Alignment.centerLeft)),
+              Expanded(child: Image.asset('assets/qorz_tm_only_logo.png', width: 330, height: 120, alignment: Alignment.centerLeft)),
               const Expanded(child: Text('Saved Locations', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: qorzInk))),
               IconButton(onPressed: () => edit(), icon: const Icon(Icons.add_location_alt_rounded, color: qorzOrange), tooltip: 'Add location'),
               IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close_rounded)),
@@ -1953,7 +1953,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: const Color(0xFFE3D8CC), borderRadius: BorderRadius.circular(99)))),
           const SizedBox(height: 14),
           Row(children: [
-            Image.asset('assets/qorz_tm_only_logo.png', width: 165, height: 60, fit: BoxFit.contain),
+            Image.asset('assets/qorz_tm_only_logo.png', width: 330, height: 120, fit: BoxFit.contain),
           ]),
           const Divider(),
           DefaultTextStyle.merge(style: TextStyle(color: orange ? qorzOrange : Colors.black, height: 1.45), child: child),
@@ -2095,7 +2095,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               Padding(
                 padding: const EdgeInsets.fromLTRB(22, 30, 22, 24),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Image.asset('assets/qorz_tm_only_logo.png', width: 220, height: 72, fit: BoxFit.contain, alignment: Alignment.centerLeft),
+                  Image.asset('assets/qorz_tm_only_logo.png', width: 440, height: 144, fit: BoxFit.contain, alignment: Alignment.centerLeft),
                   const SizedBox(height: 8),
                   const Text('YOUR JOURNEY STARTS HERE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: qorzOrange)),
                 ]),
@@ -2154,7 +2154,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           alignment: Alignment.centerLeft,
                           child: Image(
                             image: AssetImage('assets/qorz_tm_only_logo.png'),
-                            height: 50, width: 190, fit: BoxFit.contain,
+                            height: 100, width: 380, fit: BoxFit.contain,
                             alignment: Alignment.centerLeft,
                           ),
                         ),
