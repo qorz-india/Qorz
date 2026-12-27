@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
     if (action === "location") {
       if (booking.status !== "in_progress") return NextResponse.json({ error: "GPS tracking is available only during an active trip." }, { status: 409 });
       const lat = Number(latitude), lng = Number(longitude);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return NextResponse.json({ error: "A valid GPS position is required." }, { status: 400 });
+      if (latitude == null || longitude == null || typeof latitude !== "number" || typeof longitude !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return NextResponse.json({ error: "A valid GPS position is required." }, { status: 400 });
       const { error } = await admin.from("trip_locations").insert({ trip_id: booking_id, driver_user_id: userId, lat, lng, recorded_at: new Date().toISOString(), timestamp: new Date().toISOString() });
       if (error) throw error;
       return NextResponse.json({ ok: true });
