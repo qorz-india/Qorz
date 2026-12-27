@@ -77,9 +77,9 @@ export async function POST(request: NextRequest) {
                 : "Your vehicle documents are pending, incomplete or under review. You can use your Dashboard, but Online duty is locked until all vehicle documents are approved." }, { status: 403 });
             }
           }
-          if (String(profile.first_activation_deposit_status || "not_paid") !== "paid") {
-            return NextResponse.json({ error: "Complete your first ₹350 wallet recharge before going Online." }, { status: 402 });
-          }
+        }
+        if (String(profile.first_activation_deposit_status || "not_paid") !== "paid") {
+          return NextResponse.json({ error: "Complete your first ₹350 wallet recharge before going Online." }, { status: 402 });
         }
         const { data: wallet, error: walletError } = await admin.from("driver_wallets")
           .select("balance,is_online_blocked").eq("driver_user_id", user.id).maybeSingle();
