@@ -75,14 +75,14 @@ export default function AdminPage() {
       if (!alive) return;
       const current = data.session?.user || null;
       setUser(current);
-      setIsAdmin(current?.email?.toLowerCase() === "qorz.india@gmail.com" && ["admin", "super_admin", "support_admin"].includes(current?.app_metadata?.role));
+      setIsAdmin(["admin", "super_admin", "support_admin"].includes(current?.app_metadata?.role));
       setAuthLoading(false);
     };
     void syncSession();
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       const current = session?.user || null;
       setUser(current);
-      setIsAdmin(current?.email?.toLowerCase() === "qorz.india@gmail.com" && ["admin", "super_admin", "support_admin"].includes(current?.app_metadata?.role));
+      setIsAdmin(["admin", "super_admin", "support_admin"].includes(current?.app_metadata?.role));
       setAuthLoading(false);
     });
 
@@ -327,7 +327,7 @@ export default function AdminPage() {
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "bookings", label: "Bookings", icon: ClipboardList },
     { id: "customers", label: "Customers", icon: Users },
-    { id: "drivers", label: "Drivers & Partners", icon: CarFront },
+    { id: "drivers", label: "Heroes", icon: CarFront },
     { id: "wallet", label: "Wallets", icon: Wallet },
     { id: "analytics", label: "Analytics", icon: Activity },
     { id: "settings", label: "Business Settings", icon: ShieldCheck },
@@ -375,7 +375,7 @@ export default function AdminPage() {
         <header className="admin-topbar">
           <button className="admin-menu-toggle" onClick={() => setMobileNav(true)}><Menu size={21}/></button>
           <div className="admin-brand-heading"><img className="admin-header-app-icon" src="/qorz_main_logo.png" alt="QORZ Hero"/><div><span className="admin-kicker">QORZ OPERATIONS</span><h1>{nav.find(n => n.id === section)?.label}</h1></div></div>
-          <div className="admin-top-actions"><input aria-label="Export from date" className="admin-input admin-export-date" type="date" value={exportFrom} onChange={e=>setExportFrom(e.target.value)}/><input aria-label="Export to date" className="admin-input admin-export-date" type="date" value={exportTo} onChange={e=>setExportTo(e.target.value)}/><button className="admin-outline" onClick={exportCurrentData}><Download size={15}/> Excel / CSV</button><button className="admin-outline" onClick={exportCurrentPdf}>PDF</button><span className="admin-live"><i/> LIVE DATA</span><button className="admin-icon-btn" onClick={() => void loadData()} title="Refresh"><RefreshCw size={18}/></button><div className="admin-avatar">{String(user.email || "A").charAt(0).toUpperCase()}</div></div>
+          <div className="admin-top-actions"><input aria-label="Export from date" className="admin-input admin-export-date" type="date" value={exportFrom} onChange={e=>setExportFrom(e.target.value)}/><input aria-label="Export to date" className="admin-input admin-export-date" type="date" value={exportTo} onChange={e=>setExportTo(e.target.value)}/><button className="admin-outline" onClick={exportCurrentData}><Download size={15}/> Excel / CSV</button><button className="admin-outline" onClick={exportCurrentPdf}>PDF</button><span className="admin-live"><i/> LATEST LOADED DATA</span><button className="admin-icon-btn" onClick={() => void loadData()} title="Refresh"><RefreshCw size={18}/></button><div className="admin-avatar">{String(user.email || "A").charAt(0).toUpperCase()}</div></div>
         </header>
         {message && <div className="admin-message"><CircleAlert size={17}/>{message}<button onClick={() => setMessage("")}><X size={16}/></button></div>}
         {section === "overview" && <>
