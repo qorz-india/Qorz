@@ -11,6 +11,7 @@ begin
  then
   raise exception 'Invalid booking';
  end if;
+ if not exists(select 1 from auth.users where id=p_admin_id and raw_app_meta_data->>'role' in ('admin','super_admin')) then raise exception 'Admin unavailable'; end if;
  perform pg_advisory_xact_lock(hashtextextended(p_request_id::text,0));
  select * into v_booking from public.bookings
  where booking_details->>'admin_request_id'=p_request_id::text limit 1;
