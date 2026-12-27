@@ -1,0 +1,64 @@
+name: Admin direct booking database tests
+on:
+  push:
+    branches: [fix/admin-control-centre-audit]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/admin_direct_booking*.sql'
+      - '.github/workflows/admin-direct-booking-db.yml'
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/admin_direct_booking*.sql'
+      - '.github/workflows/admin-direct-booking-db.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  database-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: supabase/postgres:15.8.1.085
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Apply migrations in order
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          migrations=(supabase/migrations/*.sql)
+          test ${#migrations[@]} -gt 0
+          for migration in "${migrations[@]}"; do
+            echo "Applying $migration"
+            psql -X -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Run direct booking regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          tests=(supabase/tests/admin_direct_booking*.sql)
+          test ${#tests[@]} -gt 0
+          for test_file in "${tests[@]}"; do
+            echo "Running $test_file"
+            psql -X -v ON_ERROR_STOP=1 -f "$test_file"
+          done
