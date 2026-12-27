@@ -15,7 +15,7 @@ export async function POST(req:NextRequest){
   const customerId=String(body.customerId||""),requestId=String(body.requestId||"");
   const service=String(body.serviceType||"").trim(),vehicle=String(body.vehicleType||"").trim();
   const pickup=String(body.pickup||"").trim(),dropoff=String(body.dropoff||"").trim();
-  const fare=body.fare===null||body.fare===undefined||typeof body.fare==="boolean"?NaN:Number(body.fare),scheduled=body.scheduledAt?new Date(body.scheduledAt):null;
+  const fare=body.fare===null||body.fare===undefined||typeof body.fare==="boolean"?NaN:Number(body.fare),scheduled=body.scheduledAt===null||body.scheduledAt===undefined||body.scheduledAt===""?null:typeof body.scheduledAt==="string"?new Date(body.scheduledAt):new Date(NaN);
   if(!uuid.test(customerId)||!uuid.test(requestId)||!["cab","driver","rental"].includes(service)||!pickup||!dropoff||pickup.length>500||dropoff.length>500||!Number.isFinite(fare)||fare<=0||fare>1000000||(scheduled&&!Number.isFinite(scheduled.getTime())))return NextResponse.json({error:"Invalid booking details."},{status:400});
   const db=createClient(url,process.env.SUPABASE_SERVICE_ROLE_KEY!,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:result,error:rpcError}=await db.rpc("admin_create_direct_booking",{p_customer_id:customerId,p_request_id:requestId,p_admin_id:data.user.id,p_service_type:service,p_vehicle_type:vehicle||null,p_pickup:pickup,p_dropoff:dropoff,p_fare:fare,p_scheduled_at:scheduled?.toISOString()||null});
