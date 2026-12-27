@@ -1,5 +1,14 @@
 name: Admin audit typecheck
 on:
+  push:
+    branches: [fix/admin-control-centre-audit]
+    paths:
+      - 'app/**'
+      - 'middleware.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - '.github/workflows/admin-audit-typecheck.yml'
   pull_request:
     branches: [main]
     paths:
