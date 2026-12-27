@@ -1900,7 +1900,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
           child: Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(20, 20, 12, 12), child: Row(children: [
-              Expanded(child: Image.asset('assets/qorz_tm_only_logo.png', width: 130, height: 48, alignment: Alignment.centerLeft)),
+              Expanded(child: Image.asset('assets/qorz_tm_only_logo.png', width: 165, height: 60, alignment: Alignment.centerLeft)),
               const Expanded(child: Text('Saved Locations', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: qorzInk))),
               IconButton(onPressed: () => edit(), icon: const Icon(Icons.add_location_alt_rounded, color: qorzOrange), tooltip: 'Add location'),
               IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close_rounded)),
@@ -2095,7 +2095,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               Padding(
                 padding: const EdgeInsets.fromLTRB(22, 30, 22, 24),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Image.asset('assets/qorz_tm_only_logo.png', width: 178, height: 58, fit: BoxFit.contain, alignment: Alignment.centerLeft),
+                  Image.asset('assets/qorz_tm_only_logo.png', width: 220, height: 72, fit: BoxFit.contain, alignment: Alignment.centerLeft),
                   const SizedBox(height: 8),
                   const Text('YOUR JOURNEY STARTS HERE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: qorzOrange)),
                 ]),
@@ -2306,8 +2306,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               child: Row(children: [
                 _bottomItem(0, 'Home', Icons.home_rounded, () => setState(() { _homeTabRequest++; tab = 0; })),
                 _bottomItem(1, 'My Bookings', Icons.receipt_long_rounded, () => _openHomeTab(1, _showTrips)),
-                _bottomItem(2, 'Support', Icons.support_agent_rounded, () => _openHomeTab(2, _showSupport)),
-                _bottomItem(3, 'Profile', Icons.person_rounded, () => _openHomeTab(3, _showProfile)),
+                _bottomItem(2, 'Categories', Icons.grid_view_rounded, () => _openHomeTab(2, _showCategories)),
+                _bottomItem(3, 'Support', Icons.support_agent_rounded, () => _openHomeTab(3, _showSupport)),
+                _bottomItem(4, 'Profile', Icons.person_rounded, () => _openHomeTab(4, _showProfile)),
               ]),
             ),
           ),
@@ -2937,11 +2938,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
 
-  Widget _serviceChoice(String label, IconData icon) {
-    final active = label == 'Cab' ? service == 'Cab' : service == label;
-    return Expanded(child: InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: () {
+  void _selectBookingService(String label) {
         if (service != label) {
           _pickupFocus.unfocus();
           _dropFocus.unfocus();
@@ -2954,7 +2951,49 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             if (label != 'Cab') rentalPackage = false;
           });
         }
-      },
+      
+  }
+
+  Future<void> _showCategories() async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+        decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+        child: SafeArea(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Categories', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: qorzInk)),
+          const SizedBox(height: 16),
+          ...< (String, String, IconData, bool)>[
+            ('Book Cab', 'Cab', Icons.local_taxi_rounded, true),
+            ('Book Driver', 'Driver', Icons.person_pin_circle_rounded, true),
+            ('Seat Sharing', 'Seat Sharing', Icons.event_seat_rounded, true),
+            ('Parcel', 'Parcel', Icons.inventory_2_outlined, false),
+            ('Goods Vehicle', 'Goods Vehicle', Icons.local_shipping_outlined, false),
+            ('Tourist Vehicle', 'Tourist Vehicle', Icons.airport_shuttle_outlined, false),
+            ('Hotels', 'Hotels', Icons.hotel_outlined, false),
+          ].map((item) => ListTile(
+            leading: Icon(item.$3, color: qorzOrange),
+            title: Text(item.$1),
+            trailing: item.$4 ? const Icon(Icons.chevron_right_rounded) : const Text('Coming Soon', style: TextStyle(fontSize: 12, color: qorzOrange)),
+            onTap: () => Navigator.of(ctx).pop(item.$2),
+          )),
+        ])),
+      ),
+    );
+    if (!mounted || selected == null) return;
+    if (selected == 'Cab' || selected == 'Driver' || selected == 'Seat Sharing') {
+      _selectBookingService(selected);
+    } else {
+      _notice('$selected — Coming Soon');
+    }
+  }
+
+  Widget _serviceChoice(String label, IconData icon) {
+    final active = label == 'Cab' ? service == 'Cab' : service == label;
+    return Expanded(child: InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () => _selectBookingService(label),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
