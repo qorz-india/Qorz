@@ -153,10 +153,21 @@ export default function AdminPage() {
     if (scheduledValue && (!Number.isFinite(Date.parse(scheduledValue)) || Date.parse(scheduledValue) <= Date.now())) { setMessage("Enter a valid future date and time, or leave blank."); return; }
     if (!window.confirm("Create booking for " + customer.full_name + "?\\n" + pickup.trim() + " → " + dropoff.trim() + "\\nEstimated fare: ₹" + Number(fareText).toFixed(2))) return;
     setSavingId("new-booking");
-    const { error } = await supabase.from("bookings").insert({ user_id: customer.id, service_type: service_type.trim(), vehicle_type: vehicle_type.trim() || null, pickup: pickup.trim(), dropoff: dropoff.trim() || null, estimated_fare: Number(fareText), payment_amount: 0, payment_status: "pending", scheduled_at: scheduledValue ? new Date(scheduledValue).toISOString() : null, status: "requested", booking_details: { created_by_admin: true, entry_type: "direct_admin" } });
-    if (error) setMessage(error.message);
-    else { setMessage("Direct booking created."); await loadData(); }
-    setSavingId("");
+    try {
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session)throw new Error("Sign in again.");
+      const requestId=crypto.randomUUID();
+      const payload={customerId:customer.id,requestId,serviceType:service_type.trim(),vehicleType:vehicle_type.trim(),pickup:pickup.trim(),dropoff:dropoff.trim(),fare:Number(fareText),scheduledAt:scheduledValue?new Date(scheduledValue).toISOString():null};
+      let response:Response|undefined;
+      for(let attempt=0;attempt<2;attempt++){
+        try{response=await fetch("/api/admin/direct-booking",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify(payload)});break;}catch{if(attempt===1)throw new Error("Network error. Check bookings before creating another request.");}
+      }
+      if(!response)throw new Error("Booking request failed.");
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||"Booking failed.");
+      setMessage("Direct booking created.");await loadData();
+    }catch(e){setMessage(e instanceof Error?e.message:"Booking failed.");}
+    finally{setSavingId("");}
   }
 
   async function cancelBookingAndRefund(b: Booking) {
