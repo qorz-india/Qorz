@@ -270,8 +270,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         children: [
                           Image.asset(
                             'assets/qorz_tm_only_logo.png',
-                            height: 42,
-                            width: 100,
+                            height: 64,
+                            width: 152,
                             fit: BoxFit.contain,
                             errorBuilder: (_, __, ___) => const Text(
                               'QORZ',
