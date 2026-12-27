@@ -384,10 +384,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     catch (_) { if (mounted) setState(() => _autoTariffsLoading = false); }
   }
 
+  // Conservative service envelope; replace with authoritative city boundary before production.
+  bool _insideBengaluruAuto(Map<String, dynamic> place) {
+    final lat = num.tryParse(place['lat']?.toString() ?? '');
+    final lon = num.tryParse(place['lon']?.toString() ?? '');
+    if (lat == null || lon == null) return false;
+    return lat >= 12.80 && lat <= 13.18 && lon >= 77.40 && lon <= 77.80;
+  }
+
   Map<String, dynamic>? _autoTariff() {
-    final city = (selectedPickup?['city'] ?? '').toString().trim().toLowerCase();
-    final state = (selectedPickup?['state'] ?? '').toString().trim().toLowerCase();
-    if (selectedPickup == null) return null;
+    if (selectedPickup == null || selectedDrop == null || !_insideBengaluruAuto(selectedPickup!) || !_insideBengaluruAuto(selectedDrop!)) return null;
+    final city = 'bengaluru';
+    final state = 'karnataka';
     final date = _autoPickupDate();
     for (final row in _autoTariffs) {
       final effective = DateTime.tryParse(row['effective_from']?.toString() ?? '');
@@ -3069,7 +3077,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _searchPlaces(String query, bool isPickup) async {
     try {
-      final uri = Uri.https('photon.komoot.io', '/api/', {'q': query.trim(), 'limit': '8', 'lang': 'en'});
+      final uri = Uri.https('photon.komoot.io', '/api/', {'q': query.trim(), 'limit': '30', 'lang': 'en', 'lat': (num.tryParse(selectedPickup?['lat']?.toString() ?? '') ?? 12.9716).toString(), 'lon': (num.tryParse(selectedPickup?['lon']?.toString() ?? '') ?? 77.5946).toString(), 'bbox': '68,6,98,38'});
       final response = await http.get(uri, headers: {'Accept': 'application/json', 'User-Agent': 'QORZ-Customer-App/1.0'}).timeout(const Duration(seconds: 12));
       if (response.statusCode != 200) return;
       final features = (jsonDecode(response.body) as Map<String, dynamic>)['features'] as List<dynamic>? ?? [];
