@@ -61,7 +61,9 @@ export async function POST(request: NextRequest) {
     }
 
     const temporaryPassword = randomBytes(32).toString("hex");
-    const isNewPartner = accountType === "partner" && !user;
+    // Existing accounts may be retries after a partial onboarding write.
+    const storedPartnerType = String(user?.user_metadata?.partner_type || "");
+    const onboardingRole = ["cab_driver", "spare_driver"].includes(storedPartnerType) ? storedPartnerType : partnerType;
     if (user) {
       const { data, error } = await admin.auth.admin.updateUserById(user.id, {
         password: temporaryPassword,
@@ -82,10 +84,10 @@ export async function POST(request: NextRequest) {
       user = data.user;
     }
 
-    if (isNewPartner) {
+    if (accountType === "partner" && ["cab_driver", "spare_driver"].includes(onboardingRole)) {
       const { error: profileError } = await admin.from("driver_profiles").upsert({
         user_id: user.id,
-        driver_type: partnerType,
+        driver_type: onboardingRole,
         approval_status: "pending",
         phone,
         is_online: false,
@@ -96,7 +98,7 @@ export async function POST(request: NextRequest) {
       const { error: applicationError } = await admin.from("partner_applications").upsert({
         user_id: user.id,
         phone,
-        partner_type: partnerType,
+        partner_type: onboardingRole,
         application_status: "account_created",
         approval_status: "pending"
       }, { onConflict: "user_id", ignoreDuplicates: true });
