@@ -3114,7 +3114,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final label = [name, city, state].where((v) => v.isNotEmpty).toSet().join(', ');
         if (label.isEmpty) continue;
         final words = [name, city, p['district'] ?? '', p['county'] ?? '', state].join(' ').toLowerCase().split(RegExp(r'[^a-z0-9]+'));
-        final terms = search.split(RegExp(r'\\s+')).where((v) => v.isNotEmpty);
+        final terms = search.split(RegExp(r'\s+')).where((v) => v.isNotEmpty);
         if (!terms.every((term) => words.any((word) => word.startsWith(term)))) continue;
         final point = LatLng((coordinates[1] as num).toDouble(), (coordinates[0] as num).toDouble());
         final km = distance.as(LengthUnit.Kilometer, origin, point);
