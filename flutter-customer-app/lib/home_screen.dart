@@ -71,6 +71,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   DateTime? seatShareDepartureAt;
   int seatShareSeats = 1;
   int tab = 0;
+  int _homeTabRequest = 0;
+
+  Future<void> _openHomeTab(int index, Future<void> Function() open) async {
+    final request = ++_homeTabRequest;
+    setState(() => tab = index);
+    try {
+      await open();
+    } finally {
+      if (mounted && request == _homeTabRequest) setState(() => tab = 0);
+    }
+  }
   int? pressedNavIndex;
   final data = CustomerDataService();
   List<Map<String, dynamic>> _autoTariffs = [];
@@ -2293,10 +2304,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ],
               ),
               child: Row(children: [
-                _bottomItem(0, 'Home', Icons.home_rounded, () => setState(() => tab = 0)),
-                _bottomItem(1, 'My Bookings', Icons.receipt_long_rounded, () { setState(() => tab = 1); _showTrips(); }),
-                _bottomItem(2, 'Support', Icons.support_agent_rounded, _showSupport),
-                _bottomItem(3, 'Profile', Icons.person_rounded, _showProfile),
+                _bottomItem(0, 'Home', Icons.home_rounded, () => setState(() { _homeTabRequest++; tab = 0; })),
+                _bottomItem(1, 'My Bookings', Icons.receipt_long_rounded, () => _openHomeTab(1, _showTrips)),
+                _bottomItem(2, 'Support', Icons.support_agent_rounded, () => _openHomeTab(2, _showSupport)),
+                _bottomItem(3, 'Profile', Icons.person_rounded, () => _openHomeTab(3, _showProfile)),
               ]),
             ),
           ),
@@ -2409,7 +2420,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _showSupport() async {
     final contacts = await _readFamilyContacts();
     if (!mounted) return;
-    showModalBottomSheet<void>(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -2511,7 +2522,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   );
 
   Future<void> _showProfile() async {
-    setState(() => tab = 3);
     CustomerProfile? profile;
     String? error;
     try { profile = await data.loadProfile(); }
@@ -2797,13 +2807,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  void _showBookingDetails(CustomerBooking b) {
+  Future<void> _showBookingDetails(CustomerBooking b) async {
     final d = b.details;
     final cancelled = b.isCancelled;
     final completed = b.isCompleted;
     final distance = d['actual_travelled_km'] ?? d['distance_km'];
     final duration = d['travel_duration_minutes'];
-    showDialog<void>(
+    await showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog(
         backgroundColor: Colors.white,
