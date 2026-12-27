@@ -2418,7 +2418,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color.White), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(Modifier.fillMaxSize().background(CanvasCream), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (activeBooking != null) {
             val status = activeBooking.optString("status")
             val details = activeBooking.optJSONObject("booking_details") ?: JSONObject()
@@ -2426,8 +2426,8 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             val pickupLng = details.optDouble("pickup_lng", Double.NaN)
             val dropLat = details.optDouble("drop_lat", details.optDouble("dropoff_lat", Double.NaN))
             val dropLng = details.optDouble("drop_lng", details.optDouble("dropoff_lng", Double.NaN))
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1E8)),
+            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFCF8)),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Orange)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2451,13 +2451,13 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     }
                     if (status in listOf("accepted", "driver_arrived", "in_progress")) {
                         OutlinedButton(onClick = { onTripAction("cancel") }, enabled = !tripActionBusy, modifier = Modifier.fillMaxWidth()) {
-                            Text(QorzI18n.t("CANCEL BOOKING"), color = Color(0xFFB23A32), fontWeight = FontWeight.Bold)
+                            Text(QorzI18n.t("CANCEL BOOKING"), color = QorzDanger, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().weight(if (activeBooking != null) 0.62f else 0.72f).heightIn(min = 190.dp).background(Color(0xFFF6F7F8))) {
+        Box(Modifier.fillMaxWidth().weight(if (activeBooking != null) 0.62f else 0.72f).heightIn(min = 190.dp).padding(horizontal = 10.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFFFFEAD2))) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = {
@@ -2520,7 +2520,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
 
 @Composable
 private fun PartnerStatCard(title: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E7EA)), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
+    Card(modifier, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFCF8)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEDE1D5)), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(value, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(title, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, lineHeight = 11.sp)
