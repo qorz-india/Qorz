@@ -3,6 +3,25 @@ import 'package:qorz_customer/booking_fare_calculator.dart';
 
 void main() {
   group('BookingFareCalculator', () {
+    test('invalid distances, pickup hours and vehicle categories never produce a quote', () {
+      double quote(double km, int hour, {String vehicle = 'Sedan'}) => BookingFareCalculator.cabFare(vehicle: vehicle, distanceKm: km, cityTrip: true, ac: false, pickupHour: hour);
+      expect(quote(0, 12), 0);
+      expect(quote(-1, 12), 0);
+      expect(quote(double.nan, 12), 0);
+      expect(quote(double.infinity, 12), 0);
+      expect(quote(10, -1), 0);
+      expect(quote(10, 24), 0);
+      expect(quote(10, 12, vehicle: 'Unknown'), 0);
+    });
+
+    test('night surcharge boundaries are 23:00 through 04:59', () {
+      double quote(int hour) => BookingFareCalculator.cabFare(vehicle: 'Sedan', distanceKm: 4, cityTrip: true, ac: false, pickupHour: hour);
+      expect(quote(22), 119);
+      expect(quote(23), 169);
+      expect(quote(4), 169);
+      expect(quote(5), 119);
+    });
+
     test('city sedan non-AC uses minimum and per-km after 4 km', () {
       expect(
         BookingFareCalculator.cabFare(vehicle: 'Sedan', distanceKm: 3, cityTrip: true, ac: false, pickupHour: 12),
