@@ -8,7 +8,7 @@ begin
  if p_request_id is null or p_admin_id is null or p_customer_id is null
  or p_service_type is null or p_service_type not in ('cab','driver','rental') or nullif(trim(p_pickup),'') is null
  or nullif(trim(p_dropoff),'') is null or p_fare is null or p_fare<=0 or p_fare>1000000
- or (p_scheduled_at is not null and p_scheduled_at<=now()) then
+ then
   raise exception 'Invalid booking';
  end if;
  perform pg_advisory_xact_lock(hashtextextended(p_request_id::text,0));
@@ -26,6 +26,9 @@ begin
     raise exception 'Request conflict';
   end if;
   return jsonb_build_object('booking_id',v_booking.id,'replayed',true);
+ end if;
+ if p_scheduled_at is not null and p_scheduled_at<=now() then
+  raise exception 'Invalid booking';
  end if;
  if not exists(select 1 from customers where id=p_customer_id and coalesce(is_blocked,false)=false) then
   raise exception 'Customer unavailable';
