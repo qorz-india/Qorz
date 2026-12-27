@@ -61,7 +61,7 @@ class CustomerDataService {
   static const _key = 'sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-';
   static const _storage = FlutterSecureStorage();
 
-  Future<String?>? _refreshing;
+  static Future<String?>? _refreshing;
 
   int? _jwtExpiry(String token) {
     try {
@@ -84,6 +84,9 @@ class CustomerDataService {
         headers: {'apikey': _key, 'Content-Type': 'application/json'},
         body: jsonEncode({'refresh_token': refreshToken}),
       ).timeout(const Duration(seconds: 20));
+      if (response.statusCode >= 500 || response.statusCode == 429) {
+        throw Exception('Unable to refresh your session right now. Please try again.');
+      }
       if (response.statusCode < 200 || response.statusCode >= 300) return null;
       final result = jsonDecode(response.body) as Map<String, dynamic>;
       final access = result['access_token']?.toString();
@@ -94,8 +97,8 @@ class CustomerDataService {
         await _storage.write(key: 'customer_refresh_token', value: refresh);
       }
       return access;
-    } catch (_) {
-      return null;
+    } on FormatException {
+      throw Exception('Unable to refresh your session right now. Please try again.');
     }
   }
 
@@ -108,9 +111,13 @@ class CustomerDataService {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     if (expiry != null && expiry > now + 60) return token;
 
-    _refreshing ??= _refreshAccessToken();
-    final refreshed = await _refreshing!;
-    _refreshing = null;
+    final pending = _refreshing ??= _refreshAccessToken();
+    String? refreshed;
+    try {
+      refreshed = await pending;
+    } finally {
+      if (identical(_refreshing, pending)) _refreshing = null;
+    }
     if (refreshed == null) {
       await _storage.delete(key: 'customer_access_token');
       await _storage.delete(key: 'customer_refresh_token');
