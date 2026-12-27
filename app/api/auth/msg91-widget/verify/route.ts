@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "A valid mobile number, MSG91 token and account type are required." }, { status: 400 });
     }
 
-    const authkey = (process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY || "").trim();
+    const authkey = (process.env.MSG91_OTP_AUTH_KEY || process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY || "").trim();
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -52,11 +52,18 @@ export async function POST(request: NextRequest) {
     if (user?.user_metadata?.account_type && user.user_metadata.account_type !== accountType) {
       return NextResponse.json({ error: "This mobile number belongs to a different QORZ account type." }, { status: 403 });
     }
-    if (accountType === "partner" && (!user || user.user_metadata?.account_type !== "partner")) {
-      return NextResponse.json({ error: "This mobile number is not registered as a QORZ Partner." }, { status: 404 });
+    if (accountType === "partner" && user && user.user_metadata?.account_type !== "partner") {
+      return NextResponse.json({ error: "This mobile number is already used by another QORZ account type." }, { status: 403 });
+    }
+    const partnerType = String(body.partnerType || "");
+    if (accountType === "partner" && !user && !["cab_driver", "spare_driver"].includes(partnerType)) {
+      return NextResponse.json({ error: "Choose Cab Driver or Spare Driver to create your Hero account." }, { status: 400 });
     }
 
     const temporaryPassword = randomBytes(32).toString("hex");
+    // Existing accounts may be retries after a partial onboarding write.
+    const storedPartnerType = String(user?.user_metadata?.partner_type || "");
+    const onboardingRole = ["cab_driver", "spare_driver"].includes(storedPartnerType) ? storedPartnerType : partnerType;
     if (user) {
       const { data, error } = await admin.auth.admin.updateUserById(user.id, {
         password: temporaryPassword,
@@ -68,10 +75,34 @@ export async function POST(request: NextRequest) {
     } else {
       const { data, error } = await admin.auth.admin.createUser({
         phone, phone_confirm: true, password: temporaryPassword,
-        user_metadata: { account_type: accountType, phone, phone_verified: true }
+        user_metadata: {
+          account_type: accountType, phone, phone_verified: true,
+          ...(accountType === "partner" ? { partner_type: partnerType } : {})
+        }
       });
       if (error) throw error;
       user = data.user;
+    }
+
+    if (accountType === "partner" && ["cab_driver", "spare_driver"].includes(onboardingRole)) {
+      const { error: profileError } = await admin.from("driver_profiles").upsert({
+        user_id: user.id,
+        driver_type: onboardingRole,
+        approval_status: "pending",
+        phone,
+        is_online: false,
+        is_active: true
+      }, { onConflict: "user_id", ignoreDuplicates: true });
+      if (profileError) throw profileError;
+
+      const { error: applicationError } = await admin.from("partner_applications").upsert({
+        user_id: user.id,
+        phone,
+        partner_type: onboardingRole,
+        application_status: "account_created",
+        approval_status: "pending"
+      }, { onConflict: "user_id", ignoreDuplicates: true });
+      if (applicationError) throw applicationError;
     }
 
     const { data: signedIn, error: signInError } = await publicAuth.auth.signInWithPassword({ phone, password: temporaryPassword });
