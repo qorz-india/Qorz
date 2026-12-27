@@ -746,7 +746,7 @@ private fun SplashScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            BrandLogo(Modifier.width(260.dp).height(170.dp).scale(logoScale.value))
+            BrandLogo(Modifier.fillMaxWidth(.94f).height(260.dp).scale(logoScale.value))
 
         }
         Column(
@@ -1085,7 +1085,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         } else {
             Column(Modifier.fillMaxSize().background(Color.White)) {
                 Row(Modifier.fillMaxWidth().height(64.dp).background(Color.White).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.qorz_tm_only_logo), "QORZ", Modifier.width(120.dp).height(76.dp))
+                    Image(painterResource(R.drawable.qorz_tm_only_logo), "QORZ", Modifier.width(240.dp).height(152.dp))
                     Spacer(Modifier.weight(1f))
                     Surface(onClick = { showNotifications = true }, shape = RoundedCornerShape(21.dp), color = Color.White, shadowElevation = 2.dp,
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE6E8EB)), modifier = Modifier.size(42.dp).physicalButtonFeedback()) {
@@ -3526,7 +3526,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
         ) {
             // Keep the login card centered on screen; position the brand mark above it.
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                BrandLogo(Modifier.width(160.dp).height(120.dp))
+                BrandLogo(Modifier.fillMaxWidth().height(180.dp))
             }
             Spacer(Modifier.height(4.dp))
             Card(
@@ -3543,7 +3543,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                 ) {
                     Text(
                         if (registerMode) "Create Hero Account" else "Hero Login",
-                        fontSize = 34.sp, lineHeight = 40.sp,
+                        fontSize = 24.sp, lineHeight = 30.sp,
                         fontWeight = FontWeight.Bold, color = Ink
                     )
                     if (registerMode) {
@@ -3553,8 +3553,8 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                         )
                     }
                     if (registrationOtpVerified) {
-                        Text("Phone number verified", color = Color(0xFF218838), fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                        Text("+91 $phone", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Phone number verified", color = Color(0xFF218838), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("+91 $phone", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         Text("Choose your Hero type", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("spare_driver" to "Spare Driver", "cab_driver" to "Cab Driver").forEach { (role, title) ->
@@ -3572,7 +3572,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     }
                     if (!registrationOtpVerified && registerMode) Text(QorzI18n.t("Mobile number"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                     if (!registrationOtpVerified) Row(
-                        Modifier.fillMaxWidth().height(64.dp)
+                        Modifier.fillMaxWidth().height(56.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(QorzPeach)
                             .border(1.dp, Line, RoundedCornerShape(16.dp)),
@@ -3589,7 +3589,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                            textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontSize = 19.sp),
+                            textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontSize = 16.sp),
                             decorationBox = { inner ->
                                 if (phone.isEmpty()) Text(QorzI18n.t("10-digit mobile number"), color = Muted, fontSize = 14.sp)
                                 inner()
@@ -3598,15 +3598,15 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     }
                     AnimatedVisibility(otpSent && !registrationOtpVerified) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(if (otpChannel == "whatsapp") "WhatsApp OTP sent. Check your WhatsApp." else "SMS OTP sent. Check your inbox.", color = Color(0xFF218838), fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                            Text("Enter the OTP", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
+                            Text(if (otpChannel == "whatsapp") "WhatsApp OTP sent. Check your WhatsApp." else "SMS OTP sent. Check your inbox.", color = Color(0xFF218838), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("Enter the OTP", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                             OutlinedTextField(
                                 value = otp,
                                 onValueChange = {
                                     otp = it.filter(Char::isDigit).take(4)
                                     if (it.filter(Char::isDigit).length < 4) autoVerifyAttempted = false
                                 },
-                                modifier = Modifier.fillMaxWidth().height(78.dp).focusRequester(otpFocusRequester),
+                                modifier = Modifier.fillMaxWidth().height(64.dp).focusRequester(otpFocusRequester),
                                 singleLine = true,
                                 placeholder = { Text(QorzI18n.t("•  •  •  •"), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
