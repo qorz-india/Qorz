@@ -114,8 +114,12 @@ export default function AdminPage() {
 
   async function updateBooking(id: string, patch: Partial<Booking>) {
     setSavingId(id);
-    const { error } = await supabase.from("bookings").update(patch).eq("id", id);
-    if (error) setMessage(error.message);
+    const original = bookings.find(item => item.id === id);
+    if (!original) { setMessage("Booking not found. Refresh and try again."); setSavingId(""); return; }
+    if (original.status === "cancelled" || original.status === "completed") { setMessage("Final bookings cannot be changed from this screen."); setSavingId(""); return; }
+    if (patch.status === "cancelled") { setMessage("Use Cancel / Refund so cancellation follows the refund workflow."); setSavingId(""); return; }
+    const { data, error } = await supabase.from("bookings").update(patch).eq("id", id).eq("status", original.status).select("id").maybeSingle();
+    if (error || !data) setMessage(error?.message || "Booking changed elsewhere. Refresh and try again.");
     else {
       setBookings(current => current.map(item => item.id === id ? { ...item, ...patch } : item));
       setMessage("Booking updated successfully.");
