@@ -1,3 +1,20 @@
+-- Required wallet ledger tables (idempotent).
+create table if not exists public.recharge_wallet (
+ hero_user_id uuid primary key references auth.users(id) on delete cascade,
+ balance numeric(12,2) not null default 0,currency text not null default 'INR',updated_at timestamptz not null default now());
+create table if not exists public.recharge_history (
+ id uuid primary key default gen_random_uuid(),hero_user_id uuid not null references auth.users(id) on delete cascade,
+ amount numeric(12,2) not null check(amount>0),provider text not null default 'cashfree',
+ provider_order_id text not null unique,provider_payment_id text,status text not null default 'pending' check(status in ('pending','success','failed')),
+ balance_after numeric(12,2),created_at timestamptz not null default now(),completed_at timestamptz);
+create table if not exists public.cashfree_payment_orders (
+ order_id text primary key,hero_user_id uuid not null references auth.users(id) on delete cascade,
+ amount numeric(12,2) not null check(amount>0),payment_session_id text not null,
+ status text not null default 'created' check(status in ('created','pending','success','failed')),
+ cf_payment_id text,created_at timestamptz not null default now(),completed_at timestamptz);
+alter table public.recharge_wallet enable row level security;
+alter table public.recharge_history enable row level security;
+alter table public.cashfree_payment_orders enable row level security;
 -- First Hero recharge is spendable wallet credit, never a refundable deposit.
 create or replace function public.qorz_credit_hero_first_recharge(p_order_id text,p_cf_payment_id text)
 returns jsonb language plpgsql security definer set search_path=public as $$
