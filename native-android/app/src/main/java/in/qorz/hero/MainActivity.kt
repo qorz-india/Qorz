@@ -3302,7 +3302,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     var registerMode by remember { mutableStateOf(false) }
     var registrationOtpVerified by remember { mutableStateOf(false) }
     var pendingRegistrationAccessToken by remember { mutableStateOf("") }
-    var selectedPartnerType by remember { mutableStateOf("cab_driver") }
+    var selectedPartnerType by remember { mutableStateOf<String?>(null) }
     var phoneChecked by remember { mutableStateOf(false) }
     var isRegistered by remember { mutableStateOf<Boolean?>(null) }
     var msg91ReqId by remember { mutableStateOf("") }
@@ -3323,9 +3323,10 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     }
     LaunchedEffect(otpSent) {
         if (otpSent) {
-            kotlinx.coroutines.delay(180)
-            otpFocusRequester.requestFocus()
-            keyboardController?.show()
+            // Wait until the animated OTP field is attached before requesting focus.
+            kotlinx.coroutines.delay(350)
+            val focused = try { otpFocusRequester.requestFocus(); true } catch (_: IllegalStateException) { false }
+            if (focused) keyboardController?.show()
         }
     }
 
@@ -3422,7 +3423,6 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     fun verifyOtp() {
         if (busy || otp.length != 4 || (otpChannel == "sms" && msg91ReqId.isBlank())) return
         autoVerifyAttempted = true
-        autoVerifyAttempted = true
         scope.launch {
             busy = true
             error = ""
@@ -3482,14 +3482,14 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     }
 
     fun completeHeroRegistration() {
-        if (busy || !registrationOtpVerified || pendingRegistrationAccessToken.isBlank()) return
+        if (busy || !registrationOtpVerified || pendingRegistrationAccessToken.isBlank() || selectedPartnerType == null) return
         scope.launch {
             busy = true
             error = ""
             try {
                 val result = postQorzAuth("/api/auth/msg91-widget/verify", JSONObject()
                     .put("phone", phone).put("accessToken", pendingRegistrationAccessToken)
-                    .put("accountType", "partner").put("partnerType", selectedPartnerType))
+                    .put("accountType", "partner").put("partnerType", selectedPartnerType.orEmpty()))
                 if (!result.ok) { error = result.message.ifBlank { "Could not create your Hero account." }; return@launch }
                 val session = result.body.optJSONObject("session")
                 val access = session?.optString("access_token").orEmpty()
@@ -3565,7 +3565,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                                 ) { Text(title, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal, fontSize = 14.sp, maxLines = 1) }
                             }
                         }
-                        Button(onClick = { completeHeroRegistration() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(54.dp),
+                        Button(onClick = { completeHeroRegistration() }, enabled = !busy && selectedPartnerType != null, modifier = Modifier.fillMaxWidth().height(54.dp),
                             shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
                             Text(if (busy) "PLEASE WAIT…" else "CONTINUE", color = Color.White, fontWeight = FontWeight.ExtraBold)
                         }
@@ -3583,8 +3583,12 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                         androidx.compose.foundation.text.BasicTextField(
                             value = phone,
                             onValueChange = {
-                                phone = it.filter(Char::isDigit).take(10)
-                                error = ""; phoneChecked = false; isRegistered = null; otpSent = false; otp = ""; autoVerifyAttempted = false
+                                val updatedPhone = it.filter(Char::isDigit).take(10)
+                                if (updatedPhone != phone) {
+                                    phone = updatedPhone
+                                    error = ""; phoneChecked = false; isRegistered = null; otpSent = false; otp = ""; autoVerifyAttempted = false
+                                    msg91ReqId = ""; selectedPartnerType = null; pendingRegistrationAccessToken = ""; registrationOtpVerified = false
+                                }
                             },
                             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                             singleLine = true,
@@ -3693,6 +3697,8 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     if (!registrationOtpVerified) TextButton(
                         onClick = {
                             registerMode = !registerMode
+                            selectedPartnerType = null
+                            msg91ReqId = ""
                             registrationOtpVerified = false
                             pendingRegistrationAccessToken = ""
                             phoneChecked = false
