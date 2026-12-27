@@ -22,7 +22,7 @@ export async function POST(request:NextRequest){
    const value=body.value;
    if(!value||typeof value!=="object"||Array.isArray(value))return NextResponse.json({error:"Invalid settings payload."},{status:400});
    const numeric=(v:unknown,max=Number.MAX_SAFE_INTEGER)=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=max;
-   if(key==="commission"&&(!numeric(value.cab,5)||value.auto!==0||!numeric(value.spare_driver,100)||!numeric(value.city_local_base)))return NextResponse.json({error:"Invalid commission values. Cab maximum is 5% and Auto must remain 0%."},{status:400});
+   if(key==="commission"&&(value.auto!==0||value.cab!==0||value.spare_driver!==0||value.city_local_base!==0))return NextResponse.json({error:"Trip commission must be zero for all services. Subscription only."},{status:400});
    if(key==="fare"&&(!["base_fare","per_km","per_minute","waiting_per_minute","night_charge"].every(k=>numeric(value[k]))||!numeric(value.waiting_free_minutes)||!Number.isInteger(value.waiting_free_minutes)||typeof value.surge_enabled!=="boolean"))return NextResponse.json({error:"Invalid fare values. Charges must be finite non-negative numbers and waiting minutes must be a whole number."},{status:400});
    const {error}=await db.from("qorz_business_settings").upsert({key,value,updated_at:new Date().toISOString(),updated_by:user.id},{onConflict:"key"});if(error)throw error;
    await db.from("qorz_admin_audit_log").insert({admin_user_id:user.id,admin_email:user.email,action:key+"_settings_updated",target_type:"business_settings",target_id:key,details:value});
