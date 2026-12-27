@@ -19,7 +19,7 @@ begin
   update public.bookings set status = 'cancelled',
     booking_details = coalesce(booking_details, '{}'::jsonb) || jsonb_build_object(
       'cancellation_reason', nullif(trim(coalesce(p_reason,'')), ''),
-      'cancellation_fee', 0, 'cancelled_by', 'customer', 'cancelled_at', now())
+      'cancellation_fee', 0, 'cancelled_at', now())
     where id = p_booking_id;
   return jsonb_build_object('success', true, 'booking_id', p_booking_id);
 end;
