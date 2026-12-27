@@ -3076,34 +3076,63 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _searchPlaces(String query, bool isPickup) async {
+    final search = query.trim().toLowerCase();
+    if (search.length < 2) return;
     try {
-      final uri = Uri.https('photon.komoot.io', '/api/', {'q': query.trim(), 'limit': '30', 'lang': 'en', 'lat': (num.tryParse(selectedPickup?['lat']?.toString() ?? '') ?? 12.9716).toString(), 'lon': (num.tryParse(selectedPickup?['lon']?.toString() ?? '') ?? 77.5946).toString(), 'bbox': '68,6,98,38'});
+      Position? device;
+      try { device = await Geolocator.getLastKnownPosition(); } catch (_) {}
+      final anchor = isPickup ? null : selectedPickup;
+      final lat = device?.latitude ?? (anchor?['lat'] as num?)?.toDouble() ?? 12.9716;
+      final lon = device?.longitude ?? (anchor?['lon'] as num?)?.toDouble() ?? 77.5946;
+      final origin = LatLng(lat, lon);
+      final uri = Uri.https('photon.komoot.io', '/api/', {
+        'q': search, 'limit': '60', 'lang': 'en', 'lat': '$lat', 'lon': '$lon',
+        'bbox': '68.0,6.0,98.0,38.0',
+      });
       final response = await http.get(uri, headers: {'Accept': 'application/json', 'User-Agent': 'QORZ-Customer-App/1.0'}).timeout(const Duration(seconds: 12));
-      if (response.statusCode != 200) return;
+      if (response.statusCode != 200) throw Exception('Location search unavailable');
       final features = (jsonDecode(response.body) as Map<String, dynamic>)['features'] as List<dynamic>? ?? [];
       final places = <Map<String, dynamic>>[];
+      final seen = <String>{};
+      final distance = const Distance();
       for (final feature in features) {
         if (feature is! Map) continue;
-        final properties = Map<String, dynamic>.from(feature['properties'] as Map? ?? {});
-        final country = (properties['country'] ?? '').toString();
-        if (country.isNotEmpty && country.toLowerCase() != 'india') continue;
+        final p = Map<String, dynamic>.from(feature['properties'] as Map? ?? {});
+        final country = (p['country'] ?? '').toString().trim().toLowerCase();
+        final code = (p['countrycode'] ?? '').toString().trim().toLowerCase();
+        if (code != 'in' && !(code.isEmpty && country == 'india')) continue;
         final coordinates = (feature['geometry'] as Map?)?['coordinates'] as List<dynamic>?;
-        if (coordinates == null || coordinates.length < 2) continue;
-        final name = (properties['name'] ?? properties['street'] ?? '').toString();
-        final city = (properties['city'] ?? properties['district'] ?? properties['county'] ?? '').toString();
-        final state = (properties['state'] ?? '').toString();
-        final label = [name, city, state].where((v) => v.trim().isNotEmpty).toSet().join(', ');
+        if (coordinates == null || coordinates.length < 2 || coordinates[0] is! num || coordinates[1] is! num) continue;
+        final name = (p['name'] ?? p['street'] ?? '').toString().trim();
+        final city = (p['city'] ?? p['district'] ?? p['county'] ?? '').toString().trim();
+        final state = (p['state'] ?? '').toString().trim();
+        final label = [name, city, state].where((v) => v.isNotEmpty).toSet().join(', ');
         if (label.isEmpty) continue;
-        places.add({'label': label, 'lat': (coordinates[1] as num).toDouble(), 'lon': (coordinates[0] as num).toDouble(), 'city': city, 'state': state});
+        final words = [name, city, p['district'] ?? '', p['county'] ?? '', state].join(' ').toLowerCase().split(RegExp(r'[^a-z0-9]+'));
+        final terms = search.split(RegExp(r'\\s+')).where((v) => v.isNotEmpty);
+        if (!terms.every((term) => words.any((word) => word.startsWith(term)))) continue;
+        final point = LatLng((coordinates[1] as num).toDouble(), (coordinates[0] as num).toDouble());
+        final km = distance.as(LengthUnit.Kilometer, origin, point);
+        final key = '${label.toLowerCase()}:${point.latitude.toStringAsFixed(3)}:${point.longitude.toStringAsFixed(3)}';
+        if (!seen.add(key)) continue;
+        final tier = km <= 35 ? 0 : km <= 120 ? 1 : state.toLowerCase() == 'karnataka' ? 2 : 3;
+        places.add({'label': label, 'lat': point.latitude, 'lon': point.longitude, 'city': city, 'state': state, '_tier': tier, '_km': km});
       }
+      places.sort((a, b) {
+        final tier = (a['_tier'] as int).compareTo(b['_tier'] as int);
+        return tier != 0 ? tier : (a['_km'] as double).compareTo(b['_km'] as double);
+      });
       if (!mounted) return;
       setState(() {
-        if (isPickup && pickup.text.trim() == query.trim()) pickupSuggestions = places;
-        if (!isPickup && destination.text.trim() == query.trim()) dropSuggestions = places;
+        if (isPickup && pickup.text.trim().toLowerCase() == search) pickupSuggestions = places;
+        if (!isPickup && destination.text.trim().toLowerCase() == search) dropSuggestions = places;
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() { if (isPickup) pickupSuggestions = []; else dropSuggestions = []; });
+      setState(() {
+        if (isPickup && pickup.text.trim().toLowerCase() == search) pickupSuggestions = [];
+        if (!isPickup && destination.text.trim().toLowerCase() == search) dropSuggestions = [];
+      });
     }
   }
 
