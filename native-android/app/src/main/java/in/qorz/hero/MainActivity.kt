@@ -730,7 +730,7 @@ private fun BrandLogo(modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(R.drawable.qorz_tm_only_logo),
         contentDescription = "QORZ",
-        modifier = modifier.width(116.dp).height(92.dp)
+        modifier = modifier.sizeIn(maxWidth = 280.dp, maxHeight = 180.dp)
     )
 }
 
@@ -746,7 +746,7 @@ private fun SplashScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            BrandLogo(Modifier.width(190.dp).height(150.dp).scale(logoScale.value))
+            BrandLogo(Modifier.width(260.dp).height(170.dp).scale(logoScale.value))
 
         }
         Column(
@@ -1085,7 +1085,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         } else {
             Column(Modifier.fillMaxSize().background(Color.White)) {
                 Row(Modifier.fillMaxWidth().height(64.dp).background(Color.White).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.qorz_tm_only_logo), "QORZ", Modifier.width(76.dp).height(54.dp))
+                    Image(painterResource(R.drawable.qorz_tm_only_logo), "QORZ", Modifier.width(120.dp).height(76.dp))
                     Spacer(Modifier.weight(1f))
                     Surface(onClick = { showNotifications = true }, shape = RoundedCornerShape(21.dp), color = Color.White, shadowElevation = 2.dp,
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE6E8EB)), modifier = Modifier.size(42.dp).physicalButtonFeedback()) {
@@ -3526,7 +3526,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
         ) {
             // Keep the login card centered on screen; position the brand mark above it.
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                BrandLogo(Modifier.width(104.dp).height(104.dp))
+                BrandLogo(Modifier.width(160.dp).height(120.dp))
             }
             Spacer(Modifier.height(4.dp))
             Card(
