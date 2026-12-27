@@ -26,6 +26,12 @@ export async function POST(request: NextRequest) {
     const status = String(body.status || "");
     const reason = String(body.reason || "").trim() || null;
     const directOverride = body.directOverride === true;
+    if (directOverride && role !== "super_admin") {
+      return NextResponse.json({ error: "Only a super admin can override KYC verification." }, { status: 403 });
+    }
+    if ((directOverride || status === "rejected") && !reason) {
+      return NextResponse.json({ error: "A reason is required for KYC rejection or direct approval." }, { status: 400 });
+    }
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId) ||
         !["approved", "rejected"].includes(status)) {
       return NextResponse.json({ error: "Invalid partner or approval status." }, { status: 400 });
@@ -73,6 +79,18 @@ export async function POST(request: NextRequest) {
       throw applicationUpdateError;
     }
 
+    const { error: auditError } = await admin.from("qorz_admin_audit_log").insert({
+      admin_user_id: authData.user.id,
+      admin_email: authData.user.email,
+      action: directOverride ? "partner_kyc_override" : "partner_kyc_" + status,
+      target_type: "driver_profile",
+      target_id: userId,
+      details: { reason, previous_status: profile.approval_status, new_status: status }
+    });
+    if (auditError) {
+      console.error("QORZ partner approval audit failed", auditError.message);
+      return NextResponse.json({ error: "Approval changed but audit recording failed. Contact support." }, { status: 503 });
+    }
     return NextResponse.json({
       success: true,
       message: status === "approved"
