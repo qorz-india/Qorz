@@ -11,6 +11,7 @@ import "./admin.css";
 import PartnerManagement from "./PartnerManagement";
 import AdminBusinessSettings from "./BusinessSettings";
 import AdminOperations from "./Operations";
+import AdminHeroWallets from "./HeroWallets";
 
 const displayVehicleName = (value?: string | null) => {
   if (!value) return value;
@@ -36,7 +37,7 @@ export default function AdminPage() {
   const [authLoading, setAuthLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loginBusy, setLoginBusy] = useState(false);
-  const [section, setSection] = useState<"overview" | "bookings" | "customers" | "drivers" | "wallet" | "analytics" | "settings" | "operations">("overview");
+  const [section, setSection] = useState<"overview" | "bookings" | "customers" | "drivers" | "wallet" | "analytics" | "settings" | "operations" | "heroFinance">("overview");
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -328,7 +329,8 @@ export default function AdminPage() {
     { id: "bookings", label: "Bookings", icon: ClipboardList },
     { id: "customers", label: "Customers", icon: Users },
     { id: "drivers", label: "Heroes", icon: CarFront },
-    { id: "wallet", label: "Wallets", icon: Wallet },
+    { id: "wallet", label: "Legacy Wallets", icon: Wallet },
+    { id: "heroFinance", label: "Hero Recharge & Withdrawal", icon: Wallet },
     { id: "analytics", label: "Analytics", icon: Activity },
     { id: "settings", label: "Business Settings", icon: ShieldCheck },
     { id: "operations", label: "SOS & Broadcast", icon: Bell }
@@ -395,6 +397,7 @@ export default function AdminPage() {
         </>}
         {section === "bookings" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head admin-booking-head"><div><h3>All bookings</h3><p>Search and manage customer booking requests.</p></div><div className="admin-actions"><button className="admin-primary" disabled={savingId==="new-booking"} onClick={()=>void createDirectBooking()}>+ Direct booking</button><button className="admin-primary" onClick={exportBookings}><Download size={16}/> Export CSV</button></div></div><div className="admin-toolbar"><select className="admin-select" value={bookingStatusFilter} onChange={e=>setBookingStatusFilter(e.target.value)}><option value="all">All statuses</option>{statusOptions.map(s=><option key={s} value={s}>{s.replaceAll("_"," ")}</option>)}</select><label className="admin-search"><Search size={18}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search booking ID, customer, phone or location"/></label><span>{filteredBookings.length} bookings</span></div><BookingTable rows={filteredBookings} customerById={customerById} onStatus={updateBooking} savingId={savingId} onPayment={editPayment} onCancelRefund={cancelBookingAndRefund} drivers={drivers.filter(d => d.approval_status === "approved")}/></div>}
         {section === "customers" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head"><div><h3>Customers</h3><p>Customer profiles created in QORZ.</p></div><span className="admin-count">{customers.length} total</span></div><div className="admin-table-wrap"><table><thead><tr><th>Customer</th><th>Phone</th><th>Customer ID</th><th>Bookings</th><th>Profile controls</th></tr></thead><tbody>{customers.map(c => <tr key={c.id}><td><b>{c.full_name || "Customer"}</b><small className="admin-subcell">{c.is_blocked ? "Blocked" : "Active"}</small></td><td>{maskPhone(c.phone)}</td><td className="admin-mono">{c.id.slice(0,12)}…</td><td>{bookings.filter(b => b.user_id === c.id).length}</td><td><div className="admin-actions"><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void editCustomer(c)}>Edit</button><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void toggleCustomerBlock(c)}>{c.is_blocked ? "Unblock" : "Block"}</button><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void deleteCustomerProfile(c)}>Delete account</button></div></td></tr>)}</tbody></table>{customers.length === 0 && <div className="admin-empty">No customer profiles found.</div>}</div></div>}
+        {section === "heroFinance" && <AdminHeroWallets/>}
         {section === "wallet" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head"><div><h3>Driver Wallets</h3><p>Manage driver wallet balances and access controls.</p></div><span className="admin-count">{wallets.length} wallets</span></div><div className="admin-table-wrap"><table><thead><tr><th>Driver</th><th>Partner type</th><th>Available balance</th><th>Online access</th><th>Last updated</th><th>Admin controls</th></tr></thead><tbody>{wallets.map(w=>{const d=drivers.find(x=>x.user_id===w.driver_user_id);return <tr key={w.driver_user_id}><td><b>{d?.full_name || "Partner"}</b><small className="admin-subcell">{maskPhone(d?.phone) || w.driver_user_id.slice(0,12)+"…"}</small></td><td>{d?.driver_type==="cab_driver"?"Cab Driver":d?.driver_type==="spare_driver"?"Spare Driver":"—"}</td><td><b>₹{Number(w.balance).toFixed(2)}</b></td><td>{w.is_online_blocked || Number(w.balance)<=-200 ? <StatusPill value="blocked"/> : <StatusPill value="active"/>}</td><td>{new Date(w.updated_at).toLocaleString("en-IN")}</td><td><div className="admin-actions"><button className="admin-outline" onClick={()=>void adjustWallet(w,"recharge")}>Recharge</button><button className="admin-outline" onClick={()=>void adjustWallet(w,"adjustment")}>Add / Deduct</button></div></td></tr>})}</tbody></table>{wallets.length===0&&<div className="admin-empty">No driver wallets found.</div>}</div></div>}
         {section === "drivers" && <PartnerManagement/>}
         {section === "analytics" && <AnalyticsPanel bookings={bookings} customers={customers} drivers={drivers}/>}
