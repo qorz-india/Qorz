@@ -1953,7 +1953,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: const Color(0xFFE3D8CC), borderRadius: BorderRadius.circular(99)))),
           const SizedBox(height: 14),
           Row(children: [
-            Image.asset('assets/qorz_tm_only_logo.png', width: 130, height: 48, fit: BoxFit.contain),
+            Image.asset('assets/qorz_tm_only_logo.png', width: 165, height: 60, fit: BoxFit.contain),
           ]),
           const Divider(),
           DefaultTextStyle.merge(style: TextStyle(color: orange ? qorzOrange : Colors.black, height: 1.45), child: child),
@@ -2154,7 +2154,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           alignment: Alignment.centerLeft,
                           child: Image(
                             image: AssetImage('assets/qorz_tm_only_logo.png'),
-                            height: 38, width: 160, fit: BoxFit.contain,
+                            height: 50, width: 190, fit: BoxFit.contain,
                             alignment: Alignment.centerLeft,
                           ),
                         ),
