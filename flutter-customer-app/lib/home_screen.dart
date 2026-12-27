@@ -3085,6 +3085,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final lat = device?.latitude ?? (anchor?['lat'] as num?)?.toDouble() ?? 12.9716;
       final lon = device?.longitude ?? (anchor?['lon'] as num?)?.toDouble() ?? 77.5946;
       final origin = LatLng(lat, lon);
+      var originState = (anchor?['state'] ?? '').toString().toLowerCase();
+      if (device != null) {
+        try { originState = ((await _reverseGeocode(lat, lon))['state'] ?? originState).toString().toLowerCase(); } catch (_) {}
+      }
+      if (originState.isEmpty && device == null) originState = 'karnataka';
       final uri = Uri.https('photon.komoot.io', '/api/', {
         'q': search, 'limit': '60', 'lang': 'en', 'lat': '$lat', 'lon': '$lon',
         'bbox': '68.0,6.0,98.0,38.0',
@@ -3115,7 +3120,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final km = distance.as(LengthUnit.Kilometer, origin, point);
         final key = '${label.toLowerCase()}:${point.latitude.toStringAsFixed(3)}:${point.longitude.toStringAsFixed(3)}';
         if (!seen.add(key)) continue;
-        final tier = km <= 35 ? 0 : km <= 120 ? 1 : state.toLowerCase() == 'karnataka' ? 2 : 3;
+        final tier = km <= 35 ? 0 : km <= 120 ? 1 : originState.isNotEmpty && state.toLowerCase() == originState ? 2 : 3;
         places.add({'label': label, 'lat': point.latitude, 'lon': point.longitude, 'city': city, 'state': state, '_tier': tier, '_km': km});
       }
       places.sort((a, b) {
