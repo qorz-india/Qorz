@@ -183,21 +183,9 @@ export default function AdminPage() {
   }
 
   async function editPayment(b: Booking) {
-    const amountText = window.prompt("Actual trip payment received by Driver (INR)", String(b.payment_amount ?? 0));
-    if (amountText === null || !Number.isFinite(Number(amountText)) || Number(amountText)<0) { if (amountText !== null) setMessage("Enter a valid payment amount."); return; }
-    const payment_status = window.prompt("Payment status (pending / paid / partial / refunded / disputed)", b.payment_status || "pending");
-    if (!payment_status) return;
-    const payment_method = window.prompt("Payment method (cash / UPI / card / bank / other)", b.payment_method || "");
-    if (payment_method === null) return;
-    const payment_notes = window.prompt("Payment adjustment note / issue reason", b.payment_notes || "");
-    if (payment_notes === null) return;
-    if (!window.confirm("Save payment adjustment? This records an admin payment change.")) return;
-    setSavingId(b.id);
-    const patch = { payment_amount: Number(amountText), payment_status: payment_status.trim().toLowerCase(), payment_method: payment_method.trim() || null, payment_notes: payment_notes.trim() || null, payment_updated_at: new Date().toISOString() };
-    const { error } = await supabase.from("bookings").update(patch).eq("id", b.id);
-    if (error) setMessage(error.message);
-    else { setBookings(items=>items.map(x=>x.id===b.id?{...x,...patch}:x)); setMessage("Payment details updated."); }
-    setSavingId("");
+    // Payment state must come from verified gateway events or an audited
+    // server-side reconciliation. Never write payment fields from this UI.
+    setMessage("Payment editing is disabled until verified server-side reconciliation is available.");
   }
 
   async function updateDriver(id: string, approval_status: string) {
