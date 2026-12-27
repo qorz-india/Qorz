@@ -46,10 +46,10 @@ export async function POST(request: NextRequest) {
       if (error) throw error;
       if (!profile) return NextResponse.json({ error: "Complete your Hero profile before activation." }, { status: 403 });
       if (profile.first_activation_deposit_status !== "not_paid") {
-        return NextResponse.json({ error: "The one-time activation deposit has already been paid or processed." }, { status: 409 });
+        return NextResponse.json({ error: "The first wallet recharge has already been paid or processed." }, { status: 409 });
       }
       if (profile.identity_verification_status !== "auto_approved" || !["approved","verified"].includes(String(profile.approval_status || "").toLowerCase())) {
-        return NextResponse.json({ error: "Identity verification and Admin approval are required before paying the activation deposit." }, { status: 403 });
+        return NextResponse.json({ error: "Identity verification and Admin approval are required before paying the first wallet recharge." }, { status: 403 });
       }
       if (profile.driver_type !== "spare_driver" && profile.vehicle_documents_status !== "approved") {
         return NextResponse.json({ error: "All required vehicle documents must be approved before activation." }, { status: 403 });
@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
           order_id: orderId, order_amount: 350, order_currency: "INR",
           customer_details: { customer_id: user.id.replace(/-/g, "").slice(0, 32), customer_phone: phone, customer_email: user.email || undefined },
           order_meta: { return_url: origin + "/api/partner/activation-deposit/return?order_id={order_id}" },
-          order_note: "QORZ Hero one-time refundable activation deposit"
+          order_note: "QORZ Hero first wallet recharge"
         })
       });
       const provider = await response.json();
@@ -99,9 +99,7 @@ export async function POST(request: NextRequest) {
       if (error) throw error;
       if (!order || Number(order.amount) !== 350) return NextResponse.json({ error: "Activation payment order not found." }, { status: 404 });
       if (order.status === "success") {
-        const { data: deposit } = await admin.from("hero_activation_deposits")
-          .select("status,refund_due_at").eq("hero_user_id", user.id).maybeSingle();
-        return NextResponse.json({ status: "SUCCESS", depositStatus: deposit?.status || "paid", refundDueAt: deposit?.refund_due_at || null });
+        return NextResponse.json({ status: "SUCCESS", balance: (await admin.from("recharge_wallet").select("balance").eq("hero_user_id", user.id).maybeSingle()).data?.balance ?? 0 });
       }
       const [orderResponse, paymentResponse] = await Promise.all([
         timedFetch(cfg.base + "/orders/" + encodeURIComponent(orderId), { headers: headers(cfg.id, cfg.secret) }),
@@ -111,11 +109,11 @@ export async function POST(request: NextRequest) {
       if (!orderResponse.ok || !paymentResponse.ok) return NextResponse.json({ error: "Unable to verify payment with Cashfree. Retry shortly." }, { status: 502 });
       const paid = Array.isArray(payments) ? payments.find((p: any) => p.payment_status === "SUCCESS") : null;
       if (paid && providerOrder.order_status === "PAID" && Number(providerOrder.order_amount) === 350) {
-        const { data: recorded, error: recordError } = await admin.rpc("qorz_record_hero_activation_deposit", {
+        const { data: recorded, error: recordError } = await admin.rpc("qorz_credit_hero_first_recharge", {
           p_order_id: orderId, p_cf_payment_id: String(paid.cf_payment_id)
         });
         if (recordError) throw recordError;
-        return NextResponse.json({ status: "SUCCESS", depositStatus: recorded?.status || "paid", refundDueAt: recorded?.refund_due_at || null });
+        return NextResponse.json({ status: "SUCCESS", balance: recorded?.balance ?? 0 });
       }
       const state = String(providerOrder.order_status || "ACTIVE").toUpperCase();
       if (["EXPIRED","TERMINATED","CANCELLED"].includes(state) ||
@@ -125,10 +123,10 @@ export async function POST(request: NextRequest) {
       }
       return NextResponse.json({ status: "PENDING" });
     }
-    return NextResponse.json({ error: "Unsupported activation deposit action." }, { status: 400 });
+    return NextResponse.json({ error: "Unsupported first wallet recharge action." }, { status: 400 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Activation deposit failed.";
-    console.error("QORZ Hero activation deposit error", message);
+    const message = error instanceof Error ? error.message : "First wallet recharge failed.";
+    console.error("QORZ Hero first wallet recharge error", message);
     return NextResponse.json({ error: message }, { status: message.includes("sign-in") || message.includes("Session expired") ? 401 : 500 });
   }
 }
