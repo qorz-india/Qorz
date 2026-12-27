@@ -728,7 +728,7 @@ private fun Modifier.physicalButtonFeedback(): Modifier = composed {
 @Composable
 private fun BrandLogo(modifier: Modifier = Modifier) {
     Image(
-        painter = painterResource(R.drawable.qorz_main_logo_vertical_new),
+        painter = painterResource(R.drawable.qorz_tm_only_logo),
         contentDescription = "QORZ",
         modifier = modifier.width(116.dp).height(92.dp)
     )
@@ -1085,7 +1085,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         } else {
             Column(Modifier.fillMaxSize().background(Color.White)) {
                 Row(Modifier.fillMaxWidth().height(64.dp).background(Color.White).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.qorz_main_logo_vertical_new), "QORZ", Modifier.width(76.dp).height(54.dp))
+                    Image(painterResource(R.drawable.qorz_tm_only_logo), "QORZ", Modifier.width(76.dp).height(54.dp))
                     Spacer(Modifier.weight(1f))
                     Surface(onClick = { showNotifications = true }, shape = RoundedCornerShape(21.dp), color = Color.White, shadowElevation = 2.dp,
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE6E8EB)), modifier = Modifier.size(42.dp).physicalButtonFeedback()) {
