@@ -89,7 +89,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Image.asset(
-                            'assets/qorz_tm_popup.png',
+                            'assets/qorz_tm_only_logo.png',
                             width: 236,
                             height: 112,
                             fit: BoxFit.contain,
