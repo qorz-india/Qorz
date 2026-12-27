@@ -394,7 +394,7 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
                 if (result.ok && result.body.optString("status") == "SUCCESS") {
                     if (activation) {
                         QorzActivationEvents.verifiedOrder.value = orderID
-                        Toast.makeText(this@MainActivity, "₹350 activation deposit paid. Refund to your Hero wallet is due within 15 days.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@MainActivity, "₹350 first recharge successful. Wallet credited.", Toast.LENGTH_LONG).show()
                     } else {
                         Toast.makeText(this@MainActivity, "Recharge successful. Wallet updated.", Toast.LENGTH_LONG).show()
                     }
@@ -2731,7 +2731,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  LaunchedEffect(Unit) {
   QorzActivationEvents.verifiedOrder.collect {
    if (!it.isNullOrBlank()) {
-    activationMessage = "Activation deposit paid. Refund will be credited to your Hero wallet within 15 days."
+    activationMessage = "First recharge paid. ₹350 credited to your Hero wallet."
     onProfilePhotoUploaded()
    }
   }
@@ -3140,14 +3140,12 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
      Text("Identity: "+p.optString("identityVerificationStatus","pending").replace("_"," ").uppercase(),color=Ink,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
      Text("Vehicle documents: "+p.optString("vehicleDocumentsStatus","not_required").replace("_"," ").uppercase(),color=Muted,fontSize=12.sp)
      Text("Admin approval: "+p.optString("approvalStatus","pending").uppercase(),color=Muted,fontSize=12.sp)
-     Text("First Online activation deposit: "+activationDepositStatus.replace("_"," ").uppercase(),color=Muted,fontSize=12.sp)
-     if(activationDepositStatus == "paid" || activationDepositStatus == "refund_due") {
-      Text("₹350 refund is due within 15 days of payment.",color=Color(0xFF27834A),fontSize=12.sp)
-     } else if(activationDepositStatus == "refunded") {
-      Text("₹350 has been credited to your Hero wallet.",color=Color(0xFF27834A),fontSize=12.sp)
+     Text("First wallet recharge: "+activationDepositStatus.replace("_"," ").uppercase(),color=Muted,fontSize=12.sp)
+     if(activationDepositStatus == "paid") {
+      Text("₹350 first recharge completed. Use wallet balance for subscriptions and commission.",color=Color(0xFF27834A),fontSize=12.sp)
      }
      if(activationAllowed && activationDepositStatus == "not_paid") {
-      Text("One-time refundable deposit required before first Online duty. It will be credited to your Hero wallet within 15 days.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
+      Text("First recharge ₹350 is required before Online duty. The full amount is credited immediately to your wallet and can be used for subscriptions and commission.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
       Button(onClick={scope.launch{
        activationBusy=true
        activationMessage=""
@@ -3158,7 +3156,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
        } catch(e:Exception) { activationMessage=e.message ?: "Could not start activation payment." }
        finally { activationBusy=false }
       }},modifier=Modifier.fillMaxWidth(),enabled=!activationBusy,colors=ButtonDefaults.buttonColors(containerColor=Orange)){
-       Text(if(activationBusy)"OPENING CASHFREE…" else "PAY ₹350 ACTIVATION DEPOSIT",color=Color.White,fontWeight=FontWeight.Bold)
+       Text(if(activationBusy)"OPENING CASHFREE…" else "RECHARGE WALLET ₹350",color=Color.White,fontWeight=FontWeight.Bold)
       }
      }
      if(activationMessage.isNotBlank()) Text(activationMessage,color=if(activationMessage.contains("paid",true))Color(0xFF27834A) else Color(0xFFB23A32),fontSize=11.sp)
