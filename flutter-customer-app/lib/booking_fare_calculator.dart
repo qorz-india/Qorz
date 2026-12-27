@@ -55,7 +55,7 @@ class BookingFareCalculator {
     required bool ac,
     required int pickupHour,
   }) {
-    if (distanceKm <= 0 || !distanceKm.isFinite) return 0;
+    if (distanceKm <= 0 || !distanceKm.isFinite || pickupHour < 0 || pickupHour > 23) return 0;
     if (cityTrip) {
       final rate = cityRates[vehicle];
       if (rate == null) return 0;
