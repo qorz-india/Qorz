@@ -77,15 +77,15 @@ export async function POST(request: NextRequest) {
                 : "Your vehicle documents are pending, incomplete or under review. You can use your Dashboard, but Online duty is locked until all vehicle documents are approved." }, { status: 403 });
             }
           }
-          if (!["paid", "refund_due", "refunded"].includes(String(profile.first_activation_deposit_status || "not_paid"))) {
-            return NextResponse.json({ error: "Your one-time ₹350 refundable activation deposit is required before your first Online duty." }, { status: 402 });
+          if (String(profile.first_activation_deposit_status || "not_paid") !== "paid") {
+            return NextResponse.json({ error: "Complete your first ₹350 wallet recharge before going Online." }, { status: 402 });
           }
         }
         const { data: wallet, error: walletError } = await admin.from("driver_wallets")
           .select("balance,is_online_blocked").eq("driver_user_id", user.id).maybeSingle();
         if (walletError) throw walletError;
         if (wallet?.is_online_blocked === true || Number(wallet?.balance ?? 0) < -200) {
-          return NextResponse.json({ error: "Wallet limit reached. Recharge before going online." }, { status: 403 });
+          return NextResponse.json({ error: "Wallet balance is insufficient. Recharge before going online." }, { status: 403 });
         }
         const now = new Date().toISOString();
         update.current_lat = lat;
