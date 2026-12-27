@@ -2390,7 +2390,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     const BoxShadow(color: Colors.white, blurRadius: 3, offset: Offset(-2, -2)),
                   ],
                 ),
-                child: index == 3 ? _profileAvatarImage() : Icon(icon, size: 21, color: selected ? qorzOrange : qorzInk),
+                child: index == 4 ? _profileAvatarImage() : Icon(icon, size: 21, color: selected ? qorzOrange : qorzInk),
               ),
             ),
           ),
