@@ -322,14 +322,14 @@ private const val QORZ_AUTH_API = "https://hero-staging.qorz.in"
 private val QorzSoftBackground = androidx.compose.ui.graphics.Brush.verticalGradient(
     colors = listOf(Color(0xFFFFFDF2), Color(0xFFFFFAF6), Color(0xFFFFF3F2))
 )
-private val CanvasCream = Color(0xFFFFFAF7)
+private val CanvasCream = Color(0xFFFFF8E7)
 private val CardWhite = Color.White
-private val Ink = Color(0xFF24282D)
+private val Ink = Color(0xFF29231F)
 private val Muted = Color(0xFF747B83)
-private val Orange = Color(0xFFE76523)
+private val Orange = Color(0xFFFF6B00)
 private val Line = Color(0xFFE3E6E9)
 private val QorzSuccess = Color(0xFF218838)
-private val QorzDanger = Color(0xFFB23A32)
+private val QorzDanger = Color(0xFFE94B35)
 private val QorzPeach = Color(0xFFFFF0E6)
 
 private fun qorzRoundedFare(value: Double): String {
