@@ -31,12 +31,12 @@ export async function GET(request: NextRequest) {
     if (!response.ok) throw new Error("Cashfree verification is temporarily unavailable.");
     const paid = Array.isArray(payments) ? payments.find((p: any) => p.payment_status === "SUCCESS") : null;
     if (paid) {
-      const { error: recordError } = await admin.rpc("qorz_record_hero_activation_deposit", {
+      const { error: recordError } = await admin.rpc("qorz_credit_hero_first_recharge", {
         p_order_id: orderId, p_cf_payment_id: String(paid.cf_payment_id)
       });
       if (recordError) throw recordError;
       return new NextResponse(
-        "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>QORZ Activation Deposit</title></head><body style=\"font-family:Arial,sans-serif;max-width:560px;margin:48px auto;padding:20px;color:#29231f\"><h2 style=\"color:#e96a1a\">QORZ activation deposit received</h2><p>Your one-time ₹350 refundable deposit was received successfully.</p><p>It will be credited to your QORZ Hero recharge wallet within 15 days.</p><p>You can return to the QORZ Hero app.</p></body></html>",
+        "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>QORZ First Wallet Recharge</title></head><body style=\"font-family:Arial,sans-serif;max-width:560px;margin:48px auto;padding:20px;color:#29231f\"><h2 style=\"color:#e96a1a\">QORZ first wallet recharge received</h2><p>Your first ₹350 recharge was credited successfully.</p><p>The balance is available immediately for subscriptions and commission.</p><p>You can return to the QORZ Hero app.</p></body></html>",
         { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }
       );
     }
