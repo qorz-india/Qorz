@@ -1352,7 +1352,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (isDriver && driverTripDirection == 'round_trip') 'round_trip_return_radius_km': 1,
         if (service == 'Driver' && driverTripDirection == 'round_trip') 'round_trip_fare_condition': 'final_drop_within_1km_of_pickup_else_one_way',
         'distance_km': routeKm,
+        'trip_distance_km': routeKm,
         'eta_minutes': routeMinutes,
+        'trip_eta_minutes': routeMinutes,
         'pickup_lat': origin['lat'],
         'pickup_lng': origin['lon'],
         'drop_lat': target['lat'],
@@ -2395,7 +2397,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: qorzInk)),
                 ])) else const Expanded(child: Text('Find available Hero trips', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: qorzInk))),
                 SizedBox(height: 46, child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: qorzOrange, padding: const EdgeInsets.symmetric(horizontal: 20),
+                  style: FilledButton.styleFrom(backgroundColor: qorzOrange, disabledBackgroundColor: const Color(0xFFE89A62), disabledForegroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 20),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                   onPressed: bookingBusy || (routeLoading && service != 'Seat Sharing') ? null
                     : _bookOrCalculate,
@@ -2404,7 +2406,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
                       const SizedBox(width: 8),
                     ],
-                    Text(service == 'Seat Sharing' ? 'SEARCH' : 'BOOK NOW', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
+                    Text(bookingBusy ? 'BOOKING…' : (routeLoading && service != 'Seat Sharing') ? 'CALCULATING…' : service == 'Seat Sharing' ? 'SEARCH' : 'BOOK NOW', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
                   ]),
                 )),
               ]),
