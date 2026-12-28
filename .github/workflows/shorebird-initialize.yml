@@ -39,73 +39,36 @@ jobs:
         run: |
           set -eu
           if test -e shorebird.yaml; then
-            grep -Eq '^[[:space:]]*app_id:[[:space:]]*f5fca395-4d75-4199-b01b-8a2ea6d7970a[[:space:]]*
-      - name: Initialize QORZ Customer
-        if: steps.config.outputs.initialize == 'true'
-        env:
-          ORG_ID: ${{ github.event.inputs.org_id || '66665' }}
-        run: |
-          set -eu
-          test -n "$SHOREBIRD_TOKEN"
-          test "$ORG_ID" = "66665"
-          shorebird init --org-id "$ORG_ID" --display-name "QORZ Customer"
-          test -s shorebird.yaml
-          grep -Eq '^[[:space:]]*app_id:[[:space:]]*[^[:space:]]+' shorebird.yaml
-          grep -Eq '^[[:space:]]*-[[:space:]]*shorebird.yaml' pubspec.yaml
-      - name: Commit verified configuration to Customer branch
-        if: steps.config.outputs.initialize == 'true'
-        working-directory: .
-        run: |
-          set -eu
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add flutter-customer-app/shorebird.yaml flutter-customer-app/pubspec.yaml
-          if git diff --cached --quiet; then
-            echo "No configuration changes to commit"
-            exit 0
-          fi
-          git commit -m "Configure QORZ Customer Shorebird"
-          git push origin HEAD:refs/heads/flutter-customer-app
-      - name: Upload generated configuration
-        uses: actions/upload-artifact@v4
-        with:
-          name: qorz-customer-shorebird-config
-          path: |
-            flutter-customer-app/shorebird.yaml
-            flutter-customer-app/pubspec.yaml
-          if-no-files-found: error
-          retention-days: 30
- shorebird.yaml
-            grep -Eq '^[[:space:]]*-[[:space:]]*shorebird.yaml' pubspec.yaml
-            echo "initialize=false" >> "$GITHUB_OUTPUT"
+            grep -Fq 'f5fca395-4d75-4199-b01b-8a2ea6d7970a' shorebird.yaml
+            grep -Fq 'shorebird.yaml' pubspec.yaml
+            echo 'initialize=false' >> "$GITHUB_OUTPUT"
           else
-            echo "initialize=true" >> "$GITHUB_OUTPUT"
+            echo 'initialize=true' >> "$GITHUB_OUTPUT"
           fi
       - name: Initialize QORZ Customer
+        if: steps.config.outputs.initialize == 'true'
         env:
           ORG_ID: ${{ github.event.inputs.org_id || '66665' }}
         run: |
           set -eu
           test -n "$SHOREBIRD_TOKEN"
-          test "$ORG_ID" = "66665"
-          shorebird init --org-id "$ORG_ID" --display-name "QORZ Customer"
+          test "$ORG_ID" = '66665'
+          shorebird init --org-id "$ORG_ID" --display-name 'QORZ Customer'
           test -s shorebird.yaml
-          grep -Eq '^[[:space:]]*app_id:[[:space:]]*[^[:space:]]+' shorebird.yaml
-          grep -Eq '^[[:space:]]*-[[:space:]]*shorebird.yaml' pubspec.yaml
-      - name: Commit verified configuration to Customer branch
+          grep -Fq 'app_id:' shorebird.yaml
+          grep -Fq 'shorebird.yaml' pubspec.yaml
+      - name: Commit verified configuration
+        if: steps.config.outputs.initialize == 'true'
         working-directory: .
         run: |
           set -eu
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add flutter-customer-app/shorebird.yaml flutter-customer-app/pubspec.yaml
-          if git diff --cached --quiet; then
-            echo "No configuration changes to commit"
-            exit 0
-          fi
-          git commit -m "Configure QORZ Customer Shorebird"
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Configure QORZ Customer Shorebird'
           git push origin HEAD:refs/heads/flutter-customer-app
-      - name: Upload generated configuration
+      - name: Upload configuration
         uses: actions/upload-artifact@v4
         with:
           name: qorz-customer-shorebird-config
