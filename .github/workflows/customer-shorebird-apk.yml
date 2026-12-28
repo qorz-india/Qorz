@@ -31,8 +31,8 @@ jobs:
           set -eu
           test -n "$SHOREBIRD_TOKEN"
           grep -Fq 'f5fca395-4d75-4199-b01b-8a2ea6d7970a' shorebird.yaml
-          shorebird flutter --version
-          shorebird flutter pub get
+          shorebird --version
+          shorebird flutter packages get
       - name: Build and publish Shorebird Android APK baseline
         run: shorebird release android --artifact apk --build-name=1.0.0 --build-number=1
       - name: Verify APK
