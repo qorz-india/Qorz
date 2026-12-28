@@ -636,8 +636,22 @@ class FloatingBubbleService : Service() {
         }
         val image = ImageView(this).apply {
             setImageResource(R.drawable.qorz_hero_floating_bubble)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            clipToOutline = true
+            scaleType = ImageView.ScaleType.MATRIX
+            cropToPadding = true
+            post {
+                drawable?.let { artwork ->
+                    val dw = artwork.intrinsicWidth.toFloat()
+                    val dh = artwork.intrinsicHeight.toFloat()
+                    if (dw > 0f && dh > 0f) {
+                        // Optical zoom removes transparent margins inside the supplied PNG.
+                        val scale = maxOf(width / dw, height / dh) * 1.18f
+                        imageMatrix = android.graphics.Matrix().apply {
+                            setScale(scale, scale)
+                            postTranslate((width - dw * scale) / 2f, (height - dh * scale) / 2f)
+                        }
+                    }
+                }
+            }
             contentDescription = "Drag to move QORZ Hero reminder bubble. Tap to open the app."
         }
         var downRawX = 0f
