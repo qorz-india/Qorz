@@ -1388,7 +1388,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         scheduledAt: isDriver && driverStartDate != null && driverStartTime != null ? DateTime(driverStartDate!.year, driverStartDate!.month, driverStartDate!.day, driverStartTime!.hour, driverStartTime!.minute) : bookingMode == 'advance' ? scheduledAt : null,
       );
       if (!mounted) return;
-      setState(() => tab = 1);
       if (isDriver) {
         await showDialog<void>(context: context, barrierDismissible: true, builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -1403,25 +1402,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         await _showAdvanceAssignmentDialog(item);
       }
       if (!mounted) return;
-      setState(() {
-        pickup.clear();
-        destination.clear();
-        selectedPickup = null;
-        selectedDrop = null;
-        routeKm = null;
-        routeMinutes = null;
-        routePoints = [];
-        scheduledAt = null;
-        driverStartDate = null;
-        driverEndDate = null;
-        driverStartTime = null;
-        bookingMode = 'instant';
-      });
+      _resetBookingHome();
     } catch (e) {
       _notice(e.toString().replaceFirst('Exception: ', ''), error: true);
     } finally {
       if (mounted) setState(() => bookingBusy = false);
     }
+  }
+
+  // A booking dialog must never leave Home in the My Bookings tab.
+  void _resetBookingHome() {
+    if (!mounted) return;
+    setState(() {
+      _homeTabRequest++;
+      tab = 0;
+      pickup.clear();
+      destination.clear();
+      selectedPickup = null;
+      selectedDrop = null;
+      routeKm = null;
+      routeMinutes = null;
+      routePoints = [];
+      scheduledAt = null;
+      driverStartDate = null;
+      driverEndDate = null;
+      driverStartTime = null;
+      bookingMode = 'instant';
+    });
   }
 
   Future<void> _showAdvanceAssignmentDialog(CustomerBooking booking) async {
@@ -1653,7 +1660,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       await data.cancelBooking(bookingId: booking.id, reason: '');
       await _loadBookings();
-      if (mounted) _notice('Booking cancelled successfully.');
+      if (mounted) {
+        _resetBookingHome();
+        _notice('Booking cancelled successfully.');
+      }
     } catch (e) {
       if (mounted) _notice(e.toString().replaceFirst('Exception: ', ''), error: true);
     }
@@ -1810,7 +1820,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               unawaited(() async {
                 await dialogFuture;
                 if (!row.isCancelled && mounted) await _showBill(row);
-                if (mounted) await _loadBookings();
+                if (mounted) {
+                  await _loadBookings();
+                  if (mounted) _resetBookingHome();
+                }
               }());
               break;
             }
