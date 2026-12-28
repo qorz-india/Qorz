@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -2141,6 +2142,101 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  void _closeDrawer() {
+    if (scaffoldKey.currentState?.isDrawerOpen == true) Navigator.of(context).pop();
+  }
+
+  Future<void> _confirmExit() async {
+    if (!mounted || _exitDialogOpen) return;
+    if (scaffoldKey.currentState?.isDrawerOpen == true) { _closeDrawer(); return; }
+    _exitDialogOpen = true;
+    try {
+      final yes = await _qorzMenuDialog<bool>(context,
+        child: const Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Exit QORZ?', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+          SizedBox(height: 8),
+          Text('Are you sure you want to exit the app?'),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop(false), child: const Text('NO')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: qorzOrange),
+            onPressed: () => Navigator.of(context, rootNavigator: true).pop(true), child: const Text('YES, EXIT')),
+        ]);
+      if (yes == true && mounted) await SystemNavigator.pop();
+    } finally { _exitDialogOpen = false; }
+  }
+
+  Widget _drawerTile(IconData icon, String title, VoidCallback onTap, {bool destructive = false}) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+    minLeadingWidth: 28,
+    leading: Icon(icon, color: destructive ? qorzRed : qorzOrange, size: 23),
+    title: Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: destructive ? qorzRed : qorzInk)),
+    onTap: onTap,
+  );
+
+  Widget _customerDrawer() {
+    final profile = _drawerProfile;
+    final displayName = profile == null ? 'Loading profile…' : profile.name.trim().isEmpty ? 'Customer' : profile.name.trim();
+    const line = Divider(height: 1, thickness: 1, color: Color(0xFFF0E2D7));
+    return Drawer(
+      backgroundColor: Colors.white,
+      child: SafeArea(child: ListView(padding: EdgeInsets.zero, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(width: 60, height: 60, padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFFFF0E4), border: Border.all(color: const Color(0xFFFFD8B8))),
+              child: _profileAvatarImage()),
+            const SizedBox(width: 14),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(displayName, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: qorzInk)),
+              const SizedBox(height: 6),
+              Text(profile == null ? 'Customer ID: —' : 'Customer ID: ${profile.id}', style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
+              const SizedBox(height: 4),
+              Text(profile == null || profile.phone.isEmpty ? 'Phone: —' : profile.phone, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: qorzInk)),
+            ])),
+          ]),
+        ),
+        line,
+        const SizedBox(height: 8),
+        _drawerTile(Icons.account_balance_wallet_outlined, 'Wallet', _showWalletUnavailable),
+        _drawerTile(Icons.bookmark_border_rounded, 'Saved Locations', _showSavedLocations),
+        _drawerTile(Icons.policy_outlined, 'Policies', () { _closeDrawer(); _showPolicyPicker(); }),
+        _drawerTile(Icons.description_outlined, 'Terms & Conditions', () { _closeDrawer(); _showLegalInfo('Terms & Conditions'); }),
+        _drawerTile(Icons.support_agent_rounded, 'Support', () { _closeDrawer(); _showSupport(); }),
+        _drawerTile(Icons.share_outlined, 'Share App', () async {
+          _closeDrawer();
+          await Share.share('Book your rides with QORZ. Download the Customer app: https://customer.qorz.in');
+        }),
+        const SizedBox(height: 8),
+        line,
+        const Padding(padding: EdgeInsets.fromLTRB(20, 18, 20, 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Follow us', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: qorzInk)),
+          SizedBox(height: 3),
+          Text('@qorzapp', style: TextStyle(fontSize: 12, color: Color(0xFF786F66))),
+        ])),
+        Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 20), child: Row(children: [
+          _brandSocialButton('YouTube', const Color(0xFFFF0000), 'https://www.youtube.com/@qorzapp'),
+          const SizedBox(width: 20),
+          _brandSocialButton('Facebook', const Color(0xFF1877F2), 'https://www.facebook.com/qorzapp'),
+          const SizedBox(width: 20),
+          _brandSocialButton('Instagram', const Color(0xFFE1306C), 'https://www.instagram.com/qorzapp'),
+        ])),
+        line,
+        _drawerTile(Icons.logout_rounded, 'Logout', _confirmLogout, destructive: true),
+        const SizedBox(height: 12),
+      ])),
+    );
+  }
+
+  Widget _brandSocialButton(String name, Color color, String url) => Tooltip(
+    message: name,
+    child: InkWell(borderRadius: BorderRadius.circular(12),
+      onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+      child: SizedBox(width: 44, height: 44, child: CustomPaint(painter: _SocialMarkPainter(name, color))),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -2330,6 +2426,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ),
       ]),
+      ),
     );
   }
 
@@ -2573,7 +2670,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 _profileRow('Name', currentProfile.name.isEmpty ? 'Not added' : _titleCase(currentProfile.name), () async {
                   final value = await _profileInput('Edit name', currentProfile.name);
                   if (value == null || value.trim().isEmpty) return;
-                  try { final p = await data.updateProfile(name: value.trim(), gender: currentProfile.gender, email: currentProfile.email); refresh(() => profile = p); if (mounted) setState(() => profileGender = p.gender.toLowerCase()); }
+                  try { final p = await data.updateProfile(name: value.trim(), gender: currentProfile.gender, email: currentProfile.email); refresh(() => profile = p); if (mounted) setState(() { _drawerProfile = p; profileGender = p.gender.toLowerCase(); }); }
                   catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
                 }),
                 _profileRow('Gender', currentProfile.gender.isEmpty ? 'Select gender' : _titleCase(currentProfile.gender), () async {
@@ -3294,3 +3391,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (mounted && requestId == _routeRequestId) setState(() => routeLoading = false);
     }
   }}
+
+
+class _SocialMarkPainter extends CustomPainter {
+  const _SocialMarkPainter(this.name, this.color);
+  final String name;
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sx = size.width / 44, sy = size.height / 44;
+    canvas.save(); canvas.scale(sx, sy);
+    final fill = Paint()..color = color..style = PaintingStyle.fill;
+    final stroke = Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 2.5..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round;
+    if (name == 'YouTube') {
+      canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(4, 10, 36, 24), const Radius.circular(7)), fill);
+      canvas.drawPath(Path()..moveTo(19,16)..lineTo(29,22)..lineTo(19,28)..close(), Paint()..color=Colors.white);
+    } else if (name == 'Facebook') {
+      canvas.drawCircle(const Offset(22,22), 18, fill);
+      final white=Paint()..color=Colors.white..style=PaintingStyle.stroke..strokeWidth=3.6..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round;
+      canvas.drawPath(Path()..moveTo(26,11)..lineTo(23,11)..quadraticBezierTo(19,11,19,16)..lineTo(19,35),white);
+      canvas.drawLine(const Offset(14,22),const Offset(25,22),white);
+    } else {
+      canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(5,5,34,34),const Radius.circular(9)),stroke);
+      canvas.drawCircle(const Offset(22,22),7,stroke);
+      canvas.drawCircle(const Offset(32,12),2,fill);
+    }
+    canvas.restore();
+  }
+  @override
+  bool shouldRepaint(covariant _SocialMarkPainter oldDelegate) => oldDelegate.name != name || oldDelegate.color != color;
+}
