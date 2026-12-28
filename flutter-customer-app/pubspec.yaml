@@ -41,4 +41,5 @@ flutter_launcher_icons:
   image_path: "assets/qorz_tm_launcher.png"
   adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: "assets/qorz_launcher_foreground.png"
+  adaptive_icon_foreground_inset: 0
   min_sdk_android: 23
