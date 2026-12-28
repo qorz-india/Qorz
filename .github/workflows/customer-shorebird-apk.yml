@@ -1,5 +1,9 @@
 name: QORZ Customer Shorebird APK
 on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/customer-shorebird-apk.yml
   workflow_dispatch:
     inputs:
       operation:
@@ -114,12 +118,12 @@ jobs:
       - name: Run Flutter tests
         run: flutter test
       - name: Publish Shorebird Dart patch to Customer baseline
-        if: inputs.operation == 'patch'
+        if: github.event_name == 'push' || inputs.operation == 'patch'
         run: |
           set -eu
           shorebird patch android --release-version=1.0.0+3 -- "--dart-define=QORZ_CUSTOMER_MAPBOX_TOKEN=$QORZ_CUSTOMER_MAPBOX_TOKEN"
       - name: Build and publish Shorebird Android APK baseline
-        if: inputs.operation == 'release'
+        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'release'
         run: |
           set -eu
           shorebird release android --artifact apk --target-platform android-arm64 --build-name=1.0.0 --build-number=4 -- "--dart-define=QORZ_CUSTOMER_MAPBOX_TOKEN=$QORZ_CUSTOMER_MAPBOX_TOKEN"
