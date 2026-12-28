@@ -990,7 +990,10 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         tripActionBusy = true
         try {
             val result = activity.nativeTripAction(trip.optString("id"), action, tripOtp)
-            if (!result.ok) throw IllegalStateException(result.message)
+            if (!result.ok) {
+                if (action == "start" && (result.message.contains("OTP", ignoreCase = true) || result.message.contains("wrong", ignoreCase = true))) tripOtp = ""
+                throw IllegalStateException(result.message)
+            }
             if (action == "complete" || action == "cancel") {
                 if (action == "complete") {
                     lastCompletedBooking = activeBooking
@@ -1707,12 +1710,12 @@ private fun ActiveTripScreen(
                     }
                 } }
             )
-            Column(Modifier.align(Alignment.TopStart).padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.align(Alignment.TopStart).fillMaxWidth(.72f).padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Surface(color = Color.White.copy(alpha = .96f), shape = RoundedCornerShape(10.dp)) {
                     Text(if (isStarted) "DROP LOCATION" else "PICKUP LOCATION", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 Surface(color = Color.White.copy(alpha = .96f), shape = RoundedCornerShape(10.dp)) {
-                    Text(activeRouteSummary, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = Ink, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(activeRouteSummary, Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), color = Ink, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
             if (!mapReady) CircularProgressIndicator(Modifier.align(Alignment.Center).size(24.dp), color = Orange, strokeWidth = 2.dp)
@@ -1824,10 +1827,14 @@ private fun TripBillCollectionScreen(
     onCollected: () -> Unit
 ) {
     val details = booking?.optJSONObject("booking_details") ?: JSONObject()
-    val pickup = bill.optString("pickupLocation").ifBlank { booking?.optString("pickup").orEmpty().ifBlank { details.optString("pickup").ifBlank { "—" } } }
-    val drop = bill.optString("dropLocation").ifBlank { booking?.optString("drop").orEmpty().ifBlank { details.optString("drop").ifBlank { "—" } } }
-    val distance = bill.optDouble("actualKm", 0.0)
-    val durationMinutes = bill.optInt("travelDurationMinutes", 0)
+    val pickup = bill.optString("pickupLocation").ifBlank { booking?.optString("pickup").orEmpty().ifBlank { details.optString("pickup").ifBlank { details.optString("pickup_address").ifBlank { "Location unavailable" } } } }
+    val drop = bill.optString("dropLocation").ifBlank { booking?.optString("dropoff").orEmpty().ifBlank { booking?.optString("drop").orEmpty().ifBlank { details.optString("dropoff").ifBlank { details.optString("drop").ifBlank { details.optString("drop_address").ifBlank { "Location unavailable" } } } } } }
+    val distance = bill.optDouble("actualKm", details.optDouble("actual_travelled_km", details.optDouble("distance_km", 0.0)))
+    val durationMinutes = bill.optInt("travelDurationMinutes", details.optInt("travel_duration_minutes", 0)).takeIf { it > 0 } ?: run {
+        val start = details.optString("trip_started_at")
+        val end = details.optString("trip_finished_at").ifBlank { booking?.optString("completedAt").orEmpty() }
+        try { val a = java.time.Instant.parse(start); val b = java.time.Instant.parse(end); kotlin.math.ceil(java.time.Duration.between(a,b).seconds.coerceAtLeast(0) / 60.0).toInt() } catch (_: Exception) { 0 }
+    }
     val waiting = bill.optDouble("waitingCharge", 0.0)
     val rate = bill.optDouble("perKmRate", 0.0)
     val total = qorzRoundedFare(bill.optDouble("totalFare", 0.0))
@@ -1844,7 +1851,7 @@ private fun TripBillCollectionScreen(
         Text(drop, color = Ink, fontSize = 15.sp)
         HorizontalDivider(color = Color(0xFFE9E9E9))
         BillSummaryRow("Distance travelled", String.format(java.util.Locale.US, "%.2f km", distance))
-        BillSummaryRow("Travel time duration", if (durationMinutes > 0) "${durationMinutes / 60}h ${durationMinutes % 60}m" else "—")
+        BillSummaryRow("Travel time duration", if (durationMinutes > 0) "${durationMinutes / 60}h ${durationMinutes % 60}m" else "Not recorded")
         if (waiting > 0) BillSummaryRow("Waiting charges", "₹" + qorzRoundedFare(waiting))
         BillSummaryRow("Per km earning", "₹" + qorzRoundedFare(rate) + " / km")
         Spacer(Modifier.weight(1f))
@@ -1878,7 +1885,7 @@ private fun SwipeTripAction(label: String, busy: Boolean, onComplete: () -> Unit
     ) {
         val widthPx = with(density) { maxWidth.toPx() }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(if (busy) "PLEASE WAIT…" else "  ›  ›  ›     SLIDE TO $label", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+            Text(if (busy) "PLEASE WAIT…" else "›  ›  ›     $label", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
         }
         Box(
             Modifier.offset { IntOffset(offsetPx.roundToInt(), 0) }
