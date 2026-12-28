@@ -1559,9 +1559,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
 
     late Timer timer;
-    timer = Timer.periodic(const Duration(seconds: 1), (t) async {
-      elapsed++;
-      if (elapsed % 2 == 0 && !polling && dialogOpen && acceptedBooking == null && terminalBooking == null) {
+    BookingRealtimeWatch? realtimeWatch;
+    Future<void> pollSearch() async {
+      if (!polling && dialogOpen && acceptedBooking == null && terminalBooking == null) {
         polling = true;
         try {
           final rows = await data.loadMyBookings();
@@ -1573,11 +1573,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             final status = latest.status.toLowerCase();
             if (['accepted', 'assigned', 'driver_assigned', 'driver_arrived', 'arrived', 'trip_started', 'in_progress', 'trip_completed', 'completed'].contains(status)) {
               acceptedBooking = latest;
-              t.cancel();
+              timer.cancel();
               if (mounted && dialogOpen) Navigator.of(context).pop();
             } else if (['cancelled', 'rejected', 'expired'].contains(status)) {
               terminalBooking = latest;
-              t.cancel();
+              timer.cancel();
               if (mounted && dialogOpen) Navigator.of(context).pop();
             }
           }
@@ -1587,13 +1587,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           polling = false;
         }
       }
+    }
+    timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      elapsed++;
+      if (elapsed % 2 == 0) unawaited(pollSearch());
       if (elapsed >= 60 && acceptedBooking == null && terminalBooking == null) timedOut = true;
       try { updateDialog(() {}); } catch (_) {}
     });
+    unawaited(pollSearch());
+    try {
+      final watch = await data.watchBooking(booking.id, () => unawaited(pollSearch()));
+      if (dialogOpen) realtimeWatch = watch; else await watch.close();
+    } catch (_) { /* REST polling remains active */ }
 
     await dialogFuture;
     dialogOpen = false;
     timer.cancel();
+    if (realtimeWatch != null) unawaited(realtimeWatch!.close());
     await _loadBookings();
     if (!mounted) return;
     if (acceptedBooking != null) {
@@ -1827,11 +1837,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }
       } catch (_) {} finally { pollingTracking = false; }
     }
+    BookingRealtimeWatch? realtimeWatch;
     timer = Timer.periodic(const Duration(seconds: 2), (_) => refreshTracking());
     unawaited(refreshTracking());
+    try {
+      final watch = await data.watchBooking(booking.id, () => unawaited(refreshTracking()));
+      if (!trackingClosed) realtimeWatch = watch; else await watch.close();
+    } catch (_) { /* REST polling remains active */ }
     await dialogFuture;
     trackingClosed = true;
     timer.cancel();
+    if (realtimeWatch != null) unawaited(realtimeWatch!.close());
   }
 
   Future<void> _showBill(CustomerBooking b) async {
