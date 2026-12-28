@@ -1131,7 +1131,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         if (showNotifications) {
             PartnerNotificationsContent(onBack = { showNotifications = false })
         } else {
-            Column(Modifier.fillMaxSize().background(QorzSoftBackground)) {
+            Box(Modifier.fillMaxSize().background(QorzSoftBackground)) {
+            Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().height(64.dp).background(QorzSoftBackground).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Image(painterResource(R.drawable.qorz_main_logo_vertical_new), "QORZ", Modifier.width(84.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     Spacer(Modifier.weight(1f))
@@ -1143,7 +1144,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     }
                 }
                 HorizontalDivider(color = Color(0xFFF0F1F2))
-                Box(Modifier.weight(1f).fillMaxWidth().background(QorzSoftBackground)) {
+                Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 82.dp).background(QorzSoftBackground)) {
                     AnimatedContent(
                         targetState = selected,
                         transitionSpec = {
@@ -1196,9 +1197,9 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     }
                     }
                 }
-                if (activeBooking == null) {
+                }
                 Box(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 10.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 28.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
@@ -1241,7 +1242,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     }
                 }
 
-                }            }
+                }
+            }
         }
     }
 }
@@ -1571,8 +1573,8 @@ private fun ActiveTripScreen(
     val compactScreen = screenHeightDp < 700
     val status = booking.optString("status")
     val details = booking.optJSONObject("booking_details") ?: JSONObject()
-    val pickup = booking.optString("pickup", "Pickup")
-    val drop = booking.optString("dropoff", "Drop")
+    val pickup = booking.optString("pickup").ifBlank { details.optString("pickup").ifBlank { details.optString("pickup_address").ifBlank { "Location unavailable" } } }
+    val drop = booking.optString("dropoff").ifBlank { booking.optString("drop").ifBlank { details.optString("dropoff").ifBlank { details.optString("drop").ifBlank { details.optString("drop_address").ifBlank { "Location unavailable" } } } } }
     val isStarted = status == "in_progress"
     val destinationName = if (isStarted) drop else pickup
     val lat = if (isStarted) details.optDouble("drop_lat", details.optDouble("dropoff_lat", Double.NaN)) else details.optDouble("pickup_lat", Double.NaN)
@@ -1673,7 +1675,7 @@ private fun ActiveTripScreen(
         }
     }
     Column(Modifier.fillMaxSize().background(QorzSoftBackground)) {
-        Box(Modifier.fillMaxWidth().weight(if (compactScreen) 0.52f else 0.58f).padding(horizontal = 0.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))) {
+        Box(Modifier.fillMaxWidth().weight(if (compactScreen) 0.48f else 0.50f).padding(horizontal = 0.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { mapView.apply {
@@ -1808,7 +1810,7 @@ private fun ActiveTripScreen(
                 ) { Box(contentAlignment = Alignment.Center) { Text(QorzI18n.t("◎"), color = Color(0xFF20252B), fontSize = 23.sp, fontWeight = FontWeight.Bold) } }
             }
         }
-        Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.24f else 0.23f).padding(horizontal = 16.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.27f else 0.28f).padding(horizontal = 16.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(booking.optString("booking_code", "QORZ TRIP"), Modifier.weight(1f), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                 Text(status.replace("_", " ").uppercase(), color = Color(0xFF168A50), fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -1834,22 +1836,26 @@ private fun ActiveTripScreen(
                 val distanceKm = details.optDouble("distance_km", details.optDouble("estimated_km", 0.0))
                 if (distanceKm > 0) Text(String.format(java.util.Locale.US, "%.1f km trip", distanceKm), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
-            Text(if (isStarted) "DROP" else "PICKUP", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            Text(destinationName, color = Ink, fontSize = 12.sp, maxLines = 1, lineHeight = 15.sp)
+            Text("PICKUP", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(pickup, color = Ink, fontSize = 12.sp, maxLines = 2, lineHeight = 15.sp)
+            Text("DROP", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(drop, color = Ink, fontSize = 12.sp, maxLines = 2, lineHeight = 15.sp)
         }
-        Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.24f else 0.19f).padding(horizontal = 0.dp, vertical = 4.dp), verticalArrangement = Arrangement.Center) {
+        Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.25f else 0.22f).padding(horizontal = 0.dp, vertical = 4.dp), verticalArrangement = Arrangement.Center) {
             when (status) {
                 "accepted" -> SwipeTripAction(label = "REACHED PICKUP", busy = busy, onComplete = { onAction("arrived") })
                 "driver_arrived" -> {
                     OutlinedTextField(value = otp, onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) onOtpChange(it) },
-                        modifier = Modifier.fillMaxWidth(), label = { Text(QorzI18n.t("ENTER CUSTOMER OTP")) }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth(0.40f).align(Alignment.CenterHorizontally), label = { Text(QorzI18n.t("ENTER CUSTOMER OTP"), textAlign = TextAlign.Center) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     Spacer(Modifier.height(8.dp))
                     Text(
                         QorzI18n.t(if (busy) "VERIFYING OTP AND STARTING TRIP…" else "Trip starts automatically after valid OTP entry."),
                         color = if (busy) Orange else Muted,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 "in_progress" -> SwipeTripAction(label = "COMPLETE TRIP", busy = busy, onComplete = { onAction("complete") })
@@ -1925,7 +1931,7 @@ private fun SwipeTripAction(label: String, busy: Boolean, onComplete: () -> Unit
     var offsetPx by remember(label) { mutableFloatStateOf(0f) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(30.dp)).background(Orange)
+        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(30.dp)).background(Orange)
     ) {
         val widthPx = with(density) { maxWidth.toPx() }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1933,12 +1939,12 @@ private fun SwipeTripAction(label: String, busy: Boolean, onComplete: () -> Unit
         }
         Box(
             Modifier.offset { IntOffset(offsetPx.roundToInt(), 0) }
-                .padding(4.dp).size(50.dp).clip(RoundedCornerShape(50)).background(Color.White)
+                .padding(4.dp).size(40.dp).clip(RoundedCornerShape(50)).background(Color.White)
                 .pointerInput(label, busy, widthPx) {
                     detectHorizontalDragGestures(
                         onHorizontalDrag = { change, drag ->
                             change.consume()
-                            if (!busy) offsetPx = (offsetPx + drag).coerceIn(0f, (widthPx - with(density) { 58.dp.toPx() }).coerceAtLeast(0f))
+                            if (!busy) offsetPx = (offsetPx + drag).coerceIn(0f, (widthPx - with(density) { 48.dp.toPx() }).coerceAtLeast(0f))
                         },
                         onDragEnd = {
                             if (!busy && offsetPx >= widthPx * 0.68f) {
