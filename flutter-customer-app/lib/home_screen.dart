@@ -1607,7 +1607,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await _loadBookings();
     if (!mounted) return;
     if (acceptedBooking != null) {
-      _showBookingDetails(acceptedBooking!);
+      final status = acceptedBooking!.status.toLowerCase();
+      if (status == 'completed' || status == 'trip_completed') { await _showBill(acceptedBooking!); }
+      else { await _showBookingDetails(acceptedBooking!); }
     } else if (terminalBooking != null) {
       _notice('Booking status: ' + _bookingStatus(terminalBooking!.status), error: true);
     } else if (timedOut) {
@@ -1827,7 +1829,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               final finished = row;
               if (mounted) Navigator.of(context, rootNavigator: true).pop();
               await _loadBookings();
-              if (finished.isCompleted && mounted) {
+              if ((finished.isCompleted || status == 'trip_completed') && mounted) {
                 await Future<void>.delayed(const Duration(milliseconds: 350));
                 if (mounted) await _showBill(finished);
               }
