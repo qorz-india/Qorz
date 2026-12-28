@@ -1207,7 +1207,6 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     }
                     }
                 }
-                }
                 Box(
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 28.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
