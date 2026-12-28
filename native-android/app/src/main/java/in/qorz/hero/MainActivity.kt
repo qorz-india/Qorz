@@ -996,7 +996,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             }
             if (action == "complete" || action == "cancel") {
                 if (action == "complete") {
-                    lastCompletedBooking = activeBooking
+                    lastCompletedBooking = result.body.optJSONObject("booking") ?: activeBooking
                     tripBill = result.body.optJSONObject("bill")
                 }
                 activeBooking = null
@@ -1836,8 +1836,8 @@ private fun TripBillCollectionScreen(
         try { val a = java.time.Instant.parse(start); val b = java.time.Instant.parse(end); kotlin.math.ceil(java.time.Duration.between(a,b).seconds.coerceAtLeast(0) / 60.0).toInt() } catch (_: Exception) { 0 }
     }
     val waiting = bill.optDouble("waitingCharge", 0.0)
-    val rate = bill.optDouble("perKmRate", 0.0)
-    val total = qorzRoundedFare(bill.optDouble("totalFare", 0.0))
+    val rate = bill.optDouble("perKmRate", bill.optDouble("rate", details.optDouble("per_km_rate", 0.0)))
+    val total = qorzRoundedFare(bill.optDouble("totalFare", booking?.optDouble("payment_amount", details.optDouble("total_fare", 0.0)) ?: details.optDouble("total_fare", 0.0)))
     var collected by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().background(QorzSoftBackground).statusBarsPadding().padding(horizontal = 22.dp, vertical = 18.dp),
