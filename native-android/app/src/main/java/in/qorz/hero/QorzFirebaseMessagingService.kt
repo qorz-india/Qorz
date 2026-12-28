@@ -23,70 +23,34 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(message)
         val data = message.data
         if (data["type"] != "new_booking" || data["booking_id"].isNullOrBlank()) return
-        showBookingAlert(data)
-    }
-
-    private fun showBookingAlert(data: Map<String, String>) {
-        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = "qorz-booking-alerts-v2"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(channelId) == null) {
-            val channel = NotificationChannel(channelId, "QORZ New Booking Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Urgent new booking requests for online QORZ Heroes"
-                enableVibration(true)
-                vibrationPattern = longArrayOf(0, 700, 250, 700, 250, 700)
-                setSound(
-                    Uri.parse("android.resource://$packageName/${R.raw.qorz_booking_tone}"),
-                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-                )
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
-            }
-            manager.createNotificationChannel(channel)
-        }
-
-        val bookingId = data["booking_id"].orEmpty()
-        val bookingCode = data["booking_code"].orEmpty().ifBlank { bookingId.take(8).uppercase() }
-        val openIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra("qorz_booking_id", bookingId)
-        }
-        val fullScreen = PendingIntent.getActivity(this, bookingId.hashCode(), openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val accept = PendingIntent.getBroadcast(this, bookingId.hashCode() xor 0x51, Intent(this, BookingActionReceiver::class.java).apply {
-            action = BookingActionReceiver.ACTION_ACCEPT
-            putExtra("booking_id", bookingId)
-        }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val reject = PendingIntent.getBroadcast(this, bookingId.hashCode() xor 0x52, Intent(this, BookingActionReceiver::class.java).apply {
-            action = BookingActionReceiver.ACTION_REJECT
-            putExtra("booking_id", bookingId)
-        }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-
-        val details = buildString {
-            append(data["title"] ?: "New QORZ Booking")
-            append("\nPickup: ").append(data["pickup"] ?: "—")
-            append("\nDrop: ").append(data["drop"] ?: "—")
-            append("\nFare: ₹").append(data["fare"] ?: "—")
-            append("\nTrip distance (Pickup → Drop): ").append(data["km"] ?: "—").append(" km")
-            append("\nHero → Pickup: ").append(data["pickup_distance_km"] ?: "—").append(" km")
-        }
-        val notification = NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(R.mipmap.qorz_hero_app_icon)
-            .setContentTitle("NEW BOOKING · $bookingCode")
-            .setContentText(data["pickup"] ?: "New customer booking")
-            .setStyle(NotificationCompat.BigTextStyle().bigText(details))
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setAutoCancel(true)
-            .setOnlyAlertOnce(true)
-            .setOngoing(true)
-            .setFullScreenIntent(fullScreen, true)
-            .setContentIntent(fullScreen)
-            .addAction(0, "ACCEPT", accept)
-            .addAction(0, "REJECT", reject)
-            .build()
+        // High-priority data push wakes the existing online service. Both transports share
+        // one deduplicated alert, tone, localized notification and overlay lifecycle.
+        val payload = org.json.JSONObject(data).toString()
+        val intent = Intent(this, FloatingBubbleService::class.java)
+            .setAction(FloatingBubbleService.ACTION_PUSH_BOOKING)
+            .putExtra("payload", payload)
         try {
-            NotificationManagerCompat.from(this).notify(bookingId.hashCode(), notification)
-        } catch (e: SecurityException) {
-            Log.e("QORZ-FCM", "Notification permission is not granted", e)
+            androidx.core.content.ContextCompat.startForegroundService(this, intent)
+        } catch (e: Exception) {
+            Log.e("QORZ-FCM", "Unable to start online booking alert service", e)
+            // Keep a localized high-priority notification if Android denies background start.
+            val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            val channelId = "qorz_booking_alerts_v3"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(channelId) == null) {
+                manager.createNotificationChannel(NotificationChannel(channelId,"QORZ Instant Booking Alerts",NotificationManager.IMPORTANCE_HIGH))
+            }
+            val id = data["booking_id"].orEmpty()
+            val j = org.json.JSONObject(data)
+            val open = PendingIntent.getActivity(this,id.hashCode(),Intent(this,MainActivity::class.java).putExtra("qorz_booking_id",id),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val notification=NotificationCompat.Builder(this,channelId)
+                .setSmallIcon(R.mipmap.qorz_hero_app_icon)
+                .setContentTitle(HeroAlertText.t(this,"NEW BOOKING"))
+                .setContentText(HeroAlertText.t(this,"PICKUP")+": "+HeroAlertText.value(j,"pickup","pickup_address"))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(HeroAlertText.details(this,j)))
+                .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_CALL)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setContentIntent(open)
+                .setAutoCancel(true).build()
+            try{NotificationManagerCompat.from(this).notify(id.hashCode(),notification)}catch(_:SecurityException){}
         }
     }
 }
