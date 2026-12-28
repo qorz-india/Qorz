@@ -1597,7 +1597,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     unawaited(pollSearch());
     try {
       final watch = await data.watchBooking(booking.id, () => unawaited(pollSearch()));
-      if (dialogOpen) realtimeWatch = watch; else await watch.close();
+      realtimeWatch = watch;
     } catch (_) { /* REST polling remains active */ }
 
     await dialogFuture;
