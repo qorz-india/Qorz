@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:file_saver/file_saver.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:share_plus/share_plus.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'dart:math' as math;
@@ -91,6 +92,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final Set<String> _shownAdvanceAssignmentBookings = {};
   String? tripsError;
   String profileGender = '';
+  CustomerProfile? _drawerProfile;
+  bool _exitDialogOpen = false;
   List<Map<String, dynamic>> savedLocations = [];
   List<LatLng> routePoints = [];
   bool locationBusy = false;
@@ -138,6 +141,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       final profile = await data.ensureCustomerProfile();
       if (!mounted) return;
+      setState(() { _drawerProfile = profile; profileGender = profile.gender.toLowerCase(); });
       if (profile.name.trim().isNotEmpty && profile.gender.isNotEmpty &&
           (profile.dateOfBirth ?? '').isNotEmpty) return;
       await _showProfileSetup(profile);
@@ -222,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   final updated = await data.saveProfile(name: name.text.trim(), gender: gender,
                     dateOfBirth: date, email: mail.isEmpty ? null : mail);
                   if (!mounted) return;
-                  setState(() => profileGender = updated.gender.toLowerCase());
+                  setState(() { _drawerProfile = updated; profileGender = updated.gender.toLowerCase(); });
                   Navigator.pop(dialogContext, true);
                   _notice('Profile saved successfully.');
                 } catch (e) {
@@ -309,7 +313,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _loadProfileAvatar() async {
     try {
       final profile = await data.loadProfile();
-      if (mounted) setState(() => profileGender = profile.gender.toLowerCase());
+      if (mounted) setState(() { _drawerProfile = profile; profileGender = profile.gender.toLowerCase(); });
     } catch (_) {
       // Keep the neutral fallback icon when profile data is not available.
     }
@@ -2139,59 +2143,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) { if (!didPop) _confirmExit(); },
+      child: Scaffold(
       key: scaffoldKey,
       resizeToAvoidBottomInset: true,
       backgroundColor: qorzCream,
-      drawer: Drawer(
-        backgroundColor: Colors.white,
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 30, 22, 24),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Image.asset('assets/qorz_tm_only_logo.png', width: 440, height: 144, fit: BoxFit.contain, alignment: Alignment.centerLeft),
-                  const SizedBox(height: 8),
-                  const Text('YOUR JOURNEY STARTS HERE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: qorzOrange)),
-                ]),
-              ),
-              const Divider(height: 1),
-              Expanded(child: ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
-                ListTile(leading: const Icon(Icons.account_balance_wallet_outlined, color: qorzOrange), title: const Text('Wallet'), onTap: _showWalletUnavailable),
-                ListTile(leading: const Icon(Icons.bookmark_border_rounded, color: qorzOrange), title: const Text('Saved Locations'), onTap: _showSavedLocations),
-                ListTile(leading: const Icon(Icons.policy_outlined, color: qorzOrange), title: const Text('Policies'), onTap: () { Navigator.pop(context); _showPolicyPicker(); }),
-                ListTile(leading: const Icon(Icons.description_outlined, color: qorzOrange), title: const Text('Terms & Conditions'), onTap: () { Navigator.pop(context); _showLegalInfo('Terms & Conditions'); }),
-              ])),
-              const Divider(height: 1),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 16, 22, 22),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Follow us', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: qorzInk)),
-                  const SizedBox(height: 2),
-                  const Text('@qorzapp', style: TextStyle(fontSize: 11, color: Color(0xFF786F66))),
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    _socialButton(icon: Icons.play_arrow_rounded, color: const Color(0xFFFF0000), tooltip: 'YouTube', url: 'https://www.youtube.com/@qorzapp'),
-                    const SizedBox(width: 12),
-                    _socialButton(icon: Icons.facebook_rounded, color: const Color(0xFF1877F2), tooltip: 'Facebook', url: 'https://www.facebook.com/qorzapp'),
-                    const SizedBox(width: 12),
-                    _socialButton(icon: Icons.camera_alt_rounded, color: const Color(0xFFE1306C), tooltip: 'Instagram', url: 'https://www.instagram.com/qorzapp'),
-                  ]),
-                ]),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.logout_rounded, color: qorzRed),
-                title: const Text('Logout'),
-                onTap: _confirmLogout,
-              ),
-
-            ],
-          ),
-        ),
-      ),
+      drawer: _customerDrawer(),
       body: Stack(children: [
         const QorzBackdrop(),
         SafeArea(
@@ -2585,7 +2544,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try { profile = await data.loadProfile(); }
     catch (e) { error = e.toString().replaceFirst('Exception: ', ''); }
     if (!mounted) return;
-    if (profile != null) setState(() => profileGender = profile!.gender.toLowerCase());
+    if (profile != null) setState(() { _drawerProfile = profile; profileGender = profile!.gender.toLowerCase(); });
     await showModalBottomSheet<void>(
       context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
