@@ -36,7 +36,7 @@ export function middleware(request: NextRequest) {
   }
 
   // Keep the Admin app on its dedicated hostname.
-  if (host === "admin.qorz.in") {
+  if (host === "admin.qorz.in" && pathname === "/") {
     const url = request.nextUrl.clone();
     url.pathname = "/admin";
     return NextResponse.rewrite(url);
