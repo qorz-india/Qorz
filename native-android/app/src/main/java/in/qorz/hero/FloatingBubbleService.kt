@@ -621,7 +621,7 @@ class FloatingBubbleService : Service() {
 
     private fun showBubble() {
         if (bubbleView != null || !Settings.canDrawOverlays(this)) return
-        val size = (64 * resources.displayMetrics.density).toInt()
+        val size = (96 * resources.displayMetrics.density).toInt()
         val prefs = getSharedPreferences("qorz_bubble_position", MODE_PRIVATE)
         val metrics = resources.displayMetrics
         val maxX = (metrics.widthPixels - size).coerceAtLeast(0)
@@ -636,7 +636,8 @@ class FloatingBubbleService : Service() {
         }
         val image = ImageView(this).apply {
             setImageResource(R.drawable.qorz_hero_floating_bubble)
-            scaleType = ImageView.ScaleType.FIT_CENTER
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            clipToOutline = true
             contentDescription = "Drag to move QORZ Hero reminder bubble. Tap to open the app."
         }
         var downRawX = 0f
