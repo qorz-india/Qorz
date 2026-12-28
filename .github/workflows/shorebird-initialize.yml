@@ -10,7 +10,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   initialize:
@@ -37,6 +37,19 @@ jobs:
           test -s shorebird.yaml
           grep -Eq '^[[:space:]]*app_id:[[:space:]]*[^[:space:]]+' shorebird.yaml
           grep -Eq '^[[:space:]]*-[[:space:]]*shorebird.yaml' pubspec.yaml
+      - name: Commit verified configuration to Customer branch
+        working-directory: .
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add flutter-customer-app/shorebird.yaml flutter-customer-app/pubspec.yaml
+          if git diff --cached --quiet; then
+            echo "No configuration changes to commit"
+            exit 0
+          fi
+          git commit -m "Configure QORZ Customer Shorebird"
+          git push origin HEAD:refs/heads/flutter-customer-app
       - name: Upload generated configuration
         uses: actions/upload-artifact@v4
         with:
