@@ -1060,12 +1060,30 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             onDismissRequest = { },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            Surface(Modifier.fillMaxSize(), color = Color(0xFFFFFAF3)) {
+            Box(
+                Modifier.fillMaxSize().background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(Color(0xFF2B211D), Color(0xFF4A3027), Color(0xFF241D1A))
+                    )
+                ).statusBarsPadding().padding(horizontal = 22.dp, vertical = 24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
+                    shape = RoundedCornerShape(32.dp),
+                    color = Color(0xFFFFFBF6),
+                    shadowElevation = 18.dp,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFD9BD))
+                ) {
                 Column(
-                    Modifier.fillMaxSize().padding(24.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Surface(shape = RoundedCornerShape(50), color = Color(0xFFFFE8D6)) {
+                        Text("QORZ HERO  •  LIVE REQUEST", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = Orange, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Spacer(Modifier.height(16.dp))
                     Text(QorzI18n.t("NEW BOOKING"), color = Orange, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
                     Spacer(Modifier.height(18.dp))
                     Text(booking.optString("customer_name", "QORZ Customer"), color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -1103,6 +1121,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                         modifier = Modifier.fillMaxWidth().height(54.dp),
                         shape = RoundedCornerShape(18.dp)
                     ) { Text(QorzI18n.t("REJECT"), color = Color(0xFFC43B32), fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+                }
                 }
             }
         }
@@ -1179,7 +1198,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 }
                 if (activeBooking == null) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().background(QorzSoftBackground).padding(horizontal = 28.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
