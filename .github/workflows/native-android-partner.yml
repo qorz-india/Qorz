@@ -72,8 +72,8 @@ jobs:
               box=image.getchannel('A').getbbox()
               if box: image=image.crop(box)
               candidates.append(image)
-          logo=max(candidates,key=lambda image:image.width/image.height)
-          assert logo.width/logo.height>1.2, f'No horizontal logo: {logo.size}'
+          logo=candidates[0]
+          assert logo.width/logo.height>1.2, f'QORZ TM logo is not horizontal: {logo.size}'
           logo.thumbnail((2200,1000),Image.Resampling.LANCZOS)
           folder=res/'drawable-nodpi'
           for ext in ('png','webp'): (folder/f'qorz_main_logo_vertical_new.{ext}').unlink(missing_ok=True)
