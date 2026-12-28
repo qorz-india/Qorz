@@ -1,0 +1,48 @@
+name: QORZ Customer Shorebird APK
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/customer-shorebird-apk.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: qorz-customer-shorebird-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter-customer-app
+    env:
+      SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: flutter-customer-app
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: shorebirdtech/setup-shorebird@v1
+      - name: Validate Customer configuration
+        run: |
+          set -eu
+          test -n "$SHOREBIRD_TOKEN"
+          grep -Fq 'f5fca395-4d75-4199-b01b-8a2ea6d7970a' shorebird.yaml
+          shorebird flutter --version
+          shorebird flutter pub get
+      - name: Build and publish Shorebird Android APK baseline
+        run: shorebird release android --artifact apk --build-name=1.0.0 --build-number=1
+      - name: Verify APK
+        run: |
+          set -eu
+          test -s build/app/outputs/flutter-apk/app-release.apk
+          sha256sum build/app/outputs/flutter-apk/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qorz-customer-shorebird-apk
+          path: flutter-customer-app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
