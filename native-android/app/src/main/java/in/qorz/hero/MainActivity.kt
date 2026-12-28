@@ -1808,6 +1808,61 @@ private fun ActiveTripScreen(
                     color = Color.White,
                     shadowElevation = 3.dp
                 ) { Box(contentAlignment = Alignment.Center) { Text(QorzI18n.t("◎"), color = Color(0xFF20252B), fontSize = 23.sp, fontWeight = FontWeight.Bold) } }
+                // Explicit in-app navigation: refresh the current phase route and resume GPS/compass follow.
+                Surface(
+                    onClick = {
+                        if (!lat.isFinite() || !lng.isFinite()) {
+                            Toast.makeText(context, "Destination coordinates are unavailable.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            manualRouteRefresh++
+                            mapView.getMapAsync { map ->
+                                try {
+                                    val point = heroLocation
+                                    if (point != null) {
+                                        map.locationComponent.isLocationComponentEnabled = true
+                                        map.locationComponent.cameraMode = org.maplibre.android.location.modes.CameraMode.TRACKING_COMPASS
+                                        map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(
+                                            org.maplibre.android.camera.CameraPosition.Builder()
+                                                .target(org.maplibre.android.geometry.LatLng(point.latitude, point.longitude))
+                                                .zoom(17.2).tilt(45.0).bearing(map.cameraPosition.bearing).build()), 500)
+                                    } else {
+                                        map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
+                                            org.maplibre.android.geometry.LatLng(lat, lng), 15.0), 500)
+                                    }
+                                } catch (e: Exception) { Log.w("QORZ_TRIP_NAV", "In-app navigation camera failed", e) }
+                            }
+                            Toast.makeText(context, if (heroLocation == null) "Route shown. Waiting for GPS to follow." else "In-app navigation active.", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    modifier = Modifier.size(46.dp),
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = Orange,
+                    shadowElevation = 3.dp
+                ) { Box(contentAlignment = Alignment.Center) { Text("NAV", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold) } }
+                // Generic Android navigation intent: user chooses an installed external map app.
+                Surface(
+                    onClick = {
+                        if (!lat.isFinite() || !lng.isFinite()) {
+                            Toast.makeText(context, "Destination coordinates are unavailable.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val external = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$lat,$lng&mode=d"))
+                                .addCategory(Intent.CATEGORY_DEFAULT)
+                            try {
+                                context.startActivity(Intent.createChooser(external, "Open navigation in external map"))
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                try {
+                                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lng?q=$lat,$lng")), "Open external map"))
+                                } catch (_: android.content.ActivityNotFoundException) {
+                                    Toast.makeText(context, "No external map app is installed.", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.size(46.dp),
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = Color.White,
+                    shadowElevation = 3.dp
+                ) { Box(contentAlignment = Alignment.Center) { Text("MAP", color = Orange, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold) } }
             }
         }
         Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.27f else 0.28f).padding(horizontal = 16.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
