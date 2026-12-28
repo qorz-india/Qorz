@@ -19,6 +19,8 @@ jobs:
           from scipy import ndimage
           root='native-android/app/src/main/res'
           qsrc=Image.open(root+'/drawable-nodpi/qorz_tm_only_logo.png').convert('RGBA')
+          wq,hq=qsrc.size
+          qsrc=qsrc.crop((round(wq*411/2144),round(hq*351/1184),round(wq*885/2144),round(hq*701/1184)))
           a=np.array(qsrc)
           rgb=a[:,:,:3].astype(float)
           sat=rgb.max(2)-rgb.min(2)
