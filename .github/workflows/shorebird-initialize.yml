@@ -1,6 +1,11 @@
 name: Initialize Customer Shorebird
 
 on:
+  push:
+    branches:
+      - flutter-customer-app
+    paths:
+      - .github/workflows/shorebird-initialize.yml
   workflow_dispatch:
     inputs:
       org_id:
@@ -11,6 +16,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: qorz-customer-shorebird-initialize
+  cancel-in-progress: false
 
 jobs:
   initialize:
@@ -26,7 +35,11 @@ jobs:
           ref: flutter-customer-app
       - uses: shorebirdtech/setup-shorebird@v1
       - name: Prevent duplicate initialization
-        run: test ! -e shorebird.yaml
+        run: |
+          if test -e shorebird.yaml; then
+            echo "Existing Shorebird configuration found; refusing to create a duplicate app."
+            exit 1
+          fi
       - name: Initialize QORZ Customer
         env:
           ORG_ID: ${{ inputs.org_id }}
