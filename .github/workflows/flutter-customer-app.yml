@@ -48,13 +48,37 @@ jobs:
           out = Path('assets')
           icon = Image.open(out/'qorz_customer_icon_v3.png').convert('RGBA')
           assert icon.width == icon.height and icon.width >= 1024, f'Invalid Customer icon: {icon.size}'
-          icon.save(out/'qorz_tm_launcher.png', optimize=True)
+          # Extract the original colored Q artwork, not the baked white tile.
+          # The central crop excludes edge artifacts; threshold removes white only.
+          from PIL import ImageChops
+          import numpy as np
+          arr = np.asarray(icon)
           side = icon.width
-          foreground = Image.new('RGBA', (side, side), (255,255,255,0))
-          safe = round(side * 0.72)
-          resized = icon.resize((safe,safe), Image.Resampling.LANCZOS)
-          foreground.alpha_composite(resized, ((side-safe)//2,(side-safe)//2))
+          mask = ((arr[:,:,:3].max(2).astype(int) - arr[:,:,:3].min(2).astype(int)) > 35) & (arr[:,:,3] > 128)
+          center = np.zeros(mask.shape, dtype=bool)
+          lo, hi = round(side*.23), round(side*.77)
+          center[lo:hi,lo:hi] = True
+          mask &= center
+          yy, xx = np.where(mask)
+          assert len(xx) > 1000, 'Original Q artwork not detected'
+          box = (int(xx.min()),int(yy.min()),int(xx.max()+1),int(yy.max()+1))
+          art = icon.crop(box)
+          pixels = np.array(art)
+          pixels[:,:,:][pixels[:,:,:3].min(2)>245] = (0,0,0,0)
+          art = Image.fromarray(pixels)
+          def render(size, fraction, background):
+              canvas=Image.new('RGBA',(size,size),background)
+              fitted=art.copy()
+              fitted.thumbnail((round(size*fraction),round(size*fraction)),Image.Resampling.LANCZOS)
+              canvas.alpha_composite(fitted,((size-fitted.width)//2,(size-fitted.height)//2))
+              return canvas
+          # 60% of 108dp stays inside Android's 66dp adaptive safe zone.
+          foreground=render(side,.60,(0,0,0,0))
+          legacy=render(side,.60,(255,255,255,255))
+          legacy.save(out/'qorz_tm_launcher.png', optimize=True)
           foreground.save(out/'qorz_launcher_foreground.png', optimize=True)
+          assert art.width/side > .45 and art.height/side > .30
+          print(f'Customer adaptive artwork {box}; safe fraction .60; canvas {side}')
           candidates = []
           for name in ('qorz_tm_only_logo.webp','qorz_technologies_tm_logo.png'):
               image = Image.open(source/name).convert('RGBA')
