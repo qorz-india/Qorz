@@ -1,6 +1,15 @@
 name: QORZ Customer Shorebird APK
 on:
   workflow_dispatch:
+    inputs:
+      operation:
+        description: 'Publish a Dart-only patch to the existing baseline, or create a new baseline'
+        required: true
+        type: choice
+        default: patch
+        options:
+          - patch
+          - release
 permissions:
   contents: read
 concurrency:
@@ -104,17 +113,24 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Run Flutter tests
         run: flutter test
-      - name: Build and publish Shorebird Android APK baseline
+      - name: Publish Shorebird Dart patch to Customer baseline
+        if: inputs.operation == 'patch'
         run: |
           set -eu
-          shorebird release android --artifact apk --target-platform android-arm64 --build-name=1.0.0 --build-number=3 -- "--dart-define=QORZ_CUSTOMER_MAPBOX_TOKEN=$QORZ_CUSTOMER_MAPBOX_TOKEN"
-      - name: Verify APK
+          shorebird patch android --release-version=1.0.0+3 -- "--dart-define=QORZ_CUSTOMER_MAPBOX_TOKEN=$QORZ_CUSTOMER_MAPBOX_TOKEN"
+      - name: Build and publish Shorebird Android APK baseline
+        if: inputs.operation == 'release'
+        run: |
+          set -eu
+          shorebird release android --artifact apk --target-platform android-arm64 --build-name=1.0.0 --build-number=4 -- "--dart-define=QORZ_CUSTOMER_MAPBOX_TOKEN=$QORZ_CUSTOMER_MAPBOX_TOKEN"
+      - name: Verify APK for baseline release
+        if: inputs.operation == 'release'
         run: |
           set -eu
           test -s build/app/outputs/flutter-apk/app-release.apk
           sha256sum build/app/outputs/flutter-apk/app-release.apk
-          stat -c 'Customer ARM64 APK: %s bytes' build/app/outputs/flutter-apk/app-release.apk
       - uses: actions/upload-artifact@v4
+        if: inputs.operation == 'release'
         with:
           name: qorz-customer-shorebird-apk
           path: flutter-customer-app/build/app/outputs/flutter-apk/app-release.apk
