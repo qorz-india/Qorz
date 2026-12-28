@@ -347,6 +347,23 @@ object QorzActivationEvents {
 
 class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
     private val sessionRefreshMutex = Mutex()
+    private val heroLiveConfigRepository by lazy { HeroLiveConfigRepository(applicationContext) }
+    var heroLiveConfig by mutableStateOf(HeroLiveConfig())
+        private set
+
+    fun refreshHeroLiveConfig() {
+        lifecycleScope.launch {
+            val config = withContext(Dispatchers.IO) {
+                heroLiveConfigRepository.refresh("https://hero.qorz.in/api/hero/live-config")
+            }
+            heroLiveConfig = config
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshHeroLiveConfig()
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         try { CFPaymentGatewayService.getInstance().setCheckoutCallback(this) }
@@ -814,6 +831,13 @@ private fun PartnerNotificationsContent(onBack: () -> Unit) {
 private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     val activity = androidx.compose.ui.platform.LocalContext.current as MainActivity
     val scope = rememberCoroutineScope()
+    val liveConfig = activity.heroLiveConfig
+    LaunchedEffect(Unit) {
+        while (true) {
+            activity.refreshHeroLiveConfig()
+            kotlinx.coroutines.delay(30_000)
+        }
+    }
     var loading by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf("") }
     var partner by remember { mutableStateOf<JSONObject?>(null) }
@@ -829,6 +853,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var tripsLoading by remember { mutableStateOf(false) }
     var tripsError by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(PartnerTab.HOME) }
+    LaunchedEffect(liveConfig.rewardsVisible) { if (!liveConfig.rewardsVisible && selected == PartnerTab.REWARDS) selected = PartnerTab.HOME }
     var showNotifications by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
     var showBatteryOptimizationDialog by remember { mutableStateOf(false) }
@@ -1169,7 +1194,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
-                            PartnerTab.entries.forEach { tab ->
+                            PartnerTab.entries.filter { it != PartnerTab.REWARDS || liveConfig.rewardsVisible }.forEach { tab ->
                                 val icon = when (tab) {
                                     PartnerTab.HOME -> Icons.Filled.Home
                                     PartnerTab.EARNINGS -> Icons.Filled.AccountBalanceWallet
