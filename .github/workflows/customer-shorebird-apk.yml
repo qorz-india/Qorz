@@ -69,7 +69,7 @@ jobs:
           from pathlib import Path
           source = Path('../brand-source/public')
           out = Path('assets')
-          icon = Image.open(source/'qorz_tm_only_logo.webp').convert('RGBA')
+          icon = Image.open(out/'qorz_tm_only_logo.png').convert('RGBA')
           box = icon.getchannel('A').getbbox()
           if box: icon = icon.crop(box)
           side = 1024
