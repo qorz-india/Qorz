@@ -35,7 +35,6 @@ jobs:
           ref: main
           path: brand-source
           sparse-checkout: |
-            public/qorztm_customer_app_icon.webp
             public/qorz_tm_only_logo.webp
             public/qorz_technologies_tm_logo.png
           sparse-checkout-cone-mode: false
@@ -47,7 +46,7 @@ jobs:
           from pathlib import Path
           source = Path('../brand-source/public')
           out = Path('assets')
-          icon = Image.open(source/'qorztm_customer_app_icon.webp').convert('RGBA')
+          icon = Image.open(out/'qorz_customer_icon_v3.png').convert('RGBA')
           assert icon.width == icon.height and icon.width >= 1024, f'Invalid Customer icon: {icon.size}'
           icon.save(out/'qorz_tm_launcher.png', optimize=True)
           side = icon.width
