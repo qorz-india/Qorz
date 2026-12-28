@@ -1,0 +1,48 @@
+name: Initialize Customer Shorebird
+
+on:
+  workflow_dispatch:
+    inputs:
+      org_id:
+        description: "Shorebird organization ID"
+        default: "66665"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  initialize:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter-customer-app
+    env:
+      SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: flutter-customer-app
+      - uses: shorebirdtech/setup-shorebird@v1
+      - name: Prevent duplicate initialization
+        run: test ! -e shorebird.yaml
+      - name: Initialize QORZ Customer
+        env:
+          ORG_ID: ${{ inputs.org_id }}
+        run: |
+          set -eu
+          test -n "$SHOREBIRD_TOKEN"
+          shorebird init --org-id "$ORG_ID" --display-name "QORZ Customer"
+          test -s shorebird.yaml
+          grep -Eq '^[[:space:]]*app_id:[[:space:]]*[^[:space:]]+' shorebird.yaml
+          grep -Eq '^[[:space:]]*-[[:space:]]*shorebird.yaml' pubspec.yaml
+      - name: Upload generated configuration
+        uses: actions/upload-artifact@v4
+        with:
+          name: qorz-customer-shorebird-config
+          path: |
+            flutter-customer-app/shorebird.yaml
+            flutter-customer-app/pubspec.yaml
+          if-no-files-found: error
+          retention-days: 30
