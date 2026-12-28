@@ -12,6 +12,17 @@ export function middleware(request: NextRequest) {
     return NextResponse.rewrite(url);
   }
 
+  // APK downloads stay on their dedicated host and bypass the retired web UI.
+  if ((host === "hero.qorz.in" || host === "customer.qorz.in") && pathname === "/download-apk") {
+    return NextResponse.next();
+  }
+  if (host === "hero.qorz.in" && pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/hero-download";
+    return NextResponse.rewrite(url);
+  }
+  if (host === "hero.qorz.in" && pathname === "/hero-download") return NextResponse.next();
+
   // The standalone Kotlin/Jetpack QORZ Hero app is the supported Partner client.
   // Retire the public Hero web UI, but keep every native Partner API available.
   const nativePartnerApi =
