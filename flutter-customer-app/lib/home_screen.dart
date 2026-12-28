@@ -1783,6 +1783,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         for (final row in rows) {
           if (row.id == booking.id) {
             current = row;
+            final status = row.status.toLowerCase();
+            final awaitingOtp = status == 'driver_arrived' || status == 'arrived';
+            if (!awaitingOtp) tripOtp = null;
+            try { refreshDialog(() {}); } catch (_) {}
+            if (row.isCancelled || row.isCompleted || status == 'trip_completed' || status == 'completed') {
+              trackingClosed = true;
+              timer.cancel();
+              if (mounted) Navigator.of(context, rootNavigator: true).pop();
+              await _loadBookings();
+              if (!row.isCancelled && mounted) {
+                await Future<void>.delayed(const Duration(milliseconds: 350));
+                if (mounted) await _showBill(row);
+              }
+              break;
+            }
             if (row.assignedDriverId != null && row.assignedDriverId!.isNotEmpty) {
               try { liveDriver = await data.loadAssignedDriverLocation(row.assignedDriverId!) ?? <String, dynamic>{}; } catch (_) {}
             }
@@ -1802,7 +1817,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             final lng = double.tryParse((liveDriver['current_lng'] ?? row.details['driver_longitude'])?.toString() ?? '');
             final latestPoint = tripRoute.isNotEmpty ? tripRoute.last : (lat != null && lng != null ? LatLng(lat, lng) : null);
             if (latestPoint != null) { try { mapController.move(latestPoint, 14); } catch (_) {} }
-            final status = row.status.toLowerCase();
             final started = ['trip_started', 'in_progress'].contains(status);
             final targetLat = started ? (row.dropLat ?? double.tryParse((row.details['drop_lat'] ?? row.details['dropoff_lat'])?.toString() ?? '')) : (row.pickupLat ?? double.tryParse(row.details['pickup_lat']?.toString() ?? ''));
             final targetLng = started ? (row.dropLng ?? double.tryParse((row.details['drop_lng'] ?? row.details['dropoff_lng'])?.toString() ?? '')) : (row.pickupLng ?? double.tryParse(row.details['pickup_lng']?.toString() ?? ''));
@@ -1826,17 +1840,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               tripOtp = null;
             }
             try { refreshDialog(() {}); } catch (_) {}
-            if (row.isCancelled || row.isCompleted || status == 'trip_completed') {
-              trackingClosed = true;
-              timer.cancel();
-              final finished = row;
-              if (mounted) Navigator.of(context, rootNavigator: true).pop();
-              await _loadBookings();
-              if ((finished.isCompleted || status == 'trip_completed') && mounted) {
-                await Future<void>.delayed(const Duration(milliseconds: 350));
-                if (mounted) await _showBill(finished);
-              }
-            }
             break;
           }
         }
