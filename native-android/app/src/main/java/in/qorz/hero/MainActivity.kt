@@ -1060,68 +1060,62 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             onDismissRequest = { },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            Box(
-                Modifier.fillMaxSize().background(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        listOf(Color(0xFF2B211D), Color(0xFF4A3027), Color(0xFF241D1A))
-                    )
-                ).statusBarsPadding().padding(horizontal = 22.dp, vertical = 24.dp),
+            BoxWithConstraints(
+                Modifier.fillMaxSize().background(Color.Transparent).statusBarsPadding().padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
+                val invitationHeight = maxHeight * 0.40f
                 Surface(
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
-                    shape = RoundedCornerShape(32.dp),
-                    color = Color(0xFFFFFBF6),
+                    modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp).heightIn(min = invitationHeight),
+                    shape = RoundedCornerShape(24.dp),
+                    color = Color(0xFFFFF3E0),
                     shadowElevation = 18.dp,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFD9BD))
+                    border = androidx.compose.foundation.BorderStroke(2.dp, Color(0xFFFF6B00))
                 ) {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Surface(shape = RoundedCornerShape(50), color = Color(0xFFFFE8D6)) {
-                        Text("QORZ HERO  •  LIVE REQUEST", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = Orange, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                    Column(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(QorzI18n.t("NEW BOOKING"), modifier = Modifier.weight(1f), color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text("₹" + qorzRoundedFare(booking.optDouble("fare", booking.optDouble("estimated_fare", 0.0))), color = Color.Black, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        @Composable
+                        fun LocationBlock(label: String, address: String, distance: String, eta: String) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text(QorzI18n.t(label), color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(address.ifBlank { "—" }, color = Color.Black, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text(listOf(distance, eta).filter { it.isNotBlank() && it != "—" }.joinToString(" · ").ifBlank { "—" }, color = Color.Black, fontSize = 14.sp)
+                            }
+                        }
+                        LocationBlock("PICKUP", booking.optString("pickup", "—"), booking.optString("pickup_distance_km", "—").let { if (it != "—") "$it km" else it }, booking.optString("pickup_eta", booking.optString("pickup_eta_minutes", "—")).let { if (it != "—") "$it min" else it })
+                        Spacer(Modifier.height(8.dp))
+                        LocationBlock("DROP", booking.optString("drop", "—"), booking.optString("distance", booking.optString("trip_distance_km", "—")).let { if (it != "—") "$it km" else it }, booking.optString("eta", booking.optString("trip_eta_minutes", "—")).let { if (it != "—") "$it min" else it })
+                        Spacer(Modifier.height(12.dp))
+                        var selectedAction by remember(bookingId) { mutableStateOf<String?>(null) }
+                        LaunchedEffect(selectedAction) {
+                            val action = selectedAction ?: return@LaunchedEffect
+                            kotlinx.coroutines.delay(300)
+                            activity.sendBroadcast(Intent(activity, BookingActionReceiver::class.java).apply {
+                                this.action = action
+                                putExtra("booking_id", bookingId)
+                            })
+                            QorzBookingEvents.current.value = null
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Button(onClick = { selectedAction = BookingActionReceiver.ACTION_ACCEPT }, enabled = selectedAction == null,
+                                modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = if (selectedAction == BookingActionReceiver.ACTION_ACCEPT) Color(0xFF087F23) else Color(0xFFB9F6CA), disabledContainerColor = if (selectedAction == BookingActionReceiver.ACTION_ACCEPT) Color(0xFF087F23) else Color(0xFFB9F6CA), disabledContentColor = Color.Black)) {
+                                Text(QorzI18n.t("ACCEPT"), color = if (selectedAction == BookingActionReceiver.ACTION_ACCEPT) Color.White else Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Button(onClick = { selectedAction = BookingActionReceiver.ACTION_REJECT }, enabled = selectedAction == null,
+                                modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = if (selectedAction == BookingActionReceiver.ACTION_REJECT) Color(0xFFFFCDD2) else Color(0xFFFF5252), disabledContainerColor = if (selectedAction == BookingActionReceiver.ACTION_REJECT) Color(0xFFFFCDD2) else Color(0xFFFF5252), disabledContentColor = Color.Black)) {
+                                Text(QorzI18n.t("IGNORE"), color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
-                    Spacer(Modifier.height(16.dp))
-                    Text(QorzI18n.t("NEW BOOKING"), color = Orange, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                    Spacer(Modifier.height(18.dp))
-                    Text(booking.optString("customer_name", "QORZ Customer"), color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(20.dp))
-                    Text(QorzI18n.t("PICKUP"), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text(booking.optString("pickup", "—"), color = Ink, fontSize = 17.sp, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(14.dp))
-                    Text(QorzI18n.t("DROP"), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text(booking.optString("drop", "—"), color = Ink, fontSize = 17.sp, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(18.dp))
-                    Text(QorzI18n.t("₹") + qorzRoundedFare(booking.optDouble("fare", 0.0)), color = Orange, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(booking.optString("distance", "—") + " km trip · " + booking.optString("pickup_distance_km", "—") + " km away", color = Muted, fontSize = 13.sp)
-                    Spacer(Modifier.height(34.dp))
-                    Button(
-                        onClick = {
-                            activity.sendBroadcast(Intent(activity, BookingActionReceiver::class.java).apply {
-                                action = BookingActionReceiver.ACTION_ACCEPT
-                                putExtra("booking_id", bookingId)
-                            })
-                            QorzBookingEvents.current.value = null
-                        },
-                        modifier = Modifier.fillMaxWidth().height(58.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF148A55)),
-                        shape = RoundedCornerShape(18.dp)
-                    ) { Text(QorzI18n.t("ACCEPT BOOKING"), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp) }
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedButton(
-                        onClick = {
-                            activity.sendBroadcast(Intent(activity, BookingActionReceiver::class.java).apply {
-                                action = BookingActionReceiver.ACTION_REJECT
-                                putExtra("booking_id", bookingId)
-                            })
-                            QorzBookingEvents.current.value = null
-                        },
-                        modifier = Modifier.fillMaxWidth().height(54.dp),
-                        shape = RoundedCornerShape(18.dp)
-                    ) { Text(QorzI18n.t("REJECT"), color = Color(0xFFC43B32), fontWeight = FontWeight.Bold, fontSize = 16.sp) }
-                }
                 }
             }
         }
