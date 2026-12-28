@@ -53,7 +53,7 @@ class FloatingBubbleService : Service() {
         private const val KEY_BUBBLE_SHOULD_SHOW = "bubble_should_show"
         const val ACTION_STOP_ALERT = "in.qorz.hero.STOP_BOOKING_ALERT"
         private const val CHANNEL_ID = "qorz_booking_reminder"
-        private const val ALERT_CHANNEL_ID = "qorz_booking_alerts_ws_v1"
+        private const val ALERT_CHANNEL_ID = "qorz_booking_alerts_ws_v2"
         private const val NOTIFICATION_ID = 2401
         private const val SOCKET_URL = "wss://hero.qorz.in/ws/partner"
         private const val TAG = "BOOKING"
@@ -89,6 +89,16 @@ class FloatingBubbleService : Service() {
     private var currentLocation: Location? = null
     private var socket: WebSocket? = null
     private var mediaPlayer: MediaPlayer? = null
+    private val volumeRamp = object : Runnable {
+        var step = 0
+        override fun run() {
+            val player = mediaPlayer ?: return
+            step = (step + 1).coerceAtMost(5)
+            val gain = step / 5f
+            try { player.setVolume(gain, gain) } catch (_: Exception) { return }
+            if (step < 5) handler.postDelayed(this, 1000L)
+        }
+    }
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var activeBookingId: String? = null
@@ -491,7 +501,7 @@ class FloatingBubbleService : Service() {
             .setContentText(data.optString("pickup", "New customer booking"))
             .setStyle(NotificationCompat.BigTextStyle().bigText(details))
             .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
@@ -515,8 +525,11 @@ class FloatingBubbleService : Service() {
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
+                setVolume(0.25f, 0.25f)
                 start()
             }
+            volumeRamp.step = 1
+            handler.postDelayed(volumeRamp, 1000L)
         } catch (error: Exception) {
             Log.e(TAG, "Could not start booking ringtone", error)
         }
@@ -544,6 +557,7 @@ class FloatingBubbleService : Service() {
     }
 
     private fun stopToneAndVibration() {
+        handler.removeCallbacks(volumeRamp)
         try { mediaPlayer?.stop() } catch (_: Exception) {}
         try { mediaPlayer?.release() } catch (_: Exception) {}
         mediaPlayer = null
@@ -590,8 +604,8 @@ class FloatingBubbleService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(ALERT_CHANNEL_ID, "QORZ Instant Booking Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Full-screen live booking alerts for online QORZ Heroes."
-                setSound(null, null)
-                enableVibration(false)
+                setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                enableVibration(true)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
