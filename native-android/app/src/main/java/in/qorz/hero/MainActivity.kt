@@ -3394,37 +3394,6 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
         }
     }
 
-    fun sendWhatsAppOtp() {
-        if (busy || phone.length != 10) return
-        scope.launch {
-            busy = true
-            error = ""
-            statusMessage = ""
-            try {
-                if (!phoneChecked && !registerMode) {
-                    val lookup = postQorzAuth("/api/auth/phone-lookup", JSONObject().put("phone", phone).put("accountType", "partner"))
-                    if (!lookup.ok || !lookup.body.optBoolean("registered", false)) {
-                        error = if (lookup.ok) "This number is not registered. Create a Hero account first." else lookup.message
-                        return@launch
-                    }
-                    phoneChecked = true
-                    isRegistered = true
-                }
-                val sent = postQorzAuth("/api/partner/whatsapp-otp/send", JSONObject().put("phone", phone))
-                if (!sent.ok) { error = sent.message.ifBlank { "Unable to send WhatsApp OTP." }; return@launch }
-                otpChannel = "whatsapp"
-                otp = ""
-                msg91ReqId = ""
-                autoVerifyAttempted = false
-                otpSent = true
-                statusMessage = "WhatsApp OTP sent. Check your WhatsApp."
-            } catch (e: Exception) {
-                Log.e("QORZ_HERO_AUTH", "WhatsApp OTP send failed", e)
-                error = e.message ?: "Unable to send WhatsApp OTP."
-            } finally { busy = false }
-        }
-    }
-
     fun verifyOtp() {
         if (busy || otp.length != 4 || (otpChannel == "sms" && msg91ReqId.isBlank())) return
         autoVerifyAttempted = true
@@ -3433,9 +3402,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
             busy = true
             error = ""
             try {
-                val result = if (otpChannel == "whatsapp") {
-                    postQorzAuth("/api/partner/whatsapp-otp/verify", JSONObject().put("phone", phone).put("otp", otp).put("partnerType", selectedPartnerType))
-                } else {
+                val result = run {
                     val config = postQorzAuth("/api/auth/msg91/widget-config", JSONObject())
                     if (!config.ok) { error = config.message; return@launch }
                     val widgetId = config.body.optString("widgetId")
@@ -3604,7 +3571,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     }
                     AnimatedVisibility(otpSent && !registrationOtpVerified) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(if (otpChannel == "whatsapp") "WhatsApp OTP sent. Check your WhatsApp." else "SMS OTP sent. Check your inbox.", color = Color(0xFF218838), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                            Text("SMS OTP sent. Check your inbox.", color = Color(0xFF218838), fontWeight = FontWeight.Bold, fontSize = 17.sp)
                             Text("Enter the OTP", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF775E52))
                             OutlinedTextField(
                                 value = otp,
@@ -3688,13 +3655,6 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                             onClick = { phoneChecked = false; isRegistered = null; registerMode = false; error = "" },
                             modifier = Modifier.fillMaxWidth().height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)
                         ) { Text(QorzI18n.t("Change mobile number"), color = Orange, fontWeight = FontWeight.Bold) }
-                    }
-                    if (!registerMode && !otpSent) {
-                        TextButton(onClick = { sendWhatsAppOtp() }, enabled = !busy && phone.length == 10, modifier = Modifier.height(42.dp).physicalButtonFeedback()) {
-                            Icon(Icons.Filled.Chat, contentDescription = "WhatsApp", tint = Color(0xFF25D366), modifier = Modifier.size(19.dp))
-                            Spacer(Modifier.width(7.dp))
-                            Text("Login with WhatsApp", color = Color(0xFF218838), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        }
                     }
                     if (!registrationOtpVerified) TextButton(
                         onClick = {
