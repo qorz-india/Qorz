@@ -42,10 +42,11 @@ jobs:
           fi
       - name: Initialize QORZ Customer
         env:
-          ORG_ID: ${{ inputs.org_id }}
+          ORG_ID: ${{ github.event.inputs.org_id || '66665' }}
         run: |
           set -eu
           test -n "$SHOREBIRD_TOKEN"
+          test "$ORG_ID" = "66665"
           shorebird init --org-id "$ORG_ID" --display-name "QORZ Customer"
           test -s shorebird.yaml
           grep -Eq '^[[:space:]]*app_id:[[:space:]]*[^[:space:]]+' shorebird.yaml
