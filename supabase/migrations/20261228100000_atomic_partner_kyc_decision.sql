@@ -24,7 +24,7 @@ begin
  end if;
  update public.partner_applications set approval_status=p_status,rejection_reason=case when p_status='rejected' then p_reason else null end,updated_at=now() where user_id=p_user_id;
  if not found then raise exception 'Partner application not found' using errcode='P0002'; end if;
- update public.driver_profiles set approval_status=p_status,is_active=case when p_status='approved' then true else is_active end,is_online=false,deactivation_reason=case when p_status='approved' then null else deactivation_reason end where user_id=p_user_id;
+ update public.driver_profiles set approval_status=p_status,is_active=(p_status='approved'),is_online=false,deactivation_reason=case when p_status='approved' then null else deactivation_reason end where user_id=p_user_id;
  insert into public.qorz_admin_audit_log(admin_user_id,admin_email,action,target_type,target_id,details)
  values(p_admin_id,v_email,case when p_override then 'partner_kyc_override' else 'partner_kyc_'||p_status end,'driver_profile',p_user_id::text,jsonb_build_object('reason',p_reason,'previous_status',v_profile.approval_status,'new_status',p_status));
 end $$;
