@@ -4,7 +4,8 @@ on:
   workflow_dispatch:
     inputs:
       org_id:
-        description: "Shorebird organization ID (from shorebird orgs list)"
+        description: "Shorebird organization ID"
+        default: "66665"
         required: true
         type: string
 
