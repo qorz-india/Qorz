@@ -1864,7 +1864,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _showBill(CustomerBooking b) async {
-    final amount = b.billAmount > 0 ? b.billAmount : b.estimatedFare;
+    final amount = b.billAmount;
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -1874,7 +1874,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           const Text('PLEASE PAY TO HERO', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2, color: qorzOrange)),
           const SizedBox(height: 8),
-          Text('₹' + amount.toStringAsFixed(0), style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w900, color: qorzInk)),
+          Text(amount > 0 ? '₹' + amount.toStringAsFixed(0) : 'Fare updating', style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w900, color: qorzInk)),
           const SizedBox(height: 6),
           Text((double.tryParse(b.details['actual_travelled_km']?.toString() ?? '') ?? b.distanceKm) > 0 ? (double.tryParse(b.details['actual_travelled_km']?.toString() ?? '') ?? b.distanceKm).toStringAsFixed(1) + ' km  •  Cash / UPI to Hero' : 'Distance unavailable  •  Cash / UPI to Hero', style: const TextStyle(fontSize: 12, color: Color(0xFF786F66), fontWeight: FontWeight.w700)),
           const SizedBox(height: 14),
