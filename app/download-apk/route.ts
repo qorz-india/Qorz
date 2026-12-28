@@ -13,10 +13,10 @@ export async function GET(request: NextRequest) {
   if (url.protocol !== "https:" || url.username || url.password) return new NextResponse("APK download configuration error.", { status: 503 });
   try {
     const upstream = await fetch(url, { cache: "no-store", redirect: "error" });
-    if (!upstream.ok || !upstream.body) return new NextResponse("APK temporarily unavailable.", { status: 503 });
+    if (!upstream.ok || !upstream.body || upstream.headers.get("content-type")?.includes("text/html")) return new NextResponse("APK temporarily unavailable.", { status: 503 });
     const headers = new Headers({ "Content-Type": "application/vnd.android.package-archive", "Content-Disposition": 'attachment; filename="QORZ-' + (role === "HERO" ? "Hero" : "Customer") + '.apk"', "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
     const size = upstream.headers.get("content-length");
-    if (size && /^\\d+$/.test(size)) headers.set("Content-Length", size);
+    if (size && /^[0-9]+$/.test(size)) headers.set("Content-Length", size);
     return new Response(upstream.body, { status: 200, headers });
   } catch { return new NextResponse("APK temporarily unavailable.", { status: 503 }); }
 }
