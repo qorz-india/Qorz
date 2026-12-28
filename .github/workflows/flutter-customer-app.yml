@@ -40,7 +40,7 @@ jobs:
           sparse-checkout-cone-mode: false
       - name: Generate Customer icon and sharp brand logo from GitHub originals
         run: |
-          python3 -m pip install --user Pillow
+          python3 -m pip install --user Pillow numpy
           python3 - <<'PY'
           from PIL import Image
           from pathlib import Path
