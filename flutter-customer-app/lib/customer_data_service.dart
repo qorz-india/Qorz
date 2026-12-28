@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:async';
+import 'dart:io';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -62,6 +64,13 @@ class CustomerDataService {
   static const _storage = FlutterSecureStorage();
 
   static Future<String?>? _refreshing;
+
+  /// Booking-scoped Supabase Realtime; REST refresh remains the fallback.
+  Future<BookingRealtimeWatch> watchBooking(String bookingId, void Function() onChange) async {
+    final token = await _validAccessToken();
+    final socket = await WebSocket.connect('wss://wuoxlqhjguyvbehfhlot.supabase.co/realtime/v1/websocket?apikey=$_key&vsn=1.0.0').timeout(const Duration(seconds: 8));
+    return BookingRealtimeWatch(socket, bookingId, token, onChange);
+  }
 
   int? _jwtExpiry(String token) {
     try {
@@ -450,4 +459,25 @@ class CustomerDataService {
     } catch (_) {}
     return 'Request failed (' + response.statusCode.toString() + '). Please try again.';
   }
+}
+
+class BookingRealtimeWatch {
+  BookingRealtimeWatch(this._socket, String bookingId, String token, void Function() onChange) {
+    final topic = 'realtime:booking:$bookingId';
+    _subscription = _socket.listen((raw) {
+      try {
+        final msg = jsonDecode(raw.toString()) as Map<String,dynamic>;
+        if (msg['event'] == 'postgres_changes') onChange();
+      } catch (_) {}
+    }, onError: (_) {}, onDone: () {});
+    _socket.add(jsonEncode({'topic':topic,'event':'phx_join','payload':{'config':{'broadcast':{'ack':false,'self':false},'presence':{'key':''},'postgres_changes':[{'event':'UPDATE','schema':'public','table':'bookings','filter':'id=eq.$bookingId'}]},'access_token':token},'ref':'1','join_ref':'1'}));
+    _heartbeat = Timer.periodic(const Duration(seconds: 25), (_) {
+      try { _socket.add(jsonEncode({'topic':'phoenix','event':'heartbeat','payload':{},'ref':(++_ref).toString()})); } catch (_) {}
+    });
+  }
+  final WebSocket _socket;
+  late final StreamSubscription<dynamic> _subscription;
+  late final Timer _heartbeat;
+  int _ref = 1;
+  Future<void> close() async { _heartbeat.cancel(); await _subscription.cancel(); await _socket.close(); }
 }
