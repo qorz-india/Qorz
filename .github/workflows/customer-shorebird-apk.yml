@@ -33,8 +33,77 @@ jobs:
           grep -Fq 'f5fca395-4d75-4199-b01b-8a2ea6d7970a' shorebird.yaml
           shorebird --version
           shorebird flutter precache
+      - name: Prepare Flutter Android scaffold and OTP bridge
+        run: |
+          set -eu
+          sed -i 's/^flutter create --platforms=android --org com.qorz/shorebird flutter create --platforms=android --org in.qorz/' tooling/prepare_android.sh
+          bash tooling/prepare_android.sh
+          test -d android/app/src/main
+          grep -Fq 'in.qorz.customer' android/app/build.gradle.kts
+      - name: Checkout approved branding from main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: brand-source
+          sparse-checkout: |
+            public/qorztm_customer_app_icon.webp
+            public/qorz_tm_only_logo.webp
+            public/qorz_technologies_tm_logo.png
+          sparse-checkout-cone-mode: false
+      - name: Generate Customer icon and sharp brand logo from GitHub originals
+        run: |
+          python3 -m pip install --user Pillow
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          source = Path('../brand-source/public')
+          out = Path('assets')
+          icon = Image.open(source/'qorztm_customer_app_icon.webp').convert('RGBA')
+          assert icon.width == icon.height and icon.width >= 1024, f'Invalid Customer icon: {icon.size}'
+          icon.save(out/'qorz_tm_launcher.png', optimize=True)
+          side = icon.width
+          foreground = Image.new('RGBA', (side, side), (255,255,255,0))
+          safe = round(side * 0.72)
+          resized = icon.resize((safe,safe), Image.Resampling.LANCZOS)
+          foreground.alpha_composite(resized, ((side-safe)//2,(side-safe)//2))
+          foreground.save(out/'qorz_launcher_foreground.png', optimize=True)
+          candidates = []
+          for name in ('qorz_tm_only_logo.webp','qorz_technologies_tm_logo.png'):
+              image = Image.open(source/name).convert('RGBA')
+              box = image.getchannel('A').getbbox()
+              if box: image = image.crop(box)
+              candidates.append(image)
+          logo = max(candidates, key=lambda image: image.width / image.height)
+          assert logo.width / logo.height > 1.2, f'No horizontal logo: {logo.size}'
+          logo.thumbnail((2200,1000), Image.Resampling.LANCZOS)
+          logo.save(out/'qorz_tm_popup.png', optimize=True)
+          logo.save(out/'qorz_uploaded_logo.png', optimize=True)
+          print(f'Customer icon {icon.size}, logo {logo.size}')
+          PY
+      - name: Prepare original Home promotional artwork
+        run: |
+          mkdir -p assets/home_promotions
+          cp ../public/Meta_AI_939719932_1688396655992984_5624703251046627817_n_20261222_101141.webp assets/home_promotions/book_a_cab.webp
+          cp ../public/Meta_AI_939741361_1223609766906980_7860861333369958139_n_20261222_101146.webp assets/home_promotions/book_a_driver.webp
+          cp ../public/Meta_AI_939721499_1117534761302382_6210100128941854814_n_20261222_101151.webp assets/home_promotions/seat_sharing.webp
+          cp ../public/Meta_AI_939705507_1227015409987415_7087876604342353548_n_20261222_101155.webp assets/home_promotions/cab_rentals.webp
+          cp ../public/Meta_AI_939605283_1052068194162077_3357437685435053293_n_20261222_101158.webp assets/home_promotions/qorz_across_india.webp
+          cp ../public/qorz-assets/autorikshaw_right_side_cutout.png assets/vehicles/autorikshaw_right_side_cutout.png
+      - name: Resolve Flutter packages
+        run: shorebird flutter pub get
+      - name: Generate Android launcher icon resources
+        run: shorebird flutter pub run flutter_launcher_icons
+      - name: Analyze Dart
+        run: shorebird flutter analyze --no-fatal-infos
+      - name: Run Flutter tests
+        run: shorebird flutter test
       - name: Build and publish Shorebird Android APK baseline
-        run: shorebird release android --artifact apk --build-name=1.0.0 --build-number=1
+        env:
+          QORZ_CUSTOMER_MAPBOX_TOKEN: ${{ secrets.QORZ_CUSTOMER_MAPBOX_TOKEN }}
+        run: |
+          set -eu
+          test -n "$QORZ_CUSTOMER_MAPBOX_TOKEN"
+          shorebird release android --artifact apk --build-name=1.0.0 --build-number=1 -- --target-platform android-arm64 --dart-define=QORZ_CUSTOMER_MAPBOX_TOKEN=$QORZ_CUSTOMER_MAPBOX_TOKEN
       - name: Verify APK
         run: |
           set -eu
