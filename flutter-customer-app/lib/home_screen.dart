@@ -2758,25 +2758,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ]),
   );
 
-  Widget _socialButton({required IconData icon, required Color color, required String tooltip, required String url}) {
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      Tooltip(
-      message: tooltip,
-      child: Material(
-        color: color,
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-          child: SizedBox(width: 46, height: 46, child: Icon(icon, color: Colors.white, size: 24)),
-        ),
-      ),
-      ),
-      const SizedBox(height: 4),
-      Text(tooltip, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: qorzInk)),
-    ]);
-  }
-
   Widget _headerBubble({required IconData icon, required String tooltip, required VoidCallback onTap}) {
     return Tooltip(
       message: tooltip,
