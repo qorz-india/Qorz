@@ -1141,7 +1141,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         if (showNotifications) {
             PartnerNotificationsContent(onBack = { showNotifications = false })
         } else {
-            Box(Modifier.fillMaxSize().background(QorzSoftBackground)) {
+            Box(Modifier.fillMaxSize().background(QorzSoftBackground), contentAlignment = Alignment.BottomCenter) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().height(64.dp).background(QorzSoftBackground).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Image(painterResource(R.drawable.qorz_main_logo_vertical_new), "QORZ", Modifier.width(84.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
@@ -1208,7 +1208,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     }
                 }
                 Box(
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 28.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
