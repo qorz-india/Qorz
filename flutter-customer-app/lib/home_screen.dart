@@ -1603,7 +1603,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await dialogFuture;
     dialogOpen = false;
     timer.cancel();
-    if (realtimeWatch != null) unawaited(realtimeWatch!.close());
+    if (realtimeWatch != null) unawaited(realtimeWatch.close());
     await _loadBookings();
     if (!mounted) return;
     if (acceptedBooking != null) {
@@ -1772,6 +1772,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }),
     );
 
+    late Timer timer;
     Future<void> refreshTracking() async {
       if (trackingClosed || pollingTracking) return;
       pollingTracking = true;
