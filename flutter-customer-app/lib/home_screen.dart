@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pdf/pdf.dart';
@@ -3408,11 +3409,11 @@ class _SocialMarkPainter extends CustomPainter {
     final stroke = Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 2.5..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round;
     if (name == 'YouTube') {
       canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(4, 10, 36, 24), const Radius.circular(7)), fill);
-      canvas.drawPath(Path()..moveTo(19,16)..lineTo(29,22)..lineTo(19,28)..close(), Paint()..color=Colors.white);
+      canvas.drawPath(ui.Path()..moveTo(19,16)..lineTo(29,22)..lineTo(19,28)..close(), Paint()..color=Colors.white);
     } else if (name == 'Facebook') {
       canvas.drawCircle(const Offset(22,22), 18, fill);
       final white=Paint()..color=Colors.white..style=PaintingStyle.stroke..strokeWidth=3.6..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round;
-      canvas.drawPath(Path()..moveTo(26,11)..lineTo(23,11)..quadraticBezierTo(19,11,19,16)..lineTo(19,35),white);
+      canvas.drawPath(ui.Path()..moveTo(26,11)..lineTo(23,11)..quadraticBezierTo(19,11,19,16)..lineTo(19,35),white);
       canvas.drawLine(const Offset(14,22),const Offset(25,22),white);
     } else {
       canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(5,5,34,34),const Radius.circular(9)),stroke);
