@@ -17,7 +17,7 @@ jobs:
         working-directory: flutter-customer-app
     env:
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
-      QORZ_CUSTOMER_MAPBOX_TOKEN: ${{ secrets.QORZ_CUSTOMER_MAPBOX_TOKEN }}
+      QORZ_CUSTOMER_MAPBOX_TOKEN: ${{ secrets.MAPBOX_ACCESS_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,11 +33,11 @@ jobs:
           test -n "$SHOREBIRD_TOKEN"
           grep -Fq 'f5fca395-4d75-4199-b01b-8a2ea6d7970a' shorebird.yaml
           if [ -z "$QORZ_CUSTOMER_MAPBOX_TOKEN" ]; then
-            echo '::error::QORZ_CUSTOMER_MAPBOX_TOKEN is unavailable to this job. Check repository secret access and any required GitHub Environment; do not create or rotate a token yet.'
+            echo '::error::Existing MAPBOX_ACCESS_TOKEN repository secret is unavailable to this job.'
             exit 1
           fi
           if [[ "$QORZ_CUSTOMER_MAPBOX_TOKEN" != pk.* ]]; then
-            echo '::error::Customer Mapbox token must be a public pk. token.'
+            echo '::error::Existing MAPBOX_ACCESS_TOKEN must contain a public pk. token for Customer map tiles.'
             exit 1
           fi
           shorebird --version
