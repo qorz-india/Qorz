@@ -42,6 +42,7 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
             val id = data["booking_id"].orEmpty()
             val j = org.json.JSONObject(data)
             val open = PendingIntent.getActivity(this,id.hashCode(),Intent(this,MainActivity::class.java).putExtra("qorz_booking_id",id),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            fun action(kind:String,request:Int)=PendingIntent.getBroadcast(this,id.hashCode() xor request,Intent(this,BookingActionReceiver::class.java).setAction(kind).putExtra("booking_id",id),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val notification=NotificationCompat.Builder(this,channelId)
                 .setSmallIcon(R.mipmap.qorz_hero_app_icon)
                 .setContentTitle(HeroAlertText.t(this,"NEW BOOKING"))
@@ -49,6 +50,8 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(HeroAlertText.details(this,j)))
                 .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_CALL)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setContentIntent(open)
+                .addAction(0,HeroAlertText.t(this,"ACCEPT"),action(BookingActionReceiver.ACTION_ACCEPT,0x51))
+                .addAction(0,HeroAlertText.t(this,"IGNORE"),action(BookingActionReceiver.ACTION_REJECT,0x52))
                 .setAutoCancel(true).build()
             try{NotificationManagerCompat.from(this).notify(id.hashCode(),notification)}catch(_:SecurityException){}
         }
