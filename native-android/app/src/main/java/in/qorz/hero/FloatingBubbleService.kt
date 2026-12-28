@@ -52,8 +52,9 @@ class FloatingBubbleService : Service() {
         private const val BUBBLE_PREFS = "qorz_bubble_lifecycle"
         private const val KEY_BUBBLE_SHOULD_SHOW = "bubble_should_show"
         const val ACTION_STOP_ALERT = "in.qorz.hero.STOP_BOOKING_ALERT"
+        const val ACTION_PUSH_BOOKING = "in.qorz.hero.PUSH_BOOKING"
         private const val CHANNEL_ID = "qorz_booking_reminder"
-        private const val ALERT_CHANNEL_ID = "qorz_booking_alerts_ws_v2"
+        private const val ALERT_CHANNEL_ID = "qorz_booking_alerts_v3"
         private const val NOTIFICATION_ID = 2401
         private const val SOCKET_URL = "wss://hero.qorz.in/ws/partner"
         private const val TAG = "BOOKING"
@@ -85,6 +86,9 @@ class FloatingBubbleService : Service() {
 
     private var windowManager: WindowManager? = null
     private var bubbleView: ImageView? = null
+    private val invitationOverlay by lazy { HeroInvitationOverlay(this) }
+    private val alarmVolume by lazy { HeroAlarmVolume(this) }
+    internal fun handleInvitationAction(action:String, id:String) { invitationOverlay.hide(); stopAlertNow(); BookingActionReceiver().onReceive(this, Intent(this,BookingActionReceiver::class.java).setAction(action).putExtra("booking_id",id)) }
     private var locationManager: LocationManager? = null
     private var currentLocation: Location? = null
     private var socket: WebSocket? = null
@@ -175,6 +179,7 @@ class FloatingBubbleService : Service() {
 
         startForeground(NOTIFICATION_ID, buildNotification(if (socketConnected) "Live booking connection active." else "Connecting to live booking server…"))
         manuallyStopping = false
+        if (intent?.action == ACTION_PUSH_BOOKING) intent.getStringExtra("payload")?.let { raw -> runCatching { showBookingAlert(JSONObject(raw)) } }
         ensureConnected()
         startLocationUpdates()
         when (intent?.action) {
@@ -462,10 +467,12 @@ class FloatingBubbleService : Service() {
 
     private fun showBookingAlert(data: JSONObject) {
         val bookingId = data.optString("booking_id")
-        if (bookingId.isBlank()) return
+        if (bookingId.isBlank() || activeBookingId == bookingId) return
+        if (activeBookingId != null) stopAlertNow()
         activeBookingId = bookingId
         QorzBookingEvents.current.value = JSONObject(data.toString())
         startBookingToneAndVibration()
+        if (shouldShowBubble()) handler.post { if (activeBookingId == bookingId) invitationOverlay.show(data) }
 
         val payload = data.toString()
         val openIntent = Intent(this, MainActivity::class.java).apply {
@@ -487,18 +494,11 @@ class FloatingBubbleService : Service() {
                 putExtra("booking_id", bookingId)
             }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-        val details = buildString {
-            append("Customer: ").append(data.optString("customer_name", "QORZ Customer"))
-            append("\nPickup: ").append(data.optString("pickup", "—"))
-            append("\nDrop: ").append(data.optString("drop", "—"))
-            append("\nFare: ₹").append(data.optString("fare", "—"))
-            append("\nDistance: ").append(data.optString("distance", "—")).append(" km")
-            append("\nPickup distance: ").append(data.optString("pickup_distance_km", "—")).append(" km")
-        }
+        val details = HeroAlertText.details(this, data)
         val notification = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
             .setSmallIcon(R.mipmap.qorz_hero_app_icon)
-            .setContentTitle("NEW BOOKING · " + data.optString("booking_code", bookingId.take(8)))
-            .setContentText(data.optString("pickup", "New customer booking"))
+            .setContentTitle(HeroAlertText.t(this,"NEW BOOKING") + " · " + data.optString("booking_code", bookingId.take(8)))
+            .setContentText(HeroAlertText.t(this,"PICKUP") + ": " + HeroAlertText.value(data,"pickup","pickup_address"))
             .setStyle(NotificationCompat.BigTextStyle().bigText(details))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
@@ -508,20 +508,22 @@ class FloatingBubbleService : Service() {
             .setOnlyAlertOnce(true)
             .setFullScreenIntent(fullScreen, true)
             .setContentIntent(fullScreen)
-            .addAction(0, "REJECT", reject)
-            .addAction(0, "ACCEPT", accept)
+            .addAction(0, HeroAlertText.t(this,"IGNORE"), reject)
+            .addAction(0, HeroAlertText.t(this,"ACCEPT"), accept)
             .build()
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(bookingId.hashCode(), notification)
     }
 
     private fun startBookingToneAndVibration() {
         stopToneAndVibration()
+        alarmVolume.boost()
         try {
             mediaPlayer = MediaPlayer.create(this, R.raw.qorz_booking_tone)?.apply {
                 isLooping = true
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setLegacyStreamType(android.media.AudioManager.STREAM_ALARM)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
@@ -558,6 +560,7 @@ class FloatingBubbleService : Service() {
 
     private fun stopToneAndVibration() {
         handler.removeCallbacks(volumeRamp)
+        alarmVolume.restore()
         try { mediaPlayer?.stop() } catch (_: Exception) {}
         try { mediaPlayer?.release() } catch (_: Exception) {}
         mediaPlayer = null
@@ -569,6 +572,7 @@ class FloatingBubbleService : Service() {
     private fun stopAlertNow() {
         val bookingId = activeBookingId
         activeBookingId = null
+        invitationOverlay.hide()
         stopToneAndVibration()
         if (!bookingId.isNullOrBlank()) {
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(bookingId.hashCode())
@@ -604,7 +608,8 @@ class FloatingBubbleService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(ALERT_CHANNEL_ID, "QORZ Instant Booking Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Full-screen live booking alerts for online QORZ Heroes."
-                setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                setSound(android.provider.Settings.System.DEFAULT_ALARM_ALERT_URI, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                alarmVolume.enableChannelBypass(this)
                 enableVibration(true)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
