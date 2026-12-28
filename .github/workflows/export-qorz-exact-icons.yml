@@ -1,0 +1,70 @@
+name: Export exact QORZ customer and hero icon artwork
+on:
+  push:
+    branches: [native-android-partner]
+    paths: [.github/workflows/export-qorz-exact-icons.yml]
+  workflow_dispatch:
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare image tools
+        run: python -m pip install Pillow numpy scipy
+      - name: Extract approved Q and existing Hero lettering
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          import numpy as np, os
+          from scipy import ndimage
+          root='native-android/app/src/main/res'
+          qsrc=Image.open(root+'/drawable-nodpi/qorz_tm_only_logo.png').convert('RGBA')
+          a=np.array(qsrc)
+          rgb=a[:,:,:3].astype(float)
+          sat=rgb.max(2)-rgb.min(2)
+          mask=(sat>65)&(a[:,:,3]>20)
+          labels,n=ndimage.label(mask)
+          sizes=np.bincount(labels.ravel()); sizes[0]=0
+          ids=np.argsort(sizes)[-2:]
+          keep=np.isin(labels,ids)
+          alpha=np.where(keep,a[:,:,3],0).astype('uint8')
+          qsrc.putalpha(Image.fromarray(alpha))
+          q=qsrc.crop(qsrc.getbbox())
+          # Existing Hero artwork: extract only the white italic HERO letters, not the red badge.
+          old=Image.open(root+'/mipmap-nodpi/qorz_hero_app_icon.png').convert('RGB')
+          w,h=old.size
+          region=old.crop((int(w*.20),int(h*.59),int(w*.81),int(h*.72)))
+          ar=np.array(region).astype(float)
+          mn=ar.min(2); mx=ar.max(2)
+          alpha=np.clip((mn-145)*255/95,0,255)*np.clip((115-(mx-mn))/70,0,1)
+          mask=alpha>90
+          labels,n=ndimage.label(mask)
+          sizes=np.bincount(labels.ravel()); sizes[0]=0
+          ids=np.argsort(sizes)[-4:]
+          alpha=np.where(np.isin(labels,ids),alpha,0).astype('uint8')
+          hero=Image.new('RGBA',region.size,(255,255,255,0))
+          hero.putalpha(Image.fromarray(alpha))
+          hero=hero.crop(hero.getbbox())
+          os.makedirs('icon-export',exist_ok=True)
+          def fit(im,width):
+              return im.resize((width,round(im.height*width/im.width)),Image.Resampling.LANCZOS)
+          def save(im,name):
+              for size in (512,1024):
+                  im.resize((size,size),Image.Resampling.LANCZOS).save(f'icon-export/{name}_{size}.png',optimize=True)
+          customer=Image.new('RGBA',(1024,1024),(0,0,0,0))
+          qc=fit(q,720)
+          customer.alpha_composite(qc,((1024-qc.width)//2,(1024-qc.height)//2))
+          save(customer,'qorz_customer')
+          # Match the original icon's Q-to-HERO width relationship (approximately 1:1.5).
+          qh=fit(q,500); hh=fit(hero,750)
+          gap=42
+          y=(1024-qh.height-gap-hh.height)//2
+          out=Image.new('RGBA',(1024,1024),(0,0,0,0))
+          out.alpha_composite(qh,((1024-qh.width)//2,y))
+          out.alpha_composite(hh,((1024-hh.width)//2,y+qh.height+gap))
+          save(out,'qorz_hero')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qorz-exact-icons-transparent
+          path: icon-export/*.png
