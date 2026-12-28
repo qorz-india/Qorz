@@ -51,7 +51,7 @@ jobs:
       - name: Generate Hero icon and sharp brand logo from GitHub originals
         working-directory: .
         run: |
-          python3 -m pip install --user Pillow
+          python3 -m pip install --user Pillow numpy
           python3 - <<'PY'
           from PIL import Image
           from pathlib import Path
@@ -59,19 +59,45 @@ jobs:
           res = Path('native-android/app/src/main/res')
           icon = Image.open('public/qorz_hero_icon_v5.png').convert('RGBA')
           assert icon.width == icon.height and icon.width >= 1024, f'Invalid Hero icon: {icon.size}'
+          # Extract original Q + HERO artwork from the central tile, preserving
+          # its original colors and typography while removing baked white padding.
+          import numpy as np
+          arr=np.asarray(icon)
+          side=icon.width
+          rgb=arr[:,:,:3].astype(int)
+          saturated=(rgb.max(2)-rgb.min(2))>35
+          dark=rgb.max(2)<100
+          mask=(saturated|dark)&(arr[:,:,3]>128)
+          center=np.zeros(mask.shape,dtype=bool)
+          lo,hi=round(side*.23),round(side*.77)
+          center[lo:hi,lo:hi]=True
+          mask &= center
+          yy,xx=np.where(mask)
+          assert len(xx)>1000, 'Original Hero artwork not detected'
+          box=(int(xx.min()),int(yy.min()),int(xx.max()+1),int(yy.max()+1))
+          art=icon.crop(box)
+          pixels=np.array(art)
+          pixels[pixels[:,:,:3].min(2)>245]=(0,0,0,0)
+          art=Image.fromarray(pixels)
+          assert art.width/side>.30 and art.height/side>.30, f'Unexpected Hero art bounds {box}'
+          def render(size,fraction,background):
+              canvas=Image.new('RGBA',(size,size),background)
+              fitted=art.copy()
+              fitted.thumbnail((round(size*fraction),round(size*fraction)),Image.Resampling.LANCZOS)
+              canvas.alpha_composite(fitted,((size-fitted.width)//2,(size-fitted.height)//2))
+              return canvas
           for density, size in {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}.items():
               folder = res/f'mipmap-{density}'
               folder.mkdir(parents=True, exist_ok=True)
               for name in ('qorz_hero_app_icon','qorz_hero_launcher'):
                   for ext in ('png','webp'): (folder/f'{name}.{ext}').unlink(missing_ok=True)
-              legacy = icon.resize((size,size), Image.Resampling.LANCZOS)
-              legacy.save(folder/'qorz_hero_launcher.webp', lossless=True, method=6)
-              canvas_size = round(size*2.25)
-              foreground = Image.new('RGBA',(canvas_size,canvas_size),(255,255,255,0))
-              safe = round(canvas_size*0.72)
-              artwork = icon.resize((safe,safe),Image.Resampling.LANCZOS)
-              foreground.alpha_composite(artwork,((canvas_size-safe)//2,(canvas_size-safe)//2))
+              legacy=render(size,.60,(255,255,255,255))
+              legacy.save(folder/'qorz_hero_launcher.webp',lossless=True,method=6)
+              canvas_size=round(size*2.25)
+              # 60% of 108dp is 64.8dp, inside the 66dp adaptive safe zone.
+              foreground=render(canvas_size,.60,(0,0,0,0))
               foreground.save(folder/'qorz_hero_app_icon.webp',lossless=True,method=6)
+          print(f'Hero adaptive artwork {box}; safe fraction .60')
           candidates=[]
           for name in ('qorz_tm_only_logo.webp','qorz_technologies_tm_logo.png'):
               image=Image.open(source/name).convert('RGBA')
