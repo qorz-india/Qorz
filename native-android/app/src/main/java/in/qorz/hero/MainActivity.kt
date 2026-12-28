@@ -1907,7 +1907,7 @@ private fun ActiveTripScreen(
         }
         Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.25f else 0.22f).padding(horizontal = 0.dp, vertical = 4.dp), verticalArrangement = Arrangement.Center) {
             when (status) {
-                "accepted" -> SwipeTripAction(label = "REACHED PICKUP", busy = busy, onComplete = { onAction("arrived") })
+                "accepted" -> SwipeTripAction(label = "REACHED PICKUP", busy = busy, modifier = Modifier.fillMaxWidth(0.85f).align(Alignment.CenterHorizontally), onComplete = { onAction("arrived") })
                 "driver_arrived" -> {
                     OutlinedTextField(value = otp, onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) onOtpChange(it) },
                         modifier = Modifier.fillMaxWidth(0.40f).align(Alignment.CenterHorizontally), label = { Text(QorzI18n.t("ENTER CUSTOMER OTP"), textAlign = TextAlign.Center) }, singleLine = true,
@@ -1991,11 +1991,11 @@ private fun BillSummaryRow(label: String, value: String) {
 }
 
 @Composable
-private fun SwipeTripAction(label: String, busy: Boolean, onComplete: () -> Unit) {
+private fun SwipeTripAction(label: String, busy: Boolean, modifier: Modifier = Modifier.fillMaxWidth(), onComplete: () -> Unit) {
     var offsetPx by remember(label) { mutableFloatStateOf(0f) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(30.dp)).background(Orange)
+        modifier.height(48.dp).clip(RoundedCornerShape(30.dp)).background(Orange)
     ) {
         val widthPx = with(density) { maxWidth.toPx() }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
