@@ -33,6 +33,7 @@ flutter:
     - assets/qorz_tm_only_logo.png
     - assets/home_promotions/
     - assets/vehicles/
+    - shorebird.yaml
 
 flutter_launcher_icons:
   android: true
