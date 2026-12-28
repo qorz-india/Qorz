@@ -1043,6 +1043,18 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     LaunchedEffect(selected) { if (selected == PartnerTab.EARNINGS) { refreshWallet(); while (true) { kotlinx.coroutines.delay(30_000); refreshWallet() } } }
     LaunchedEffect(selected) { if (selected == PartnerTab.TRIPS || selected == PartnerTab.REWARDS) refreshTrips() }
     val p = partner
+    var showUrgentBookingPermission by remember { mutableStateOf(false) }
+    val dndLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (Settings.canDrawOverlays(activity)) beginOnlineActivation()
+        else overlayPermissionLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
+    }
+    if (showUrgentBookingPermission) AlertDialog(
+        onDismissRequest = { showUrgentBookingPermission = false },
+        title = { Text("Allow urgent booking alerts?") },
+        text = { Text("To hear new taxi bookings while your phone is silent or Do Not Disturb is active, allow QORZ Hero Do Not Disturb access. The app temporarily raises the alarm stream only while a booking rings, then restores it. Android and device settings may still restrict sound.") },
+        confirmButton = { TextButton(onClick = { showUrgentBookingPermission = false; dndLauncher.launch(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }) { Text("ALLOW ACCESS") } },
+        dismissButton = { TextButton(onClick = { showUrgentBookingPermission = false; if (Settings.canDrawOverlays(activity)) beginOnlineActivation() else overlayPermissionLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName))) }) { Text("NOT NOW") } }
+    )
     fun toggleOnline() {
         if (online) {
             scope.launch {
@@ -1050,6 +1062,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 if (result.ok) { online = false; activity.setPartnerOnline(false) }
                 else Toast.makeText(activity, result.message, Toast.LENGTH_LONG).show()
             }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !(activity.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).isNotificationPolicyAccessGranted) {
+            showUrgentBookingPermission = true
         } else if (Settings.canDrawOverlays(activity)) {
             beginOnlineActivation()
         } else overlayPermissionLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
