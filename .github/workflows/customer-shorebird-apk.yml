@@ -36,7 +36,9 @@ jobs:
       - name: Prepare Flutter Android scaffold and OTP bridge
         run: |
           set -eu
-          sed -i 's/^flutter create --platforms=android --org com.qorz/shorebird flutter create --platforms=android --org in.qorz/' tooling/prepare_android.sh
+          export PATH="$(shorebird flutter path)/bin:$PATH"
+          command -v flutter
+          sed -i 's/^flutter create --platforms=android --org com.qorz/flutter create --platforms=android --org in.qorz/' tooling/prepare_android.sh
           bash tooling/prepare_android.sh
           test -d android/app/src/main
           grep -Fq 'in.qorz.customer' android/app/build.gradle.kts
@@ -90,13 +92,13 @@ jobs:
           cp ../public/Meta_AI_939605283_1052068194162077_3357437685435053293_n_20261222_101158.webp assets/home_promotions/qorz_across_india.webp
           cp ../public/qorz-assets/autorikshaw_right_side_cutout.png assets/vehicles/autorikshaw_right_side_cutout.png
       - name: Resolve Flutter packages
-        run: shorebird flutter pub get
+        run: flutter pub get
       - name: Generate Android launcher icon resources
-        run: shorebird flutter pub run flutter_launcher_icons
+        run: flutter pub run flutter_launcher_icons
       - name: Analyze Dart
-        run: shorebird flutter analyze --no-fatal-infos
+        run: flutter analyze --no-fatal-infos
       - name: Run Flutter tests
-        run: shorebird flutter test
+        run: flutter test
       - name: Build and publish Shorebird Android APK baseline
         env:
           QORZ_CUSTOMER_MAPBOX_TOKEN: ${{ secrets.QORZ_CUSTOMER_MAPBOX_TOKEN }}
