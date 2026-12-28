@@ -30,16 +30,33 @@ internal object HeroAlertText {
         val i=when(lang){"ಕನ್ನಡ"->0;"हिन्दी"->1;"தமிழ்"->2;"తెలుగు"->3;else->-1}
         return if(i<0) key else words[key]?.get(i) ?: key
     }
-    fun value(j:JSONObject,vararg keys:String):String = keys.map{j.optString(it,"")}.firstOrNull{it.isNotBlank() && it!="null"} ?: "—"
-    fun distance(j:JSONObject,vararg keys:String):String { val v=value(j,*keys); return if(v=="—") v else "$v km" }
-    fun eta(j:JSONObject,vararg keys:String):String { val v=value(j,*keys); return if(v=="—") v else "$v" }
+    fun value(j: JSONObject, vararg keys: String): String {
+        val sources = listOfNotNull(j, j.optJSONObject("booking_details"), j.optJSONObject("details"))
+        return keys.asSequence().flatMap { key -> sources.asSequence().map { it.optString(key, "") } }
+            .firstOrNull { it.isNotBlank() && it != "null" && it != "—" } ?: "—"
+    }
+    fun distance(j: JSONObject, vararg keys: String): String {
+        val v = value(j, *keys)
+        val n = v.toDoubleOrNull()
+        return when { n != null && n.isFinite() && n >= 0 -> String.format(java.util.Locale.US, "%.1f km", n); v == "—" -> v; v.contains("km", true) -> v; else -> "$v km" }
+    }
+    fun eta(j: JSONObject, vararg keys: String): String {
+        val v = value(j, *keys)
+        val n = v.toDoubleOrNull()
+        return when { n != null && n.isFinite() && n > 0 -> "${kotlin.math.ceil(n).toInt()} min"; v == "—" || n != null -> "—"; v.contains("min", true) -> v; else -> "$v min" }
+    }
+    fun fare(j: JSONObject): String {
+        val v = value(j, "estimated_fare", "fare", "payment_amount")
+        val n = v.toDoubleOrNull() ?: return "—"
+        return if (n.isFinite() && n >= 0) kotlin.math.floor(n + 0.5).toLong().toString() else "—"
+    }
     fun details(c:Context,j:JSONObject):String = buildString {
         append(t(c,"CUSTOMER")).append(": ").append(value(j,"customer_name"))
         append("\n").append(t(c,"PICKUP")).append(": ").append(value(j,"pickup","pickup_address"))
         append("\n").append(t(c,"DISTANCE")).append(": ").append(distance(j,"pickup_distance_km","pickup_distance")).append(" · ").append(t(c,"ETA")).append(": ").append(eta(j,"pickup_eta","pickup_eta_minutes"))
-        append("\n").append(t(c,"DROP")).append(": ").append(value(j,"drop","drop_address"))
-        append("\n").append(t(c,"DISTANCE")).append(": ").append(distance(j,"distance","km","trip_distance_km")).append(" · ").append(t(c,"ETA")).append(": ").append(eta(j,"trip_eta","drop_eta","trip_eta_minutes"))
-        append("\n").append(t(c,"FARE")).append(": ₹").append(value(j,"fare","estimated_fare"))
+        append("\n").append(t(c,"DROP")).append(": ").append(value(j,"drop","dropoff","drop_address"))
+        append("\n").append(t(c,"DISTANCE")).append(": ").append(distance(j,"trip_distance_km","distance_km","distance","km")).append(" · ").append(t(c,"ETA")).append(": ").append(eta(j,"trip_eta","drop_eta","trip_eta_minutes","eta_minutes"))
+        append("\n").append(t(c,"FARE")).append(": ₹").append(fare(j))
     }
 }
 
@@ -56,7 +73,7 @@ internal class HeroInvitationOverlay(private val service: FloatingBubbleService)
         val root=LinearLayout(service).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(18),dp(12),dp(18),dp(12));gravity=Gravity.CENTER_VERTICAL;background=android.graphics.drawable.GradientDrawable().apply{setColor(Color.rgb(255,239,220));cornerRadius=dp(22).toFloat();setStroke(dp(2),Color.rgb(245,110,22))}}
         val top=LinearLayout(service).apply{gravity=Gravity.CENTER_VERTICAL}
         top.addView(text(HeroAlertText.t(service,"NEW BOOKING"),17f,true),LinearLayout.LayoutParams(0,-2,1f))
-        top.addView(text("₹"+HeroAlertText.value(j,"fare","estimated_fare"),28f,true))
+        top.addView(text("₹"+HeroAlertText.fare(j),28f,true))
         root.addView(top)
         fun location(label:String,address:String,metrics:String){
             root.addView(text(label,14f,true))
@@ -64,7 +81,7 @@ internal class HeroInvitationOverlay(private val service: FloatingBubbleService)
             root.addView(text(metrics,13f).apply{setTextColor(Color.DKGRAY)})
         }
         location(HeroAlertText.t(service,"PICKUP"),HeroAlertText.value(j,"pickup","pickup_address"),HeroAlertText.distance(j,"pickup_distance_km","pickup_distance")+" · "+HeroAlertText.eta(j,"pickup_eta","pickup_eta_minutes"))
-        location(HeroAlertText.t(service,"DROP"),HeroAlertText.value(j,"drop","drop_address"),HeroAlertText.distance(j,"distance","km","trip_distance_km")+" · "+HeroAlertText.eta(j,"trip_eta","drop_eta","trip_eta_minutes"))
+        location(HeroAlertText.t(service,"DROP"),HeroAlertText.value(j,"drop","dropoff","drop_address"),HeroAlertText.distance(j,"trip_distance_km","distance_km","distance","km")+" · "+HeroAlertText.eta(j,"trip_eta","drop_eta","trip_eta_minutes","eta_minutes"))
         val row=LinearLayout(service).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
         fun button(label:String,normal:Int,flash:Int,action:String):TextView{
             val b=text(label,16f,true).apply{gravity=Gravity.CENTER;setBackgroundColor(normal);setPadding(dp(6),0,dp(6),0)}
