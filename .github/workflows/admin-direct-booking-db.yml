@@ -1,0 +1,63 @@
+name: Admin direct booking database tests
+on:
+  push:
+    branches: [fix/admin-control-centre-audit]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/admin_direct_booking*.sql'
+      - '.github/workflows/admin-direct-booking-db.yml'
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/admin_direct_booking*.sql'
+      - '.github/workflows/admin-direct-booking-db.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  database-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: supabase/postgres:15.8.1.085
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Apply migrations in order
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          # Scope this contract test to its CI-only fixture and direct-booking migrations.
+          # Full repository migration bootstrap is a separate release gate.
+          psql -X -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/admin_direct_booking_schema.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/202612270001_admin_direct_booking.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/202612280001_admin_direct_booking_replay_guard.sql
+      - name: Run direct booking regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          tests=(supabase/tests/admin_direct_booking*.sql)
+          test ${#tests[@]} -gt 0
+          for test_file in "${tests[@]}"; do
+            echo "Running $test_file"
+            psql -X -v ON_ERROR_STOP=1 -v customer_id=00000000-0000-4000-8000-000000000001 -f "$test_file"
+          done

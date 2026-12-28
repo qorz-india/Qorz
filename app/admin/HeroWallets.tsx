@@ -1,0 +1,15 @@
+"use client";
+import {useEffect,useState} from "react";
+import {supabase} from "@/lib/supabase";
+type Wallet={hero_user_id:string;balance:number;currency:string;updated_at:string};
+type Tx={id:string;hero_user_id:string;amount:number;status:string;created_at:string;provider_order_id?:string;provider_transfer_id?:string;failure_reason?:string};
+export default function AdminHeroWallets(){
+ const [data,setData]=useState<{recharge:Wallet[];withdrawal:Wallet[];recharges:Tx[];payouts:Tx[]}|null>(null);
+ const [error,setError]=useState("");const [loading,setLoading]=useState(false);
+ async function load(){setLoading(true);setError("");try{const {data:{session}}=await supabase.auth.getSession();const r=await fetch("/api/admin/hero-wallets",{headers:{Authorization:"Bearer "+(session?.access_token||"")}});const j=await r.json();if(!r.ok)throw Error(j.error);setData(j);}catch(e){setData(null);setError(e instanceof Error?e.message:"Unable to load wallets");}finally{setLoading(false);}}
+ useEffect(()=>{void load();},[]);
+ const money=(n:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(Number(n));
+ function wallets(title:string,rows:Wallet[]){return <section className="admin-panel"><div className="admin-panel-head"><h3>{title}</h3><span>{rows.length} loaded</span></div><div className="admin-table-wrap"><table><thead><tr><th>Hero ID</th><th>Balance</th><th>Updated</th></tr></thead><tbody>{rows.map(w=><tr key={w.hero_user_id}><td>{w.hero_user_id}</td><td>{money(w.balance)}</td><td>{new Date(w.updated_at).toLocaleString("en-IN")}</td></tr>)}</tbody></table>{!rows.length&&<p>No records.</p>}</div></section>}
+ function tx(title:string,rows:Tx[]){return <section className="admin-panel"><div className="admin-panel-head"><h3>{title}</h3><span>{rows.length} loaded</span></div><div className="admin-table-wrap"><table><thead><tr><th>Hero ID</th><th>Amount</th><th>Status</th><th>Provider reference</th><th>Date</th></tr></thead><tbody>{rows.map(t=><tr key={t.id}><td>{t.hero_user_id}</td><td>{money(t.amount)}</td><td>{t.status}{t.failure_reason&&<small>{t.failure_reason}</small>}</td><td>{t.provider_order_id||t.provider_transfer_id||"—"}</td><td>{new Date(t.created_at).toLocaleString("en-IN")}</td></tr>)}</tbody></table>{!rows.length&&<p>No records.</p>}</div></section>}
+ return <div className="admin-content-grid"><section className="admin-panel" style={{gridColumn:"1/-1"}}><div className="admin-panel-head"><h3>Hero Finance · Recharge & Withdrawal</h3><button className="admin-outline" onClick={()=>void load()} disabled={loading}>Refresh</button></div><p>Read-only balances and transaction history. Latest 500 wallets and 100 transactions per category; not an accounting total.</p>{error&&<p role="alert">{error}</p>}{loading&&<p>Loading…</p>}</section>{data&&<>{wallets("Recharge Wallet",data.recharge)}{wallets("Withdrawal Wallet",data.withdrawal)}{tx("Recharge History",data.recharges)}{tx("Withdrawal / Payout History",data.payouts)}</>}</div>;
+}

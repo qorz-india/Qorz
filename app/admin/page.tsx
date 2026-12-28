@@ -11,6 +11,7 @@ import "./admin.css";
 import PartnerManagement from "./PartnerManagement";
 import AdminBusinessSettings from "./BusinessSettings";
 import AdminOperations from "./Operations";
+import AdminHeroWallets from "./HeroWallets";
 
 const displayVehicleName = (value?: string | null) => {
   if (!value) return value;
@@ -36,7 +37,7 @@ export default function AdminPage() {
   const [authLoading, setAuthLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loginBusy, setLoginBusy] = useState(false);
-  const [section, setSection] = useState<"overview" | "bookings" | "customers" | "drivers" | "wallet" | "analytics" | "settings" | "operations">("overview");
+  const [section, setSection] = useState<"overview" | "bookings" | "customers" | "drivers" | "wallet" | "analytics" | "settings" | "operations" | "heroFinance">("overview");
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -75,14 +76,14 @@ export default function AdminPage() {
       if (!alive) return;
       const current = data.session?.user || null;
       setUser(current);
-      setIsAdmin(current?.email?.toLowerCase() === "qorz.india@gmail.com" && ["admin", "super_admin", "support_admin"].includes(current?.app_metadata?.role));
+      setIsAdmin(["admin", "super_admin", "support_admin"].includes(current?.app_metadata?.role));
       setAuthLoading(false);
     };
     void syncSession();
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       const current = session?.user || null;
       setUser(current);
-      setIsAdmin(current?.email?.toLowerCase() === "qorz.india@gmail.com" && ["admin", "super_admin", "support_admin"].includes(current?.app_metadata?.role));
+      setIsAdmin(["admin", "super_admin", "support_admin"].includes(current?.app_metadata?.role));
       setAuthLoading(false);
     });
 
@@ -113,8 +114,12 @@ export default function AdminPage() {
 
   async function updateBooking(id: string, patch: Partial<Booking>) {
     setSavingId(id);
-    const { error } = await supabase.from("bookings").update(patch).eq("id", id);
-    if (error) setMessage(error.message);
+    const original = bookings.find(item => item.id === id);
+    if (!original) { setMessage("Booking not found. Refresh and try again."); setSavingId(""); return; }
+    if (original.status === "cancelled" || original.status === "completed") { setMessage("Final bookings cannot be changed from this screen."); setSavingId(""); return; }
+    if (patch.status === "cancelled") { setMessage("Use Cancel / Refund so cancellation follows the refund workflow."); setSavingId(""); return; }
+    const { data, error } = await supabase.from("bookings").update(patch).eq("id", id).eq("status", original.status).select("id").maybeSingle();
+    if (error || !data) setMessage(error?.message || "Booking changed elsewhere. Refresh and try again.");
     else {
       setBookings(current => current.map(item => item.id === id ? { ...item, ...patch } : item));
       setMessage("Booking updated successfully.");
@@ -138,15 +143,31 @@ export default function AdminPage() {
     if (!pickup?.trim()) return;
     const dropoff = window.prompt("Drop location");
     if (dropoff === null) return;
-    const fareText = window.prompt("Estimated fare in INR", "0");
-    if (fareText === null || !Number.isFinite(Number(fareText)) || Number(fareText)<0) { setMessage("Enter a valid fare."); return; }
+    if (!dropoff.trim()) { setMessage("Drop location is required."); return; }
+    const fareText = window.prompt("Estimated fare in INR (must be greater than zero)", "");
+    if (fareText === null) return;
+    if (!fareText.trim() || !Number.isFinite(Number(fareText)) || Number(fareText) <= 0) { setMessage("Enter a valid fare greater than zero."); return; }
     const scheduledText = window.prompt("Scheduled date/time (optional, ISO format) or leave blank", "");
     if (scheduledText === null) return;
+    const scheduledValue = scheduledText.trim();
+    if (scheduledValue && (!Number.isFinite(Date.parse(scheduledValue)) || Date.parse(scheduledValue) <= Date.now())) { setMessage("Enter a valid future date and time, or leave blank."); return; }
+    if (!window.confirm("Create booking for " + customer.full_name + "?\\n" + pickup.trim() + " → " + dropoff.trim() + "\\nEstimated fare: ₹" + Number(fareText).toFixed(2))) return;
     setSavingId("new-booking");
-    const { error } = await supabase.from("bookings").insert({ user_id: customer.id, service_type: service_type.trim(), vehicle_type: vehicle_type.trim() || null, pickup: pickup.trim(), dropoff: dropoff.trim() || null, estimated_fare: Number(fareText), payment_amount: 0, payment_status: "pending", scheduled_at: scheduledText.trim() || null, status: "requested", booking_details: { created_by_admin: true, entry_type: "direct_admin" } });
-    if (error) setMessage(error.message);
-    else { setMessage("Direct booking created."); await loadData(); }
-    setSavingId("");
+    try {
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session)throw new Error("Sign in again.");
+      const requestId=crypto.randomUUID();
+      const payload={customerId:customer.id,requestId,serviceType:service_type.trim(),vehicleType:vehicle_type.trim(),pickup:pickup.trim(),dropoff:dropoff.trim(),fare:Number(fareText),scheduledAt:scheduledValue?new Date(scheduledValue).toISOString():null};
+      let response:Response|undefined;
+      for(let attempt=0;attempt<2;attempt++){
+        try{response=await fetch("/api/admin/direct-booking",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify(payload)});break;}catch{if(attempt===1)throw new Error("Network error. Check bookings before creating another request.");}
+      }
+      if(!response)throw new Error("Booking request failed.");
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||"Booking failed.");
+      setMessage("Direct booking created.");await loadData();
+    }catch(e){setMessage(e instanceof Error?e.message:"Booking failed.");}
+    finally{setSavingId("");}
   }
 
   async function cancelBookingAndRefund(b: Booking) {
@@ -177,21 +198,9 @@ export default function AdminPage() {
   }
 
   async function editPayment(b: Booking) {
-    const amountText = window.prompt("Actual trip payment received by Driver (INR)", String(b.payment_amount ?? 0));
-    if (amountText === null || !Number.isFinite(Number(amountText)) || Number(amountText)<0) { if (amountText !== null) setMessage("Enter a valid payment amount."); return; }
-    const payment_status = window.prompt("Payment status (pending / paid / partial / refunded / disputed)", b.payment_status || "pending");
-    if (!payment_status) return;
-    const payment_method = window.prompt("Payment method (cash / UPI / card / bank / other)", b.payment_method || "");
-    if (payment_method === null) return;
-    const payment_notes = window.prompt("Payment adjustment note / issue reason", b.payment_notes || "");
-    if (payment_notes === null) return;
-    if (!window.confirm("Save payment adjustment? This records an admin payment change.")) return;
-    setSavingId(b.id);
-    const patch = { payment_amount: Number(amountText), payment_status: payment_status.trim().toLowerCase(), payment_method: payment_method.trim() || null, payment_notes: payment_notes.trim() || null, payment_updated_at: new Date().toISOString() };
-    const { error } = await supabase.from("bookings").update(patch).eq("id", b.id);
-    if (error) setMessage(error.message);
-    else { setBookings(items=>items.map(x=>x.id===b.id?{...x,...patch}:x)); setMessage("Payment details updated."); }
-    setSavingId("");
+    // Payment state must come from verified gateway events or an audited
+    // server-side reconciliation. Never write payment fields from this UI.
+    setMessage("Payment editing is disabled until verified server-side reconciliation is available.");
   }
 
   async function updateDriver(id: string, approval_status: string) {
@@ -327,8 +336,9 @@ export default function AdminPage() {
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "bookings", label: "Bookings", icon: ClipboardList },
     { id: "customers", label: "Customers", icon: Users },
-    { id: "drivers", label: "Drivers & Partners", icon: CarFront },
-    { id: "wallet", label: "Wallets", icon: Wallet },
+    { id: "drivers", label: "Heroes", icon: CarFront },
+    { id: "wallet", label: "Legacy Wallets", icon: Wallet },
+    { id: "heroFinance", label: "Hero Recharge & Withdrawal", icon: Wallet },
     { id: "analytics", label: "Analytics", icon: Activity },
     { id: "settings", label: "Business Settings", icon: ShieldCheck },
     { id: "operations", label: "SOS & Broadcast", icon: Bell }
@@ -375,7 +385,7 @@ export default function AdminPage() {
         <header className="admin-topbar">
           <button className="admin-menu-toggle" onClick={() => setMobileNav(true)}><Menu size={21}/></button>
           <div className="admin-brand-heading"><img className="admin-header-app-icon" src="/qorz_main_logo.png" alt="QORZ Hero"/><div><span className="admin-kicker">QORZ OPERATIONS</span><h1>{nav.find(n => n.id === section)?.label}</h1></div></div>
-          <div className="admin-top-actions"><input aria-label="Export from date" className="admin-input admin-export-date" type="date" value={exportFrom} onChange={e=>setExportFrom(e.target.value)}/><input aria-label="Export to date" className="admin-input admin-export-date" type="date" value={exportTo} onChange={e=>setExportTo(e.target.value)}/><button className="admin-outline" onClick={exportCurrentData}><Download size={15}/> Excel / CSV</button><button className="admin-outline" onClick={exportCurrentPdf}>PDF</button><span className="admin-live"><i/> LIVE DATA</span><button className="admin-icon-btn" onClick={() => void loadData()} title="Refresh"><RefreshCw size={18}/></button><div className="admin-avatar">{String(user.email || "A").charAt(0).toUpperCase()}</div></div>
+          <div className="admin-top-actions"><input aria-label="Export from date" className="admin-input admin-export-date" type="date" value={exportFrom} onChange={e=>setExportFrom(e.target.value)}/><input aria-label="Export to date" className="admin-input admin-export-date" type="date" value={exportTo} onChange={e=>setExportTo(e.target.value)}/><button className="admin-outline" onClick={exportCurrentData}><Download size={15}/> Excel / CSV</button><button className="admin-outline" onClick={exportCurrentPdf}>PDF</button><span className="admin-live"><i/> LATEST LOADED DATA</span><button className="admin-icon-btn" onClick={() => void loadData()} title="Refresh"><RefreshCw size={18}/></button><div className="admin-avatar">{String(user.email || "A").charAt(0).toUpperCase()}</div></div>
         </header>
         {message && <div className="admin-message"><CircleAlert size={17}/>{message}<button onClick={() => setMessage("")}><X size={16}/></button></div>}
         {section === "overview" && <>
@@ -395,6 +405,7 @@ export default function AdminPage() {
         </>}
         {section === "bookings" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head admin-booking-head"><div><h3>All bookings</h3><p>Search and manage customer booking requests.</p></div><div className="admin-actions"><button className="admin-primary" disabled={savingId==="new-booking"} onClick={()=>void createDirectBooking()}>+ Direct booking</button><button className="admin-primary" onClick={exportBookings}><Download size={16}/> Export CSV</button></div></div><div className="admin-toolbar"><select className="admin-select" value={bookingStatusFilter} onChange={e=>setBookingStatusFilter(e.target.value)}><option value="all">All statuses</option>{statusOptions.map(s=><option key={s} value={s}>{s.replaceAll("_"," ")}</option>)}</select><label className="admin-search"><Search size={18}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search booking ID, customer, phone or location"/></label><span>{filteredBookings.length} bookings</span></div><BookingTable rows={filteredBookings} customerById={customerById} onStatus={updateBooking} savingId={savingId} onPayment={editPayment} onCancelRefund={cancelBookingAndRefund} drivers={drivers.filter(d => d.approval_status === "approved")}/></div>}
         {section === "customers" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head"><div><h3>Customers</h3><p>Customer profiles created in QORZ.</p></div><span className="admin-count">{customers.length} total</span></div><div className="admin-table-wrap"><table><thead><tr><th>Customer</th><th>Phone</th><th>Customer ID</th><th>Bookings</th><th>Profile controls</th></tr></thead><tbody>{customers.map(c => <tr key={c.id}><td><b>{c.full_name || "Customer"}</b><small className="admin-subcell">{c.is_blocked ? "Blocked" : "Active"}</small></td><td>{maskPhone(c.phone)}</td><td className="admin-mono">{c.id.slice(0,12)}…</td><td>{bookings.filter(b => b.user_id === c.id).length}</td><td><div className="admin-actions"><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void editCustomer(c)}>Edit</button><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void toggleCustomerBlock(c)}>{c.is_blocked ? "Unblock" : "Block"}</button><button className="admin-outline" disabled={savingId===c.id} onClick={()=>void deleteCustomerProfile(c)}>Delete account</button></div></td></tr>)}</tbody></table>{customers.length === 0 && <div className="admin-empty">No customer profiles found.</div>}</div></div>}
+        {section === "heroFinance" && <AdminHeroWallets/>}
         {section === "wallet" && <div className="admin-panel admin-full-panel"><div className="admin-panel-head"><div><h3>Driver Wallets</h3><p>Manage driver wallet balances and access controls.</p></div><span className="admin-count">{wallets.length} wallets</span></div><div className="admin-table-wrap"><table><thead><tr><th>Driver</th><th>Partner type</th><th>Available balance</th><th>Online access</th><th>Last updated</th><th>Admin controls</th></tr></thead><tbody>{wallets.map(w=>{const d=drivers.find(x=>x.user_id===w.driver_user_id);return <tr key={w.driver_user_id}><td><b>{d?.full_name || "Partner"}</b><small className="admin-subcell">{maskPhone(d?.phone) || w.driver_user_id.slice(0,12)+"…"}</small></td><td>{d?.driver_type==="cab_driver"?"Cab Driver":d?.driver_type==="spare_driver"?"Spare Driver":"—"}</td><td><b>₹{Number(w.balance).toFixed(2)}</b></td><td>{w.is_online_blocked || Number(w.balance)<=-200 ? <StatusPill value="blocked"/> : <StatusPill value="active"/>}</td><td>{new Date(w.updated_at).toLocaleString("en-IN")}</td><td><div className="admin-actions"><button className="admin-outline" onClick={()=>void adjustWallet(w,"recharge")}>Recharge</button><button className="admin-outline" onClick={()=>void adjustWallet(w,"adjustment")}>Add / Deduct</button></div></td></tr>})}</tbody></table>{wallets.length===0&&<div className="admin-empty">No driver wallets found.</div>}</div></div>}
         {section === "drivers" && <PartnerManagement/>}
         {section === "analytics" && <AnalyticsPanel bookings={bookings} customers={customers} drivers={drivers}/>}
@@ -457,5 +468,5 @@ function Stat({icon: Icon,label,value,note,onClick}:{icon:any;label:string;value
 }
 function StatusPill({value}:{value:string}) { return <span className={`admin-status status-${value.toLowerCase().replace(/[^a-z_]/g,"")}`}>{value.replaceAll("_"," ")}</span>; }
 function BookingTable({rows,customerById,onStatus,savingId,compact=false,drivers=[],onPayment,onCancelRefund}:{rows:Booking[];customerById:Map<string,Customer>;onStatus:(id:string,patch:Partial<Booking>)=>void;savingId:string;compact?:boolean;drivers?:Driver[];onPayment:(booking:Booking)=>void;onCancelRefund:(booking:Booking)=>void}) {
-  return <div className="admin-table-wrap"><table><thead><tr><th>Booking</th><th>Customer</th><th>Trip</th><th>Fare</th><th>Payment</th><th>Status</th>{!compact && <><th>Assign / Reassign Driver</th><th>Actions</th></>}</tr></thead><tbody>{rows.map(b => { const c=customerById.get(b.user_id); return <tr key={b.id}><td><b className="admin-booking-code">{b.booking_code}</b><small className="admin-subcell">{new Date(b.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}</small></td><td><b>{c?.full_name || "Customer"}</b><small className="admin-subcell">{maskPhone(c?.phone) || "Phone not added"}</small></td><td><b>{b.service_type} · {displayVehicleName(b.vehicle_type) || "—"}</b><small className="admin-subcell">{b.pickup} → {b.dropoff || "—"}</small></td><td><b>₹{Math.round(Number(b.estimated_fare || 0)).toLocaleString("en-IN")}</b></td><td><b>₹{Math.round(Number(b.payment_amount || 0)).toLocaleString("en-IN")}</b><small className="admin-subcell">{b.payment_status || "pending"}</small><button className="admin-outline" disabled={savingId===b.id} onClick={()=>void onPayment(b)}>Edit payment</button></td><td><select className="admin-select" value={b.status} disabled={savingId===b.id} onChange={e=>onStatus(b.id,{status:e.target.value})}>{Array.from(new Set([...statusOptions,b.status])).map(s=><option key={s} value={s}>{s.replaceAll("_"," ")}</option>)}</select></td>{!compact && <td><select className="admin-select" value={b.assigned_driver_id || ""} disabled={savingId===b.id} onChange={e=>onStatus(b.id,{assigned_driver_id:e.target.value || null,assigned_at:e.target.value?new Date().toISOString():null,status:e.target.value && b.status==="requested"?"assigned":b.status})}><option value="">Unassigned</option>{drivers.filter(d=>d.is_active !== false && d.approval_status === "approved" && !d.is_blocked).map(d=><option key={d.user_id} value={d.user_id}>{d.driver_type==="cab_driver"?"Cab":"Spare"} · {d.user_id.slice(0,8)}</option>)}</select></td>} {!compact && <td><div className="admin-actions"><button className="admin-outline" disabled={savingId===b.id||b.status==="cancelled"||b.status==="completed"} onClick={()=>onCancelRefund(b)}>Cancel / Refund</button></div></td>}</tr>;})}</tbody></table>{rows.length===0 && <div className="admin-empty">No bookings to show.</div>}</div>;
+  return <div className="admin-table-wrap"><table><thead><tr><th>Booking</th><th>Customer</th><th>Trip</th><th>Fare</th><th>Payment</th><th>Status</th>{!compact && <><th>Assign / Reassign Driver</th><th>Actions</th></>}</tr></thead><tbody>{rows.map(b => { const c=customerById.get(b.user_id); return <tr key={b.id}><td><b className="admin-booking-code">{b.booking_code}</b><small className="admin-subcell">{new Date(b.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}</small></td><td><b>{c?.full_name || "Customer"}</b><small className="admin-subcell">{maskPhone(c?.phone) || "Phone not added"}</small></td><td><b>{b.service_type} · {displayVehicleName(b.vehicle_type) || "—"}</b><small className="admin-subcell">{b.pickup} → {b.dropoff || "—"}</small></td><td><b>₹{Math.round(Number(b.estimated_fare || 0)).toLocaleString("en-IN")}</b></td><td><b>₹{Math.round(Number(b.payment_amount || 0)).toLocaleString("en-IN")}</b><small className="admin-subcell">{b.payment_status || "pending"}</small><button className="admin-outline" disabled title="Payment changes require verified reconciliation; direct editing is disabled" onClick={()=>void onPayment(b)}>Edit payment</button></td><td><select className="admin-select" value={b.status} disabled={savingId===b.id} onChange={e=>onStatus(b.id,{status:e.target.value})}>{Array.from(new Set([...statusOptions,b.status])).map(s=><option key={s} value={s}>{s.replaceAll("_"," ")}</option>)}</select></td>{!compact && <td><select className="admin-select" value={b.assigned_driver_id || ""} disabled={savingId===b.id} onChange={e=>onStatus(b.id,{assigned_driver_id:e.target.value || null,assigned_at:e.target.value?new Date().toISOString():null,status:e.target.value && b.status==="requested"?"assigned":b.status})}><option value="">Unassigned</option>{drivers.filter(d=>d.is_active !== false && d.approval_status === "approved" && !d.is_blocked).map(d=><option key={d.user_id} value={d.user_id}>{d.driver_type==="cab_driver"?"Cab":"Spare"} · {d.user_id.slice(0,8)}</option>)}</select></td>} {!compact && <td><div className="admin-actions"><button className="admin-outline" disabled={savingId===b.id||b.status==="cancelled"||b.status==="completed"} onClick={()=>onCancelRefund(b)}>Cancel / Refund</button></div></td>}</tr>;})}</tbody></table>{rows.length===0 && <div className="admin-empty">No bookings to show.</div>}</div>;
 }

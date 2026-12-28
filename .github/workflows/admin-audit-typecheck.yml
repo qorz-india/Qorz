@@ -1,0 +1,42 @@
+name: Admin audit typecheck
+on:
+  push:
+    branches: [fix/admin-control-centre-audit]
+    paths:
+      - 'app/**'
+      - 'supabase/migrations/**'
+      - 'middleware.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - '.github/workflows/admin-audit-typecheck.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'supabase/migrations/**'
+      - 'middleware.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - '.github/workflows/admin-audit-typecheck.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
+            npm ci
+          else
+            echo '::warning::No committed npm lockfile; using npm install as a temporary CI fallback. Commit a generated package-lock.json for reproducible builds.'
+            npm install --no-package-lock
+          fi
+      - run: npx tsc --noEmit
