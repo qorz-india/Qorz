@@ -40,3 +40,11 @@ jobs:
             npm install --no-package-lock
           fi
       - run: npx tsc --noEmit
+
+      - name: Build application with isolated placeholder configuration
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+          SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-role-key
+          NEXT_TELEMETRY_DISABLED: 1
