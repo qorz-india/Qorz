@@ -1,8 +1,5 @@
 name: QORZ Customer Shorebird APK
 on:
-  push:
-    branches: [main]
-    paths: [.github/workflows/customer-shorebird-apk.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -57,7 +54,6 @@ jobs:
           ref: main
           path: brand-source
           sparse-checkout: |
-            public/qorztm_customer_app_icon.webp
             public/qorz_tm_only_logo.webp
             public/qorz_technologies_tm_logo.png
           sparse-checkout-cone-mode: false
@@ -69,17 +65,14 @@ jobs:
           from pathlib import Path
           source = Path('../brand-source/public')
           out = Path('assets')
-          icon = Image.open(out/'qorz_tm_only_logo.png').convert('RGBA')
-          box = icon.getchannel('A').getbbox()
-          if box: icon = icon.crop(box)
-          side = 1024
-          artwork = icon.copy()
-          artwork.thumbnail((round(side * 0.72), round(side * 0.72)), Image.Resampling.LANCZOS)
-          launcher = Image.new('RGBA', (side, side), (255,255,255,255))
-          launcher.alpha_composite(artwork, ((side-artwork.width)//2,(side-artwork.height)//2))
-          launcher.save(out/'qorz_tm_launcher.png', optimize=True)
+          icon = Image.open(out/'qorz_customer_icon_v3.png').convert('RGBA')
+          assert icon.width == icon.height and icon.width >= 1024, f'Invalid Customer icon: {icon.size}'
+          icon.save(out/'qorz_tm_launcher.png', optimize=True)
+          side = icon.width
+          safe = round(side * 0.72)
+          artwork = icon.resize((safe, safe), Image.Resampling.LANCZOS)
           foreground = Image.new('RGBA', (side, side), (255,255,255,0))
-          foreground.alpha_composite(artwork, ((side-artwork.width)//2,(side-artwork.height)//2))
+          foreground.alpha_composite(artwork, ((side-safe)//2,(side-safe)//2))
           foreground.save(out/'qorz_launcher_foreground.png', optimize=True)
           candidates = []
           for name in ('qorz_tm_only_logo.webp','qorz_technologies_tm_logo.png'):
