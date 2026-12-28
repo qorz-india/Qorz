@@ -5,11 +5,13 @@ on:
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/admin_direct_booking*.sql'
+      - 'supabase/tests/fixtures/admin_direct_booking_schema.sql'
       - '.github/workflows/admin-direct-booking-db.yml'
   pull_request:
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/admin_direct_booking*.sql'
+      - 'supabase/tests/fixtures/admin_direct_booking_schema.sql'
       - '.github/workflows/admin-direct-booking-db.yml'
   workflow_dispatch:
 permissions:
