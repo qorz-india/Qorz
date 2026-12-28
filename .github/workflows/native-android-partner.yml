@@ -42,6 +42,13 @@ jobs:
             public/qorz_tm_only_logo.webp
             public/qorz_technologies_tm_logo.png
           sparse-checkout-cone-mode: false
+      - name: Checkout approved transparent QORZ TM logo
+        uses: actions/checkout@v4
+        with:
+          ref: flutter-customer-app
+          path: approved-logo
+          sparse-checkout: flutter-customer-app/assets/qorz_tm_only_logo.png
+          sparse-checkout-cone-mode: false
       - name: Generate Hero icon and sharp brand logo from GitHub originals
         working-directory: .
         run: |
@@ -72,7 +79,9 @@ jobs:
               box=image.getchannel('A').getbbox()
               if box: image=image.crop(box)
               candidates.append(image)
-          logo=candidates[0]
+          logo=Image.open('approved-logo/flutter-customer-app/assets/qorz_tm_only_logo.png').convert('RGBA')
+          box=logo.getchannel('A').getbbox()
+          if box: logo=logo.crop(box)
           assert logo.width/logo.height>1.2, f'QORZ TM logo is not horizontal: {logo.size}'
           logo.thumbnail((2200,1000),Image.Resampling.LANCZOS)
           folder=res/'drawable-nodpi'
