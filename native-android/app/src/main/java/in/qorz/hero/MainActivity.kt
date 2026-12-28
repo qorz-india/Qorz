@@ -75,6 +75,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -2894,7 +2896,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     card {
      Text("TRIP LOCATIONS",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
-     OutlinedTextField(value=ssOrigin,onValueChange={ssOrigin=it;ssOriginCity="";ssOriginLat=Double.NaN;ssOriginLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssOriginFocused=true},modifier=Modifier.fillMaxWidth().androidx.compose.ui.focus.onFocusChanged{ssOriginFocused=it.isFocused},label={Text("From location")},placeholder={Text("Search pickup location")},singleLine=true,shape=RoundedCornerShape(16.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Orange,unfocusedBorderColor=Line,cursorColor=Orange))
+     OutlinedTextField(value=ssOrigin,onValueChange={ssOrigin=it;ssOriginCity="";ssOriginLat=Double.NaN;ssOriginLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssOriginFocused=true},modifier=Modifier.fillMaxWidth().onFocusChanged{ssOriginFocused=it.isFocused},label={Text("From location")},placeholder={Text("Search pickup location")},singleLine=true,shape=RoundedCornerShape(16.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Orange,unfocusedBorderColor=Line,cursorColor=Orange))
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){TextButton(onClick={ssPinTarget="origin"}){Text("📍 Pin location on map",color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)};TextButton(onClick={val loc=activity.lastKnownLocationForPresence();if(loc==null)ssMessage="Turn on GPS and wait for your location." else scope.launch{ssBusy=true;runCatching{ssReversePlace(loc.latitude,loc.longitude)}.onSuccess{ssApplyPlace("origin",it)}.onFailure{ssMessage="Could not get current location name."};ssBusy=false}}){Text("Use current location",color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)}}
      if(ssOriginFocused && ssOrigin.trim().length<2 && ssRecent.isNotEmpty()) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { Text("RECENT SEARCHES",Modifier.padding(start=14.dp,top=10.dp),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold); ssRecent.forEach { item -> Text("↺  "+item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("origin",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
      if(ssOriginSuggestions.isNotEmpty() && ssOriginFocused) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { ssOriginSuggestions.forEach { item -> Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("origin",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
@@ -3572,7 +3574,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                         Modifier.fillMaxWidth().height(64.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(QorzPeach)
-                            .androidx.compose.foundation.border(1.dp, Line, RoundedCornerShape(16.dp)),
+                            .border(1.dp, Line, RoundedCornerShape(16.dp)),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(QorzI18n.t("+91"), Modifier.padding(start = 14.dp, end = 10.dp), color = Ink, fontWeight = FontWeight.SemiBold)
