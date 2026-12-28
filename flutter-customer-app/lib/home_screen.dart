@@ -1852,7 +1852,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await dialogFuture;
     trackingClosed = true;
     timer.cancel();
-    if (realtimeWatch != null) unawaited(realtimeWatch!.close());
+    if (realtimeWatch != null) unawaited(realtimeWatch.close());
   }
 
   Future<void> _showBill(CustomerBooking b) async {
