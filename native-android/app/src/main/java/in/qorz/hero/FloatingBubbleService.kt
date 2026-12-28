@@ -88,7 +88,7 @@ class FloatingBubbleService : Service() {
     private var bubbleView: ImageView? = null
     private val invitationOverlay by lazy { HeroInvitationOverlay(this) }
     private val alarmVolume by lazy { HeroAlarmVolume(this) }
-    internal fun handleInvitationAction(action:String, id:String) { invitationOverlay.hide(); stopAlertNow(); BookingActionReceiver().onReceive(this, Intent(this,BookingActionReceiver::class.java).setAction(action).putExtra("booking_id",id)) }
+    internal fun handleInvitationAction(action:String, id:String) { invitationOverlay.hide(); sendBroadcast(Intent(this,BookingActionReceiver::class.java).setAction(action).putExtra("booking_id",id)) }
     private var locationManager: LocationManager? = null
     private var currentLocation: Location? = null
     private var socket: WebSocket? = null
