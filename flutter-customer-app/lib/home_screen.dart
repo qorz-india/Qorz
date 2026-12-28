@@ -1561,7 +1561,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     late Timer timer;
     timer = Timer.periodic(const Duration(seconds: 1), (t) async {
       elapsed++;
-      if (elapsed % 5 == 0 && !polling && !timedOut) {
+      if (elapsed % 2 == 0 && !polling && dialogOpen && acceptedBooking == null && terminalBooking == null) {
         polling = true;
         try {
           final rows = await data.loadMyBookings();
@@ -1571,14 +1571,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           }
           if (latest != null) {
             final status = latest.status.toLowerCase();
-            if (['accepted', 'assigned', 'driver_assigned', 'driver_arrived', 'in_progress', 'completed'].contains(status)) {
+            if (['accepted', 'assigned', 'driver_assigned', 'driver_arrived', 'arrived', 'trip_started', 'in_progress', 'trip_completed', 'completed'].contains(status)) {
               acceptedBooking = latest;
               t.cancel();
-              if (mounted) Navigator.of(context, rootNavigator: true).pop();
+              if (mounted && dialogOpen) Navigator.of(context).pop();
             } else if (['cancelled', 'rejected', 'expired'].contains(status)) {
               terminalBooking = latest;
               t.cancel();
-              if (mounted) Navigator.of(context, rootNavigator: true).pop();
+              if (mounted && dialogOpen) Navigator.of(context).pop();
             }
           }
         } catch (_) {
@@ -1652,6 +1652,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     String? tripOtp;
     var liveDriver = <String, dynamic>{};
     var tripRoute = <LatLng>[];
+    double? liveEtaMinutes, liveDistanceKm;
+    bool trackingClosed = false, pollingTracking = false;
     final mapController = MapController();
     late StateSetter refreshDialog;
     final dialogFuture = showDialog<void>(
@@ -1663,10 +1665,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         double? number(dynamic value) => value == null ? null : double.tryParse(value.toString());
         final driverLat = number(d['current_lat'] ?? d['driver_latitude']);
         final driverLng = number(d['current_lng'] ?? d['driver_longitude']);
-        final pickupLat = number(d['pickup_lat']);
-        final pickupLng = number(d['pickup_lng']);
-        final dropLat = number(d['drop_lat']);
-        final dropLng = number(d['drop_lng']);
+        final pickupLat = current.pickupLat ?? number(d['pickup_lat']);
+        final pickupLng = current.pickupLng ?? number(d['pickup_lng']);
+        final dropLat = current.dropLat ?? number(d['drop_lat'] ?? d['dropoff_lat']);
+        final dropLng = current.dropLng ?? number(d['drop_lng'] ?? d['dropoff_lng']);
         final center = driverLat != null && driverLng != null
             ? LatLng(driverLat, driverLng)
             : pickupLat != null && pickupLng != null ? LatLng(pickupLat, pickupLng) : const LatLng(12.9716, 77.5946);
@@ -1685,7 +1687,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             }
           }
         }
-        final arrived = ['driver_arrived', 'arrived', 'in_progress'].contains(current.status.toLowerCase());
+        final arrived = ['driver_arrived', 'arrived', 'trip_started', 'in_progress', 'trip_completed', 'completed'].contains(current.status.toLowerCase());
         return Dialog(
           insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
           backgroundColor: Colors.white,
@@ -1728,8 +1730,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Text((d['driver_vehicle_type'] ?? d['vehicle_type'] ?? 'Vehicle').toString() + ' • ' + (d['vehicle_number'] ?? d['driver_vehicle_number'] ?? 'Number updating').toString(), style: const TextStyle(fontSize: 12, color: Color(0xFF786F66))),
                 const SizedBox(height: 7),
                 Row(children: [
-                  Expanded(child: Text('ETA  ' + (d['driver_eta_minutes'] ?? 'Updating').toString() + ' min', style: const TextStyle(fontWeight: FontWeight.w800))),
-                  Expanded(child: Text('Distance  ' + (d['driver_distance_km'] ?? 'Updating').toString() + ' km', textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800))),
+                  Expanded(child: Text(liveEtaMinutes == null ? 'ETA  Calculating…' : 'ETA  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontWeight: FontWeight.w800))),
+                  Expanded(child: Text(liveDistanceKm == null ? 'Distance  Calculating…' : 'Distance  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800))),
                 ]),
                 if (current.status.toLowerCase() == 'driver_arrived' && tripOtp != null) Container(
                   width: double.infinity,
@@ -1758,8 +1760,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }),
     );
 
-    late Timer timer;
-    timer = Timer.periodic(const Duration(seconds: 5), (_) async {
+    Future<void> refreshTracking() async {
+      if (trackingClosed || pollingTracking) return;
+      pollingTracking = true;
       try {
         final rows = await data.loadMyBookings();
         for (final row in rows) {
@@ -1768,7 +1771,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             if (row.assignedDriverId != null && row.assignedDriverId!.isNotEmpty) {
               try { liveDriver = await data.loadAssignedDriverLocation(row.assignedDriverId!) ?? <String, dynamic>{}; } catch (_) {}
             }
-            if (row.status.toLowerCase() == 'in_progress') {
+            if (['trip_started', 'in_progress'].contains(row.status.toLowerCase())) {
               try {
                 final points = await data.loadTripLocations(row.id);
                 tripRoute = points.map((point) {
@@ -1784,13 +1787,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             final lng = double.tryParse((liveDriver['current_lng'] ?? row.details['driver_longitude'])?.toString() ?? '');
             final latestPoint = tripRoute.isNotEmpty ? tripRoute.last : (lat != null && lng != null ? LatLng(lat, lng) : null);
             if (latestPoint != null) { try { mapController.move(latestPoint, 14); } catch (_) {} }
-            if (row.status.toLowerCase() == 'driver_arrived') {
+            final status = row.status.toLowerCase();
+            final started = ['trip_started', 'in_progress'].contains(status);
+            final targetLat = started ? (row.dropLat ?? double.tryParse((row.details['drop_lat'] ?? row.details['dropoff_lat'])?.toString() ?? '')) : (row.pickupLat ?? double.tryParse(row.details['pickup_lat']?.toString() ?? ''));
+            final targetLng = started ? (row.dropLng ?? double.tryParse((row.details['drop_lng'] ?? row.details['dropoff_lng'])?.toString() ?? '')) : (row.pickupLng ?? double.tryParse(row.details['pickup_lng']?.toString() ?? ''));
+            if (latestPoint != null && targetLat != null && targetLng != null) {
+              try {
+                final coordinates = '${latestPoint.longitude},${latestPoint.latitude};$targetLng,$targetLat';
+                final params = {'overview':'false','steps':'false'};
+                final uri = _mapboxToken.startsWith('pk.') ? Uri.https('api.mapbox.com','/directions/v5/mapbox/driving/$coordinates',{...params,'access_token':_mapboxToken}) : Uri.https('router.project-osrm.org','/route/v1/driving/$coordinates',params);
+                final response = await http.get(uri).timeout(const Duration(seconds: 6));
+                final route = (jsonDecode(response.body)['routes'] as List).first as Map;
+                liveDistanceKm = (route['distance'] as num).toDouble()/1000;
+                liveEtaMinutes = (route['duration'] as num).toDouble()/60;
+              } catch (_) {
+                liveDistanceKm = const Distance().as(LengthUnit.Kilometer, latestPoint, LatLng(targetLat,targetLng));
+                liveEtaMinutes = liveDistanceKm! / 25 * 60;
+              }
+            } else { liveDistanceKm = null; liveEtaMinutes = null; }
+            if (status == 'driver_arrived' || status == 'arrived') {
               try { tripOtp = await data.loadTripStartOtp(row.id); } catch (_) {}
             } else {
               tripOtp = null;
             }
             try { refreshDialog(() {}); } catch (_) {}
-            if (row.isCancelled || row.isCompleted) {
+            if (row.isCancelled || row.isCompleted || status == 'trip_completed') {
+              trackingClosed = true;
               timer.cancel();
               final finished = row;
               if (mounted) Navigator.of(context, rootNavigator: true).pop();
@@ -1803,9 +1825,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             break;
           }
         }
-      } catch (_) {}
-    });
+      } catch (_) {} finally { pollingTracking = false; }
+    }
+    timer = Timer.periodic(const Duration(seconds: 2), (_) => refreshTracking());
+    unawaited(refreshTracking());
     await dialogFuture;
+    trackingClosed = true;
     timer.cancel();
   }
 
@@ -1822,7 +1847,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           const SizedBox(height: 8),
           Text('₹' + amount.toStringAsFixed(0), style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w900, color: qorzInk)),
           const SizedBox(height: 6),
-          Text(b.distanceKm > 0 ? b.distanceKm.toStringAsFixed(1) + ' km  •  Cash / UPI to Hero' : 'Cash / UPI to Hero', style: const TextStyle(fontSize: 12, color: Color(0xFF786F66), fontWeight: FontWeight.w700)),
+          Text((double.tryParse(b.details['actual_travelled_km']?.toString() ?? '') ?? b.distanceKm) > 0 ? (double.tryParse(b.details['actual_travelled_km']?.toString() ?? '') ?? b.distanceKm).toStringAsFixed(1) + ' km  •  Cash / UPI to Hero' : 'Distance unavailable  •  Cash / UPI to Hero', style: const TextStyle(fontSize: 12, color: Color(0xFF786F66), fontWeight: FontWeight.w700)),
           const SizedBox(height: 14),
           Text(b.pickup + '  →  ' + b.dropoff, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
         ]),
