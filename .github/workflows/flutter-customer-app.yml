@@ -56,7 +56,7 @@ jobs:
           side = icon.width
           mask = ((arr[:,:,:3].max(2).astype(int) - arr[:,:,:3].min(2).astype(int)) > 35) & (arr[:,:,3] > 128)
           center = np.zeros(mask.shape, dtype=bool)
-          lo, hi = round(side*.23), round(side*.77)
+          lo, hi = round(side*.12), round(side*.88)
           center[lo:hi,lo:hi] = True
           mask &= center
           yy, xx = np.where(mask)
@@ -72,13 +72,14 @@ jobs:
               fitted.thumbnail((round(size*fraction),round(size*fraction)),Image.Resampling.LANCZOS)
               canvas.alpha_composite(fitted,((size-fitted.width)//2,(size-fitted.height)//2))
               return canvas
-          # 60% of 108dp stays inside Android's 66dp adaptive safe zone.
-          foreground=render(side,.60,(0,0,0,0))
-          legacy=render(side,.60,(255,255,255,255))
+          # Increase artwork from 60% to 80% of the 108dp canvas (33% larger).
+          # Keep the original Q artwork centered; no redraw or baked white border.
+          foreground=render(side,.80,(0,0,0,0))
+          legacy=render(side,.80,(255,255,255,255))
           legacy.save(out/'qorz_tm_launcher.png', optimize=True)
           foreground.save(out/'qorz_launcher_foreground.png', optimize=True)
           assert art.width/side > .45 and art.height/side > .30
-          print(f'Customer adaptive artwork {box}; safe fraction .60; canvas {side}')
+          print(f'Customer adaptive artwork {box}; foreground fraction .80; canvas {side}')
           candidates = []
           for name in ('qorz_tm_only_logo.webp','qorz_technologies_tm_logo.png'):
               image = Image.open(source/name).convert('RGBA')
