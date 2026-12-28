@@ -1654,7 +1654,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   CustomerBooking? _activeTrackingBooking() {
     for (final booking in bookings) {
-      if (const ['accepted', 'assigned', 'driver_assigned', 'driver_arrived', 'in_progress'].contains(booking.status.toLowerCase())) return booking;
+      if (const ['accepted', 'assigned', 'driver_assigned', 'driver_arrived', 'arrived', 'trip_started', 'in_progress'].contains(booking.status.toLowerCase())) return booking;
     }
     return null;
   }
@@ -1665,6 +1665,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     var liveDriver = <String, dynamic>{};
     var tripRoute = <LatLng>[];
     double? liveEtaMinutes, liveDistanceKm;
+    bool? routingToDrop;
     bool trackingClosed = false, pollingTracking = false;
     final trackingStartedAt = DateTime.now();
     final mapController = MapController();
@@ -1784,18 +1785,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           if (row.id == booking.id) {
             current = row;
             final status = row.status.toLowerCase();
-            final awaitingOtp = status == 'driver_arrived' || status == 'arrived';
-            if (!awaitingOtp) tripOtp = null;
+            final routingPhase = status == 'trip_started' || status == 'in_progress';
+            if (routingToDrop != routingPhase) {
+              routingToDrop = routingPhase;
+              liveEtaMinutes = null;
+              liveDistanceKm = null;
+            }
             try { refreshDialog(() {}); } catch (_) {}
             if (row.isCancelled || row.isCompleted || status == 'trip_completed' || status == 'completed') {
               trackingClosed = true;
               timer.cancel();
               if (mounted) Navigator.of(context, rootNavigator: true).pop();
-              await _loadBookings();
-              if (!row.isCancelled && mounted) {
-                await Future<void>.delayed(const Duration(milliseconds: 350));
-                if (mounted) await _showBill(row);
-              }
+              unawaited(() async {
+                await dialogFuture;
+                if (!row.isCancelled && mounted) await _showBill(row);
+                if (mounted) await _loadBookings();
+              }());
               break;
             }
             if (row.assignedDriverId != null && row.assignedDriverId!.isNotEmpty) {
