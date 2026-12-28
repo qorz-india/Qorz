@@ -1094,7 +1094,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(QorzI18n.t("NEW BOOKING"), modifier = Modifier.weight(1f), color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                            Text("₹" + qorzRoundedFare(booking.optDouble("fare", booking.optDouble("estimated_fare", 0.0))), color = Color.Black, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("₹" + HeroAlertText.fare(booking), color = Color.Black, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
                         }
                         Spacer(Modifier.height(8.dp))
                         @Composable
@@ -1105,9 +1105,9 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                                 Text(listOf(distance, eta).filter { it.isNotBlank() && it != "—" }.joinToString(" · ").ifBlank { "—" }, color = Color.Black, fontSize = 14.sp)
                             }
                         }
-                        LocationBlock("PICKUP", booking.optString("pickup", "—"), booking.optString("pickup_distance_km", "—").let { if (it != "—") "$it km" else it }, booking.optString("pickup_eta", booking.optString("pickup_eta_minutes", "—")).let { if (it != "—") "$it min" else it })
+                        LocationBlock("PICKUP", HeroAlertText.value(booking, "pickup", "pickup_address"), HeroAlertText.distance(booking, "pickup_distance_km", "pickup_distance"), HeroAlertText.eta(booking, "pickup_eta", "pickup_eta_minutes"))
                         Spacer(Modifier.height(8.dp))
-                        LocationBlock("DROP", booking.optString("drop", "—"), booking.optString("distance", booking.optString("trip_distance_km", "—")).let { if (it != "—") "$it km" else it }, booking.optString("eta", booking.optString("trip_eta_minutes", "—")).let { if (it != "—") "$it min" else it })
+                        LocationBlock("DROP", HeroAlertText.value(booking, "drop", "dropoff", "drop_address"), HeroAlertText.distance(booking, "trip_distance_km", "distance_km", "distance", "km"), HeroAlertText.eta(booking, "trip_eta", "drop_eta", "trip_eta_minutes", "eta_minutes"))
                         Spacer(Modifier.height(12.dp))
                         var selectedAction by remember(bookingId) { mutableStateOf<String?>(null) }
                         LaunchedEffect(selectedAction) {
