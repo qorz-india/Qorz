@@ -348,7 +348,7 @@ object QorzActivationEvents {
 class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
     private val sessionRefreshMutex = Mutex()
     private val heroLiveConfigRepository by lazy { HeroLiveConfigRepository(applicationContext) }
-    var heroLiveConfig by mutableStateOf(HeroLiveConfig())
+    internal var heroLiveConfig by mutableStateOf(HeroLiveConfig())
         private set
 
     fun refreshHeroLiveConfig() {
