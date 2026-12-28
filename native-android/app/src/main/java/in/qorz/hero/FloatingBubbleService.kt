@@ -465,7 +465,10 @@ class FloatingBubbleService : Service() {
         }
     }
 
+    private fun urgentChannelId(): String = if ((getSystemService(NOTIFICATION_SERVICE) as NotificationManager).isNotificationPolicyAccessGranted) ALERT_CHANNEL_ID + "_dnd" else ALERT_CHANNEL_ID
+
     private fun showBookingAlert(data: JSONObject) {
+        createAlertNotificationChannel()
         val bookingId = data.optString("booking_id")
         if (bookingId.isBlank() || activeBookingId == bookingId) return
         if (activeBookingId != null) stopAlertNow()
@@ -495,7 +498,7 @@ class FloatingBubbleService : Service() {
             }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
         val details = HeroAlertText.details(this, data)
-        val notification = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
+        val notification = NotificationCompat.Builder(this, urgentChannelId())
             .setSmallIcon(R.mipmap.qorz_hero_app_icon)
             .setContentTitle(HeroAlertText.t(this,"NEW BOOKING") + " · " + data.optString("booking_code", bookingId.take(8)))
             .setContentText(HeroAlertText.t(this,"PICKUP") + ": " + HeroAlertText.value(data,"pickup","pickup_address"))
@@ -522,8 +525,8 @@ class FloatingBubbleService : Service() {
                 isLooping = true
                 setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
                         .setLegacyStreamType(android.media.AudioManager.STREAM_ALARM)
+                        .setUsage(AudioAttributes.USAGE_ALARM)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
@@ -606,7 +609,7 @@ class FloatingBubbleService : Service() {
 
     private fun createAlertNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(ALERT_CHANNEL_ID, "QORZ Instant Booking Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+            val channel = NotificationChannel(urgentChannelId(), "QORZ Instant Booking Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Full-screen live booking alerts for online QORZ Heroes."
                 setSound(android.provider.Settings.System.DEFAULT_ALARM_ALERT_URI, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                 alarmVolume.enableChannelBypass(this)
