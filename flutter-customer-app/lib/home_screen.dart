@@ -1666,6 +1666,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     var tripRoute = <LatLng>[];
     double? liveEtaMinutes, liveDistanceKm;
     bool trackingClosed = false, pollingTracking = false;
+    final trackingStartedAt = DateTime.now();
     final mapController = MapController();
     late StateSetter refreshDialog;
     final dialogFuture = showDialog<void>(
@@ -1700,6 +1701,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           }
         }
         final arrived = ['driver_arrived', 'arrived', 'trip_started', 'in_progress', 'trip_completed', 'completed'].contains(current.status.toLowerCase());
+        final locationPending = DateTime.now().difference(trackingStartedAt) < const Duration(seconds: 10);
         return Dialog(
           insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
           backgroundColor: Colors.white,
@@ -1742,8 +1744,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Text((d['driver_vehicle_type'] ?? d['vehicle_type'] ?? 'Vehicle').toString() + ' • ' + (d['vehicle_number'] ?? d['driver_vehicle_number'] ?? 'Number updating').toString(), style: const TextStyle(fontSize: 12, color: Color(0xFF786F66))),
                 const SizedBox(height: 7),
                 Row(children: [
-                  Expanded(child: Text(liveEtaMinutes == null ? 'ETA  Calculating…' : 'ETA  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontWeight: FontWeight.w800))),
-                  Expanded(child: Text(liveDistanceKm == null ? 'Distance  Calculating…' : 'Distance  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800))),
+                  Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? 'ETA  Calculating…' : 'ETA  Location unavailable') : 'ETA  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontWeight: FontWeight.w800))),
+                  Expanded(child: Text(liveDistanceKm == null ? (locationPending ? 'Distance  Calculating…' : 'Distance  Location unavailable') : 'Distance  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800))),
                 ]),
                 if (current.status.toLowerCase() == 'driver_arrived' && tripOtp != null) Container(
                   width: double.infinity,
