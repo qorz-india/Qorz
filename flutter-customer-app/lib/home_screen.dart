@@ -2171,64 +2171,76 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _drawerTile(IconData icon, String title, VoidCallback onTap, {bool destructive = false}) => ListTile(
-    contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-    minLeadingWidth: 28,
-    leading: Icon(icon, color: destructive ? qorzRed : qorzOrange, size: 23),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+    minLeadingWidth: 0, horizontalTitleGap: 16,
+    leading: CircleAvatar(radius: 19, backgroundColor: destructive ? const Color(0xFFFFEEEE) : const Color(0xFFFFEDE0),
+      child: Icon(icon, color: destructive ? qorzRed : qorzOrange, size: 21)),
     title: Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: destructive ? qorzRed : qorzInk)),
+    trailing: destructive ? null : const Icon(Icons.chevron_right_rounded, color: Color(0xFF858585), size: 22),
     onTap: onTap,
   );
 
   Widget _customerDrawer() {
     final profile = _drawerProfile;
     final displayName = profile == null ? (_drawerProfileLoading ? 'Loading profile…' : 'Customer') : profile.name.trim().isEmpty ? 'Customer' : profile.name.trim();
-    const line = Divider(height: 1, thickness: 1, color: Color(0xFFF0E2D7));
+    const line = Divider(height: 1, thickness: 1, color: Color(0xFFE5E5E5));
+    BoxDecoration card() => BoxDecoration(color: const Color(0xFFF7F7F7), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFEEEEEE)));
     return Drawer(
       backgroundColor: Colors.white,
-      child: SafeArea(child: ListView(padding: EdgeInsets.zero, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(width: 60, height: 60, padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFFFF0E4), border: Border.all(color: const Color(0xFFFFD8B8))),
+      child: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(18, 14, 18, 16), children: [
+        Row(children: [
+          Expanded(child: Row(children: [
+            Container(width: 72, height: 72, padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: qorzOrange, width: 2)),
               child: _profileAvatarImage()),
             const SizedBox(width: 14),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(displayName, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: qorzInk)),
-              const SizedBox(height: 6),
-              Text(profile == null ? 'Customer ID: —' : 'Customer ID: ${profile.id}', style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
+              Text(displayName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: qorzInk)),
               const SizedBox(height: 4),
+              Text(profile == null ? 'Customer ID: —' : 'Customer ID: ${profile.id}', style: const TextStyle(fontSize: 11, color: Color(0xFF686868))),
+              const SizedBox(height: 3),
               Text(profile == null || profile.phone.isEmpty ? 'Phone: —' : profile.phone, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: qorzInk)),
             ])),
-          ]),
-        ),
-        line,
-        const SizedBox(height: 8),
-        _drawerTile(Icons.account_balance_wallet_outlined, 'Wallet', _showWalletUnavailable),
-        _drawerTile(Icons.bookmark_border_rounded, 'Saved Locations', _showSavedLocations),
-        _drawerTile(Icons.policy_outlined, 'Policies', () { _closeDrawer(); _showPolicyPicker(); }),
-        _drawerTile(Icons.description_outlined, 'Terms & Conditions', () { _closeDrawer(); _showLegalInfo('Terms & Conditions'); }),
-        _drawerTile(Icons.support_agent_rounded, 'Support', () { _closeDrawer(); _showSupport(); }),
-        _drawerTile(Icons.share_outlined, 'Share App', () async {
-          _closeDrawer();
-          await Share.share('Book your rides with QORZ. Download the Customer app: https://customer.qorz.in');
-        }),
-        const SizedBox(height: 8),
-        line,
-        const Padding(padding: EdgeInsets.fromLTRB(20, 18, 20, 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Follow us', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: qorzInk)),
-          SizedBox(height: 3),
-          Text('@qorzapp', style: TextStyle(fontSize: 12, color: Color(0xFF786F66))),
+          ])),
+          IconButton(tooltip: 'Close', onPressed: _closeDrawer, icon: const Icon(Icons.close_rounded, color: qorzInk)),
+        ]),
+        const SizedBox(height: 22),
+        Container(decoration: card(), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12), child: Row(children: [
+          const CircleAvatar(radius: 20, backgroundColor: Color(0xFFFFEDE0), child: Icon(Icons.account_balance_wallet_outlined, color: qorzOrange)),
+          const SizedBox(width: 10),
+          const Expanded(child: Text('QORZ Wallet', style: TextStyle(fontWeight: FontWeight.w700, color: qorzInk))),
+          FilledButton(onPressed: _showWalletUnavailable, style: FilledButton.styleFrom(backgroundColor: qorzOrange), child: const Text('Wallet')),
         ])),
-        Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 20), child: Row(children: [
+        const SizedBox(height: 18),
+        Container(decoration: card(), child: Column(children: [
+          _drawerTile(Icons.directions_car_outlined, 'My Trips', () { _closeDrawer(); _showTrips(); }), line,
+          _drawerTile(Icons.account_balance_wallet_outlined, 'Wallet', _showWalletUnavailable), line,
+          _drawerTile(Icons.bookmark_border_rounded, 'Saved Locations', _showSavedLocations), line,
+          _drawerTile(Icons.notifications_none_rounded, 'Notifications', () { _closeDrawer(); _showNotifications(); }), line,
+          _drawerTile(Icons.support_agent_rounded, 'Help & Support', () { _closeDrawer(); _showSupport(); }),
+        ])),
+        const Padding(padding: EdgeInsets.fromLTRB(8, 20, 0, 10), child: Text('ABOUT', style: TextStyle(letterSpacing: 2, color: Color(0xFF777777), fontSize: 12))),
+        Container(decoration: card(), child: Column(children: [
+          _drawerTile(Icons.policy_outlined, 'Policies', () { _closeDrawer(); _showPolicyPicker(); }), line,
+          _drawerTile(Icons.description_outlined, 'Terms & Conditions', () { _closeDrawer(); _showLegalInfo('Terms & Conditions'); }), line,
+          _drawerTile(Icons.share_outlined, 'Share QORZ App', () async {
+            _closeDrawer();
+            await Share.share('Book your rides with QORZ. Download the Customer app: https://customer.qorz.in');
+          }),
+        ])),
+        const SizedBox(height: 24),
+        const Center(child: Text('Follow @qorzapp', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: qorzInk))),
+        const SizedBox(height: 12),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           _brandSocialButton('YouTube', const Color(0xFFFF0000), 'https://www.youtube.com/@qorzapp'),
           const SizedBox(width: 20),
           _brandSocialButton('Facebook', const Color(0xFF1877F2), 'https://www.facebook.com/qorzapp'),
           const SizedBox(width: 20),
           _brandSocialButton('Instagram', const Color(0xFFE1306C), 'https://www.instagram.com/qorzapp'),
-        ])),
+        ]),
+        const SizedBox(height: 18),
         line,
         _drawerTile(Icons.logout_rounded, 'Logout', _confirmLogout, destructive: true),
-        const SizedBox(height: 12),
       ])),
     );
   }
