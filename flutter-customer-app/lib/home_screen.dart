@@ -94,6 +94,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String? tripsError;
   String profileGender = '';
   CustomerProfile? _drawerProfile;
+  bool _drawerProfileLoading = true;
   bool _exitDialogOpen = false;
   List<Map<String, dynamic>> savedLocations = [];
   List<LatLng> routePoints = [];
@@ -317,6 +318,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (mounted) setState(() { _drawerProfile = profile; profileGender = profile.gender.toLowerCase(); });
     } catch (_) {
       // Keep the neutral fallback icon when profile data is not available.
+    } finally {
+      if (mounted) setState(() => _drawerProfileLoading = false);
     }
   }
 
@@ -2176,7 +2179,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _customerDrawer() {
     final profile = _drawerProfile;
-    final displayName = profile == null ? 'Loading profile…' : profile.name.trim().isEmpty ? 'Customer' : profile.name.trim();
+    final displayName = profile == null ? (_drawerProfileLoading ? 'Loading profile…' : 'Customer') : profile.name.trim().isEmpty ? 'Customer' : profile.name.trim();
     const line = Divider(height: 1, thickness: 1, color: Color(0xFFF0E2D7));
     return Drawer(
       backgroundColor: Colors.white,
@@ -2679,7 +2682,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ListTile(leading: const Icon(Icons.female), title: const Text('Female'), onTap: () => Navigator.pop(c, 'female')),
                   ])));
                   if (choice == null) return;
-                  try { final p = await data.updateProfile(name: currentProfile.name, gender: choice, email: currentProfile.email); refresh(() => profile = p); if (mounted) setState(() => profileGender = p.gender.toLowerCase()); }
+                  try { final p = await data.updateProfile(name: currentProfile.name, gender: choice, email: currentProfile.email); refresh(() => profile = p); if (mounted) setState(() { _drawerProfile = p; profileGender = p.gender.toLowerCase(); }); }
                   catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
                 }),
                 _profileRow('Phone number', currentProfile.phone, () async {
