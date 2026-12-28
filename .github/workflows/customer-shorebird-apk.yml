@@ -114,7 +114,7 @@ jobs:
       - name: Build and publish Shorebird Android APK baseline
         run: |
           set -eu
-          shorebird release android --artifact apk --target-platform android-arm64 --build-name=1.0.0 --build-number=2 -- "--dart-define=QORZ_CUSTOMER_MAPBOX_TOKEN=$QORZ_CUSTOMER_MAPBOX_TOKEN"
+          shorebird release android --artifact apk --target-platform android-arm64 --build-name=1.0.0 --build-number=3 -- "--dart-define=QORZ_CUSTOMER_MAPBOX_TOKEN=$QORZ_CUSTOMER_MAPBOX_TOKEN"
       - name: Verify APK
         run: |
           set -eu
