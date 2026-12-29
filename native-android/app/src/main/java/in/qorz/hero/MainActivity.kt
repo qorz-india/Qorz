@@ -1689,7 +1689,7 @@ private fun ActiveTripScreen(
         }
     }
     Column(Modifier.fillMaxSize().background(QorzSoftBackground)) {
-        Box(Modifier.fillMaxWidth().weight(if (compactScreen) 0.48f else 0.50f).padding(horizontal = 0.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))) {
+        Box(Modifier.fillMaxWidth().weight(if (compactScreen) 0.54f else 0.56f).padding(horizontal = 0.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { mapView.apply {
@@ -1879,7 +1879,7 @@ private fun ActiveTripScreen(
                 ) { Box(contentAlignment = Alignment.Center) { Text("MAP", color = Orange, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold) } }
             }
         }
-        Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.27f else 0.28f).padding(horizontal = 16.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.24f else 0.25f).padding(horizontal = 16.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(booking.optString("booking_code", "QORZ TRIP"), Modifier.weight(1f), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                 Text(status.replace("_", " ").uppercase(), color = Color(0xFF168A50), fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -1910,12 +1910,12 @@ private fun ActiveTripScreen(
             Text("DROP", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             Text(drop, color = Ink, fontSize = 12.sp, maxLines = 2, lineHeight = 15.sp)
         }
-        Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.25f else 0.22f).padding(horizontal = 0.dp, vertical = 4.dp), verticalArrangement = Arrangement.Center) {
+        Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.22f else 0.19f).padding(horizontal = 0.dp, vertical = 4.dp), verticalArrangement = Arrangement.Center) {
             when (status) {
-                "accepted" -> SwipeTripAction(label = "REACHED PICKUP", busy = busy, modifier = Modifier.fillMaxWidth(0.85f).align(Alignment.CenterHorizontally), onComplete = { onAction("arrived") })
+                "accepted" -> SwipeTripAction(label = "REACHED PICKUP", busy = busy, modifier = Modifier.fillMaxWidth(), onComplete = { onAction("arrived") })
                 "driver_arrived" -> {
                     OutlinedTextField(value = otp, onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) onOtpChange(it) },
-                        modifier = Modifier.fillMaxWidth(0.40f).align(Alignment.CenterHorizontally), label = { Text(QorzI18n.t("ENTER CUSTOMER OTP"), textAlign = TextAlign.Center) }, singleLine = true,
+                        modifier = Modifier.width(240.dp).height(56.dp).align(Alignment.CenterHorizontally), placeholder = { Text(QorzI18n.t("ENTER CUSTOMER OTP"), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), maxLines = 1, fontSize = 13.sp) }, textStyle = androidx.compose.ui.text.TextStyle(textAlign = TextAlign.Center, fontSize = 20.sp), shape = RoundedCornerShape(14.dp), singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     Spacer(Modifier.height(8.dp))
                     Text(
