@@ -16,12 +16,17 @@ import java.util.concurrent.Executors
 class BookingActionReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_ACCEPT = "in.qorz.hero.BOOKING_ACCEPT"
+        const val ACTION_DISMISS = "in.qorz.hero.BOOKING_DISMISS"
         const val ACTION_REJECT = "in.qorz.hero.BOOKING_REJECT"
         private val executor = Executors.newSingleThreadExecutor()
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         val bookingId = intent.getStringExtra("booking_id").orEmpty()
+        if (intent.action == ACTION_DISMISS) {
+            if (bookingId.isNotBlank()) runCatching { context.startService(Intent(context, FloatingBubbleService::class.java).setAction(FloatingBubbleService.ACTION_DISMISS_ALERT).putExtra("booking_id", bookingId)) }
+            return
+        }
         val action = when (intent.action) {
             ACTION_ACCEPT -> "accept"
             ACTION_REJECT -> "reject"
