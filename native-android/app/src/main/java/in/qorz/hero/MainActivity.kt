@@ -1257,8 +1257,6 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                         }
                     }
                 }
-
-                }
             }
         }
     }
