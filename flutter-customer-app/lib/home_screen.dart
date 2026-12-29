@@ -17,6 +17,8 @@ import 'package:latlong2/latlong.dart';
 import 'main.dart';
 import 'login_screen.dart';
 import 'customer_data_service.dart';
+import 'booking_chat_sheet.dart';
+import 'chat_quick_replies.dart';
 import 'booking_fare_calculator.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -1803,6 +1805,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   if (!arrived && _bookingCanCancel(current)) Expanded(child: OutlinedButton(onPressed: () { Navigator.pop(ctx); _cancelBooking(current); }, child: const Text('CANCEL BOOKING'))),
                   if (arrived) Expanded(child: FilledButton(onPressed: () => _callNumber('8147004744'), style: FilledButton.styleFrom(backgroundColor: qorzOrange), child: const Text('CALL SUPPORT'))),
                   if ((d['phone'] ?? d['driver_phone']) != null) Expanded(child: FilledButton.icon(onPressed: () => _callNumber((d['phone'] ?? d['driver_phone']).toString()), icon: const Icon(Icons.call_rounded, size: 17), label: const Text('CALL HERO'), style: FilledButton.styleFrom(backgroundColor: qorzOrange))),
+                  if (current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty && isCustomerChatActive(current.status)) Expanded(child: OutlinedButton.icon(onPressed: () => showModalBottomSheet<void>(context: ctx, useRootNavigator: true, isScrollControlled: true, builder: (_) => BookingChatSheet(bookingId: current.id)), icon: const Icon(Icons.chat_bubble_outline, size: 17), label: const Text('CHAT HERO'))),
                 ]),
               ]),
             ),
