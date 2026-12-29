@@ -28,7 +28,8 @@ async function handle(req: NextRequest) {
     const english=typeof body.english_text==="string"?body.english_text.trim():"";
     const lang=["en","kn","te","ta","hi"].includes(body.original_language)?body.original_language:"en";
     if(quick?!ids.includes(quick):(!original||original.length>1000)) return NextResponse.json({error:"Invalid message"},{status:400});
-    const message={booking_id:bookingId,sender_id:user.id,sender_type:"driver",message_type:quick?"quick_reply":"text",...(quick?{quick_reply_id:quick,original_text:null,english_text:null}:{quick_reply_id:null,original_text:original,original_language:lang,english_text:english||original})};\n    const result=await db.from("chat_messages").insert(message).select("id").single();
+    const message={booking_id:bookingId,sender_id:user.id,sender_type:"driver",message_type:quick?"quick_reply":"text",...(quick?{quick_reply_id:quick,original_text:null,english_text:null}:{quick_reply_id:null,original_text:original,original_language:lang,english_text:english||original})};
+    const result=await db.from("chat_messages").insert(message).select("id").single();
     if(result.error) return NextResponse.json({error:result.error.message},{status:403});
     return NextResponse.json({ok:true});
   } catch { return NextResponse.json({error:"Chat service unavailable"},{status:500}); }
