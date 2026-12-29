@@ -52,6 +52,7 @@ class FloatingBubbleService : Service() {
         private const val BUBBLE_PREFS = "qorz_bubble_lifecycle"
         private const val KEY_BUBBLE_SHOULD_SHOW = "bubble_should_show"
         const val ACTION_STOP_ALERT = "in.qorz.hero.STOP_BOOKING_ALERT"
+        const val ACTION_DISMISS_ALERT = "in.qorz.hero.DISMISS_BOOKING_ALERT"
         const val ACTION_PUSH_BOOKING = "in.qorz.hero.PUSH_BOOKING"
         private const val CHANNEL_ID = "qorz_booking_reminder"
         private const val ALERT_CHANNEL_ID = "qorz_booking_alerts_v3"
@@ -162,6 +163,11 @@ class FloatingBubbleService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val online = isHeroOnline()
+        if (intent?.action == ACTION_DISMISS_ALERT) {
+            val id = intent.getStringExtra("booking_id").orEmpty()
+            if (id == activeBookingId) { stopToneAndVibration(); invitationOverlay.hide() }
+            return START_STICKY
+        }
         if (intent?.action == ACTION_STOP_ALERT) {
             val bookingId = intent.getStringExtra("booking_id").orEmpty()
             if (bookingId.isBlank() || activeBookingId == bookingId) stopAlertNow()
@@ -497,6 +503,7 @@ class FloatingBubbleService : Service() {
                 putExtra("booking_id", bookingId)
             }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
+        val dismiss = PendingIntent.getBroadcast(this, bookingId.hashCode() xor 0x53, Intent(this, BookingActionReceiver::class.java).setAction(BookingActionReceiver.ACTION_DISMISS).putExtra("booking_id", bookingId), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val details = HeroAlertText.details(this, data)
         val notification = NotificationCompat.Builder(this, urgentChannelId())
             .setSmallIcon(R.mipmap.qorz_hero_app_icon)
@@ -506,7 +513,8 @@ class FloatingBubbleService : Service() {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setOngoing(true)
+            .setOngoing(false)
+            .setDeleteIntent(dismiss)
             .setAutoCancel(false)
             .setOnlyAlertOnce(true)
             .setFullScreenIntent(fullScreen, true)
