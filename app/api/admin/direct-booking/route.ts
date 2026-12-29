@@ -12,7 +12,11 @@ export async function POST(req:NextRequest){
   if(!url||!anonKey||!serviceKey)return NextResponse.json({error:"Booking service unavailable. Retry with the same request."},{status:503});
   const auth=createClient(url,anonKey,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data,error}=await auth.auth.getUser(token);
-  if(error||!data.user||!["admin","super_admin"].includes(data.user.app_metadata?.role))return NextResponse.json({error:"Not authorised."},{status:403});
+  if(error){
+   if(error.status===401||error.status===403)return NextResponse.json({error:"Not authorised."},{status:403});
+   return NextResponse.json({error:"Booking service unavailable. Retry with the same request."},{status:503});
+  }
+  if(!data.user||!["admin","super_admin"].includes(data.user.app_metadata?.role))return NextResponse.json({error:"Not authorised."},{status:403});
   let body:unknown;
   try{body=await req.json();}catch{return NextResponse.json({error:"Invalid booking details."},{status:400});}
   if(!body||typeof body!=="object"||Array.isArray(body))return NextResponse.json({error:"Invalid booking details."},{status:400});
