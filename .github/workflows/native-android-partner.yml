@@ -91,13 +91,13 @@ jobs:
               folder.mkdir(parents=True, exist_ok=True)
               for name in ('qorz_hero_app_icon','qorz_hero_launcher'):
                   for ext in ('png','webp'): (folder/f'{name}.{ext}').unlink(missing_ok=True)
-              legacy=render(size,.70,(255,255,255,255))
+              legacy=render(size,.60,(255,255,255,255))
               legacy.save(folder/'qorz_hero_launcher.webp',lossless=True,method=6)
               canvas_size=round(size*2.25)
               # Restore Hero launcher artwork scale; keep the approved original source.
-              foreground=render(canvas_size,.70,(0,0,0,0))
+              foreground=render(canvas_size,.60,(0,0,0,0))
               foreground.save(folder/'qorz_hero_app_icon.webp',lossless=True,method=6)
-          print(f'Hero adaptive artwork {box}; foreground fraction .70')
+          print(f'Hero adaptive artwork {box}; foreground fraction .60')
           candidates=[]
           for name in ('qorz_tm_only_logo.webp','qorz_technologies_tm_logo.png'):
               image=Image.open(source/name).convert('RGBA')
