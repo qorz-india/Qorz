@@ -6,18 +6,23 @@ export async function POST(req:NextRequest){
  try{
   const token=req.headers.get("authorization")?.replace(/^Bearer\s+/i,"");
   if(!token)return NextResponse.json({error:"Admin sign-in required."},{status:401});
-  const url=process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const auth=createClient(url,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,{auth:{persistSession:false,autoRefreshToken:false}});
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const serviceKey=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if(!url||!anonKey||!serviceKey)return NextResponse.json({error:"Booking service unavailable. Retry with the same request."},{status:503});
+  const auth=createClient(url,anonKey,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data,error}=await auth.auth.getUser(token);
   if(error||!data.user||!["admin","super_admin"].includes(data.user.app_metadata?.role))return NextResponse.json({error:"Not authorised."},{status:403});
-  const body=await req.json();
+  let body:unknown;
+  try{body=await req.json();}catch{return NextResponse.json({error:"Invalid booking details."},{status:400});}
   if(!body||typeof body!=="object"||Array.isArray(body))return NextResponse.json({error:"Invalid booking details."},{status:400});
-  const customerId=String(body.customerId||""),requestId=String(body.requestId||"");
-  const service=String(body.serviceType||"").trim(),vehicle=String(body.vehicleType||"").trim();
-  const pickup=String(body.pickup||"").trim(),dropoff=String(body.dropoff||"").trim();
-  const fare=body.fare===null||body.fare===undefined||typeof body.fare==="boolean"?NaN:Number(body.fare),scheduled=body.scheduledAt===null||body.scheduledAt===undefined||body.scheduledAt===""?null:typeof body.scheduledAt==="string"?new Date(body.scheduledAt):new Date(NaN);
+  const booking=body as Record<string,unknown>;
+  const customerId=String(booking.customerId||""),requestId=String(booking.requestId||"");
+  const service=String(booking.serviceType||"").trim(),vehicle=String(booking.vehicleType||"").trim();
+  const pickup=String(booking.pickup||"").trim(),dropoff=String(booking.dropoff||"").trim();
+  const fare=booking.fare===null||booking.fare===undefined||typeof booking.fare==="boolean"?NaN:Number(booking.fare),scheduled=booking.scheduledAt===null||booking.scheduledAt===undefined||booking.scheduledAt===""?null:typeof booking.scheduledAt==="string"?new Date(booking.scheduledAt):new Date(NaN);
   if(!uuid.test(customerId)||!uuid.test(requestId)||!["cab","driver","rental"].includes(service)||!pickup||!dropoff||pickup.length>500||dropoff.length>500||!Number.isFinite(fare)||fare<=0||fare>1000000||(scheduled&&!Number.isFinite(scheduled.getTime())))return NextResponse.json({error:"Invalid booking details."},{status:400});
-  const db=createClient(url,process.env.SUPABASE_SERVICE_ROLE_KEY!,{auth:{persistSession:false,autoRefreshToken:false}});
+  const db=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:result,error:rpcError}=await db.rpc("admin_create_direct_booking",{p_customer_id:customerId,p_request_id:requestId,p_admin_id:data.user.id,p_service_type:service,p_vehicle_type:vehicle||null,p_pickup:pickup,p_dropoff:dropoff,p_fare:fare,p_scheduled_at:scheduled?.toISOString()||null});
   if(rpcError){
    if(rpcError.message==="Invalid booking")return NextResponse.json({error:"Invalid booking details."},{status:400});
@@ -26,5 +31,5 @@ export async function POST(req:NextRequest){
    return NextResponse.json({error:"Booking service unavailable. Retry with the same request."},{status:503});
   }
   return NextResponse.json(result);
- }catch{return NextResponse.json({error:"Could not process booking."},{status:400});}
+ }catch{return NextResponse.json({error:"Booking service unavailable. Retry with the same request."},{status:503});}
 }
