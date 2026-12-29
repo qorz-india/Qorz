@@ -52,6 +52,7 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setContentIntent(open)
                 .addAction(0,HeroAlertText.t(this,"ACCEPT"),action(BookingActionReceiver.ACTION_ACCEPT,0x51))
                 .addAction(0,HeroAlertText.t(this,"IGNORE"),action(BookingActionReceiver.ACTION_REJECT,0x52))
+                .setDeleteIntent(action(BookingActionReceiver.ACTION_DISMISS,0x53))
                 .setAutoCancel(true).build()
             try{NotificationManagerCompat.from(this).notify(id.hashCode(),notification)}catch(_:SecurityException){}
         }
