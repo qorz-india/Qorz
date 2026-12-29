@@ -941,25 +941,29 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     suspend fun refreshWallet() {
         walletLoading = true
         try {
-            val result = activity.authenticatedGet("/api/partner/native-wallet")
+            val result = kotlinx.coroutines.withTimeout(12_000) { activity.authenticatedGet("/api/partner/native-wallet") }
             if (result.ok) { walletData = result.body; walletError = "" }
             else {
                 walletError = result.message
                 if (result.message.contains("Session expired", true) || result.message.contains("sign-in required", true)) { walletError = ""; onLogout() }
             }
-        } catch (e: Exception) { walletError = e.message ?: "Could not refresh wallet." }
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) { walletError = "Request timed out. Please retry." }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { walletError = e.message ?: "Could not refresh wallet." }
         finally { walletLoading = false }
     }
     suspend fun refreshTrips() {
         tripsLoading = true
         tripsError = ""
         try {
-            val result = activity.authenticatedGet("/api/partner/native-trips")
+            val result = kotlinx.coroutines.withTimeout(12_000) { activity.authenticatedGet("/api/partner/native-trips") }
             if (result.ok) tripsData = result.body
             else {
                 tripsError = result.message
                 if (result.message.contains("Session expired", true) || result.message.contains("sign-in required", true)) { tripsError = ""; onLogout() }
             }
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) { tripsError = "Request timed out. Please retry."
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e
         } catch (e: Exception) {
             tripsError = e.message ?: "Could not load completed trips."
         } finally {
@@ -972,20 +976,22 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         dashboardRefreshing = true
         if (showLoader) { loading = true; message = "" }
         try {
-            val result = activity.authenticatedGet("/api/partner/native-dashboard")
+            val result = kotlinx.coroutines.withTimeout(12_000) { activity.authenticatedGet("/api/partner/native-dashboard") }
             if (result.ok) {
                 partner = result.body.optJSONObject("partner")
                 activeBooking = result.body.optJSONObject("activeBooking")
                 if (partner == null) message = "Dashboard data was empty."
             }
             else { message = result.message; if (message.contains("Session expired", true) || message.contains("sign-in required", true)) onLogout() }
-        } catch (e: Exception) { message = e.message ?: "Could not load dashboard." }
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) { message = "Dashboard timed out. Please retry." }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { message = e.message ?: "Could not load dashboard." }
         finally { if (showLoader) loading = false; dashboardRefreshing = false }
     }
     LaunchedEffect(Unit) {
         refresh()
         while (true) {
-            kotlinx.coroutines.delay(10_000)
+            kotlinx.coroutines.delay(20_000)
             refresh(showLoader = false)
         }
     }
@@ -1137,7 +1143,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(QorzSoftBackground).statusBarsPadding()) {
+    Box(Modifier.fillMaxSize().background(QorzSoftBackground).statusBarsPadding().navigationBarsPadding()) {
         if (showNotifications) {
             PartnerNotificationsContent(onBack = { showNotifications = false })
         } else {
