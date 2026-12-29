@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'booking_chat_service.dart';
-import 'chat_message.dart';
+import 'chat_message.dart' hide customerChatQuickReplies;
 import 'chat_quick_replies.dart';
 
 class BookingChatSheet extends StatefulWidget {
