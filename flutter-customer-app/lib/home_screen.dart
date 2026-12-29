@@ -108,10 +108,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _promptForProfileIfNeeded());
     _pickupFocus.addListener(() {
-      if (mounted) setState(() => _pickupFocused = _pickupFocus.hasFocus);
+      if (!mounted) return;
+      if (!_pickupFocus.hasFocus) _pickupSearchTimer?.cancel();
+      setState(() {
+        _pickupFocused = _pickupFocus.hasFocus;
+        if (!_pickupFocused) pickupSuggestions = [];
+      });
     });
     _dropFocus.addListener(() {
-      if (mounted) setState(() => _dropFocused = _dropFocus.hasFocus);
+      if (!mounted) return;
+      if (!_dropFocus.hasFocus) _dropSearchTimer?.cancel();
+      setState(() {
+        _dropFocused = _dropFocus.hasFocus;
+        if (!_dropFocused) dropSuggestions = [];
+      });
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && selectedPickup == null && pickup.text.trim().isEmpty) {
+        _useCurrentLocation(true, automatic: true);
+      }
     });
     _loadBookings();
     _bookingRefreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
@@ -267,7 +282,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return {'label': name.isEmpty ? 'Selected location' : name, 'lat': lat, 'lon': lon, 'city': props['city'] ?? props['district'] ?? '', 'state': props['state'] ?? ''};
   }
 
-  Future<void> _useCurrentLocation(bool isPickup) async {
+  Future<void> _useCurrentLocation(bool isPickup, {bool automatic = false}) async {
     if (locationBusy) return;
     setState(() => locationBusy = true);
     try {
@@ -278,6 +293,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
       final place = await _reverseGeocode(pos.latitude, pos.longitude);
       if (!mounted) return;
+      if (automatic && (selectedPickup != null || pickup.text.trim().isNotEmpty || _pickupFocus.hasFocus)) return;
       setState(() {
         if (isPickup) { pickup.text = place['label']; selectedPickup = place; pickupSuggestions = []; }
         else { destination.text = place['label']; selectedDrop = place; dropSuggestions = []; }
@@ -285,7 +301,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       });
       (isPickup ? _pickupFocus : _dropFocus).unfocus();
       await _calculateRoadRoute();
-    } catch (e) { if (mounted) _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
+    } catch (e) { if (mounted && !automatic) _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
     finally { if (mounted) setState(() => locationBusy = false); }
   }
 
@@ -3157,6 +3173,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         controller: controller,
         focusNode: focusNode,
         textInputAction: TextInputAction.next,
+        onTapOutside: (_) => focusNode.unfocus(),
         onTap: () => setState(() {
           if (isPickup) _pickupFocused = true;
           else _dropFocused = true;
@@ -3222,7 +3239,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             onTap: () => _chooseMapPin(isPickup)),
         ]),
       ),
-      if (suggestions.isNotEmpty) Container(
+      if (focused && suggestions.isNotEmpty) Container(
         margin: const EdgeInsets.only(top: 5), constraints: const BoxConstraints(maxHeight: 180),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFECE2D7))),
         child: ListView.separated(
@@ -3303,8 +3320,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       });
       if (!mounted) return;
       setState(() {
-        if (isPickup && pickup.text.trim().toLowerCase() == search) pickupSuggestions = places;
-        if (!isPickup && destination.text.trim().toLowerCase() == search) dropSuggestions = places;
+        if (isPickup && _pickupFocus.hasFocus && pickup.text.trim().toLowerCase() == search) pickupSuggestions = places;
+        if (!isPickup && _dropFocus.hasFocus && destination.text.trim().toLowerCase() == search) dropSuggestions = places;
       });
     } catch (_) {
       if (!mounted) return;
