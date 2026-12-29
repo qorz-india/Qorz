@@ -26,7 +26,11 @@ private val quick=mapOf(
  "driver_arrived" to listOf("I have arrived","ನಾನು ಬಂದಿದ್ದೇನೆ","నేను వచ్చాను","நான் வந்துவிட்டேன்","मैं पहुँच गया हूँ"),
  "driver_traffic" to listOf("I am in traffic","ನಾನು ಟ್ರಾಫಿಕ್‌ನಲ್ಲಿ ಇದ್ದೇನೆ","నేను ట్రాఫిక్‌లో ఉన్నాను","நான் போக்குவரத்து நெரிசலில் இருக்கிறேன்","मैं ट्रैफिक में हूँ"),
  "driver_cant_find_location" to listOf("I cannot find your location","ನಿಮ್ಮ ಸ್ಥಳ ಸಿಗುತ್ತಿಲ್ಲ","మీ స్థానం కనిపించడం లేదు","உங்கள் இடத்தைக் கண்டுபிடிக்க முடியவில்லை","आपकी लोकेशन नहीं मिल रही है"),
- "driver_at_gate" to listOf("I am at the gate","ನಾನು ಗೇಟ್ ಬಳಿ ಇದ್ದೇನೆ","నేను గేట్ వద్ద ఉన్నాను","நான் வாசலில் இருக்கிறேன்","मैं गेट पर हूँ"),\n "customer_here" to listOf("I am here","ನಾನು ಇಲ್ಲಿದ್ದೇನೆ","నేను ఇక్కడ ఉన్నాను","நான் இங்கே இருக்கிறேன்","मैं यहाँ हूँ"),\n "customer_2min" to listOf("I will be there in 2 minutes","ನಾನು 2 ನಿಮಿಷಗಳಲ್ಲಿ ಬರುತ್ತೇನೆ","నేను 2 నిమిషాల్లో వస్తాను","நான் 2 நிமிடங்களில் வந்துவிடுவேன்","मैं 2 मिनट में पहुँचूँगा"),\n "customer_at_gate" to listOf("I am at the gate","ನಾನು ಗೇಟ್ ಬಳಿ ಇದ್ದೇನೆ","నేను గేట్ వద్ద ఉన్నాను","நான் வாசலில் இருக்கிறேன்","मैं गेट पर हूँ"),\n "customer_cant_see" to listOf("I cannot see you","ನನಗೆ ನೀವು ಕಾಣಿಸುತ್ತಿಲ್ಲ","మీరు నాకు కనిపించడం లేదు","எனக்கு உங்களைப் பார்க்க முடியவில்லை","मुझे आप दिखाई नहीं दे रहे हैं"))
+ "driver_at_gate" to listOf("I am at the gate","ನಾನು ಗೇಟ್ ಬಳಿ ಇದ್ದೇನೆ","నేను గేట్ వద్ద ఉన్నాను","நான் வாசலில் இருக்கிறேன்","मैं गेट पर हूँ"),
+ "customer_here" to listOf("I am here","ನಾನು ಇಲ್ಲಿದ್ದೇನೆ","నేను ఇక్కడ ఉన్నాను","நான் இங்கே இருக்கிறேன்","मैं यहाँ हूँ"),
+ "customer_2min" to listOf("I will be there in 2 minutes","ನಾನು 2 ನಿಮಿಷಗಳಲ್ಲಿ ಬರುತ್ತೇನೆ","నేను 2 నిమిషాల్లో వస్తాను","நான் 2 நிமிடங்களில் வந்துவிடுவேன்","मैं 2 मिनट में पहुँचूँगा"),
+ "customer_at_gate" to listOf("I am at the gate","ನಾನು ಗೇಟ್ ಬಳಿ ಇದ್ದೇನೆ","నేను గేట్ వద్ద ఉన్నాను","நான் வாசலில் இருக்கிறேன்","मैं गेट पर हूँ"),
+ "customer_cant_see" to listOf("I cannot see you","ನನಗೆ ನೀವು ಕಾಣಿಸುತ್ತಿಲ್ಲ","మీరు నాకు కనిపించడం లేదు","எனக்கு உங்களைப் பார்க்க முடியவில்லை","मुझे आप दिखाई नहीं दे रहे हैं"))
 private fun label(id:String):String { val index=listOf("en","kn","te","ta","hi").indexOf(lang()).coerceAtLeast(0); return quick[id]?.get(index) ?: id }
 private suspend fun translate(text:String,from:String,to:String):String {
  if(from==to||text.isBlank())return text
