@@ -2231,7 +2231,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(displayName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: qorzInk)),
               const SizedBox(height: 4),
-              Text(profile == null ? 'Customer ID: —' : 'Customer ID: ${profile.id}', style: const TextStyle(fontSize: 11, color: Color(0xFF686868))),
+              const Text('Customer ID', style: TextStyle(fontSize: 11, color: Color(0xFF686868))),
+              if (profile == null)
+                const Text('—', style: TextStyle(fontSize: 11, color: Color(0xFF686868)))
+              else
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(profile.id, maxLines: 1, softWrap: false,
+                    style: const TextStyle(fontSize: 11, color: Color(0xFF686868))),
+                ),
               const SizedBox(height: 3),
               Text(profile == null || profile.phone.isEmpty ? 'Phone: —' : profile.phone, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: qorzInk)),
             ])),
@@ -3171,7 +3180,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final focusNode = isPickup ? _pickupFocus : _dropFocus;
     final focused = isPickup ? _pickupFocused : _dropFocused;
     final showInitialActions = focused && controller.text.trim().isEmpty;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return TextFieldTapRegion(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       TextField(
         controller: controller,
         focusNode: focusNode,
@@ -3266,7 +3276,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           },
         ),
       ),
-    ]);
+      ]),
+    );
   }
 
   Future<void> _searchPlaces(String query, bool isPickup) async {
