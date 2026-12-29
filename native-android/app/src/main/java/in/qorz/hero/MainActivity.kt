@@ -1160,7 +1160,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     }
                 }
                 HorizontalDivider(color = Color(0xFFF0F1F2))
-                Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 82.dp).background(QorzSoftBackground)) {
+                Box(Modifier.weight(1f).fillMaxWidth().background(QorzSoftBackground)) {
                     AnimatedContent(
                         targetState = selected,
                         transitionSpec = {
