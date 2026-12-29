@@ -1160,7 +1160,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     }
                 }
                 HorizontalDivider(color = Color(0xFFF0F1F2))
-                Box(Modifier.weight(1f).fillMaxWidth().background(QorzSoftBackground)) {
+                Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 82.dp).background(QorzSoftBackground)) {
                     AnimatedContent(
                         targetState = selected,
                         transitionSpec = {
@@ -1214,7 +1214,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     }
                 }
                 Box(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 10.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 28.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
@@ -1257,6 +1257,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     }
                 }
 
+            }
                 }
             }
         }
