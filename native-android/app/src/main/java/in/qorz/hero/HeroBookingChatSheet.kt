@@ -1,0 +1,82 @@
+package `in`.qorz.hero
+
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.google.mlkit.nl.translate.TranslateLanguage
+import com.google.mlkit.nl.translate.TranslatorOptions
+import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.common.model.DownloadConditions
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import org.json.JSONObject
+import kotlin.coroutines.resume
+
+private const val chatPath="/api/partner/native-booking-chat"
+private fun lang()=when(QorzI18n.language.value){"Kannada"->"kn";"Telugu"->"te";"Tamil"->"ta";"Hindi"->"hi";else->"en"}
+private val quick=mapOf(
+ "driver_arrived" to listOf("I have arrived","ನಾನು ಬಂದಿದ್ದೇನೆ","నేను వచ్చాను","நான் வந்துவிட்டேன்","मैं पहुँच गया हूँ"),
+ "driver_traffic" to listOf("I am in traffic","ನಾನು ಟ್ರಾಫಿಕ್‌ನಲ್ಲಿ ಇದ್ದೇನೆ","నేను ట్రాఫిక్‌లో ఉన్నాను","நான் போக்குவரத்து நெரிசலில் இருக்கிறேன்","मैं ट्रैफिक में हूँ"),
+ "driver_cant_find_location" to listOf("I cannot find your location","ನಿಮ್ಮ ಸ್ಥಳ ಸಿಗುತ್ತಿಲ್ಲ","మీ స్థానం కనిపించడం లేదు","உங்கள் இடத்தைக் கண்டுபிடிக்க முடியவில்லை","आपकी लोकेशन नहीं मिल रही है"),
+ "driver_at_gate" to listOf("I am at the gate","ನಾನು ಗೇಟ್ ಬಳಿ ಇದ್ದೇನೆ","నేను గేట్ వద్ద ఉన్నాను","நான் வாசலில் இருக்கிறேன்","मैं गेट पर हूँ"))
+private fun label(id:String):String { val index=listOf("en","kn","te","ta","hi").indexOf(lang()).coerceAtLeast(0); return quick[id]?.get(index) ?: id }
+private suspend fun translate(text:String,from:String,to:String):String {
+ if(from==to||text.isBlank())return text
+ val client=Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(from).setTargetLanguage(to).build())
+ try {
+  val ready=suspendCancellableCoroutine<Boolean>{c->client.downloadModelIfNeeded(DownloadConditions.Builder().build()).addOnSuccessListener{if(c.isActive)c.resume(true)}.addOnFailureListener{if(c.isActive)c.resume(false)}}
+  if(!ready)return text
+  return suspendCancellableCoroutine {c->client.translate(text).addOnSuccessListener{if(c.isActive)c.resume(it)}.addOnFailureListener{if(c.isActive)c.resume(text)}}
+ } catch (_:Exception){return text} finally {client.close()}
+}
+@Composable internal fun HeroChatWatcher(activity:MainActivity,id:String,open:Boolean,onUnread:(Boolean)->Unit){
+ val context=LocalContext.current
+ LaunchedEffect(id,open){
+  if(id.isBlank())return@LaunchedEffect
+  val prefs=context.getSharedPreferences("hero_chat_unread_v1",Context.MODE_PRIVATE)
+  var baseline=prefs.getString(id,"").orEmpty()
+  while(true){
+   val r=activity.authenticatedGet("$chatPath?booking_id="+id)
+   if(r.ok){
+    val a=r.body.optJSONArray("messages"); var latest=baseline
+    if(a!=null)for(i in 0 until a.length()){val m=a.optJSONObject(i)?:continue;if(m.optString("sender_type")=="customer")latest=m.optString("id")}
+    if(open){baseline=latest;prefs.edit().putString(id,latest).apply();onUnread(false)}
+    else if(latest.isNotBlank()&&latest!=baseline)onUnread(true)
+   }
+   delay(3000)
+  }
+ }
+}
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable internal fun HeroBookingChatSheet(activity:MainActivity,id:String,onClose:()->Unit){
+ var messages by remember(id){mutableStateOf<List<JSONObject>>(emptyList())}
+ var draft by remember(id){mutableStateOf("")};var error by remember(id){mutableStateOf("")};var sending by remember(id){mutableStateOf(false)}
+ val scope=rememberCoroutineScope()
+ suspend fun refresh(){
+  val r=activity.authenticatedGet("$chatPath?booking_id="+id)
+  if(!r.ok){error=r.message;return}
+  val a=r.body.optJSONArray("messages"); val list=mutableListOf<JSONObject>()
+  if(a!=null)for(i in 0 until a.length()){val m=a.optJSONObject(i)?:continue; if(m.optString("message_type")=="text"){val en=m.optString("english_text").ifBlank{m.optString("original_text")};m.put("display",translate(en,"en",lang()))};list.add(m)}
+  messages=list;error=""
+ }
+ LaunchedEffect(id){while(true){refresh();delay(3000)}}
+ BackHandler(onBack=onClose)
+ ModalBottomSheet(onDismissRequest=onClose){
+  Column(Modifier.fillMaxWidth().padding(16.dp)){
+   Text("Chat",style=MaterialTheme.typography.titleLarge)
+   LazyColumn(Modifier.weight(1f,false)){items(messages){m->Text(if(m.optString("message_type")=="quick_reply") label(m.optString("quick_reply_id")) else m.optString("display").ifBlank{m.optString("original_text")},Modifier.fillMaxWidth().padding(8.dp))}}
+   if(error.isNotBlank())Text(error)
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){quick.keys.forEach{k->TextButton(onClick={if(!sending)scope.launch{sending=true;try{val r=activity.authenticatedPost(chatPath,JSONObject().put("booking_id",id).put("quick_reply_id",k));if(r.ok)refresh() else error=r.message}finally{sending=false}}},enabled=!sending,modifier=Modifier.weight(1f)){Text(label(k),maxLines=3)}}}
+   OutlinedTextField(draft,{draft=it},Modifier.fillMaxWidth(),singleLine=true)
+   Button(onClick={val text=draft.trim();if(text.isNotBlank()&&!sending)scope.launch{sending=true;try{val language=lang();val english=translate(text,language,"en");val r=activity.authenticatedPost(chatPath,JSONObject().put("booking_id",id).put("original_text",text).put("original_language",language).put("english_text",english));if(r.ok){draft="";refresh()}else error=r.message}finally{sending=false}}},enabled=!sending&&draft.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Send")}
+   Spacer(Modifier.height(16.dp))
+  }
+ }
+}

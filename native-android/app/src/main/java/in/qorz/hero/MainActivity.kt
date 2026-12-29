@@ -1586,6 +1586,14 @@ private fun ActiveTripScreen(
     val screenHeightDp = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
     val compactScreen = screenHeightDp < 700
     val status = booking.optString("status")
+    val chatActivity = context as MainActivity
+    val chatBookingId = booking.optString("id").ifBlank { booking.optString("booking_id") }
+    var heroChatOpen by remember(chatBookingId) { mutableStateOf(false) }
+    var heroChatUnread by remember(chatBookingId) { mutableStateOf(false) }
+    HeroChatWatcher(chatActivity, chatBookingId, heroChatOpen, { heroChatUnread = it })
+    if (heroChatOpen && chatBookingId.isNotBlank()) {
+        HeroBookingChatSheet(chatActivity, chatBookingId) { heroChatOpen = false }
+    }
     val details = booking.optJSONObject("booking_details") ?: JSONObject()
     val pickup = booking.optString("pickup").ifBlank { details.optString("pickup").ifBlank { details.optString("pickup_address").ifBlank { "Location unavailable" } } }
     val drop = booking.optString("dropoff").ifBlank { booking.optString("drop").ifBlank { details.optString("dropoff").ifBlank { details.optString("drop").ifBlank { details.optString("drop_address").ifBlank { "Location unavailable" } } } } }
@@ -1892,11 +1900,10 @@ private fun ActiveTripScreen(
                 }
                 Spacer(Modifier.width(6.dp))
                 Surface(onClick = {
-                    val text = "QORZ booking " + booking.optString("booking_code") + " - " + destinationName
-                    if (phone.isNotBlank()) try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + phone.filter(Char::isDigit) + "?text=" + Uri.encode(text)))) } catch (_: Exception) {}
-                    else Toast.makeText(context, "Customer chat contact is unavailable.", Toast.LENGTH_SHORT).show()
+                    heroChatUnread = false
+                    heroChatOpen = true
                 }, modifier = Modifier.size(38.dp), shape = androidx.compose.foundation.shape.CircleShape, color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
-                    Box(contentAlignment = Alignment.Center) { Text(QorzI18n.t("✉"), color = Orange, fontSize = 18.sp) }
+                    Box(contentAlignment = Alignment.Center) { Text(QorzI18n.t("✉"), color = Orange, fontSize = 18.sp); if (heroChatUnread) androidx.compose.foundation.Canvas(Modifier.align(Alignment.TopEnd).size(9.dp)) { drawCircle(androidx.compose.ui.graphics.Color.Red) } }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
