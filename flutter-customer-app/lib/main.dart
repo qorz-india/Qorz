@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'splash_screen.dart';
-const qorzCream = Color(0xFFFFF8E7);
-const qorzOrange = Color(0xFFFF6B00);
-const qorzGold = Color(0xFFFFC247);
-const qorzRed = Color(0xFFE94B35);
-const qorzInk = Color(0xFF29231F);
+import 'design_system.dart';
+const qorzCream = QorzDesign.cream;
+const qorzOrange = QorzDesign.orange;
+const qorzGold = QorzDesign.gold;
+const qorzRed = QorzDesign.red;
+const qorzInk = QorzDesign.ink;
 void main() { WidgetsFlutterBinding.ensureInitialized(); runApp(const QorzApp()); }
 class QorzBackdrop extends StatelessWidget {
   const QorzBackdrop({super.key});
@@ -58,8 +59,7 @@ class QorzApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'QORZ', debugShowCheckedModeBanner: false,
-    theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: qorzCream,
-      colorScheme: ColorScheme.fromSeed(seedColor: qorzOrange), fontFamily: 'Roboto'),
+    theme: QorzDesign.lightTheme(),
     home: const SplashScreen(),
   );
 }
