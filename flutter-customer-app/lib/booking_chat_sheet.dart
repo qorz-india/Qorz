@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'booking_chat_service.dart';
+import 'design_system.dart';
 import 'chat_message.dart' hide customerChatQuickReplies;
 import 'chat_quick_replies.dart';
 
@@ -20,7 +21,7 @@ class _BookingChatSheetState extends State<BookingChatSheet>{
   Future<void> _refresh() async {try{final rows=await _service.load(widget.bookingId);if(mounted)setState((){_messages=rows;_loading=false;_error=null;});}catch(_){if(mounted)setState((){_loading=false;_error='Unable to load chat. Please try again.';});}}
   Future<void> _send({String? quickId}) async {final value=_text.text.trim();if(_sending||(quickId==null&&(value.isEmpty||value.length>2000)))return;setState(()=>_sending=true);try{await _service.send(widget.bookingId,quickId:quickId,text:quickId==null?value:null);if(quickId==null&&_text.text.trim()==value)_text.clear();await _refresh();}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Message not sent. Please try again.')));}finally{if(mounted)setState(()=>_sending=false);}}
   @override void dispose(){_poll?.cancel();_service.dispose();_text.dispose();super.dispose();}
-  @override Widget build(BuildContext context)=>SafeArea(child:Padding(padding:EdgeInsets.only(bottom:MediaQuery.of(context).viewInsets.bottom),child:SizedBox(height:MediaQuery.of(context).size.height*.76,child:Column(children:[
+  @override Widget build(BuildContext context)=>SafeArea(child:Container(decoration:const BoxDecoration(color:QorzDesign.canvas,borderRadius:BorderRadius.vertical(top:Radius.circular(24))),child:Padding(padding:EdgeInsets.only(bottom:MediaQuery.of(context).viewInsets.bottom),child:SizedBox(height:MediaQuery.of(context).size.height*.76,child:Column(children:[
     Padding(padding:const EdgeInsets.fromLTRB(18,16,12,12),child:Row(children:[
       const Icon(Icons.support_agent_rounded,color:Color(0xFFE76523),size:27),
       const SizedBox(width:10),
@@ -30,16 +31,16 @@ class _BookingChatSheetState extends State<BookingChatSheet>{
       ])),
       IconButton(onPressed:()=>Navigator.of(context).pop(),icon:const Icon(Icons.close))
     ])),
-    const Divider(height:1),
+    const Divider(height:1,color:QorzDesign.border),
     Expanded(child:_loading?const Center(child:CircularProgressIndicator()):_error!=null&&_messages.isEmpty?Center(child:TextButton(onPressed:_refresh,child:Text(_error!))):ListView.builder(padding:const EdgeInsets.symmetric(vertical:10),itemCount:_messages.length,itemBuilder:(context,i){
       final m=_messages[i];final mine=m.senderId==_service.userId;
       return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(
         constraints:BoxConstraints(maxWidth:MediaQuery.of(context).size.width*.78),
         margin:const EdgeInsets.symmetric(horizontal:14,vertical:5),padding:const EdgeInsets.fromLTRB(13,9,13,8),
-        decoration:BoxDecoration(color:mine?const Color(0xFFFFEBDD):const Color(0xFFF3F4F6),border:Border.all(color:mine?const Color(0xFFFFD2B0):const Color(0xFFE5E7EB)),borderRadius:BorderRadius.only(topLeft:const Radius.circular(16),topRight:const Radius.circular(16),bottomLeft:Radius.circular(mine?16:4),bottomRight:Radius.circular(mine?4:16))),
+        decoration:BoxDecoration(color:mine?const Color(0xFFFFF0E4):Colors.white,border:Border.all(color:mine?const Color(0xFFFFD6B5):QorzDesign.border),borderRadius:BorderRadius.only(topLeft:const Radius.circular(16),topRight:const Radius.circular(16),bottomLeft:Radius.circular(mine?16:4),bottomRight:Radius.circular(mine?4:16))),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(mine?'You':'Your Hero',style:TextStyle(fontSize:10,fontWeight:FontWeight.w900,color:mine?const Color(0xFFB94D17):const Color(0xFF596273))),
-          const SizedBox(height:4),Text(m.text,style:const TextStyle(fontSize:14,color:Color(0xFF292522),height:1.35)),
+          const SizedBox(height:4),Text(m.text,style:const TextStyle(fontSize:14,color:QorzDesign.ink,height:1.4)),
           const SizedBox(height:4),Align(alignment:Alignment.centerRight,child:Text(TimeOfDay.fromDateTime(m.createdAt).format(context),style:const TextStyle(fontSize:9,color:Color(0xFF8A8179))))
         ])
       ));
