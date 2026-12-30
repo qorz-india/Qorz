@@ -40,7 +40,8 @@ class QorzI18nTest {
         "QUICK MESSAGES",
         "Message customer…",
         "Send",
-        "Message not sent. Try again."
+        "Message not sent. Try again.",
+        "Unable to load chat. Please retry."
     )
 
     @After
