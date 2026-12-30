@@ -1,4 +1,4 @@
-package in.qorz.hero
+package `in`.qorz.hero
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
