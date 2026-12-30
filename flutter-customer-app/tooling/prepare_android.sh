@@ -52,7 +52,7 @@ for permission in permissions:
         marker = "    <application"
         if marker not in s:
             raise SystemExit("AndroidManifest.xml is missing the application element")
-        s = s.replace(marker, f'    <uses-permission android:name="{permission}" />\\n' + marker, 1)
+        s = s.replace(marker, f'    <uses-permission android:name="{permission}" />\n' + marker, 1)
 meta = '''        <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="qorz_customer_updates" />
