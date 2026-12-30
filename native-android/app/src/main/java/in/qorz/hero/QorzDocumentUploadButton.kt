@@ -44,7 +44,7 @@ fun QorzDocumentUploadButton(
     val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scope.launch {
             busy = true
-            message = "Preparing image…"
+            message = QorzI18n.t("Preparing image…")
             try {
                 val image = withContext(Dispatchers.IO) {
                     QorzImageCompressor.compress(context.contentResolver, uri, QorzImageKind.DOCUMENT)
@@ -52,14 +52,14 @@ fun QorzDocumentUploadButton(
                 previewBytes = image.bytes
                 message = QorzI18n.t("Image prepared · ") + (image.compressedBytes / 1024) + " KB"
             } catch (e: Exception) {
-                message = e.message ?: "Could not prepare image."
+                message = QorzI18n.t(e.message ?: "Could not prepare image.")
             } finally { busy = false }
         }
     }
     val selfieCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
         if (bitmap != null) scope.launch {
             busy = true
-            message = "Preparing selfie…"
+            message = QorzI18n.t("Preparing selfie…")
             try {
                 val image = withContext(Dispatchers.IO) {
                     val output = java.io.ByteArrayOutputStream()
@@ -69,7 +69,7 @@ fun QorzDocumentUploadButton(
                 previewBytes = image.bytes
                 message = QorzI18n.t("Selfie captured · ") + (image.compressedBytes / 1024) + " KB"
             } catch (e: Exception) {
-                message = e.message ?: "Could not prepare selfie."
+                message = QorzI18n.t(e.message ?: "Could not prepare selfie.")
             } finally { busy = false }
         }
     }
@@ -110,7 +110,7 @@ fun QorzDocumentUploadButton(
                 TextButton(enabled = !busy, onClick = {
                     scope.launch {
                         busy = true
-                        message = "Uploading securely…"
+                        message = QorzI18n.t("Uploading securely…")
                         try {
                             val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
                             val result = activity.authenticatedPost(
@@ -120,11 +120,11 @@ fun QorzDocumentUploadButton(
                                     .put("image_base64", encoded)
                             )
                             if (!result.ok) throw IllegalStateException(result.message)
-                            message = result.body.optString("message", "Uploaded. Verification Pending.")
+                            message = QorzI18n.t(result.body.optString("message", "Uploaded. Verification Pending."))
                             previewBytes = null
                             onUploaded?.invoke()
                         } catch (e: Exception) {
-                            message = e.message ?: "Upload failed. Please try again."
+                            message = QorzI18n.t(e.message ?: "Upload failed. Please try again.")
                         } finally {
                             busy = false
                         }
