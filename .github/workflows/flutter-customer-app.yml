@@ -9,6 +9,7 @@ on:
       - flutter-customer-app
       - chat-fix-customer
       - customer-ux-batch1
+      - customer-ux-batch2-5
     paths:
       - 'flutter-customer-app/**'
       - 'app/api/auth/whatsapp-otp/**'
