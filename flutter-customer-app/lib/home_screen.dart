@@ -2250,6 +2250,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _customerDrawer() {
     final profile = _drawerProfile;
+    final customerId = profile?.id ?? '';
     final displayName = profile == null ? (_drawerProfileLoading ? 'Loading profile…' : 'Customer') : profile.name.trim().isEmpty ? 'Customer' : profile.name.trim();
     const line = Divider(height: 1, thickness: 1, color: Color(0xFFE5E5E5));
     BoxDecoration card() => BoxDecoration(color: const Color(0xFFF7F7F7), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFEEEEEE)));
@@ -2271,21 +2272,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 children: [
                   Expanded(
                     child: Text(
-                      profile == null || profile.id.isEmpty
+                      customerId.isEmpty
                           ? '—'
-                          : '••••••${profile.id.length > 6 ? profile.id.substring(profile.id.length - 6) : profile.id}',
+                          : '••••••${customerId.length > 6 ? customerId.substring(customerId.length - 6) : customerId}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 13, letterSpacing: .5, fontWeight: FontWeight.w700, color: qorzInk),
                     ),
                   ),
-                  if (profile != null && profile.id.isNotEmpty)
+                  if (customerId.isNotEmpty)
                     IconButton(
                       tooltip: 'Copy customer ID',
                       visualDensity: VisualDensity.compact,
                       constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                       onPressed: () async {
-                        await Clipboard.setData(ClipboardData(text: profile.id));
+                        await Clipboard.setData(ClipboardData(text: customerId));
                         if (mounted) _notice('Customer ID copied.');
                       },
                       icon: const Icon(Icons.copy_rounded, size: 16, color: qorzOrange),
