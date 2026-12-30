@@ -200,6 +200,8 @@ class QorzI18nTest {
         "Phone number verified",
         "Choose your Hero type",
         "SMS OTP sent. Check your inbox.",
+        "Pin location on map",
+        "Cashfree payout · ",
         "Enter the OTP",
         "Subscription activation failed.",
         "Unable to open phone app.",
