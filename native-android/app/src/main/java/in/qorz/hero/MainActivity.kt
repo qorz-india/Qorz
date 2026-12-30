@@ -1321,7 +1321,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Wallet & Earnings", color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Wallet & Earnings", color = Ink, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
             TextButton(onClick = onRefresh, enabled = !loading, modifier = Modifier.height(44.dp).physicalButtonFeedback()) {
                 if (loading) CircularProgressIndicator(Modifier.size(16.dp), color = Orange, strokeWidth = 2.dp)
                 else Text("REFRESH", color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -2695,7 +2695,7 @@ private fun PartnerStatCard(title: String, value: String, modifier: Modifier = M
 private fun PartnerRewardsContent(completedTrips:Int,loading:Boolean,error:String,onRefresh:()->Unit){
  val targets=listOf(1,10,25,50,100)
  Column(Modifier.fillMaxSize().background(QorzSoftBackground).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-  Text(QorzI18n.t("Rewards"),color=Ink,fontSize=26.sp,fontWeight=FontWeight.Bold)
+  HeroSectionHeader(title = QorzI18n.t("Rewards"), subtitle = QorzI18n.t("Track your completed-trip milestones"))
   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){
    Column(Modifier.fillMaxWidth().padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(9.dp)){
     Surface(Modifier.size(146.dp),shape=RoundedCornerShape(50),color=Color.White,border=androidx.compose.foundation.BorderStroke(9.dp,Orange)){Box(contentAlignment=Alignment.Center){if(loading)CircularProgressIndicator(color=Orange) else Text(completedTrips.toString(),color=Ink,fontSize=42.sp,fontWeight=FontWeight.ExtraBold)}}
@@ -2735,7 +2735,7 @@ private fun PartnerTripsContent(data: JSONObject?, loading: Boolean, error: Stri
     Column(Modifier.fillMaxSize().background(QorzSoftBackground).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(QorzI18n.t("My Trips"), Modifier.weight(1f), color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text(QorzI18n.t("My Trips"), Modifier.weight(1f), color = Ink, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold)
             TextButton(onClick = onRefresh, enabled = !loading, modifier = Modifier.height(44.dp).physicalButtonFeedback()) {
                 if (loading) CircularProgressIndicator(Modifier.size(16.dp), color = Orange, strokeWidth = 2.dp)
                 else Text(QorzI18n.t("REFRESH"), color = Orange, fontSize = 10.sp)
@@ -2745,7 +2745,7 @@ private fun PartnerTripsContent(data: JSONObject?, loading: Boolean, error: Stri
         if (activeTrips.isNotEmpty()) {
             Text(QorzI18n.t("ACTIVE / ONGOING"), color = Orange, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
             activeTrips.forEach { trip ->
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Orange)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2772,7 +2772,7 @@ private fun PartnerTripsContent(data: JSONObject?, loading: Boolean, error: Stri
             val completedAt = trip.optString("completedAt").ifBlank { trip.optString("created_at") }
             val details = trip.optJSONObject("booking_details") ?: JSONObject()
             val fare = trip.optDouble("payment_amount", trip.optDouble("estimated_fare", 0.0))
-            Card(Modifier.fillMaxWidth().clickable { selectedTrip = trip }, shape = RoundedCornerShape(17.dp),
+            Card(Modifier.fillMaxWidth().clickable { selectedTrip = trip }, shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Line), elevation = CardDefaults.cardElevation(0.dp)) {
                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
