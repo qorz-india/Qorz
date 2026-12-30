@@ -86,7 +86,7 @@ private suspend fun translate(text:String,from:String,to:String):String {
     Row(Modifier.fillMaxWidth(),horizontalArrangement=if(mine)Arrangement.End else Arrangement.Start){
      Surface(color=if(mine)Color(0xFFFFEBDD) else Color(0xFFF1F3F5),shape=RoundedCornerShape(topStart=16.dp,topEnd=16.dp,bottomStart=if(mine)16.dp else 4.dp,bottomEnd=if(mine)4.dp else 16.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(mine)Color(0xFFFFD2B0) else MaterialTheme.colorScheme.outline),modifier=Modifier.widthIn(max=300.dp)){
       Column(Modifier.padding(horizontal=13.dp,vertical=9.dp)){
-       Text(if(mine)"You (Hero)" else "Customer",style=MaterialTheme.typography.labelSmall,color=if(mine)Orange else Muted,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
+       Text(if(mine)"You (Hero)" else "Customer",style=MaterialTheme.typography.labelSmall,color=if(mine)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
        Spacer(Modifier.height(3.dp))
        Text(message,color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.bodyMedium)
       }
