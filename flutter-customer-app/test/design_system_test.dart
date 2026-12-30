@@ -58,6 +58,52 @@ void main() {
       expect(tapped, isTrue);
     });
 
+
+    testWidgets('feedback panel renders a clear empty state', (tester) async {
+      await tester.pumpWidget(harness(
+        const QorzFeedbackPanel(
+          title: 'No bookings yet',
+          message: 'Your QORZ bookings will appear here.',
+          icon: Icons.route_outlined,
+        ),
+      ));
+
+      expect(find.text('No bookings yet'), findsOneWidget);
+      expect(find.text('Your QORZ bookings will appear here.'), findsOneWidget);
+      expect(find.byIcon(Icons.route_outlined), findsOneWidget);
+    });
+
+    testWidgets('feedback panel retry action dispatches to its owner', (tester) async {
+      var retried = false;
+      await tester.pumpWidget(harness(
+        QorzFeedbackPanel(
+          title: 'Bookings could not be loaded',
+          message: 'Connection unavailable.',
+          isError: true,
+          actionLabel: 'RETRY',
+          onAction: () => retried = true,
+        ),
+      ));
+
+      await tester.tap(find.text('RETRY'));
+      await tester.pump();
+
+      expect(retried, isTrue);
+    });
+
+    testWidgets('feedback panel loading state shows progress', (tester) async {
+      await tester.pumpWidget(harness(
+        const QorzFeedbackPanel(
+          title: 'Loading your bookings',
+          message: 'Please wait.',
+          loading: true,
+        ),
+      ));
+
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Loading your bookings'), findsOneWidget);
+    });
+
     testWidgets('loading primary button blocks repeat taps', (tester) async {
       var tapped = false;
       await tester.pumpWidget(harness(
