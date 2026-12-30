@@ -452,26 +452,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                   onPressed: busy ? null : (otpVisible ? verifyOtp : sendOtp),
                                   icon: otpVisible ? Icons.verified_rounded : Icons.arrow_forward_rounded,
                                 ),
-                                if (otpVisible) ...[
-                                  const SizedBox(height: 8),
-                                  TextButton(
-                                    onPressed: busy ? null : () {
-                                      setState(() {
-                                        otpVisible = false;
-                                        otp.clear();
-                                        message = '';
-                                        requestId = '';
-                                      });
-                                    },
-                                    child: const Text(
-                                      'Change mobile number',
-                                      style: TextStyle(
-                                        color: QorzDesign.muted,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
                               ],
                             ),
                           ),
