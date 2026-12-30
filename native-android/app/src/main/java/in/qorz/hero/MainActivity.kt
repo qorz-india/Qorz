@@ -1387,21 +1387,33 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                         label = "partnerTabSlide"
                     ) { animatedTab ->
                     when {
-                        loading -> Column(
-                            Modifier.fillMaxSize().background(QorzSoftBackground).padding(28.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                        loading -> Box(
+                            Modifier.fillMaxSize().padding(22.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(color = Orange, strokeWidth = 3.dp)
-                            Spacer(Modifier.height(16.dp))
-                            Text(QorzI18n.t("Preparing your dashboard"), color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(5.dp))
-                            Text(QorzI18n.t("Loading bookings, earnings and account status…"), color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                            HeroFeedbackPanel(
+                                title = QorzI18n.t("Preparing your dashboard"),
+                                message = QorzI18n.t("Loading bookings, earnings and account status…"),
+                                loading = true
+                            )
                         }
-                        p == null -> Column(Modifier.fillMaxSize().background(QorzSoftBackground).padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(message.ifBlank { "Hero information could not be loaded." }, color = Color(0xFFB23A32), textAlign = TextAlign.Center)
-                            Button(onClick = { scope.launch { refresh() } }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text(QorzI18n.t("RETRY")) }
-                            TextButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)) { Text(QorzI18n.t("LOG OUT"), color = Orange, fontWeight = FontWeight.Bold) }
+                        p == null -> Column(
+                            Modifier.fillMaxSize().background(QorzSoftBackground).padding(22.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            HeroFeedbackPanel(
+                                title = QorzI18n.t("Hero information could not be loaded."),
+                                message = message.ifBlank { QorzI18n.t("Please reopen the Hero app and try again.") },
+                                isError = true,
+                                actionLabel = QorzI18n.t("RETRY"),
+                                onAction = { scope.launch { refresh() } }
+                            )
+                            TextButton(
+                                onClick = onLogout,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(),
+                                shape = RoundedCornerShape(22.dp)
+                            ) { Text(QorzI18n.t("LOG OUT"), color = Orange, fontWeight = FontWeight.Bold) }
                         }
                         else -> if (tripBill != null) {
                             TripBillCollectionScreen(
