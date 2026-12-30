@@ -97,6 +97,30 @@ class QorzApp extends StatelessWidget {
           textStyle: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: QorzDesign.orange,
+          minimumSize: const Size(44, 44),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      listTileTheme: const ListTileThemeData(
+        iconColor: QorzDesign.muted,
+        textColor: QorzDesign.ink,
+        minVerticalPadding: 8,
+        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: QorzDesign.border,
+        thickness: 1,
+        space: 1,
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: QorzDesign.orange,
+        linearTrackColor: Color(0xFFFFE8D7),
+        circularTrackColor: Color(0xFFFFE8D7),
+      ),
     ),
     home: const SplashScreen(),
   );
