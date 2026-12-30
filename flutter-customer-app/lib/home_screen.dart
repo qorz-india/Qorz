@@ -3178,11 +3178,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       context: context,
       builder: (dialogContext) => Dialog(
         backgroundColor: Colors.white,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .82),
-          child: SingleChildScrollView(
+        insetPadding: EdgeInsets.zero,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+        child: SizedBox(
+          width: MediaQuery.of(dialogContext).size.width,
+          height: MediaQuery.of(dialogContext).size.height,
+          child: SafeArea(child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(22, 22, 22, 24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
@@ -3239,7 +3240,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 )),
               ],
             ]),
-          ),
+          )),
         ),
       ),
     );
