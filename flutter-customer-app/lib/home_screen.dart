@@ -2343,20 +2343,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Hello there,', style: TextStyle(color: QorzDesign.muted, fontSize: 14, fontWeight: FontWeight.w600)),
-                      const Text('Where are you going?', style: TextStyle(color: qorzInk, fontSize: 27, height: 1.12, letterSpacing: -.55, fontWeight: FontWeight.w800)),
+                      const QorzSectionHeader(
+                        title: 'Where are you going?',
+                        subtitle: 'Choose a service and plan your next ride.',
+                      ),
                       const SizedBox(height: 18),
-                      Container(
-                        width: double.infinity,
+                      QorzSurfaceCard(
                         padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          color: QorzDesign.surface,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: QorzDesign.border),
-                          boxShadow: [
-                            BoxShadow(color: QorzDesign.ink.withValues(alpha: .055), blurRadius: 28, offset: const Offset(0, 12)),
-                          ],
-                        ),
+                        radius: 24,
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           const Text('BOOK YOUR RIDE', style: TextStyle(color: qorzInk, fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: .5)),
                           const SizedBox(height: 4),
