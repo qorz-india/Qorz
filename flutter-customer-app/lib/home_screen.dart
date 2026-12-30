@@ -2381,7 +2381,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _brandSocialButton(String name, Color color, String url) {
-    final IconData brandIcon = name == 'YouTube'
+    final FaIconData brandIcon = name == 'YouTube'
         ? FontAwesomeIcons.youtube
         : name == 'Facebook'
             ? FontAwesomeIcons.facebook
