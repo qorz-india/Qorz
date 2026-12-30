@@ -3712,10 +3712,10 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     header("My Documents")
     card {
      Text(QorzI18n.t("KYC STATUS"),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
-     Text("Identity: "+p.optString("identityVerificationStatus","pending").replace("_"," ").uppercase(),color=Ink,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
-     Text("Vehicle documents: "+p.optString("vehicleDocumentsStatus","not_required").replace("_"," ").uppercase(),color=Muted,fontSize=12.sp)
-     Text("Admin approval: "+p.optString("approvalStatus","pending").uppercase(),color=Muted,fontSize=12.sp)
-     Text("First wallet recharge: "+activationDepositStatus.replace("_"," ").uppercase(),color=Muted,fontSize=12.sp)
+     Text(QorzI18n.t("Identity: ") +p.optString("identityVerificationStatus","pending").replace("_"," ").uppercase(),color=Ink,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+     Text(QorzI18n.t("Vehicle documents: ") +p.optString("vehicleDocumentsStatus","not_required").replace("_"," ").uppercase(),color=Muted,fontSize=12.sp)
+     Text(QorzI18n.t("Admin approval: ") +p.optString("approvalStatus","pending").uppercase(),color=Muted,fontSize=12.sp)
+     Text(QorzI18n.t("First wallet recharge: ") +activationDepositStatus.replace("_"," ").uppercase(),color=Muted,fontSize=12.sp)
      if(activationDepositStatus == "paid") {
       Text(QorzI18n.t("₹350 first recharge completed. Use wallet balance for subscriptions and commission."),color=Color(0xFF27834A),fontSize=12.sp)
      }
@@ -3748,7 +3748,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     }
     Text(QorzI18n.t("BANK ACCOUNT DETAILS"),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
     card {
-     if(p.optString("bankAccountLast4").isNotBlank()) Text("Saved account ending •••• "+p.optString("bankAccountLast4"),color=Muted,fontSize=12.sp)
+     if(p.optString("bankAccountLast4").isNotBlank()) Text(QorzI18n.t("Saved account ending •••• ") +p.optString("bankAccountLast4"),color=Muted,fontSize=12.sp)
      OutlinedTextField(value=bankHolder,onValueChange={bankHolder=it;bankMessage=""},modifier=Modifier.fillMaxWidth(),label={Text(QorzI18n.t("Account holder name"))},singleLine=true,enabled=!bankBusy)
      OutlinedTextField(value=bankAccountDraft,onValueChange={bankAccountDraft=it.filter(Char::isDigit).take(18);bankMessage=""},modifier=Modifier.fillMaxWidth(),label={Text(QorzI18n.t("Bank account number"))},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!bankBusy)
      OutlinedTextField(value=bankIfscDraft,onValueChange={bankIfscDraft=it.filter(Char::isLetterOrDigit).uppercase().take(11);bankMessage=""},modifier=Modifier.fillMaxWidth(),label={Text(QorzI18n.t("IFSC code"))},singleLine=true,enabled=!bankBusy)
