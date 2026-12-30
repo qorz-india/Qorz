@@ -2849,7 +2849,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         builder: (context, controller) => Container(
           decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
           child: ListView(controller: controller, padding: const EdgeInsets.fromLTRB(22, 22, 22, 30), children: [
-            const Text('Notifications', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: qorzInk)),
+            const Text('Notifications', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: qorzInk, letterSpacing: -.4)),
             const SizedBox(height: 6),
             const Text('Your latest ride updates', style: TextStyle(fontSize: 12, color: Color(0xFF786F66))),
             const SizedBox(height: 16),
@@ -2937,7 +2937,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         builder: (context, controller) => Container(
           decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
           child: ListView(controller: controller, padding: const EdgeInsets.fromLTRB(20, 22, 20, 30), children: [
-            const Text('My Bookings', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: qorzInk)),
+            const Text('My Bookings', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: qorzInk, letterSpacing: -.4)),
             const SizedBox(height: 5),
             const Text('Select a booking to view its details.', style: TextStyle(color: Color(0xFF786F66), fontSize: 12)),
             const SizedBox(height: 16),
@@ -2945,10 +2945,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             else if (tripsError != null) Text(tripsError!, style: const TextStyle(color: qorzRed))
             else if (bookings.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 34), child: Center(child: Text('No bookings yet. Your QORZ bookings will appear here.', textAlign: TextAlign.center)))
             else ...bookings.map((b) => Card(
-              elevation: 1, color: const Color(0xFFFFFCF7), margin: const EdgeInsets.only(bottom: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              elevation: 0, color: const Color(0xFFFFFCF7), margin: const EdgeInsets.only(bottom: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: QorzDesign.border)),
               child: ListTile(
-                leading: const CircleAvatar(backgroundColor: Color(0xFFFFE8D4), child: Icon(Icons.route_rounded, color: qorzOrange)),
+                leading: const CircleAvatar(radius: 23, backgroundColor: Color(0xFFFFE8D4), child: Icon(Icons.route_rounded, color: qorzOrange)),
                 title: Text(b.code.isEmpty ? 'QORZ Booking' : b.code, style: const TextStyle(fontWeight: FontWeight.w800, color: qorzInk)),
                 subtitle: Padding(padding: const EdgeInsets.only(top: 5), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(b.pickup, maxLines: 1, overflow: TextOverflow.ellipsis),
