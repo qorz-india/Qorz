@@ -77,8 +77,8 @@ private suspend fun translate(text:String,from:String,to:String):String {
  BackHandler(onBack=onClose)
  ModalBottomSheet(onDismissRequest=onClose){
   Column(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=12.dp)){
-   Text("Chat with customer",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.onSurface,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
-   Text("Messages between you (Hero) and the customer for this booking.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   Text(QorzI18n.t("Chat with customer"),style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.onSurface,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
+   Text(QorzI18n.t("Messages between you (Hero) and the customer for this booking."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
    Spacer(Modifier.height(12.dp))
    LazyColumn(Modifier.weight(1f,false),contentPadding=PaddingValues(vertical=6.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(messages){m->
     val mine=m.optString("sender_type")=="driver"
@@ -86,7 +86,7 @@ private suspend fun translate(text:String,from:String,to:String):String {
     Row(Modifier.fillMaxWidth(),horizontalArrangement=if(mine)Arrangement.End else Arrangement.Start){
      Surface(color=if(mine)Color(0xFFFFEBDD) else Color(0xFFF1F3F5),shape=RoundedCornerShape(topStart=16.dp,topEnd=16.dp,bottomStart=if(mine)16.dp else 4.dp,bottomEnd=if(mine)4.dp else 16.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(mine)Color(0xFFFFD2B0) else MaterialTheme.colorScheme.outline),modifier=Modifier.widthIn(max=300.dp)){
       Column(Modifier.padding(horizontal=13.dp,vertical=9.dp)){
-       Text(if(mine)"You (Hero)" else "Customer",style=MaterialTheme.typography.labelSmall,color=if(mine)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
+       Text(if(mine)QorzI18n.t("You (Hero)") else QorzI18n.t("Customer"),style=MaterialTheme.typography.labelSmall,color=if(mine)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
        Spacer(Modifier.height(3.dp))
        Text(message,color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.bodyMedium)
       }
@@ -94,12 +94,12 @@ private suspend fun translate(text:String,from:String,to:String):String {
     }
    }}
    if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
-   if(sending) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(14.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp));Text("Sending message…",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)}
-   Text("QUICK MESSAGES",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
-   Column(verticalArrangement=Arrangement.spacedBy(2.dp)){quick.keys.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){row.forEach{k->OutlinedButton(onClick={if(!sending)scope.launch{sending=true;error="";try{val r=activity.authenticatedPost(chatPath,JSONObject().put("booking_id",id).put("quick_reply_id",k));if(r.ok)refresh() else error=r.message.ifBlank{"Message not sent. Try again."}}catch(e:Exception){error=e.message?: "Message not sent. Try again."}finally{sending=false}}},enabled=!sending,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=6.dp)){Text(label(k),maxLines=2,style=MaterialTheme.typography.labelSmall)}}}}}
+   if(sending) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(14.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp));Text(QorzI18n.t("Sending message…"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)}
+   Text(QorzI18n.t("QUICK MESSAGES"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
+   Column(verticalArrangement=Arrangement.spacedBy(2.dp)){quick.keys.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){row.forEach{k->OutlinedButton(onClick={if(!sending)scope.launch{sending=true;error="";try{val r=activity.authenticatedPost(chatPath,JSONObject().put("booking_id",id).put("quick_reply_id",k));if(r.ok)refresh() else error=r.message.ifBlank{QorzI18n.t("Message not sent. Try again.")}}catch(e:Exception){error=e.message?: QorzI18n.t("Message not sent. Try again.")}finally{sending=false}}},enabled=!sending,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=6.dp)){Text(label(k),maxLines=2,style=MaterialTheme.typography.labelSmall)}}}}}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-    OutlinedTextField(draft,{draft=it},Modifier.weight(1f),singleLine=true,placeholder={Text("Message customer…")})
-    Button(onClick={val text=draft.trim();if(text.isNotBlank()&&!sending)scope.launch{sending=true;try{val language=lang();val english=translate(text,language,"en");val r=activity.authenticatedPost(chatPath,JSONObject().put("booking_id",id).put("original_text",text).put("original_language",language).put("english_text",english));if(r.ok){draft="";refresh()}else error=r.message}finally{sending=false}}},enabled=!sending&&draft.isNotBlank()){Text("Send")}
+    OutlinedTextField(draft,{draft=it},Modifier.weight(1f),singleLine=true,placeholder={Text(QorzI18n.t("Message customer…"))})
+    Button(onClick={val text=draft.trim();if(text.isNotBlank()&&!sending)scope.launch{sending=true;try{val language=lang();val english=translate(text,language,"en");val r=activity.authenticatedPost(chatPath,JSONObject().put("booking_id",id).put("original_text",text).put("original_language",language).put("english_text",english));if(r.ok){draft="";refresh()}else error=r.message}finally{sending=false}}},enabled=!sending&&draft.isNotBlank()){Text(QorzI18n.t("Send"))}
    }
    Spacer(Modifier.height(16.dp))
   }
