@@ -12,7 +12,7 @@ Future<void> qorzFirebaseMessagingBackgroundHandler(RemoteMessage message) async
   // Data-only messages are surfaced through a local notification.
   if (message.notification != null) return;
   final plugin = FlutterLocalNotificationsPlugin();
-  await plugin.initialize(const InitializationSettings(
+  await plugin.initialize(settings: const InitializationSettings(
     android: AndroidInitializationSettings('@mipmap/ic_launcher'),
   ));
   final title = message.data['title']?.toString() ?? 'QORZ update';
@@ -20,10 +20,10 @@ Future<void> qorzFirebaseMessagingBackgroundHandler(RemoteMessage message) async
       message.data['message']?.toString() ??
       'You have a new update.';
   await plugin.show(
-    message.messageId?.hashCode ?? DateTime.now().millisecondsSinceEpoch ~/ 1000,
-    title,
-    body,
-    const NotificationDetails(
+    id: message.messageId?.hashCode ?? DateTime.now().millisecondsSinceEpoch ~/ 1000,
+    title: title,
+    body: body,
+    notificationDetails: const NotificationDetails(
       android: AndroidNotificationDetails(
         'qorz_customer_updates',
         'QORZ Booking & Chat Updates',
@@ -94,7 +94,7 @@ class CustomerPushService {
     _onTap = onNotificationTap;
     if (!_initialized) {
       await _local.initialize(
-        const InitializationSettings(
+        settings: const InitializationSettings(
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         ),
         onDidReceiveNotificationResponse: (response) {
@@ -157,10 +157,10 @@ class CustomerPushService {
         message.data['message']?.toString() ??
         'You have a new update.';
     await _local.show(
-      message.messageId?.hashCode ?? DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      title,
-      body,
-      const NotificationDetails(
+      id: message.messageId?.hashCode ?? DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      title: title,
+      body: body,
+      notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           'qorz_customer_updates',
           'QORZ Booking & Chat Updates',
