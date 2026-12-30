@@ -31,6 +31,29 @@ async function handle(req: NextRequest) {
     const message={booking_id:bookingId,sender_id:user.id,sender_type:"driver",message_type:quick?"quick_reply":"text",...(quick?{quick_reply_id:quick,original_text:null,english_text:null}:{quick_reply_id:null,original_text:original,original_language:lang,english_text:english||original})};
     const result=await db.from("chat_messages").insert(message).select("id").single();
     if(result.error) return NextResponse.json({error:result.error.message},{status:403});
+
+    // Push delivery is best-effort: never fail a successfully persisted chat message.
+    try {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (supabaseUrl && publishableKey) {
+        const pushResponse = await fetch(`${supabaseUrl}/functions/v1/notify-customer-chat`, {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + token,
+            apikey: publishableKey,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ message_id: result.data.id }),
+          signal: AbortSignal.timeout(7000),
+        });
+        if (!pushResponse.ok) {
+          console.error("Customer chat push dispatch failed", pushResponse.status);
+        }
+      }
+    } catch (error) {
+      console.error("Customer chat push dispatch unavailable", error);
+    }
     return NextResponse.json({ok:true});
   } catch { return NextResponse.json({error:"Chat service unavailable"},{status:500}); }
 }
