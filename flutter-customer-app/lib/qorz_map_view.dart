@@ -49,6 +49,7 @@ class _QorzMapViewState extends State<QorzMapView> {
   ml.MapLibreMapController? _controller;
   bool _styleReady = false;
   bool _syncing = false;
+  bool _syncQueued = false;
   final Map<String, ml.Circle> _circles = {};
   final Map<String, ml.Symbol> _heroSymbols = {};
   ml.Line? _routeLine;
@@ -73,7 +74,8 @@ class _QorzMapViewState extends State<QorzMapView> {
 
   Future<void> _syncAnnotations() async {
     final controller = _controller;
-    if (!_styleReady || controller == null || controller.isDisposed || _syncing) return;
+    if (!_styleReady || controller == null || controller.isDisposed) return;
+    if (_syncing) { _syncQueued = true; return; }
     _syncing = true;
     try {
       final activeIds = widget.markers.map((marker) => marker.id).toSet();
@@ -132,7 +134,7 @@ class _QorzMapViewState extends State<QorzMapView> {
             _lastFollowPosition = marker.position;
             await controller.animateCamera(
               ml.CameraUpdate.newLatLngZoom(geometry, widget.zoom),
-              duration: const Duration(milliseconds: 650),
+              duration: const Duration(milliseconds: 1800),
             );
           }
         }
@@ -158,6 +160,10 @@ class _QorzMapViewState extends State<QorzMapView> {
       // A transient style reload must not interrupt the booking flow.
     } finally {
       _syncing = false;
+      if (_syncQueued && mounted) {
+        _syncQueued = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _syncAnnotations());
+      }
     }
   }
 
@@ -182,7 +188,6 @@ class _QorzMapViewState extends State<QorzMapView> {
 
   @override
   void dispose() {
-    _controller?.dispose();
     super.dispose();
   }
 }
