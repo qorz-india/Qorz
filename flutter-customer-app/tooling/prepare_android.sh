@@ -4,10 +4,18 @@ cd "$(dirname "$0")/.."
 flutter create --platforms=android --org com.qorz --project-name customer .
 mkdir -p android/app/src/main/kotlin/in/qorz/customer
 cp native/CustomerMainActivity.kt android/app/src/main/kotlin/in/qorz/customer/MainActivity.kt
+if [[ ! -s native/google-services.json ]]; then echo 'Customer Firebase google-services.json is missing' >&2; exit 1; fi
+mkdir -p android/app
+cp native/google-services.json android/app/google-services.json
 python3 - <<'PY'
 from pathlib import Path
 p = Path("android/app/build.gradle.kts")
 s = p.read_text()
+plugin = '    id("com.google.gms.google-services") version "4.4.4"\n'
+if 'com.google.gms.google-services' not in s:
+    marker = 'plugins {\n'
+    if marker not in s: raise SystemExit('Cannot locate generated Android plugins block')
+    s = s.replace(marker, marker + plugin, 1)
 deps = """
 dependencies {
     implementation("com.msg91.lib:sendotp:1.0.0")
