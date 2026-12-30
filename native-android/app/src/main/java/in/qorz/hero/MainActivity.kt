@@ -3019,10 +3019,43 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
  }
  val initials=name.trim().split(Regex("\\s+")).filter{it.isNotBlank()}.take(2).joinToString(""){it.take(1).uppercase()}.ifBlank{"Q"}
  fun dial(n:String){try{context.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:$n")))}catch(_:Exception){Toast.makeText(context,QorzI18n.t("Unable to open phone app."),Toast.LENGTH_SHORT).show()}}
- @Composable fun header(title:String){Row(Modifier.fillMaxWidth().height(54.dp),verticalAlignment=Alignment.CenterVertically){Text(QorzI18n.t("‹"),Modifier.padding(end=14.dp).clickable{page="home"},color=Orange,fontSize=30.sp);Text(QorzI18n.t(title),color=Ink,fontSize=21.sp,fontWeight=FontWeight.Bold)}}
- @Composable fun detail(label:String,value:String){Column(Modifier.fillMaxWidth().padding(vertical=10.dp)){Text(QorzI18n.t(label).uppercase(),color=Muted,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=.6.sp);Spacer(Modifier.height(18.dp));Text(QorzI18n.t(value.ifBlank{"Not provided"}),color=Ink,fontSize=15.sp,fontWeight=FontWeight.Medium)};HorizontalDivider(color=Line)}
- @Composable fun option(title:String,detail:String="",action:()->Unit,enabled:Boolean=true){Surface(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth(),color=Color.White){Row(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(QorzI18n.t(title),color=if(enabled)Ink else Muted,fontSize=13.sp,fontWeight=FontWeight.SemiBold);if(detail.isNotBlank())Text(QorzI18n.t(detail),color=Muted,fontSize=11.sp)};Text(if(enabled)"›" else QorzI18n.t("PENDING"),color=if(enabled)Orange else Muted,fontSize=if(enabled)22.sp else 9.sp,fontWeight=FontWeight.Bold)}};HorizontalDivider(color=Line)}
- @Composable fun card(content:@Composable ColumnScope.()->Unit){Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE9EAF0)),elevation=CardDefaults.cardElevation(defaultElevation=7.dp)){Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=9.dp),content=content)}}
+ @Composable fun header(title:String){
+  Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
+   Surface(onClick={page="home"},shape=RoundedCornerShape(13.dp),color=Color.White,border=androidx.compose.foundation.BorderStroke(1.dp,HeroDesign.Line)){
+    Box(Modifier.size(42.dp),contentAlignment=Alignment.Center){Text(QorzI18n.t("‹"),color=HeroDesign.Orange,fontSize=27.sp,fontWeight=FontWeight.Medium)}
+   }
+   Spacer(Modifier.width(12.dp))
+   HeroSectionHeader(title=QorzI18n.t(title),modifier=Modifier.weight(1f))
+  }
+ }
+ @Composable fun detail(label:String,value:String){
+  Column(Modifier.fillMaxWidth().padding(vertical=10.dp)){
+   Text(QorzI18n.t(label).uppercase(),color=HeroDesign.Muted,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=.6.sp)
+   Spacer(Modifier.height(8.dp))
+   Text(QorzI18n.t(value.ifBlank{"Not provided"}),color=HeroDesign.Ink,fontSize=15.sp,lineHeight=21.sp,fontWeight=FontWeight.Medium)
+  }
+  HorizontalDivider(color=HeroDesign.Line)
+ }
+ @Composable fun option(title:String,detail:String="",action:()->Unit,enabled:Boolean=true){
+  Surface(
+   onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth(),
+   shape=RoundedCornerShape(HeroDesign.ControlRadius),color=Color.White,
+   border=androidx.compose.foundation.BorderStroke(1.dp,HeroDesign.Line)
+  ){
+   Row(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
+    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+     Text(QorzI18n.t(title),color=if(enabled)HeroDesign.Ink else HeroDesign.Muted,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+     if(detail.isNotBlank())Text(QorzI18n.t(detail),color=HeroDesign.Muted,fontSize=11.sp,lineHeight=15.sp)
+    }
+    Text(if(enabled)"›" else QorzI18n.t("PENDING"),color=if(enabled)HeroDesign.Orange else HeroDesign.Muted,fontSize=if(enabled)22.sp else 9.sp,fontWeight=FontWeight.Bold)
+   }
+  }
+ }
+ @Composable fun card(content:@Composable ColumnScope.()->Unit){
+  HeroSurfaceCard {
+   Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=12.dp),content=content)
+  }
+ }
  Column(Modifier.fillMaxSize().background(QorzSoftBackground).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   when(page){
    "seat_share"->{
