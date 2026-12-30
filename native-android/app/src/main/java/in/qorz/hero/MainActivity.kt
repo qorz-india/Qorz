@@ -180,6 +180,9 @@ object QorzI18n {
         "VEHICLE DOCUMENTS" to listOf("ವಾಹನ ದಾಖಲೆಗಳು", "वाहन दस्तावेज़", "வாகன ஆவணங்கள்", "వాహన పత్రాలు"),
         "Choose your preferred language" to listOf("ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ", "अपनी पसंदीदा भाषा चुनें", "உங்கள் விருப்ப மொழியைத் தேர்ந்தெடுக்கவும்", "మీకు నచ్చిన భాషను ఎంచుకోండి"),
         "Account" to listOf("ಖಾತೆ", "खाता", "கணக்கு", "ఖాతా"),
+        "Manage wallet balance, payouts and history" to listOf("ವಾಲೆಟ್ ಬ್ಯಾಲೆನ್ಸ್, ಪಾವತಿ ಮತ್ತು ಇತಿಹಾಸ ನಿರ್ವಹಿಸಿ", "वॉलेट बैलेंस, भुगतान और इतिहास प्रबंधित करें", "வாலெட் இருப்பு, பணப்பரிமாற்றம் மற்றும் வரலாற்றை நிர்வகிக்கவும்", "వాలెట్ బ్యాలెన్స్, చెల్లింపులు మరియు చరిత్రను నిర్వహించండి"),
+        "Review active and completed trips" to listOf("ಪ್ರಸ್ತುತ ಮತ್ತು ಪೂರ್ಣಗೊಂಡ ಪ್ರಯಾಣಗಳನ್ನು ಪರಿಶೀಲಿಸಿ", "सक्रिय और पूरी हुई यात्राएं देखें", "நடப்பு மற்றும் முடிந்த பயணங்களைப் பார்க்கவும்", "యాక్టివ్ మరియు పూర్తయిన ట్రిప్‌లను సమీక్షించండి"),
+        "Track your completed-trip milestones" to listOf("ನಿಮ್ಮ ಪೂರ್ಣಗೊಂಡ ಪ್ರಯಾಣದ ಮೈಲಿಗಲ್ಲುಗಳನ್ನು ಗಮನಿಸಿ", "अपनी पूरी हुई यात्राओं के लक्ष्य देखें", "முடிந்த பயணங்களின் இலக்குகளைக் கண்காணிக்கவும்", "పూర్తయిన ట్రిప్ మైలురాళ్లను ట్రాక్ చేయండి"),
         "Your workday" to listOf("ನಿಮ್ಮ ಕೆಲಸದ ದಿನ", "आपका कार्यदिवस", "உங்கள் வேலை நாள்", "మీ పనిదినం"),
         "Trips, earnings and live availability" to listOf("ಪ್ರಯಾಣಗಳು, ಆದಾಯ ಮತ್ತು ಲಭ್ಯತೆ", "यात्राएं, कमाई और लाइव उपलब्धता", "பயணங்கள், வருமானம் மற்றும் நேரடி கிடைக்கும் நிலை", "ట్రిప్‌లు, ఆదాయం మరియు ప్రత్యక్ష లభ్యత"),
         "ONLINE" to listOf("ಆನ್‌ಲೈನ್", "ऑनलाइन", "ஆன்லைன்", "ఆన్‌లైన్"),
@@ -1334,7 +1337,11 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Wallet & Earnings", color = Ink, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+            HeroSectionHeader(
+                title = QorzI18n.t("Wallet & Earnings"),
+                subtitle = QorzI18n.t("Manage wallet balance, payouts and history"),
+                modifier = Modifier.weight(1f)
+            )
             TextButton(onClick = onRefresh, enabled = !loading, modifier = Modifier.height(44.dp).physicalButtonFeedback()) {
                 if (loading) CircularProgressIndicator(Modifier.size(16.dp), color = Orange, strokeWidth = 2.dp)
                 else Text("REFRESH", color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -2759,7 +2766,11 @@ private fun PartnerTripsContent(data: JSONObject?, loading: Boolean, error: Stri
     Column(Modifier.fillMaxSize().background(QorzSoftBackground).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(QorzI18n.t("My Trips"), Modifier.weight(1f), color = Ink, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold)
+            HeroSectionHeader(
+                title = QorzI18n.t("My Trips"),
+                subtitle = QorzI18n.t("Review active and completed trips"),
+                modifier = Modifier.weight(1f)
+            )
             TextButton(onClick = onRefresh, enabled = !loading, modifier = Modifier.height(44.dp).physicalButtonFeedback()) {
                 if (loading) CircularProgressIndicator(Modifier.size(16.dp), color = Orange, strokeWidth = 2.dp)
                 else Text(QorzI18n.t("REFRESH"), color = Orange, fontSize = 10.sp)
