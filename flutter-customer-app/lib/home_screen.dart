@@ -709,7 +709,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _routePreviewCard() {
     if (routePoints.isEmpty || routeKm == null || routeMinutes == null) return const SizedBox.shrink();
-    final bounds = LatLngBounds.fromPoints(routePoints);
     return Container(
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.all(10),
@@ -1769,10 +1768,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final center = driverLat != null && driverLng != null
             ? LatLng(driverLat, driverLng)
             : pickupLat != null && pickupLng != null ? LatLng(pickupLat, pickupLng) : const LatLng(12.9716, 77.5946);
-        final markers = <Marker>[];
-        if (pickupLat != null && pickupLng != null) markers.add(Marker(point: LatLng(pickupLat, pickupLng), width: 34, height: 34, child: const Icon(Icons.trip_origin, color: Color(0xFF23834A), size: 28)));
-        if (dropLat != null && dropLng != null) markers.add(Marker(point: LatLng(dropLat, dropLng), width: 34, height: 34, child: const Icon(Icons.location_pin, color: qorzRed, size: 34)));
-        if (driverLat != null && driverLng != null) markers.add(Marker(point: LatLng(driverLat, driverLng), width: 44, height: 44, child: Container(decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .35), blurRadius: 12)]), child: const Icon(Icons.local_taxi_rounded, color: qorzOrange, size: 28))));
         final rawRoute = d['route_points'];
         final route = List<LatLng>.from(tripRoute);
         if (route.isEmpty && rawRoute is List) {
