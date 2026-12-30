@@ -428,16 +428,51 @@ class CustomerDataService {
   }
 
   Future<bool> dispatchCustomerBooking(String bookingId) async {
-    final token=await _validAccessToken();
+    final token = await _validAccessToken();
+    var websocketDispatched = false;
     try {
-      final response=await _qorzHttp.post(Uri.parse('https://hero.qorz.in/ws/dispatch'),
-        headers:{'Authorization':'Bearer $token','Content-Type':'application/json','Accept':'application/json'},
-        body:jsonEncode({'booking_id':bookingId}),
-      ).timeout(const Duration(seconds:20));
-      if(response.statusCode<200||response.statusCode>=300) return false;
-      final body=jsonDecode(response.body);
-      return body is! Map || (body['success']!=false && body['ok']!=false);
-    } catch (_) { return false; }
+      final response = await _qorzHttp.post(
+        Uri.parse('https://hero.qorz.in/ws/dispatch'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({'booking_id': bookingId}),
+      ).timeout(const Duration(seconds: 12));
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final body = jsonDecode(response.body);
+        websocketDispatched = body is Map && body['dispatched'] == true;
+      }
+    } catch (_) {
+      // Cloudflare/WebSocket dispatch may be unavailable when the Hero app is closed.
+      // Continue to the FCM path instead of silently losing the booking invitation.
+    }
+
+    if (websocketDispatched) return true;
+
+    // Fallback for online Heroes whose app process has been backgrounded or removed
+    // from Recents: the Edge Function selects eligible, fresh, nearby online Heroes
+    // and delivers a high-priority data-only FCM booking card.
+    try {
+      final response = await _qorzHttp.post(
+        Uri.parse('$_url/functions/v1/notify-partner-booking'),
+        headers: {
+          'apikey': _key,
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({'booking_id': bookingId}),
+      ).timeout(const Duration(seconds: 15));
+      if (response.statusCode < 200 || response.statusCode >= 300) return false;
+      final body = jsonDecode(response.body);
+      if (body is! Map) return false;
+      final sent = (body['sent'] as num?)?.toInt() ?? 0;
+      return sent > 0 || body['queued'] == true || body['dispatched'] == true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<List<CustomerBooking>> loadMyBookings() async {
