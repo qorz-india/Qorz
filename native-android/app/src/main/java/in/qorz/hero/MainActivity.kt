@@ -1556,17 +1556,17 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
             )
             TextButton(onClick = onRefresh, enabled = !loading, modifier = Modifier.height(44.dp).physicalButtonFeedback()) {
                 if (loading) CircularProgressIndicator(Modifier.size(16.dp), color = Orange, strokeWidth = 2.dp)
-                else Text("REFRESH", color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                else Text(QorzI18n.t("REFRESH"), color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
             border = androidx.compose.foundation.BorderStroke(1.dp, Line), elevation = CardDefaults.cardElevation(1.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("RECHARGE WALLET", color = Orange, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                Text(QorzI18n.t("RECHARGE WALLET"), color = Orange, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                 Text(QorzI18n.t("For Hero duty and booking access"), color = Muted, fontSize = 12.sp)
                 Text(money(rechargeBalance), color = Ink, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
                 HorizontalDivider(color = Line)
-                Text("RECHARGE AMOUNT", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(QorzI18n.t("RECHARGE AMOUNT"), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf("100", "200", "300", "500").forEach { value ->
                         Surface(onClick = { amount = value; customAmount = "" }, modifier = Modifier.weight(1f).height(40.dp).physicalButtonFeedback(),
@@ -1610,7 +1610,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
             border = androidx.compose.foundation.BorderStroke(1.dp, Line), elevation = CardDefaults.cardElevation(1.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                Text("WITHDRAWAL WALLET", color = Color(0xFF218653), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                Text(QorzI18n.t("WITHDRAWAL WALLET"), color = Color(0xFF218653), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                 Text(QorzI18n.t("Incentives, bonuses and company payments"), color = Muted, fontSize = 12.sp)
                 Text(money(withdrawableBalance), color = Color(0xFF218653), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
                 if (payoutAccount != null) {
@@ -1630,7 +1630,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
             border = androidx.compose.foundation.BorderStroke(1.dp, Line), elevation = CardDefaults.cardElevation(0.dp)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("WALLET HISTORY", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                Text(QorzI18n.t("WALLET HISTORY"), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("recharge" to "RECHARGE HISTORY", "deductions" to "DEDUCTIONS", "withdrawal" to "WITHDRAWALS").forEach { (key, label) ->
                         val active = selectedHistory == key
@@ -1678,7 +1678,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                             }
                             else -> {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Cashfree payout · " + tx.optString("status").uppercase(), Modifier.weight(1f), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(QorzI18n.t("Cashfree payout · ") + tx.optString("status").uppercase(), Modifier.weight(1f), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text(money(tx.optDouble("amount")), color = Color(0xFFB23A32), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
                                 val withdrawalTime = runCatching {
@@ -3371,14 +3371,14 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
      Text("TRIP LOCATIONS",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
      OutlinedTextField(value=ssOrigin,onValueChange={ssOrigin=it;ssOriginCity="";ssOriginLat=Double.NaN;ssOriginLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssOriginFocused=true},modifier=Modifier.fillMaxWidth().onFocusChanged{ssOriginFocused=it.isFocused},label={Text(QorzI18n.t("From location"))},placeholder={Text(QorzI18n.t("Search pickup location"))},singleLine=true,shape=RoundedCornerShape(16.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Orange,unfocusedBorderColor=Line,cursorColor=Orange))
-     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){TextButton(onClick={ssPinTarget="origin"}){Text("📍 Pin location on map",color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)};TextButton(onClick={val loc=activity.lastKnownLocationForPresence();if(loc==null)ssMessage="Turn on GPS and wait for your location." else scope.launch{ssBusy=true;runCatching{ssReversePlace(loc.latitude,loc.longitude)}.onSuccess{ssApplyPlace("origin",it)}.onFailure{ssMessage="Could not get current location name."};ssBusy=false}}){Text(QorzI18n.t("Use current location"),color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)}}
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){TextButton(onClick={ssPinTarget="origin"}){Text("📍 " + QorzI18n.t("Pin location on map"),color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)};TextButton(onClick={val loc=activity.lastKnownLocationForPresence();if(loc==null)ssMessage="Turn on GPS and wait for your location." else scope.launch{ssBusy=true;runCatching{ssReversePlace(loc.latitude,loc.longitude)}.onSuccess{ssApplyPlace("origin",it)}.onFailure{ssMessage="Could not get current location name."};ssBusy=false}}){Text(QorzI18n.t("Use current location"),color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)}}
      if(ssOriginFocused && ssOrigin.trim().length<2 && ssRecent.isNotEmpty()) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { Text("RECENT SEARCHES",Modifier.padding(start=14.dp,top=10.dp),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold); ssRecent.forEach { item -> Text("↺  "+item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("origin",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
      if(ssOriginSuggestions.isNotEmpty() && ssOriginFocused) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { ssOriginSuggestions.forEach { item -> Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("origin",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center){Surface(onClick={val t1=ssOrigin;val t2=ssOriginCity;val t3=ssOriginAirport;val t4=ssOriginLat;val t5=ssOriginLng;ssOrigin=ssDestination;ssOriginCity=ssDestinationCity;ssOriginAirport=ssDestinationAirport;ssOriginLat=ssDestinationLat;ssOriginLng=ssDestinationLng;ssDestination=t1;ssDestinationCity=t2;ssDestinationAirport=t3;ssDestinationLat=t4;ssDestinationLng=t5;ssRouteOptions=emptyList();ssRouteConfirmed=false},shape=RoundedCornerShape(50),color=QorzPeach,border=androidx.compose.foundation.BorderStroke(1.dp,Orange)){Text("⇅  Swap",Modifier.padding(horizontal=16.dp,vertical=7.dp),color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)}}
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
      OutlinedTextField(value=ssDestination,onValueChange={ssDestination=it;ssDestinationCity="";ssDestinationLat=Double.NaN;ssDestinationLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssDestinationFocused=true},modifier=Modifier.fillMaxWidth().onFocusChanged{ssDestinationFocused=it.isFocused},label={Text(QorzI18n.t("Destination"))},placeholder={Text(QorzI18n.t("Search destination"))},singleLine=true,shape=RoundedCornerShape(16.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Orange,unfocusedBorderColor=Line,cursorColor=Orange))
-     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Start){TextButton(onClick={ssPinTarget="destination"}){Text("📍 Pin location on map",color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)}}
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Start){TextButton(onClick={ssPinTarget="destination"}){Text("📍 " + QorzI18n.t("Pin location on map"),color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)}}
      if(ssDestinationFocused && ssDestination.trim().length<2 && ssRecent.isNotEmpty()) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { Text("RECENT SEARCHES",Modifier.padding(start=14.dp,top=10.dp),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold); ssRecent.forEach { item -> Text("↺  "+item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("destination",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
      if(ssDestinationSuggestions.isNotEmpty() && ssDestinationFocused) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { ssDestinationSuggestions.forEach { item -> Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("destination",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
     }
