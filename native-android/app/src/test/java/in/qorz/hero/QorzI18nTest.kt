@@ -217,6 +217,7 @@ class QorzI18nTest {
         "COMPLETE TRIP",
         "Pin location on map",
         "Cashfree payout · ",
+        "Rewards could not be loaded",
         "Enter the OTP",
         "Subscription activation failed.",
         "Unable to open phone app.",
