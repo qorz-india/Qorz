@@ -1710,7 +1710,7 @@ private fun ActiveTripScreen(
             map.style?.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>("qorz-trip-poi-source")?.setGeoJson(places)
         }
     }
-    Column(Modifier.fillMaxSize().background(QorzSoftBackground)) {
+    Column(Modifier.fillMaxSize().background(QorzSoftBackground).imePadding()) {
         Box(Modifier.fillMaxWidth().weight(if (compactScreen) 0.54f else 0.56f).padding(horizontal = 0.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
