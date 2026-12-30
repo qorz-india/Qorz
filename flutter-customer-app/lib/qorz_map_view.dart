@@ -121,9 +121,9 @@ class _QorzMapViewState extends State<QorzMapView> {
               textField: '🚕',
               textSize: 22,
               textAnchor: 'center',
-              textAllowOverlap: true,
-              textIgnorePlacement: true,
             ));
+            await controller.setSymbolTextAllowOverlap(true);
+            await controller.setSymbolTextIgnorePlacement(true);
           } else {
             await controller.updateSymbol(symbol, ml.SymbolOptions(geometry: geometry));
           }
