@@ -1159,7 +1159,17 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                         label = "partnerTabSlide"
                     ) { animatedTab ->
                     when {
-                        loading -> Box(Modifier.fillMaxSize().background(QorzSoftBackground), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Orange) }
+                        loading -> Column(
+                            Modifier.fillMaxSize().background(QorzSoftBackground).padding(28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator(color = Orange, strokeWidth = 3.dp)
+                            Spacer(Modifier.height(16.dp))
+                            Text(QorzI18n.t("Preparing your dashboard"), color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(5.dp))
+                            Text(QorzI18n.t("Loading bookings, earnings and account status…"), color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                        }
                         p == null -> Column(Modifier.fillMaxSize().background(QorzSoftBackground).padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(message.ifBlank { "Hero information could not be loaded." }, color = Color(0xFFB23A32), textAlign = TextAlign.Center)
                             Button(onClick = { scope.launch { refresh() } }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text(QorzI18n.t("RETRY")) }
@@ -1233,13 +1243,28 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                                     shape = RoundedCornerShape(24.dp),
                                     color = if (selected == tab) Color(0xFFFFF1E8) else Color.Transparent
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
+                                    Column(
+                                        modifier = Modifier.fillMaxSize().padding(vertical = 5.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
                                         if (tab == PartnerTab.ACCOUNT) {
                                             val avatarInitials = p?.optString("name").orEmpty().trim().split(Regex("\\s+")).filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }.ifBlank { "Q" }
-                                            HeroProfileAvatar(p?.optString("profilePhotoUrl").orEmpty(), avatarInitials, Modifier.size(26.dp), if (selected == tab) Orange else Color(0xFF858B92))
+                                            HeroProfileAvatar(p?.optString("profilePhotoUrl").orEmpty(), avatarInitials, Modifier.size(23.dp), if (selected == tab) Orange else Color(0xFF858B92))
                                         } else {
-                                            Icon(imageVector = icon, contentDescription = tab.label, tint = if (selected == tab) Orange else Color(0xFF858B92), modifier = Modifier.size(23.dp))
+                                            Icon(imageVector = icon, contentDescription = tab.label, tint = if (selected == tab) Orange else Color(0xFF858B92), modifier = Modifier.size(21.dp))
                                         }
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = QorzI18n.t(tab.label),
+                                            color = if (selected == tab) Orange else Color(0xFF858B92),
+                                            fontSize = 9.sp,
+                                            lineHeight = 11.sp,
+                                            fontWeight = if (selected == tab) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
