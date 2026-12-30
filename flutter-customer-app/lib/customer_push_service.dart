@@ -50,27 +50,37 @@ class CustomerPushService {
   static const _storage = FlutterSecureStorage();
   final http.Client _client = http.Client();
 
-  Future<void> _registerToken(String fcmToken) async {
+  Future<String?> validAccessToken() async {
     final uid = await _storage.read(key: 'customer_user_id');
-    if (uid == null || uid.isEmpty) return;
+    if (uid == null || uid.isEmpty) return null;
     var access = await _storage.read(key: 'customer_access_token');
     final expiry = _expiry(access);
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     if (access == null || expiry == null || expiry <= now + 60) {
       final refresh = await _storage.read(key: 'customer_refresh_token');
-      if (refresh == null || refresh.isEmpty) return;
+      if (refresh == null || refresh.isEmpty) return null;
       final response = await _client.post(Uri.parse('$_url/auth/v1/token?grant_type=refresh_token'),
         headers: {'apikey': _key, 'Content-Type': 'application/json'},
         body: jsonEncode({'refresh_token': refresh}),
       ).timeout(const Duration(seconds: 20));
-      if (response.statusCode < 200 || response.statusCode >= 300) return;
+      if (response.statusCode < 200 || response.statusCode >= 300) return null;
       final result = jsonDecode(response.body) as Map<String, dynamic>;
       access = result['access_token']?.toString();
       final nextRefresh = result['refresh_token']?.toString();
-      if (access == null || access.isEmpty) return;
+      if (access == null || access.isEmpty) return null;
       await _storage.write(key: 'customer_access_token', value: access);
-      if (nextRefresh != null && nextRefresh.isNotEmpty) await _storage.write(key: 'customer_refresh_token', value: nextRefresh);
+      if (nextRefresh != null && nextRefresh.isNotEmpty) {
+        await _storage.write(key: 'customer_refresh_token', value: nextRefresh);
+      }
     }
+    return access;
+  }
+
+  Future<void> _registerToken(String fcmToken) async {
+    final uid = await _storage.read(key: 'customer_user_id');
+    if (uid == null || uid.isEmpty) return;
+    final access = await validAccessToken();
+    if (access == null || access.isEmpty) return;
     final response = await _client.post(Uri.parse('$_url/rest/v1/customer_push_tokens?on_conflict=fcm_token'),
       headers: {'apikey': _key, 'Authorization': 'Bearer $access', 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal'},
       body: jsonEncode({'user_id': uid, 'fcm_token': fcmToken, 'platform': 'android', 'updated_at': DateTime.now().toUtc().toIso8601String()}),
