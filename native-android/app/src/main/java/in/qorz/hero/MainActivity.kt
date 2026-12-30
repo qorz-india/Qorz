@@ -2554,6 +2554,21 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
     }
 
     Column(Modifier.fillMaxSize().background(QorzSoftBackground), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                HeroSectionHeader(
+                    title = QorzI18n.t("Your workday"),
+                    subtitle = QorzI18n.t("Trips, earnings and live availability")
+                )
+            }
+            HeroStatusPill(
+                label = if (activeBooking != null) QorzI18n.t("ON TRIP") else if (online) QorzI18n.t("ONLINE") else QorzI18n.t("OFFLINE"),
+                color = if (activeBooking != null || online) HeroDesign.Success else HeroDesign.Danger
+            )
+        }
         if (activeBooking != null) {
             val status = activeBooking.optString("status")
             val details = activeBooking.optJSONObject("booking_details") ?: JSONObject()
