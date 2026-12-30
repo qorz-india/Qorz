@@ -54,6 +54,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Timer? _bookingRefreshTimer;
   int _promotionIndex = 0;
   Timer? _pickupSearchTimer, _dropSearchTimer;
+  int _pickupSearchRequestId = 0, _dropSearchRequestId = 0;
+  final Map<String, List<Map<String, dynamic>>> _locationSearchCache = {};
+  Position? _cachedSearchPosition;
   List<Map<String, dynamic>> pickupSuggestions = [], dropSuggestions = [];
   Map<String, dynamic>? selectedPickup, selectedDrop;
   double? routeKm, routeMinutes;
@@ -3340,7 +3343,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         controller: controller,
         focusNode: focusNode,
         textInputAction: TextInputAction.next,
-        onTapOutside: (_) => focusNode.unfocus(),
         onTap: () => setState(() {
           if (isPickup) _pickupFocused = true;
           else _dropFocused = true;
@@ -3350,11 +3352,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             if (isPickup) {
               selectedPickup = null; _pickupSearchTimer?.cancel();
               if (value.trim().length < 2) pickupSuggestions = [];
-              else _pickupSearchTimer = Timer(const Duration(milliseconds: 300), () => _searchPlaces(value, true));
+              else _pickupSearchTimer = Timer(const Duration(milliseconds: 180), () => _searchPlaces(value, true));
             } else {
               selectedDrop = null; _dropSearchTimer?.cancel();
               if (value.trim().length < 2) dropSuggestions = [];
-              else _dropSearchTimer = Timer(const Duration(milliseconds: 300), () => _searchPlaces(value, false));
+              else _dropSearchTimer = Timer(const Duration(milliseconds: 180), () => _searchPlaces(value, false));
             }
             routeKm = null;
             routeMinutes = null;
@@ -3437,24 +3439,35 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _searchPlaces(String query, bool isPickup) async {
     final search = query.trim().toLowerCase();
-    if (search.length < 2) return;
+    if (search.length < 2 || !mounted) return;
+    final requestId = isPickup ? ++_pickupSearchRequestId : ++_dropSearchRequestId;
+    final cacheKey = '${isPickup ? 'pickup' : 'drop'}:$search';
+    final cached = _locationSearchCache[cacheKey];
+    if (cached != null && cached.isNotEmpty) {
+      setState(() {
+        if (isPickup && _pickupFocus.hasFocus && pickup.text.trim().toLowerCase() == search) pickupSuggestions = cached;
+        if (!isPickup && _dropFocus.hasFocus && destination.text.trim().toLowerCase() == search) dropSuggestions = cached;
+      });
+      return;
+    }
+    bool isCurrent() => mounted &&
+        (isPickup ? requestId == _pickupSearchRequestId && _pickupFocus.hasFocus && pickup.text.trim().toLowerCase() == search
+                   : requestId == _dropSearchRequestId && _dropFocus.hasFocus && destination.text.trim().toLowerCase() == search);
     try {
-      Position? device;
-      try { device = await Geolocator.getLastKnownPosition(); } catch (_) {}
+      // Reuse the last known device position; do not reverse-geocode on every keystroke.
+      _cachedSearchPosition ??= await Geolocator.getLastKnownPosition();
+      if (!isCurrent()) return;
+      final device = _cachedSearchPosition;
       final anchor = isPickup ? null : selectedPickup;
       final lat = device?.latitude ?? (anchor?['lat'] as num?)?.toDouble() ?? 12.9716;
       final lon = device?.longitude ?? (anchor?['lon'] as num?)?.toDouble() ?? 77.5946;
       final origin = LatLng(lat, lon);
-      var originState = (anchor?['state'] ?? '').toString().toLowerCase();
-      if (device != null) {
-        try { originState = ((await _reverseGeocode(lat, lon))['state'] ?? originState).toString().toLowerCase(); } catch (_) {}
-      }
-      if (originState.isEmpty && device == null) originState = 'karnataka';
       final uri = Uri.https('photon.komoot.io', '/api/', {
-        'q': search, 'limit': '60', 'lang': 'en', 'lat': '$lat', 'lon': '$lon',
+        'q': search, 'limit': '25', 'lang': 'en', 'lat': '$lat', 'lon': '$lon',
         'bbox': '68.0,6.0,98.0,38.0',
       });
-      final response = await http.get(uri, headers: {'Accept': 'application/json', 'User-Agent': 'QORZ-Customer-App/1.0'}).timeout(const Duration(seconds: 12));
+      final response = await http.get(uri, headers: {'Accept': 'application/json', 'User-Agent': 'QORZ-Customer-App/1.0'}).timeout(const Duration(seconds: 6));
+      if (!isCurrent()) return;
       if (response.statusCode != 200) throw Exception('Location search unavailable');
       final features = (jsonDecode(response.body) as Map<String, dynamic>)['features'] as List<dynamic>? ?? [];
       final places = <Map<String, dynamic>>[];
@@ -3480,23 +3493,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final km = distance.as(LengthUnit.Kilometer, origin, point);
         final key = '${label.toLowerCase()}:${point.latitude.toStringAsFixed(3)}:${point.longitude.toStringAsFixed(3)}';
         if (!seen.add(key)) continue;
-        final tier = km <= 35 ? 0 : km <= 120 ? 1 : originState.isNotEmpty && state.toLowerCase() == originState ? 2 : 3;
-        places.add({'label': label, 'lat': point.latitude, 'lon': point.longitude, 'city': city, 'state': state, '_tier': tier, '_km': km});
+        places.add({'label': label, 'lat': point.latitude, 'lon': point.longitude, 'city': city, 'state': state, '_km': km});
       }
-      places.sort((a, b) {
-        final tier = (a['_tier'] as int).compareTo(b['_tier'] as int);
-        return tier != 0 ? tier : (a['_km'] as double).compareTo(b['_km'] as double);
-      });
-      if (!mounted) return;
+      places.sort((a, b) => (a['_km'] as double).compareTo(b['_km'] as double));
+      if (!isCurrent()) return;
+      _locationSearchCache[cacheKey] = places;
+      if (_locationSearchCache.length > 80) _locationSearchCache.remove(_locationSearchCache.keys.first);
       setState(() {
-        if (isPickup && _pickupFocus.hasFocus && pickup.text.trim().toLowerCase() == search) pickupSuggestions = places;
-        if (!isPickup && _dropFocus.hasFocus && destination.text.trim().toLowerCase() == search) dropSuggestions = places;
+        if (isPickup) pickupSuggestions = places;
+        else dropSuggestions = places;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!isCurrent()) return;
       setState(() {
-        if (isPickup && pickup.text.trim().toLowerCase() == search) pickupSuggestions = [];
-        if (!isPickup && destination.text.trim().toLowerCase() == search) dropSuggestions = [];
+        if (isPickup) pickupSuggestions = [];
+        else dropSuggestions = [];
       });
     }
   }
