@@ -55,6 +55,7 @@ class QorzI18nTest {
         "Open navigation in external map",
         "Open external map",
         "No external map app is installed.",
+        "Ask the customer for their 4-digit trip OTP. Enter it below, then tap Verify to start the trip.",
         "Trip starts automatically after valid OTP entry.",
         "VERIFYING OTP AND STARTING TRIP…",
         "Review the completed trip before collecting fare.",
