@@ -9,7 +9,12 @@ const qorzOrange = QorzDesign.orange;
 const qorzGold = QorzDesign.gold;
 const qorzRed = QorzDesign.red;
 const qorzInk = QorzDesign.ink;
-Future<void> main() async {\n  WidgetsFlutterBinding.ensureInitialized();\n  await Firebase.initializeApp();\n  FirebaseMessaging.onBackgroundMessage(qorzFirebaseMessagingBackgroundHandler);\n  runApp(const QorzApp());\n}
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+  FirebaseMessaging.onBackgroundMessage(qorzFirebaseMessagingBackgroundHandler);
+  runApp(const QorzApp());
+}
 class QorzBackdrop extends StatelessWidget {
   const QorzBackdrop({super.key});
   @override
