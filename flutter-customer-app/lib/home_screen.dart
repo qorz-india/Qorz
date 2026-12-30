@@ -46,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final scaffoldKey = GlobalKey<ScaffoldState>();
   final pickup = TextEditingController();
   final destination = TextEditingController();
+  final ScrollController _homeScrollController = ScrollController();
   final FocusNode _pickupFocus = FocusNode();
   final FocusNode _dropFocus = FocusNode();
   bool _pickupFocused = false, _dropFocused = false;
@@ -2199,6 +2200,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _homeScrollController.dispose();
     _pickupFocus.dispose();
     _dropFocus.dispose();
     pickup.dispose();
@@ -2397,6 +2399,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
               Expanded(
                 child: SingleChildScrollView(
+                  controller: _homeScrollController,
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 210),
                   child: Column(
@@ -2467,9 +2470,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ],
           ),
         ),
-        if (MediaQuery.of(context).viewInsets.bottom == 0 && tab == 0 && _activeTrackingBooking() != null && !(selectedPickup != null && selectedDrop != null && (service == 'Cab' || service == 'Driver' || service == 'Seat Sharing')))
+        if (tab == 0 && _activeTrackingBooking() != null && !(selectedPickup != null && selectedDrop != null && (service == 'Cab' || service == 'Driver' || service == 'Seat Sharing')))
           Positioned(
-            left: 16, right: 16, bottom: 84,
+            left: 16, right: 16, bottom: MediaQuery.of(context).viewInsets.bottom > 0 ? MediaQuery.of(context).viewInsets.bottom + 12 : 84,
             child: SafeArea(top: false, child: SizedBox(
               height: 58, width: double.infinity,
               child: FilledButton.icon(
@@ -2480,7 +2483,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             )),
           )
-        else if (MediaQuery.of(context).viewInsets.bottom == 0 && tab == 0 && selectedPickup != null && selectedDrop != null && (service == 'Cab' || service == 'Driver' || service == 'Seat Sharing'))
+        else if (tab == 0 && selectedPickup != null && selectedDrop != null && (service == 'Cab' || service == 'Driver' || service == 'Seat Sharing'))
           Positioned(
             left: 16, right: 16, bottom: 84,
             child: SafeArea(top: false, child: Container(
@@ -3512,6 +3515,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  void _scrollToBookingNextStep() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_homeScrollController.hasClients) return;
+      _homeScrollController.animateTo(
+        _homeScrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 380),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
   void _swapLocations() {
     final oldPickupText = pickup.text;
     final oldPickup = selectedPickup;
@@ -3594,6 +3608,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final points = _decodeRoute(route['geometry'] as String);
       if (points.length < 2) throw Exception('Road geometry unavailable');
       setState(() { routeKm = (route['distance'] as num).toDouble() / 1000; routeMinutes = (route['duration'] as num).toDouble() / 60; routePoints = points; _routeError = null; if (service == 'Cab') driverTripArea = _isCityTrip(from, to) ? 'city' : 'outstation'; });
+      _scrollToBookingNextStep();
     } catch (e) {
       if (mounted && requestId == _routeRequestId) { setState(() => _routeError = e.toString().replaceFirst('Exception: ', '')); _notice('Road route unavailable. Tap BOOK NOW to retry. $_routeError', error: true); }
     } finally {
