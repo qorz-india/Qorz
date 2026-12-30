@@ -36,6 +36,12 @@ async function firebaseAccessToken(account: Record<string, string>) {
   return result.access_token as string;
 }
 const activeStatuses = ["accepted", "assigned", "driver_assigned", "driver_arrived", "arrived", "trip_started", "in_progress"];
+const customerQuickReplies: Record<string, string> = {
+  customer_here: "I'm here.",
+  customer_2min: "I'll be there in 2 minutes.",
+  customer_at_gate: "I'm at the gate.",
+  customer_cant_see: "I can't see you.",
+};
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -87,7 +93,7 @@ Deno.serve(async (req) => {
 
   try {
     const accessToken = await firebaseAccessToken(account);
-    const text = String(message.original_text || message.english_text || "New customer chat message").trim();
+    const text = String(message.original_text || message.english_text || customerQuickReplies[String(message.quick_reply_id || "")] || "New customer chat message").trim();
     const title = "New message from your QORZ Customer";
     const notificationBody = text.length > 140 ? text.slice(0, 137) + "..." : text;
     const results = await Promise.all(tokens.map(async (token) => {
