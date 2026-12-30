@@ -33,6 +33,12 @@ private val quick=mapOf(
  "customer_2min" to listOf("I will be there in 2 minutes","ನಾನು 2 ನಿಮಿಷಗಳಲ್ಲಿ ಬರುತ್ತೇನೆ","నేను 2 నిమిషాల్లో వస్తాను","நான் 2 நிமிடங்களில் வந்துவிடுவேன்","मैं 2 मिनट में पहुँचूँगा"),
  "customer_at_gate" to listOf("I am at the gate","ನಾನು ಗೇಟ್ ಬಳಿ ಇದ್ದೇನೆ","నేను గేట్ వద్ద ఉన్నాను","நான் வாசலில் இருக்கிறேன்","मैं गेट पर हूँ"),
  "customer_cant_see" to listOf("I cannot see you","ನನಗೆ ನೀವು ಕಾಣಿಸುತ್ತಿಲ್ಲ","మీరు నాకు కనిపించడం లేదు","எனக்கு உங்களைப் பார்க்க முடியவில்லை","मुझे आप दिखाई नहीं दे रहे हैं"))
+internal val heroQuickReplyIds = listOf(
+ "driver_arrived",
+ "driver_traffic",
+ "driver_cant_find_location",
+ "driver_at_gate"
+)
 private fun label(id:String):String { val index=listOf("en","kn","te","ta","hi").indexOf(lang()).coerceAtLeast(0); return quick[id]?.get(index) ?: id }
 private suspend fun translate(text:String,from:String,to:String):String {
  if(from==to||text.isBlank())return text
@@ -106,7 +112,7 @@ private suspend fun translate(text:String,from:String,to:String):String {
    )
    if(sending) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(14.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp));Text(QorzI18n.t("Sending message…"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)}
    Text(QorzI18n.t("QUICK MESSAGES"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
-   Column(verticalArrangement=Arrangement.spacedBy(2.dp)){quick.keys.filter{it.startsWith("driver_")}.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){row.forEach{k->OutlinedButton(onClick={if(!sending)scope.launch{sending=true;error="";try{val r=activity.authenticatedPost(chatPath,JSONObject().put("booking_id",id).put("quick_reply_id",k));if(r.ok)refresh() else error=r.message.ifBlank{QorzI18n.t("Message not sent. Try again.")}}catch(e:Exception){error=e.message?: QorzI18n.t("Message not sent. Try again.")}finally{sending=false}}},enabled=!sending,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=6.dp)){Text(label(k),maxLines=2,style=MaterialTheme.typography.labelSmall)}}}}}
+   Column(verticalArrangement=Arrangement.spacedBy(2.dp)){quick.keys.filter{it in heroQuickReplyIds}.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){row.forEach{k->OutlinedButton(onClick={if(!sending)scope.launch{sending=true;error="";try{val r=activity.authenticatedPost(chatPath,JSONObject().put("booking_id",id).put("quick_reply_id",k));if(r.ok)refresh() else error=r.message.ifBlank{QorzI18n.t("Message not sent. Try again.")}}catch(e:Exception){error=e.message?: QorzI18n.t("Message not sent. Try again.")}finally{sending=false}}},enabled=!sending,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=6.dp)){Text(label(k),maxLines=2,style=MaterialTheme.typography.labelSmall)}}}}}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
     OutlinedTextField(draft,{draft=it},Modifier.weight(1f),singleLine=true,placeholder={Text(QorzI18n.t("Message customer…"))})
     Button(onClick={val text=draft.trim();if(text.isNotBlank()&&!sending)scope.launch{sending=true;error="";try{val language=lang();val english=translate(text,language,"en");val r=activity.authenticatedPost(chatPath,JSONObject().put("booking_id",id).put("original_text",text).put("original_language",language).put("english_text",english));if(r.ok){draft="";refresh()}else error=r.message.ifBlank{QorzI18n.t("Message not sent. Try again.")}}catch(e:Exception){error=e.message?:QorzI18n.t("Message not sent. Try again.")}finally{sending=false}}},enabled=!sending&&draft.isNotBlank()){Text(QorzI18n.t("Send"))}
