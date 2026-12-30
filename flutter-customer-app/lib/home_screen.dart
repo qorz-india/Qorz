@@ -2721,7 +2721,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               if (error != null) Text(error, style: const TextStyle(color: qorzRed))
               else if (currentProfile == null) const Center(child: CircularProgressIndicator(color: qorzOrange))
               else ...[
-                Center(child: SizedBox(width: 84, height: 84, child: ClipOval(
+                Center(child: Container(width: 92, height: 92, padding: const EdgeInsets.all(4), decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFFFF0E2), border: Border.all(color: const Color(0xFFFFD7B7), width: 1.5)), child: ClipOval(
                   child: currentProfile.gender.toLowerCase() == 'male'
                     ? Image.network('https://raw.githubusercontent.com/qorz-india/Qorz/native-android-customer/public/qorz-assets/man_profile_icon.png', fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 52))
                     : currentProfile.gender.toLowerCase() == 'female'
@@ -2795,15 +2795,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return result;
   }
 
-  Widget _profileRow(String label, String value, VoidCallback edit, {Widget? trailing, String actionLabel = 'EDIT'}) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    shape: const Border(bottom: BorderSide(color: Color(0xFFF1E4D6))),
-    title: Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
-    subtitle: Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: qorzInk)),
-    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-      if (trailing != null) trailing,
-      TextButton(onPressed: edit, child: Text(actionLabel, style: const TextStyle(color: qorzOrange, fontWeight: FontWeight.w800))),
-    ]),
+  Widget _profileRow(String label, String value, VoidCallback edit, {Widget? trailing, String actionLabel = 'EDIT'}) => Container(
+    margin: const EdgeInsets.only(bottom: 9),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFFFCF8),
+      borderRadius: BorderRadius.circular(15),
+      border: Border.all(color: QorzDesign.border),
+    ),
+    child: ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF786F66))),
+      subtitle: Text(value, style: const TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w800, color: qorzInk)),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (trailing != null) trailing,
+        TextButton(onPressed: edit, child: Text(actionLabel, style: const TextStyle(color: qorzOrange, fontWeight: FontWeight.w900))),
+      ]),
+    ),
   );
 
   Widget _headerBubble({required IconData icon, required String tooltip, required VoidCallback onTap}) {
