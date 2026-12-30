@@ -316,9 +316,11 @@ class QorzFeedbackPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = isError ? QorzDesign.red : QorzDesign.orange;
-    return QorzSurfaceCard(
-      padding: const EdgeInsets.all(20),
-      child: Column(
+    return SizedBox(
+      width: double.infinity,
+      child: QorzSurfaceCard(
+        padding: const EdgeInsets.all(20),
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (loading)
@@ -367,6 +369,7 @@ class QorzFeedbackPanel extends StatelessWidget {
             ),
           ],
         ],
+        ),
       ),
     );
   }
