@@ -2751,7 +2751,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             child: ListView(controller: scroll, padding: const EdgeInsets.all(22), children: [
               const QorzSectionHeader(title: 'My Profile', subtitle: 'Manage your customer details.'),
               const SizedBox(height: 18),
-              if (error != null) Text(error, style: const TextStyle(color: qorzRed))
+              if (error != null) Center(child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.person_off_outlined, size: 40, color: QorzDesign.muted),
+                  const SizedBox(height: 10),
+                  Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: qorzRed)),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: () { Navigator.of(ctx).pop(); _showProfile(); },
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('RETRY'),
+                  ),
+                ]),
+              ))
               else if (currentProfile == null) const Center(child: CircularProgressIndicator(color: qorzOrange))
               else ...[
                 Center(child: Container(width: 92, height: 92, padding: const EdgeInsets.all(4), decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFFFF0E2), border: Border.all(color: const Color(0xFFFFD7B7), width: 1.5)), child: ClipOval(
