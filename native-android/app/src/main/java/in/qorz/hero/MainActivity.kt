@@ -1995,7 +1995,7 @@ private fun ActiveTripScreen(
                 Surface(
                     onClick = {
                         if (!lat.isFinite() || !lng.isFinite()) {
-                            Toast.makeText(context, "Destination coordinates are unavailable.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, QorzI18n.t("Destination coordinates are unavailable."), Toast.LENGTH_SHORT).show()
                         } else {
                             val external = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$lat,$lng&mode=d"))
                                 .addCategory(Intent.CATEGORY_DEFAULT)
