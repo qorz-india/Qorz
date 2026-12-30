@@ -2967,7 +2967,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   const SizedBox(height: 4),
                   Text(_dateTime(b.createdAt), style: const TextStyle(fontSize: 10)),
                 ])),
-                trailing: Text(_bookingDisplayStatus(b), style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: b.isCancelled ? qorzRed : b.isCompleted ? const Color(0xFF23834A) : qorzOrange)),
+                trailing: QorzStatusPill(label: _bookingDisplayStatus(b), color: b.isCancelled ? QorzDesign.red : b.isCompleted ? QorzDesign.success : QorzDesign.orange),
                 onTap: () { Navigator.of(sheetContext).pop(); _showBookingDetails(b); },
               ),
             )),
@@ -3131,7 +3131,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
         decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
         child: SafeArea(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Categories', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: qorzInk)),
+          const QorzSectionHeader(title: 'Categories', subtitle: 'Choose the service you need.'),
           const SizedBox(height: 16),
           ...< (String, String, IconData, bool)>[
             ('Book Cab', 'Cab', Icons.local_taxi_rounded, true),
@@ -3142,9 +3142,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ('Tourist Vehicle', 'Tourist Vehicle', Icons.airport_shuttle_outlined, false),
             ('Hotels', 'Hotels', Icons.hotel_outlined, false),
           ].map((item) => ListTile(
-            leading: Icon(item.$3, color: qorzOrange),
-            title: Text(item.$1),
-            trailing: item.$4 ? const Icon(Icons.chevron_right_rounded) : const Text('Coming Soon', style: TextStyle(fontSize: 12, color: qorzOrange)),
+            leading: CircleAvatar(
+              backgroundColor: item.$4 ? const Color(0xFFFFE8D4) : const Color(0xFFF3F0EC),
+              child: Icon(item.$3, color: item.$4 ? qorzOrange : QorzDesign.muted),
+            ),
+            title: Text(item.$1, style: TextStyle(fontWeight: FontWeight.w700, color: item.$4 ? qorzInk : QorzDesign.muted)),
+            trailing: item.$4 ? const Icon(Icons.chevron_right_rounded, color: QorzDesign.orange) : const QorzStatusPill(label: 'COMING SOON', color: QorzDesign.muted),
             onTap: () => Navigator.of(ctx).pop(item.$2),
           )),
         ])),
