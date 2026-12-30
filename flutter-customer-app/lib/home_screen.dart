@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pdf/pdf.dart';
@@ -7,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:file_saver/file_saver.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'dart:math' as math;
@@ -53,6 +53,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final PageController _promotionController = PageController(viewportFraction: 1);
   Timer? _promotionTimer;
   Timer? _bookingRefreshTimer;
+  Timer? _currentLocationRefreshTimer;
+  bool _autoPickupLocation = true;
   int _promotionIndex = 0;
   Timer? _pickupSearchTimer, _dropSearchTimer;
   int _pickupSearchRequestId = 0, _dropSearchRequestId = 0;
@@ -300,16 +302,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
       final place = await _reverseGeocode(pos.latitude, pos.longitude);
       if (!mounted) return;
-      if (automatic && (selectedPickup != null || pickup.text.trim().isNotEmpty || _pickupFocus.hasFocus)) return;
+      if (automatic && !_autoPickupLocation) return;
+      if (automatic && (selectedPickup != null && !_autoPickupLocation || pickup.text.trim().isNotEmpty && !_autoPickupLocation || _pickupFocus.hasFocus)) return;
       setState(() {
         if (isPickup) { pickup.text = place['label']; selectedPickup = place; pickupSuggestions = []; }
         else { destination.text = place['label']; selectedDrop = place; dropSuggestions = []; }
         routeKm = null; routeMinutes = null;
       });
+      if (automatic && isPickup) _startCurrentLocationRefresh();
       (isPickup ? _pickupFocus : _dropFocus).unfocus();
       await _calculateRoadRoute();
     } catch (e) { if (mounted && !automatic) _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
     finally { if (mounted) setState(() => locationBusy = false); }
+  }
+
+  void _startCurrentLocationRefresh() {
+    _currentLocationRefreshTimer?.cancel();
+    if (!_autoPickupLocation || !mounted) return;
+    _currentLocationRefreshTimer = Timer.periodic(const Duration(minutes: 5), (_) {
+      if (!mounted || !_autoPickupLocation || _pickupFocus.hasFocus || locationBusy || pickup.text.trim().isEmpty) return;
+      _useCurrentLocation(true, automatic: true);
+    });
+  }
+
+  void _stopCurrentLocationRefresh() {
+    _autoPickupLocation = false;
+    _currentLocationRefreshTimer?.cancel();
+    _currentLocationRefreshTimer = null;
   }
 
   Future<void> _chooseMapPin(bool isPickup) async {
@@ -327,6 +346,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (chosen == null || !mounted) return;
     try {
       final place = await _reverseGeocode(chosen.latitude, chosen.longitude);
+      if (isPickup) _stopCurrentLocationRefresh();
       setState(() {
         if (isPickup) { pickup.text = place['label']; selectedPickup = place; }
         else { destination.text = place['label']; selectedDrop = place; }
@@ -1441,6 +1461,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       tab = 0;
       pickup.clear();
       destination.clear();
+      _autoPickupLocation = true;
+      _currentLocationRefreshTimer?.cancel();
       selectedPickup = null;
       selectedDrop = null;
       routeKm = null;
@@ -1451,6 +1473,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       driverEndDate = null;
       driverStartTime = null;
       bookingMode = 'instant';
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _useCurrentLocation(true, automatic: true);
     });
   }
 
@@ -2207,6 +2232,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     destination.dispose();
     _promotionTimer?.cancel();
     _bookingRefreshTimer?.cancel();
+    _currentLocationRefreshTimer?.cancel();
     _pickupSearchTimer?.cancel();
     _dropSearchTimer?.cancel();
     _promotionController.dispose();
@@ -2350,13 +2376,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _brandSocialButton(String name, Color color, String url) => Tooltip(
-    message: name,
-    child: InkWell(borderRadius: BorderRadius.circular(12),
-      onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-      child: SizedBox(width: 44, height: 44, child: CustomPaint(painter: _SocialMarkPainter(name, color))),
-    ),
-  );
+  Widget _brandSocialButton(String name, Color color, String url) {
+    final IconData brandIcon = name == 'YouTube'
+        ? FontAwesomeIcons.youtube
+        : name == 'Facebook'
+            ? FontAwesomeIcons.facebook
+            : FontAwesomeIcons.instagram;
+    return Tooltip(
+      message: name,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(child: FaIcon(brandIcon, color: color, size: 30)),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -3378,6 +3416,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           else _dropFocused = true;
         }),
         onChanged: (value) {
+          if (isPickup) _stopCurrentLocationRefresh();
           setState(() {
             if (isPickup) {
               selectedPickup = null; _pickupSearchTimer?.cancel();
@@ -3633,33 +3672,3 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (mounted && requestId == _routeRequestId) setState(() => routeLoading = false);
     }
   }}
-
-
-class _SocialMarkPainter extends CustomPainter {
-  const _SocialMarkPainter(this.name, this.color);
-  final String name;
-  final Color color;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final sx = size.width / 44, sy = size.height / 44;
-    canvas.save(); canvas.scale(sx, sy);
-    final fill = Paint()..color = color..style = PaintingStyle.fill;
-    final stroke = Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 2.5..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round;
-    if (name == 'YouTube') {
-      canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(4, 10, 36, 24), const Radius.circular(7)), fill);
-      canvas.drawPath(ui.Path()..moveTo(19,16)..lineTo(29,22)..lineTo(19,28)..close(), Paint()..color=Colors.white);
-    } else if (name == 'Facebook') {
-      canvas.drawCircle(const Offset(22,22), 18, fill);
-      final white=Paint()..color=Colors.white..style=PaintingStyle.stroke..strokeWidth=3.6..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round;
-      canvas.drawPath(ui.Path()..moveTo(26,11)..lineTo(23,11)..quadraticBezierTo(19,11,19,16)..lineTo(19,35),white);
-      canvas.drawLine(const Offset(14,22),const Offset(25,22),white);
-    } else {
-      canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(5,5,34,34),const Radius.circular(9)),stroke);
-      canvas.drawCircle(const Offset(22,22),7,stroke);
-      canvas.drawCircle(const Offset(32,12),2,fill);
-    }
-    canvas.restore();
-  }
-  @override
-  bool shouldRepaint(covariant _SocialMarkPainter oldDelegate) => oldDelegate.name != name || oldDelegate.color != color;
-}
