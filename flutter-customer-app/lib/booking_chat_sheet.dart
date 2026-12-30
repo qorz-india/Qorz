@@ -24,6 +24,8 @@ class _BookingChatSheetState extends State<BookingChatSheet>{
     try {
       final rows = await _service.load(widget.bookingId);
       if (mounted) setState(() { _messages = rows; _loading = false; _error = null; });
+      final lastMessageAt = rows.isEmpty ? DateTime.now() : rows.map((message) => message.createdAt).reduce((a, b) => a.isAfter(b) ? a : b);
+      await _service.markRead(widget.bookingId, through: lastMessageAt);
     } catch (_) {
       if (mounted) setState(() { _loading = false; _error = 'Unable to load chat. Please try again.'; });
     } finally {
