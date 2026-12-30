@@ -2265,16 +2265,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(displayName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: qorzInk)),
               const SizedBox(height: 4),
-              const Text('Customer ID', style: TextStyle(fontSize: 11, color: Color(0xFF686868))),
-              if (profile == null)
-                const Text('—', style: TextStyle(fontSize: 11, color: Color(0xFF686868)))
-              else
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(profile.id, maxLines: 1, softWrap: false,
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF686868))),
-                ),
+              const Text('Customer ID', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: QorzDesign.muted)),
+              const SizedBox(height: 3),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      profile == null || profile.id.isEmpty
+                          ? '—'
+                          : '••••••${profile.id.length > 6 ? profile.id.substring(profile.id.length - 6) : profile.id}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13, letterSpacing: .5, fontWeight: FontWeight.w700, color: qorzInk),
+                    ),
+                  ),
+                  if (profile != null && profile.id.isNotEmpty)
+                    IconButton(
+                      tooltip: 'Copy customer ID',
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(text: profile.id));
+                        if (mounted) _notice('Customer ID copied.');
+                      },
+                      icon: const Icon(Icons.copy_rounded, size: 16, color: qorzOrange),
+                    ),
+                ],
+              ),
               const SizedBox(height: 3),
               Text(profile == null || profile.phone.isEmpty ? 'Phone: —' : profile.phone, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: qorzInk)),
             ])),
@@ -2843,20 +2860,37 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _profileRow(String label, String value, VoidCallback edit, {Widget? trailing, String actionLabel = 'EDIT'}) => Container(
     margin: const EdgeInsets.only(bottom: 9),
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+    padding: const EdgeInsets.fromLTRB(14, 11, 8, 8),
     decoration: BoxDecoration(
       color: const Color(0xFFFFFCF8),
       borderRadius: BorderRadius.circular(15),
       border: Border.all(color: QorzDesign.border),
     ),
-    child: ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF786F66))),
-      subtitle: Text(value, style: const TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w800, color: qorzInk)),
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (trailing != null) trailing,
-        TextButton(onPressed: edit, child: Text(actionLabel, style: const TextStyle(color: qorzOrange, fontWeight: FontWeight.w900))),
-      ]),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: QorzDesign.muted)),
+        const SizedBox(height: 3),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Text(
+                value,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w800, color: qorzInk),
+              ),
+            ),
+            if (trailing != null) trailing,
+            TextButton(
+              onPressed: edit,
+              style: TextButton.styleFrom(minimumSize: const Size(48, 40), padding: const EdgeInsets.symmetric(horizontal: 10)),
+              child: Text(actionLabel, style: const TextStyle(color: qorzOrange, fontWeight: FontWeight.w900)),
+            ),
+          ],
+        ),
+      ],
     ),
   );
 
