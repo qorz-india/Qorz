@@ -474,6 +474,7 @@ object QorzI18n {
         "Enter the OTP" to listOf("OTP ನಮೂದಿಸಿ", "OTP दर्ज करें", "OTP உள்ளிடவும்", "OTP నమోదు చేయండి"),
         "Pin location on map" to listOf("ನಕ್ಷೆಯಲ್ಲಿ ಸ್ಥಳ ಪಿನ್ ಮಾಡಿ", "मैप पर लोकेशन पिन करें", "வரைபடத்தில் இடத்தைப் பின் செய்யவும்", "మ్యాప్‌లో లొకేషన్‌ను పిన్ చేయండి"),
         "Cashfree payout · " to listOf("Cashfree ಪಾವತಿ · ", "Cashfree भुगतान · ", "Cashfree பணப்பரிமாற்றம் · ", "Cashfree పేఔట్ · "),
+        "Rewards could not be loaded" to listOf("ಬಹುಮಾನಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ", "रिवॉर्ड लोड नहीं हो सके", "வெகுமதிகளை ஏற்ற முடியவில்லை", "రివార్డులను లోడ్ చేయలేకపోయాం"),
     )
     fun t(source: String): String {
         val normalized = source.trim()
