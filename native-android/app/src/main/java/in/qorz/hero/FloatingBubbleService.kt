@@ -651,7 +651,7 @@ class FloatingBubbleService : Service() {
 
     private fun showBubble() {
         if (bubbleView != null || !Settings.canDrawOverlays(this)) return
-        val size = (96 * resources.displayMetrics.density).toInt()
+        val size = (64 * resources.displayMetrics.density).toInt()
         val prefs = getSharedPreferences("qorz_bubble_position", MODE_PRIVATE)
         val metrics = resources.displayMetrics
         val maxX = (metrics.widthPixels - size).coerceAtLeast(0)
