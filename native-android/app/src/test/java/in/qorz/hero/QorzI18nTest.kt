@@ -217,6 +217,7 @@ class QorzI18nTest {
         "COMPLETE TRIP",
         "Pin location on map",
         "Cashfree payout · ",
+        "₹ / seat",
         "Bank details added · ",
         "Ride ID: ",
         "Available: ",
