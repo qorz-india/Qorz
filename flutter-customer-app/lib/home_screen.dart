@@ -308,7 +308,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         else { destination.text = place['label']; selectedDrop = place; dropSuggestions = []; }
         routeKm = null; routeMinutes = null;
       });
-      if (automatic && isPickup) _startCurrentLocationRefresh();
+      if (isPickup) {
+        _autoPickupLocation = true;
+        _startCurrentLocationRefresh();
+      }
       (isPickup ? _pickupFocus : _dropFocus).unfocus();
       await _calculateRoadRoute();
     } catch (e) { if (mounted && !automatic) _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
@@ -3594,6 +3597,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _swapLocations() {
+    _stopCurrentLocationRefresh();
     final oldPickupText = pickup.text;
     final oldPickup = selectedPickup;
     setState(() {
