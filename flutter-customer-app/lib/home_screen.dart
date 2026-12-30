@@ -20,6 +20,7 @@ import 'customer_data_service.dart';
 import 'booking_chat_sheet.dart';
 import 'chat_unread_service.dart';
 import 'chat_quick_replies.dart';
+import 'customer_push_service.dart';
 import 'booking_fare_calculator.dart';
 import 'qorz_map_view.dart';
 
@@ -107,6 +108,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    CustomerPushService.instance.initialize(
+      registerToken: data.registerCustomerPushToken,
+      onNotificationTap: (payload) {
+        if (!mounted) return;
+        setState(() => tab = 1);
+        _loadBookings();
+      },
+    ).catchError((_) {});
     WidgetsBinding.instance.addPostFrameCallback((_) => _promptForProfileIfNeeded());
     _pickupFocus.addListener(() {
       if (!mounted) return;
