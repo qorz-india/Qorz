@@ -31,7 +31,16 @@ class QorzI18nTest {
         "Loading your trips",
         "Please wait while your latest trip history is retrieved.",
         "Trips could not be loaded",
-        "RETRY"
+        "RETRY",
+        "Chat with customer",
+        "Messages between you (Hero) and the customer for this booking.",
+        "You (Hero)",
+        "Customer",
+        "Sending message…",
+        "QUICK MESSAGES",
+        "Message customer…",
+        "Send",
+        "Message not sent. Try again."
     )
 
     @After
