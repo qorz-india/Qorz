@@ -1,6 +1,9 @@
 name: QORZ Flutter Customer App
 
 on:
+  pull_request:
+    branches:
+      - flutter-customer-app
   push:
     branches:
       - flutter-customer-app
