@@ -1,10 +1,11 @@
 import 'dart:convert';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/foundation.dart';
 
 @pragma('vm:entry-point')
-Future<void> qorzFirebaseMessagingBackgroundHandler(RemoteMessage message) async {
+Future<void> qorzFirebaseMessagingBackgroundHandler(RemoteMessage message) async {\n  await Firebase.initializeApp();
   // Notification payloads are displayed by Android automatically while backgrounded.
   // Data-only messages are surfaced through a local notification.
   if (message.notification != null) return;
