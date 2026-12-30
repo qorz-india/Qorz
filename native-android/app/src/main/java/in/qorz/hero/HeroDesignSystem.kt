@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -101,7 +102,7 @@ internal fun HeroStatusPill(
     ) {
         Text(
             text = label,
-            modifier = Modifier,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             color = color,
             fontSize = 11.sp,
             lineHeight = 15.sp,
