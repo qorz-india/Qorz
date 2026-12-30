@@ -22,7 +22,12 @@ class QorzI18nTest {
         "Map failed to load. Check your internet connection and retry.",
         "Loading map…",
         "CALCULATING FARE…",
-        "COMPLETE TRIP & GENERATE BILL"
+        "COMPLETE TRIP & GENERATE BILL",
+        "Stay informed about new bookings",
+        "Allow notifications so you can receive booking alerts, trip updates and important account messages.",
+        "ALLOW NOTIFICATIONS",
+        "NOT NOW",
+        "Notifications are optional. You can enable them later in Android Settings."
     )
 
     @After
