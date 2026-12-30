@@ -15,6 +15,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'main.dart';
+import 'design_system.dart';
 import 'login_screen.dart';
 import 'customer_data_service.dart';
 import 'booking_chat_sheet.dart';
@@ -2304,7 +2305,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       child: Scaffold(
       key: scaffoldKey,
       resizeToAvoidBottomInset: true,
-      backgroundColor: qorzCream,
+      backgroundColor: QorzDesign.canvas,
       drawer: _customerDrawer(),
       body: Stack(children: [
         const QorzBackdrop(),
@@ -2312,7 +2313,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(22, 14, 22, 8),
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
                 child: SizedBox(
                   height: 54,
                   child: Row(children: [
@@ -2338,25 +2339,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               Expanded(
                 child: SingleChildScrollView(
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 190),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 190),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Hello there,', style: TextStyle(color: Color(0xFF786F66), fontSize: 15)),
-                      const Text('Where are you going?', style: TextStyle(color: qorzInk, fontSize: 27, fontWeight: FontWeight.w900)),
+                      const Text('Hello there,', style: TextStyle(color: QorzDesign.muted, fontSize: 14, fontWeight: FontWeight.w600)),
+                      const Text('Where are you going?', style: TextStyle(color: qorzInk, fontSize: 27, height: 1.12, letterSpacing: -.55, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 18),
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: QorzDesign.surface,
                           borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: Color(0xFFFFE1C5), width: 1.2),
+                          border: Border.all(color: QorzDesign.border),
                           boxShadow: [
-                            BoxShadow(color: qorzOrange.withValues(alpha: .16), blurRadius: 28, spreadRadius: 1, offset: const Offset(0, 14)),
-                            BoxShadow(color: qorzGold.withValues(alpha: .12), blurRadius: 12, offset: const Offset(-3, -3)),
-                            const BoxShadow(color: Color(0x1C764A2A), blurRadius: 10, offset: Offset(0, 6)),
-                            const BoxShadow(color: Colors.white, blurRadius: 2, spreadRadius: -1, offset: Offset(-2, -2)),
+                            BoxShadow(color: QorzDesign.ink.withValues(alpha: .055), blurRadius: 28, offset: const Offset(0, 12)),
                           ],
                         ),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -2465,15 +2463,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           child: SafeArea(
             top: false,
             child: Container(
-              height: 70,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+              height: 66,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFD9B8),
-                borderRadius: BorderRadius.circular(30),
-                border: Border.all(color: Colors.white.withValues(alpha: .9), width: 1.2),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: QorzDesign.border),
                 boxShadow: [
-                  BoxShadow(color: qorzOrange.withValues(alpha: .20), blurRadius: 18, offset: const Offset(0, 7)),
-                  const BoxShadow(color: Colors.white, blurRadius: 4, offset: Offset(-2, -2)),
+                  BoxShadow(color: QorzDesign.ink.withValues(alpha: .09), blurRadius: 24, offset: const Offset(0, 8)),
                 ],
               ),
               child: Row(children: [
