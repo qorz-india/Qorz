@@ -2095,8 +2095,8 @@ private fun TripBillCollectionScreen(
     onCollected: () -> Unit
 ) {
     val details = booking?.optJSONObject("booking_details") ?: JSONObject()
-    val pickup = bill.optString("pickupLocation").ifBlank { booking?.optString("pickup").orEmpty().ifBlank { details.optString("pickup").ifBlank { details.optString("pickup_address").ifBlank { "Location unavailable" } } } }
-    val drop = bill.optString("dropLocation").ifBlank { booking?.optString("dropoff").orEmpty().ifBlank { booking?.optString("drop").orEmpty().ifBlank { details.optString("dropoff").ifBlank { details.optString("drop").ifBlank { details.optString("drop_address").ifBlank { "Location unavailable" } } } } } }
+    val pickup = bill.optString("pickupLocation").ifBlank { booking?.optString("pickup").orEmpty().ifBlank { details.optString("pickup").ifBlank { details.optString("pickup_address").ifBlank { QorzI18n.t("Location unavailable") } } } }
+    val drop = bill.optString("dropLocation").ifBlank { booking?.optString("dropoff").orEmpty().ifBlank { booking?.optString("drop").orEmpty().ifBlank { details.optString("dropoff").ifBlank { details.optString("drop").ifBlank { details.optString("drop_address").ifBlank { QorzI18n.t("Location unavailable") } } } } } }
     val distance = bill.optDouble("actualKm", details.optDouble("actual_travelled_km", details.optDouble("distance_km", 0.0)))
     val durationMinutes = bill.optInt("travelDurationMinutes", details.optInt("travel_duration_minutes", 0)).takeIf { it > 0 } ?: run {
         val start = details.optString("trip_started_at")
