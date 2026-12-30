@@ -2013,38 +2013,37 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             )),
             const Divider(height: 1),
             Expanded(child: loading
-              ? const Center(child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircularProgressIndicator(color: qorzOrange),
-                    SizedBox(height: 12),
-                    Text('Loading saved locations…', style: TextStyle(color: QorzDesign.muted)),
-                  ],
-                ))
+              ? const Padding(
+                  padding: EdgeInsets.all(18),
+                  child: Center(child: QorzFeedbackPanel(
+                    title: 'Loading saved locations',
+                    message: 'Please wait while your places are retrieved.',
+                    loading: true,
+                  )),
+                )
               : error != null
-                ? Center(child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.cloud_off_rounded, color: QorzDesign.muted, size: 38),
-                      const SizedBox(height: 10),
-                      Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: QorzDesign.ink)),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(onPressed: load, icon: const Icon(Icons.refresh_rounded), label: const Text('RETRY')),
-                    ]),
-                  ))
+                ? Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Center(child: QorzFeedbackPanel(
+                      title: 'Saved locations could not be loaded',
+                      message: error!,
+                      icon: Icons.cloud_off_rounded,
+                      isError: true,
+                      actionLabel: 'RETRY',
+                      onAction: load,
+                    )),
+                  )
                 : rows.isEmpty
-                  ? Center(child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Icons.location_off_outlined, color: QorzDesign.orange, size: 42),
-                        const SizedBox(height: 10),
-                        const Text('No saved locations yet', style: TextStyle(fontWeight: FontWeight.w800, color: QorzDesign.ink)),
-                        const SizedBox(height: 5),
-                        const Text('Add Home, Work or another place for faster booking.', textAlign: TextAlign.center, style: TextStyle(color: QorzDesign.muted)),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(onPressed: edit, icon: const Icon(Icons.add_location_alt_rounded), label: const Text('ADD LOCATION')),
-                      ]),
-                    ))
+                  ? Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Center(child: QorzFeedbackPanel(
+                        title: 'No saved locations yet',
+                        message: 'Add Home, Work or another place for faster booking.',
+                        icon: Icons.location_off_outlined,
+                        actionLabel: 'ADD LOCATION',
+                        onAction: edit,
+                      )),
+                    )
                   : ListView.separated(
                       padding: const EdgeInsets.all(16),
                       itemCount: rows.length,
@@ -2941,31 +2940,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             const QorzSectionHeader(title: 'Notifications', subtitle: 'Your latest ride updates.'),
             const SizedBox(height: 18),
             if (tripsError != null)
-              Center(child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.cloud_off_rounded, size: 40, color: QorzDesign.muted),
-                  const SizedBox(height: 10),
-                  Text(tripsError!, textAlign: TextAlign.center, style: const TextStyle(color: qorzRed)),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: () { Navigator.of(sheetContext).pop(); _showNotifications(); },
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('RETRY'),
-                  ),
-                ]),
-              ))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 4),
+                child: QorzFeedbackPanel(
+                  title: 'Notifications could not be loaded',
+                  message: tripsError!,
+                  icon: Icons.cloud_off_rounded,
+                  isError: true,
+                  actionLabel: 'RETRY',
+                  onAction: () { Navigator.of(sheetContext).pop(); _showNotifications(); },
+                ),
+              )
             else if (bookings.isEmpty)
-              const Center(child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 28),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.notifications_none_rounded, size: 42, color: qorzOrange),
-                  SizedBox(height: 10),
-                  Text("You're all caught up", style: TextStyle(color: qorzInk, fontWeight: FontWeight.w700)),
-                  SizedBox(height: 4),
-                  Text('New booking updates will appear here.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF786F66), fontSize: 12)),
-                ]),
-              ))
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 18),
+                child: QorzFeedbackPanel(
+                  title: "You're all caught up",
+                  message: 'New booking updates will appear here.',
+                  icon: Icons.notifications_none_rounded,
+                ),
+              )
             else
               ...bookings.map((b) => Container(
                 margin: const EdgeInsets.only(bottom: 8),
