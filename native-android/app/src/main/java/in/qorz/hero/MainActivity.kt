@@ -2259,18 +2259,38 @@ private fun ActiveTripScreen(
             when (status) {
                 "accepted" -> SwipeTripAction(label = "REACHED PICKUP", busy = busy, modifier = Modifier.fillMaxWidth(), onComplete = { onAction("arrived") })
                 "driver_arrived" -> {
-                    OutlinedTextField(value = otp, onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) onOtpChange(it) },
-                        modifier = Modifier.width(240.dp).height(56.dp).align(Alignment.CenterHorizontally), placeholder = { Text(QorzI18n.t("ENTER CUSTOMER OTP"), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), maxLines = 1, fontSize = 13.sp) }, textStyle = androidx.compose.ui.text.TextStyle(textAlign = TextAlign.Center, fontSize = 20.sp), shape = RoundedCornerShape(14.dp), singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    Spacer(Modifier.height(8.dp))
                     Text(
-                        QorzI18n.t(if (busy) "VERIFYING OTP AND STARTING TRIP…" else "Trip starts automatically after valid OTP entry."),
-                        color = if (busy) Orange else Muted,
+                        QorzI18n.t("Ask the customer for their 4-digit trip OTP. Enter it below, then tap Verify to start the trip."),
+                        color = Muted,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        lineHeight = 16.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = otp,
+                        onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) onOtpChange(it) },
+                        modifier = Modifier.fillMaxWidth().height(58.dp),
+                        placeholder = { Text(QorzI18n.t("ENTER CUSTOMER OTP"), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), maxLines = 1, fontSize = 13.sp) },
+                        textStyle = androidx.compose.ui.text.TextStyle(textAlign = TextAlign.Center, fontSize = 20.sp),
+                        shape = RoundedCornerShape(14.dp),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Button(
+                        onClick = { onAction("start") },
+                        enabled = !busy && otp.length == 4,
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168A50))
+                    ) {
+                        Text(QorzI18n.t(if (busy) "VERIFYING OTP AND STARTING TRIP…" else "VERIFY OTP & START TRIP"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (busy) {
+                        Spacer(Modifier.height(4.dp))
+                        LinearProgressIndicator(Modifier.fillMaxWidth(), color = Orange)
+                    }
                 }
                 "in_progress" -> SwipeTripAction(label = "COMPLETE TRIP", busy = busy, onComplete = { onAction("complete") })
             }
