@@ -558,6 +558,7 @@ private fun qorzRoundedFare(value: Double): String {
 object QorzBookingEvents {
     val current = MutableStateFlow<JSONObject?>(null)
     val openTripBookingId = MutableStateFlow<String?>(null)
+    val openChatBookingId = MutableStateFlow<String?>(null)
 }
 object QorzActivationEvents {
     val verifiedOrder = MutableStateFlow<String?>(null)
@@ -596,6 +597,7 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
             try { QorzBookingEvents.current.value = JSONObject(raw) } catch (_: Exception) { }
         }
         intent.getStringExtra("qorz_open_trip_booking_id")?.let { QorzBookingEvents.openTripBookingId.value = it }
+        intent.getStringExtra("qorz_open_chat_booking_id")?.let { QorzBookingEvents.openChatBookingId.value = it }
         setContent { QorzHeroApp() }
         registerNativePushToken()
     }
@@ -664,6 +666,7 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
             try { QorzBookingEvents.current.value = JSONObject(raw) } catch (_: Exception) { }
         }
         intent.getStringExtra("qorz_open_trip_booking_id")?.let { QorzBookingEvents.openTripBookingId.value = it }
+        intent.getStringExtra("qorz_open_chat_booking_id")?.let { QorzBookingEvents.openChatBookingId.value = it }
     }
 
     override fun onStart() {
@@ -1150,6 +1153,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var online by remember { mutableStateOf(activity.isPartnerOnline()) }
     val liveBooking by QorzBookingEvents.current.collectAsState()
     val openTripBookingId by QorzBookingEvents.openTripBookingId.collectAsState()
+    val openChatBookingId by QorzBookingEvents.openChatBookingId.collectAsState()
     suspend fun activateNativePresence() {
         val location = activity.lastKnownLocationForPresence()
         if (location == null) {
@@ -1289,6 +1293,12 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             selected = PartnerTab.HOME
             refresh(showLoader = false)
             QorzBookingEvents.openTripBookingId.value = null
+        }
+    }
+    LaunchedEffect(openChatBookingId) {
+        if (!openChatBookingId.isNullOrBlank()) {
+            selected = PartnerTab.HOME
+            refresh(showLoader = false)
         }
     }
     LaunchedEffect(activeBooking?.optString("id"), activeBooking?.optString("status")) {
@@ -1957,6 +1967,13 @@ private fun ActiveTripScreen(
     val chatBookingId = booking.optString("id").ifBlank { booking.optString("booking_id") }
     var heroChatOpen by remember(chatBookingId) { mutableStateOf(false) }
     var heroChatUnread by remember(chatBookingId) { mutableStateOf(false) }
+    val openChatBookingId by QorzBookingEvents.openChatBookingId.collectAsState()
+    LaunchedEffect(openChatBookingId, chatBookingId) {
+        if (!openChatBookingId.isNullOrBlank() && openChatBookingId == chatBookingId) {
+            heroChatOpen = true
+            QorzBookingEvents.openChatBookingId.value = null
+        }
+    }
     HeroChatWatcher(chatActivity, chatBookingId, heroChatOpen, { heroChatUnread = it })
     if (heroChatOpen && chatBookingId.isNotBlank()) {
         HeroBookingChatSheet(chatActivity, chatBookingId) { heroChatOpen = false }
