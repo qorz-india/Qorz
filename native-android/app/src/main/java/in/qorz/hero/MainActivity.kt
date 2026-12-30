@@ -2981,7 +2981,15 @@ private fun PartnerRewardsContent(completedTrips:Int,loading:Boolean,error:Strin
     Text(QorzI18n.t("COMPLETED TRIPS"),color=Orange,fontSize=12.sp,fontWeight=FontWeight.ExtraBold)
     Text(QorzI18n.t("Your QORZ milestones"),color=Muted,fontSize=12.sp)
     TextButton(onClick=onRefresh,modifier=Modifier.height(44.dp).physicalButtonFeedback(),shape=RoundedCornerShape(22.dp)){Text(QorzI18n.t("REFRESH"),color=Orange)}
-    if(error.isNotBlank())Text(error,color=Color(0xFFB23A32),fontSize=11.sp)
+    if (error.isNotBlank()) {
+      HeroFeedbackPanel(
+       title = QorzI18n.t("Rewards could not be loaded"),
+       message = error,
+       isError = true,
+       actionLabel = QorzI18n.t("RETRY"),
+       onAction = onRefresh
+      )
+    }
    }
   }
   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){
