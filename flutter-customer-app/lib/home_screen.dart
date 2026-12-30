@@ -3046,31 +3046,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           child: ListView(controller: controller, padding: const EdgeInsets.fromLTRB(20, 22, 20, 30), children: [
             const QorzSectionHeader(title: 'My Bookings', subtitle: 'Select a booking to view its details.'),
             const SizedBox(height: 18),
-            if (tripsBusy) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: qorzOrange)))
-            else if (tripsError != null) Center(child: Padding(
-              padding: const EdgeInsets.all(22),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.cloud_off_rounded, size: 40, color: QorzDesign.muted),
-                const SizedBox(height: 10),
-                Text(tripsError!, textAlign: TextAlign.center, style: const TextStyle(color: qorzRed)),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: () { Navigator.of(sheetContext).pop(); _showTrips(); },
-                  icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('RETRY'),
-                ),
-              ]),
-            ))
-            else if (bookings.isEmpty) const Padding(
-              padding: EdgeInsets.symmetric(vertical: 34, horizontal: 20),
-              child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.route_outlined, size: 42, color: qorzOrange),
-                SizedBox(height: 10),
-                Text('No bookings yet', style: TextStyle(fontWeight: FontWeight.w800, color: qorzInk)),
-                SizedBox(height: 5),
-                Text('Your QORZ bookings will appear here.', textAlign: TextAlign.center, style: TextStyle(color: QorzDesign.muted)),
-              ])),
-            )
+            if (tripsBusy)
+              const QorzFeedbackPanel(
+                title: 'Loading your bookings',
+                message: 'Please wait while we retrieve your latest QORZ trips.',
+                loading: true,
+              )
+            else if (tripsError != null)
+              QorzFeedbackPanel(
+                title: 'Bookings could not be loaded',
+                message: tripsError!,
+                icon: Icons.cloud_off_rounded,
+                isError: true,
+                actionLabel: 'RETRY',
+                onAction: () { Navigator.of(sheetContext).pop(); _showTrips(); },
+              )
+            else if (bookings.isEmpty)
+              const QorzFeedbackPanel(
+                title: 'No bookings yet',
+                message: 'Your QORZ bookings will appear here.',
+                icon: Icons.route_outlined,
+              )
             else ...bookings.map((b) => Card(
               elevation: 0, color: const Color(0xFFFFFCF7), margin: const EdgeInsets.only(bottom: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: QorzDesign.border)),
