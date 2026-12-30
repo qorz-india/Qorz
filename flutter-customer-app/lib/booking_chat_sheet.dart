@@ -15,10 +15,21 @@ class _BookingChatSheetState extends State<BookingChatSheet>{
   final _text=TextEditingController();
   List<ChatMessage> _messages=[];
   Timer? _poll;
-  bool _loading=true,_sending=false;
+  bool _loading=true,_sending=false,_refreshing=false;
   String? _error;
-  @override void initState(){super.initState();_refresh();_service.watch(widget.bookingId,_refresh).catchError((_){});_poll=Timer.periodic(const Duration(seconds:5),(_)=>_refresh());}
-  Future<void> _refresh() async {try{final rows=await _service.load(widget.bookingId);if(mounted)setState((){_messages=rows;_loading=false;_error=null;});}catch(_){if(mounted)setState((){_loading=false;_error='Unable to load chat. Please try again.';});}}
+  @override void initState(){super.initState();_refresh();_service.watch(widget.bookingId,_refresh).catchError((_){});_poll=Timer.periodic(const Duration(seconds:5),(_){if(mounted&&!_sending)_refresh();});}
+  Future<void> _refresh() async {
+    if (_refreshing || !mounted) return;
+    _refreshing = true;
+    try {
+      final rows = await _service.load(widget.bookingId);
+      if (mounted) setState(() { _messages = rows; _loading = false; _error = null; });
+    } catch (_) {
+      if (mounted) setState(() { _loading = false; _error = 'Unable to load chat. Please try again.'; });
+    } finally {
+      _refreshing = false;
+    }
+  }
   Future<void> _send({String? quickId}) async {final value=_text.text.trim();if(_sending||(quickId==null&&(value.isEmpty||value.length>2000)))return;setState(()=>_sending=true);try{await _service.send(widget.bookingId,quickId:quickId,text:quickId==null?value:null);if(quickId==null&&_text.text.trim()==value)_text.clear();await _refresh();}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Message not sent. Please try again.')));}finally{if(mounted)setState(()=>_sending=false);}}
   @override void dispose(){_poll?.cancel();_service.dispose();_text.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>SafeArea(child:Container(decoration:const BoxDecoration(color:QorzDesign.canvas,borderRadius:BorderRadius.vertical(top:Radius.circular(24))),child:Padding(padding:EdgeInsets.only(bottom:MediaQuery.of(context).viewInsets.bottom),child:SizedBox(height:MediaQuery.of(context).size.height*.76,child:Column(children:[
@@ -32,7 +43,7 @@ class _BookingChatSheetState extends State<BookingChatSheet>{
       IconButton(onPressed:()=>Navigator.of(context).pop(),icon:const Icon(Icons.close))
     ])),
     const Divider(height:1,color:QorzDesign.border),
-    Expanded(child:_loading?const Center(child:CircularProgressIndicator()):_error!=null&&_messages.isEmpty?Center(child:TextButton(onPressed:_refresh,child:Text(_error!))):ListView.builder(padding:const EdgeInsets.symmetric(vertical:10),itemCount:_messages.length,itemBuilder:(context,i){
+    Expanded(child:_loading?const Center(child:CircularProgressIndicator()):_error!=null&&_messages.isEmpty?Center(child:TextButton(onPressed:_refresh,child:Text(_error!))):_messages.isEmpty?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.forum_outlined,size:34,color:Color(0xFF9A9188)),const SizedBox(height:8),const Text('No messages yet',style:TextStyle(fontWeight:FontWeight.w700,color:QorzDesign.ink)),const SizedBox(height:4),const Text('Send a message to your Hero when you need help.',textAlign:TextAlign.center,style:TextStyle(fontSize:12,color:Color(0xFF786F66)))])):ListView.builder(padding:const EdgeInsets.symmetric(vertical:10),itemCount:_messages.length,itemBuilder:(context,i){
       final m=_messages[i];final mine=m.senderId==_service.userId;
       return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(
         constraints:BoxConstraints(maxWidth:MediaQuery.of(context).size.width*.78),
