@@ -218,6 +218,8 @@ class QorzI18nTest {
         "Pin location on map",
         "Cashfree payout · ",
         "Rewards could not be loaded",
+        "Loading rewards",
+        "Please wait while your reward milestones are retrieved.",
         "Loading wallet and earnings",
         "Please wait while your wallet and payout information is retrieved.",
         "Wallet information could not be loaded",
