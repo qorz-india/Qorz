@@ -4,7 +4,8 @@ publish_to: "none"
 version: 1.0.0+1
 
 environment:
-  sdk: ">=3.4.0 <4.0.0"
+  sdk: ">=3.9.0 <4.0.0"
+  flutter: ">=3.35.0"
 
 dependencies:
   flutter:
@@ -15,7 +16,7 @@ dependencies:
   file_saver: ^0.3.1
   url_launcher: ^6.3.1
   share_plus: ^10.1.4
-  font_awesome_flutter: ^10.8.0
+  font_awesome_flutter: ^11.0.0
   geolocator: ^13.0.2
   maplibre_gl: ^0.27.1
   latlong2: ^0.9.1
