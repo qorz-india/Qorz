@@ -231,11 +231,11 @@ object QorzI18n {
         "Review the pickup, destination and trip details before choosing an action." to listOf("ಕ್ರಿಯೆ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಪಿಕಪ್, ಗಮ್ಯಸ್ಥಾನ ಮತ್ತು ಪ್ರಯಾಣದ ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.", "कोई कार्रवाई चुनने से पहले पिकअप, गंतव्य और यात्रा विवरण देखें।", "செயலைத் தேர்வு செய்வதற்கு முன் பிக்கப், சேருமிடம் மற்றும் பயண விவரங்களைப் பார்க்கவும்.", "చర్యను ఎంచుకునే ముందు పికప్, గమ్యస్థానం మరియు ట్రిప్ వివరాలను పరిశీలించండి."),
         "Route shown. Waiting for GPS to follow." to listOf("ಮಾರ್ಗ ತೋರಿಸಲಾಗಿದೆ. GPS ಅನುಸರಿಸಲು ಕಾಯಲಾಗುತ್ತಿದೆ.", "रूट दिखाया गया। GPS का अनुसरण करने की प्रतीक्षा है।", "பாதை காட்டப்பட்டது. GPS வழிகாட்டலுக்காக காத்திருக்கிறது.", "రూట్ చూపించబడింది. GPS అనుసరించడానికి వేచి ఉంది."),
         "In-app navigation active." to listOf("ಆಪ್‌ನಲ್ಲಿನ ನ್ಯಾವಿಗೇಶನ್ ಸಕ್ರಿಯವಾಗಿದೆ.", "ऐप में नेविगेशन सक्रिय है।", "செயலிக்குள் வழிசெலுத்தல் செயல்பாட்டில் உள்ளது.", "యాప్‌లో నావిగేషన్ సక్రియంగా ఉంది."),
-        "Destination coordinates are unavailable." to listOf("ಗಮ್ಯಸ್ಥಾನದ ನಿರ್ದೇಶಾಂಕಗಳು ಲಭ್ಯವಿಲ್ಲ.", "गंतव्य के निर्देशांक उपलब्ध नहीं हैं।", "சேருமிட ஆயத்தொலைவுகள் கிடைக்கவில்லை.", "గమ్యస్థాన కోఆర్డినేట్లు అందుబాటులో లేవు."),
-        "Open navigation in external map" to listOf("ಬಾಹ್ಯ ನಕ್ಷೆಯಲ್ಲಿ ನ್ಯಾವಿಗೇಶನ್ ತೆರೆಯಿರಿ", "बाहरी मैप में नेविगेशन खोलें", "வெளிப்புற வரைபடத்தில் வழிசெலுத்தலைத் திறக்கவும்", "బాహ్య మ్యాప్‌లో నావిగేషన్ తెరవండి"),
-        "Open external map" to listOf("ಬಾಹ್ಯ ನಕ್ಷೆ ತೆರೆಯಿರಿ", "बाहरी मैप खोलें", "வெளிப்புற வரைபடத்தைத் திறக்கவும்", "బాహ్య మ్యాప్‌ను తెరవండి"),
-        "No external map app is installed." to listOf("ಯಾವುದೇ ಬಾಹ್ಯ ನಕ್ಷೆ ಆಪ್ ಸ್ಥಾಪಿಸಿಲ್ಲ.", "कोई बाहरी मैप ऐप इंस्टॉल नहीं है।", "வெளிப்புற வரைபட செயலி நிறுவப்படவில்லை.", "బాహ్య మ్యాప్ యాప్ ఇన్‌స్టాల్ కాలేదు."),
-        "Customer phone number is unavailable." to listOf("ಗ್ರಾಹಕರ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಲಭ್ಯವಿಲ್ಲ.", "ग्राहक का मोबाइल नंबर उपलब्ध नहीं है।", "வாடிக்கையாளரின் மொபைல் எண் கிடைக்கவில்லை.", "కస్టమర్ మొబైల్ నంబర్ అందుబాటులో లేదు."),
+        QorzI18n.t("Destination coordinates are unavailable.") to listOf("ಗಮ್ಯಸ್ಥಾನದ ನಿರ್ದೇಶಾಂಕಗಳು ಲಭ್ಯವಿಲ್ಲ.", "गंतव्य के निर्देशांक उपलब्ध नहीं हैं।", "சேருமிட ஆயத்தொலைவுகள் கிடைக்கவில்லை.", "గమ్యస్థాన కోఆర్డినేట్లు అందుబాటులో లేవు."),
+        QorzI18n.t("Open navigation in external map") to listOf("ಬಾಹ್ಯ ನಕ್ಷೆಯಲ್ಲಿ ನ್ಯಾವಿಗೇಶನ್ ತೆರೆಯಿರಿ", "बाहरी मैप में नेविगेशन खोलें", "வெளிப்புற வரைபடத்தில் வழிசெலுத்தலைத் திறக்கவும்", "బాహ్య మ్యాప్‌లో నావిగేషన్ తెరవండి"),
+        QorzI18n.t("Open external map") to listOf("ಬಾಹ್ಯ ನಕ್ಷೆ ತೆರೆಯಿರಿ", "बाहरी मैप खोलें", "வெளிப்புற வரைபடத்தைத் திறக்கவும்", "బాహ్య మ్యాప్‌ను తెరవండి"),
+        QorzI18n.t("No external map app is installed.") to listOf("ಯಾವುದೇ ಬಾಹ್ಯ ನಕ್ಷೆ ಆಪ್ ಸ್ಥಾಪಿಸಿಲ್ಲ.", "कोई बाहरी मैप ऐप इंस्टॉल नहीं है।", "வெளிப்புற வரைபட செயலி நிறுவப்படவில்லை.", "బాహ్య మ్యాప్ యాప్ ఇన్‌స్టాల్ కాలేదు."),
+        QorzI18n.t("Customer phone number is unavailable.") to listOf("ಗ್ರಾಹಕರ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಲಭ್ಯವಿಲ್ಲ.", "ग्राहक का मोबाइल नंबर उपलब्ध नहीं है।", "வாடிக்கையாளரின் மொபைல் எண் கிடைக்கவில்லை.", "కస్టమర్ మొబైల్ నంబర్ అందుబాటులో లేదు."),
         "Trip starts automatically after valid OTP entry." to listOf("ಸರಿಯಾದ OTP ನಮೂದಿಸಿದ ನಂತರ ಪ್ರಯಾಣ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಪ್ರಾರಂಭವಾಗುತ್ತದೆ.", "सही OTP दर्ज करने के बाद यात्रा अपने आप शुरू होगी।", "சரியான OTP உள்ளிட்டதும் பயணம் தானாகத் தொடங்கும்.", "సరైన OTP నమోదు చేసిన తర్వాత ట్రిప్ ఆటోమేటిక్‌గా ప్రారంభమవుతుంది."),
         "VERIFYING OTP AND STARTING TRIP…" to listOf("OTP ಪರಿಶೀಲಿಸಿ ಪ್ರಯಾಣ ಪ್ರಾರಂಭಿಸಲಾಗುತ್ತಿದೆ…", "OTP सत्यापित करके यात्रा शुरू हो रही है…", "OTP சரிபார்த்து பயணம் தொடங்கப்படுகிறது…", "OTP ధృవీకరించి ట్రిప్ ప్రారంభిస్తోంది…"),
         "TAP TO VIEW FULL TRIP DETAILS" to listOf("ಪೂರ್ಣ ಪ್ರಯಾಣ ವಿವರಗಳನ್ನು ನೋಡಲು ಟ್ಯಾಪ್ ಮಾಡಿ", "पूरी यात्रा का विवरण देखने के लिए टैप करें", "முழு பயண விவரங்களைக் காண தட்டவும்", "పూర్తి ట్రిప్ వివరాల కోసం నొక్కండి"),
@@ -1203,7 +1203,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                             Text(QorzI18n.t("NEW BOOKING"), modifier = Modifier.weight(1f), color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             Text("₹" + HeroAlertText.fare(booking), color = Color.Black, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
                         }
-                        Text("Review the pickup, destination and trip details before choosing an action.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                        Text(QorzI18n.t("Review the pickup, destination and trip details before choosing an action."), color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                         Spacer(Modifier.height(12.dp))
                         @Composable
                         fun LocationBlock(label: String, address: String, distance: String, eta: String) {
@@ -1984,7 +1984,7 @@ private fun ActiveTripScreen(
                                     }
                                 } catch (e: Exception) { Log.w("QORZ_TRIP_NAV", "In-app navigation camera failed", e) }
                             }
-                            Toast.makeText(context, if (heroLocation == null) "Route shown. Waiting for GPS to follow." else "In-app navigation active.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, if (heroLocation == null) QorzI18n.t("Route shown. Waiting for GPS to follow.") else QorzI18n.t("In-app navigation active."), Toast.LENGTH_SHORT).show()
                         }
                     },
                     modifier = Modifier.size(46.dp),
@@ -2057,7 +2057,7 @@ private fun ActiveTripScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        QorzI18n.t(if (busy) "VERIFYING OTP AND STARTING TRIP…" else "Trip starts automatically after valid OTP entry."),
+                        QorzI18n.t(if (busy) "VERIFYING OTP AND STARTING TRIP…" else QorzI18n.t("Trip starts automatically after valid OTP entry.")),
                         color = if (busy) Orange else Muted,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
