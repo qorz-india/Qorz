@@ -27,7 +27,11 @@ class QorzI18nTest {
         "Allow notifications so you can receive booking alerts, trip updates and important account messages.",
         "ALLOW NOTIFICATIONS",
         "NOT NOW",
-        "Notifications are optional. You can enable them later in Android Settings."
+        "Notifications are optional. You can enable them later in Android Settings.",
+        "Loading your trips",
+        "Please wait while your latest trip history is retrieved.",
+        "Trips could not be loaded",
+        "RETRY"
     )
 
     @After
