@@ -41,12 +41,18 @@ Path("android/app/proguard-rules.pro").write_text("""# Preserve the native OTP b
 """)
 p = Path("android/app/src/main/AndroidManifest.xml")
 s = p.read_text().replace('android:label="customer"', 'android:label="QORZ"')
-permission = '    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
-if "android.permission.INTERNET" not in s:
-    marker = "    <application"
-    if marker not in s:
-        raise SystemExit("AndroidManifest.xml is missing the application element")
-    s = s.replace(marker, permission + marker, 1)
+permissions = [
+    "android.permission.INTERNET",
+    "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.ACCESS_COARSE_LOCATION",
+    "android.permission.POST_NOTIFICATIONS",
+]
+for permission in permissions:
+    if permission not in s:
+        marker = "    <application"
+        if marker not in s:
+            raise SystemExit("AndroidManifest.xml is missing the application element")
+        s = s.replace(marker, f'    <uses-permission android:name="{permission}" />\\n' + marker, 1)
 meta = '''        <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="qorz_customer_updates" />
@@ -54,6 +60,6 @@ meta = '''        <meta-data
 if 'com.google.firebase.messaging.default_notification_channel_id' not in s:
     marker = '    <application'
     if marker not in s: raise SystemExit("AndroidManifest.xml is missing the application element")
-    s = s.replace(marker, marker + '\\n' + meta, 1)
+    s = s.replace(marker, marker + '\n' + meta, 1)
 p.write_text(s)
 PY
