@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'booking_chat_service.dart';
 import 'chat_unread_service.dart';
@@ -13,6 +16,10 @@ class BookingChatSheet extends StatefulWidget {
 }
 class _BookingChatSheetState extends State<BookingChatSheet>{
   final _service=BookingChatService();
+  static const _pushUrl='https://wuoxlqhjguyvbehfhlot.supabase.co';
+  static const _pushKey='sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-';
+  static const _secureStorage=FlutterSecureStorage();
+  final _pushClient=http.Client();
   final _readState=ChatUnreadService();
   final _text=TextEditingController();
   List<ChatMessage> _messages=[];
@@ -34,8 +41,35 @@ class _BookingChatSheetState extends State<BookingChatSheet>{
       _refreshing = false;
     }
   }
-  Future<void> _send({String? quickId}) async {final value=_text.text.trim();if(_sending||(quickId==null&&(value.isEmpty||value.length>2000)))return;setState(()=>_sending=true);try{await _service.send(widget.bookingId,quickId:quickId,text:quickId==null?value:null);if(quickId==null&&_text.text.trim()==value)_text.clear();await _refresh();}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Message not sent. Please try again.')));}finally{if(mounted)setState(()=>_sending=false);}}
-  @override void dispose(){_poll?.cancel();_service.dispose();_readState.dispose();_text.dispose();super.dispose();}
+  Future<void> _send({String? quickId}) async {
+    final value=_text.text.trim();
+    if(_sending||(quickId==null&&(value.isEmpty||value.length>2000)))return;
+    setState(()=>_sending=true);
+    try {
+      await _service.send(widget.bookingId,quickId:quickId,text:quickId==null?value:null);
+      if(quickId==null&&_text.text.trim()==value)_text.clear();
+      await _refresh();
+      // Trigger push only after the chat row is persisted; push failure never rolls back chat.
+      try {
+        final rows=await _service.load(widget.bookingId);
+        final own=rows.where((m)=>m.senderId==_service.userId).toList();
+        if(own.isNotEmpty) {
+          own.sort((a,b)=>b.createdAt.compareTo(a.createdAt));
+          final token=await _secureStorage.read(key:'customer_access_token');
+          if(token!=null&&token.isNotEmpty) {
+            await _pushClient.post(
+              Uri.parse('$_pushUrl/functions/v1/notify-partner-chat'),
+              headers:{'apikey':_pushKey,'Authorization':'Bearer $token','Content-Type':'application/json'},
+              body:jsonEncode({'message_id':own.first.id}),
+            ).timeout(const Duration(seconds:8));
+          }
+        }
+      } catch (_) { /* Chat remains delivered in-app if push is unavailable. */ }
+    } catch (_) {
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Message not sent. Please try again.')));
+    } finally {if(mounted)setState(()=>_sending=false);}
+  }
+  @override void dispose(){_poll?.cancel();_service.dispose();_readState.dispose();_text.dispose();_pushClient.close();super.dispose();}
   @override Widget build(BuildContext context)=>SafeArea(child:Container(decoration:const BoxDecoration(color:QorzDesign.canvas,borderRadius:BorderRadius.vertical(top:Radius.circular(24))),child:Padding(padding:EdgeInsets.only(bottom:MediaQuery.of(context).viewInsets.bottom),child:SizedBox(height:MediaQuery.of(context).size.height*.76,child:Column(children:[
     Padding(padding:const EdgeInsets.fromLTRB(18,16,12,12),child:Row(children:[
       const Icon(Icons.support_agent_rounded,color:Color(0xFFE76523),size:27),
