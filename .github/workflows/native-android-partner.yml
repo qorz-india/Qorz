@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - native-android-partner
+      - chat-fix-hero
 
 concurrency:
   group: qorz-hero-native-${{ github.ref }}
