@@ -12,7 +12,6 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 import 'package:geolocator/geolocator.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'main.dart';
 import 'design_system.dart';
@@ -21,6 +20,7 @@ import 'customer_data_service.dart';
 import 'booking_chat_sheet.dart';
 import 'chat_quick_replies.dart';
 import 'booking_fare_calculator.dart';
+import 'qorz_map_view.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -30,18 +30,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   static const storage = FlutterSecureStorage();
-  static const _mapboxToken = String.fromEnvironment('QORZ_CUSTOMER_MAPBOX_TOKEN');
-  bool _mapboxTilesFailed = false;
   String? _routeError;
-  String get _mapTileUrl =>
-      'https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}?access_token={accessToken}';
-  void _mapTileError(TileImage tile, Object error, StackTrace? stackTrace) {
-    if (_mapboxToken.startsWith('pk.') && !_mapboxTilesFailed) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !_mapboxTilesFailed) setState(() => _mapboxTilesFailed = true);
-      });
-    }
-  }
   final scaffoldKey = GlobalKey<ScaffoldState>();
   final pickup = TextEditingController();
   final destination = TextEditingController();
@@ -336,13 +325,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _chooseMapPin(bool isPickup) async {
     final current = isPickup ? selectedPickup : selectedDrop;
     LatLng point = current == null ? const LatLng(12.9716, 77.5946) : LatLng((current['lat'] as num).toDouble(), (current['lon'] as num).toDouble());
-    final controller = MapController();
     final chosen = await showModalBottomSheet<LatLng>(context: context, useRootNavigator: true, isScrollControlled: true, backgroundColor: Colors.white, builder: (ctx) => SizedBox(height: MediaQuery.of(ctx).size.height * .78, child: Column(children: [
       const Padding(padding: EdgeInsets.all(12), child: Text('Tap the map to pin your location', style: TextStyle(fontWeight: FontWeight.w800))),
-      Expanded(child: StatefulBuilder(builder: (ctx, refresh) => FlutterMap(mapController: controller, options: MapOptions(initialCenter: point, initialZoom: 13, onTap: (tap, pos) { point = pos; refresh(() {}); }), children: [
-        TileLayer(urlTemplate: _mapTileUrl, additionalOptions: const {'accessToken': _mapboxToken}, userAgentPackageName: 'in.qorz.customer', errorTileCallback: _mapTileError),
-        MarkerLayer(markers: [Marker(point: point, width: 42, height: 42, child: const Icon(Icons.location_pin, color: qorzRed, size: 40))]),
-      ]))),
+      Expanded(child: StatefulBuilder(builder: (ctx, refresh) => QorzMapView(center: point, zoom: 13, markers: [QorzMapMarker(id: 'pin', position: point, color: qorzRed, radius: 10)], onTap: (position) { point = position; refresh(() {}); }))),
       SafeArea(child: Padding(padding: const EdgeInsets.all(12), child: SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.of(ctx).pop(point), child: const Text('USE THIS LOCATION'))))),
     ])));
     if (chosen == null || !mounted) return;
@@ -704,16 +689,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(14),
-          child: SizedBox(height: 154, child: FlutterMap(
-            options: MapOptions(initialCameraFit: CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(28)), initialZoom: 12, interactionOptions: const InteractionOptions(flags: InteractiveFlag.none)),
-            children: [
-              TileLayer(urlTemplate: _mapTileUrl, additionalOptions: const {'accessToken': _mapboxToken}, userAgentPackageName: 'in.qorz.customer', errorTileCallback: _mapTileError),
-              PolylineLayer(polylines: [Polyline(points: routePoints, strokeWidth: 5, color: qorzOrange)]),
-              MarkerLayer(markers: [
-                Marker(point: routePoints.first, width: 30, height: 30, child: const Icon(Icons.trip_origin, color: Color(0xFF23834A), size: 25)),
-                Marker(point: routePoints.last, width: 34, height: 34, child: const Icon(Icons.location_pin, color: qorzRed, size: 32)),
-              ]),
-            ],
+          child: SizedBox(height: 154, child: QorzMapView(
+            center: LatLng((routePoints.first.latitude + routePoints.last.latitude) / 2, (routePoints.first.longitude + routePoints.last.longitude) / 2),
+            zoom: 11.5, interactive: false, route: routePoints,
+            markers: [QorzMapMarker(id: 'pickup', position: routePoints.first, color: const Color(0xFF23834A)), QorzMapMarker(id: 'drop', position: routePoints.last, color: qorzRed)],
           )),
         ),
         const SizedBox(height: 10),
@@ -1745,7 +1724,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     bool? routingToDrop;
     bool trackingClosed = false, pollingTracking = false;
     final trackingStartedAt = DateTime.now();
-    final mapController = MapController();
     late StateSetter refreshDialog;
     final dialogFuture = showDialog<void>(
       context: context,
@@ -1801,26 +1779,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             SizedBox(
               height: MediaQuery.of(ctx).size.height * .36,
               width: double.infinity,
-              child: FlutterMap(
-              mapController: mapController,
-              options: MapOptions(
-                initialCenter: center,
-                initialZoom: 15,
-                initialCameraFit: markers.length > 1
-                    ? CameraFit.bounds(
-                        bounds: LatLngBounds.fromPoints(markers.map((m) => m.point).toList()),
-                        padding: const EdgeInsets.all(46),
-                      )
-                    : null,
+              child: QorzMapView(
+                center: center, zoom: 14.5,
+                followMarkerId: driverLat != null && driverLng != null ? 'hero' : null,
+                route: route.length > 1 ? route : (pickupLat != null && pickupLng != null && dropLat != null && dropLng != null ? [LatLng(pickupLat, pickupLng), LatLng(dropLat, dropLng)] : const []),
+                markers: [
+                  if (pickupLat != null && pickupLng != null) QorzMapMarker(id: 'pickup', position: LatLng(pickupLat, pickupLng), color: const Color(0xFF23834A)),
+                  if (dropLat != null && dropLng != null) QorzMapMarker(id: 'drop', position: LatLng(dropLat, dropLng), color: qorzRed),
+                  if (driverLat != null && driverLng != null) QorzMapMarker(id: 'hero', position: LatLng(driverLat, driverLng), color: const Color(0xFFE76523), isHero: true),
+                ],
               ),
-              children: [
-                TileLayer(urlTemplate: _mapTileUrl, additionalOptions: const {'accessToken': _mapboxToken}, userAgentPackageName: 'in.qorz.customer', errorTileCallback: _mapTileError),
-                if (route.length > 1) PolylineLayer(polylines: [Polyline(points: route, strokeWidth: 4, color: qorzOrange.withValues(alpha: .75))])
-                else if (pickupLat != null && pickupLng != null && dropLat != null && dropLng != null)
-                  PolylineLayer(polylines: [Polyline(points: [LatLng(pickupLat, pickupLng), LatLng(dropLat, dropLng)], strokeWidth: 4, color: qorzOrange.withValues(alpha: .75))]),
-                MarkerLayer(markers: markers),
-              ],
-            )),
             ),
             Container(
               width: double.infinity,
@@ -1921,7 +1889,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               try {
                 final coordinates = '${latestPoint.longitude},${latestPoint.latitude};$targetLng,$targetLat';
                 final params = {'overview':'false','steps':'false'};
-                final uri = _mapboxToken.startsWith('pk.') ? Uri.https('api.mapbox.com','/directions/v5/mapbox/driving/$coordinates',{...params,'access_token':_mapboxToken}) : Uri.https('router.project-osrm.org','/route/v1/driving/$coordinates',params);
+                final uri = Uri.https('router.project-osrm.org','/route/v1/driving/$coordinates',params);
                 final response = await http.get(uri).timeout(const Duration(seconds: 6));
                 final route = (jsonDecode(response.body)['routes'] as List).first as Map;
                 liveDistanceKm = (route['distance'] as num).toDouble()/1000;
@@ -2011,7 +1979,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 10),
                 TextFormField(controller: place, minLines: 2, maxLines: 3, decoration: const InputDecoration(labelText: 'Full address', alignLabelWithHint: true), validator: (v) => v == null || v.trim().isEmpty ? 'Enter an address.' : null),
                 Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () async {
-                  final chosen = await showModalBottomSheet<LatLng>(context: context, useRootNavigator: true, isScrollControlled: true, builder: (ctx) { LatLng point = const LatLng(12.9716, 77.5946); return StatefulBuilder(builder: (ctx, refresh) => SizedBox(height: MediaQuery.of(ctx).size.height * .78, child: Column(children: [const Padding(padding: EdgeInsets.all(16), child: Text('Tap the map to pin your location')), Expanded(child: FlutterMap(options: MapOptions(initialCenter: point, initialZoom: 13, onTap: (_, pos) => refresh(() => point = pos)), children: [TileLayer(urlTemplate: _mapTileUrl, additionalOptions: const {'accessToken': _mapboxToken}, userAgentPackageName: 'in.qorz.customer', errorTileCallback: _mapTileError), MarkerLayer(markers: [Marker(point: point, width: 42, height: 42, child: const Icon(Icons.location_pin, color: qorzRed, size: 40))])])), SafeArea(child: FilledButton(onPressed: () => Navigator.of(ctx).pop(point), child: const Text('USE THIS LOCATION')))]))); });
+                  final chosen = await showModalBottomSheet<LatLng>(context: context, useRootNavigator: true, isScrollControlled: true, builder: (ctx) { LatLng point = const LatLng(12.9716, 77.5946); return StatefulBuilder(builder: (ctx, refresh) => SizedBox(height: MediaQuery.of(ctx).size.height * .78, child: Column(children: [const Padding(padding: EdgeInsets.all(16), child: Text('Tap the map to pin your location')), Expanded(child: QorzMapView(center: point, zoom: 13, markers: [QorzMapMarker(id: 'pin', position: point, color: qorzRed, radius: 10)], onTap: (position) => refresh(() => point = position))), SafeArea(child: FilledButton(onPressed: () => Navigator.of(ctx).pop(point), child: const Text('USE THIS LOCATION')))]))); });
                   if (chosen == null) return;
                   try { final result = await _reverseGeocode(chosen.latitude, chosen.longitude); if (sheetContext.mounted) place.text = result['label'].toString(); } catch (e) { if (mounted) _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
                 }, icon: const Icon(Icons.map_outlined), label: const Text('PIN ON MAP'))),
@@ -3471,6 +3439,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 leading: const Icon(Icons.bookmark_rounded, color: qorzOrange, size: 18),
                 title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                 onTap: () {
+                  if (isPickup) _stopCurrentLocationRefresh();
                   final chosen = {...place, 'label': label}; controller.text = label;
                   setState(() {
                     if (isPickup) { selectedPickup = chosen; pickupSuggestions = []; }
@@ -3629,15 +3598,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _showRouteMap() async {
     if (routePoints.isEmpty) return;
-    final bounds = LatLngBounds.fromPoints(routePoints);
-    final controller = MapController();
     await showModalBottomSheet<void>(context: context, isScrollControlled: true, backgroundColor: Colors.white, builder: (ctx) => SizedBox(height: MediaQuery.of(ctx).size.height * .78, child: Column(children: [
       Padding(padding: const EdgeInsets.all(14), child: Text('${routeKm?.toStringAsFixed(1)} km • ${routeMinutes?.round()} min', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
-      Expanded(child: FlutterMap(mapController: controller, options: MapOptions(initialCameraFit: CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(35)), initialZoom: 12), children: [
-        TileLayer(urlTemplate: _mapTileUrl, additionalOptions: const {'accessToken': _mapboxToken}, userAgentPackageName: 'in.qorz.customer', errorTileCallback: _mapTileError),
-        PolylineLayer(polylines: [Polyline(points: routePoints, strokeWidth: 5, color: qorzOrange)]),
-        MarkerLayer(markers: [Marker(point: routePoints.first, width: 34, height: 34, child: const Icon(Icons.trip_origin, color: Colors.green, size: 28)), Marker(point: routePoints.last, width: 34, height: 34, child: const Icon(Icons.location_pin, color: qorzRed, size: 34))]),
-      ])),
+      Expanded(child: QorzMapView(
+        center: LatLng((routePoints.first.latitude + routePoints.last.latitude) / 2, (routePoints.first.longitude + routePoints.last.longitude) / 2),
+        zoom: 11.5, route: routePoints,
+        markers: [QorzMapMarker(id: 'pickup', position: routePoints.first, color: const Color(0xFF23834A)), QorzMapMarker(id: 'drop', position: routePoints.last, color: qorzRed)],
+      )),
       SafeArea(child: TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CLOSE'))),
     ])));
   }
@@ -3666,14 +3633,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       Object? primaryError;
       try {
         if (!_mapboxToken.startsWith('pk.')) throw Exception('Mapbox public token not configured');
-        route = await fetchRoute(Uri.https('api.mapbox.com', '/directions/v5/mapbox/driving/$coordinates', {...params, 'access_token': _mapboxToken}));
+        route = await fetchRoute(Uri.https('router.project-osrm.org', '/route/v1/driving/$coordinates', params));
       } catch (e) {
         primaryError = e;
-        try {
-          route = await fetchRoute(Uri.https('router.project-osrm.org', '/route/v1/driving/$coordinates', params));
-        } catch (fallbackError) {
-          throw Exception('Mapbox: $primaryError; road fallback: $fallbackError');
-        }
+        throw Exception('Road route unavailable: $primaryError');
       }
       if (!mounted || requestId != _routeRequestId || !identical(from, selectedPickup) || !identical(to, selectedDrop)) return;
       final points = _decodeRoute(route['geometry'] as String);
