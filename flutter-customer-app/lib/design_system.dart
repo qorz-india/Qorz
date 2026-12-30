@@ -289,3 +289,85 @@ class QorzStatusPill extends StatelessWidget {
     );
   }
 }
+
+
+/// Shared, presentation-only feedback surface for loading, empty and error
+/// states. Callers own retry/navigation behavior and business state.
+class QorzFeedbackPanel extends StatelessWidget {
+  const QorzFeedbackPanel({
+    super.key,
+    required this.title,
+    required this.message,
+    this.icon = Icons.info_outline_rounded,
+    this.isError = false,
+    this.actionLabel,
+    this.onAction,
+    this.loading = false,
+  });
+
+  final String title;
+  final String message;
+  final IconData icon;
+  final bool isError;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = isError ? QorzDesign.red : QorzDesign.orange;
+    return QorzSurfaceCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (loading)
+            SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: tone,
+              ),
+            )
+          else
+            Icon(icon, size: 28, color: tone),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: QorzDesign.ink,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: QorzDesign.muted,
+              fontSize: 13,
+              height: 1.45,
+            ),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 14),
+            OutlinedButton(
+              onPressed: onAction,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: tone,
+                side: BorderSide(color: tone.withValues(alpha: .35)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(QorzDesign.radiusControl),
+                ),
+              ),
+              child: Text(actionLabel!),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
