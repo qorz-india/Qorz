@@ -68,7 +68,22 @@ class QorzI18nTest {
         "SLIDE TO COLLECT FARE",
         "PLEASE WAIT…",
         "REACHED PICKUP",
-        "COMPLETE TRIP"
+        "COMPLETE TRIP",
+        "Create your QORZ Hero account. You can add your profile and vehicle details later.",
+        "Change mobile number",
+        "10-digit mobile number",
+        "ANNOUNCE TRIP",
+        "Loading bookings, earnings and account status…",
+        "Preparing your dashboard",
+        "Pickup · ",
+        "Drop · ",
+        "Pickup: ",
+        "Drop: ",
+        "1 completed trips",
+        "10 completed trips",
+        "25 completed trips",
+        "50 completed trips",
+        "100 completed trips"
     )
 
     @After
