@@ -427,28 +427,6 @@ class CustomerDataService {
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
   }
 
-  Future<void> registerCustomerPushToken(String fcmToken) async {
-    if (fcmToken.trim().isEmpty) return;
-    final uid = await _storage.read(key: 'customer_user_id');
-    if (uid == null || uid.isEmpty) return;
-    final uri = Uri.parse('$_url/rest/v1/customer_push_tokens').replace(
-      queryParameters: {'on_conflict': 'fcm_token'},
-    );
-    final response = await _qorzHttp.post(
-      uri,
-      headers: {...await _headers(), 'Prefer': 'resolution=merge-duplicates,return=minimal'},
-      body: jsonEncode({
-        'user_id': uid,
-        'fcm_token': fcmToken,
-        'platform': 'android',
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      }),
-    ).timeout(const Duration(seconds: 20));
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(_error(response));
-    }
-  }
-
   Future<bool> dispatchCustomerBooking(String bookingId) async {
     final token=await _validAccessToken();
     try {
