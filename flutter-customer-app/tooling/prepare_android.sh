@@ -11,6 +11,22 @@ python3 - <<'PY'
 from pathlib import Path
 p = Path("android/app/build.gradle.kts")
 s = p.read_text()
+# flutter_local_notifications 23.x and AndroidX Core 1.19 require compileSdk 37.
+import re
+s, n = re.subn(r'compileSdk\\s*=\\s*flutter\\.compileSdkVersion', 'compileSdk = 37', s, count=1)
+if n != 1:
+    raise SystemExit('Cannot safely set generated Android compileSdk to 37')
+# Enable Java 8+ API desugaring required by flutter_local_notifications.
+if 'isCoreLibraryDesugaringEnabled' not in s:
+    marker = '    compileOptions {\\n'
+    if marker not in s:
+        raise SystemExit('Cannot locate Android compileOptions block')
+    s = s.replace(marker, marker + '        isCoreLibraryDesugaringEnabled = true\\n', 1)
+if 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:' not in s:
+    marker = 'dependencies {\\n'
+    if marker not in s:
+        raise SystemExit('Cannot locate Android dependencies block')
+    s = s.replace(marker, marker + '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\\n', 1)
 plugin = '    id("com.google.gms.google-services") version "4.4.4"\n'
 if 'com.google.gms.google-services' not in s:
     marker = '    id("dev.flutter.flutter-gradle-plugin")\n'
