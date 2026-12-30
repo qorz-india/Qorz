@@ -41,7 +41,8 @@ class QorzI18nTest {
         "Message customer…",
         "Send",
         "Message not sent. Try again.",
-        "Unable to load chat. Please retry."
+        "Unable to load chat. Please retry.",
+        "Chat could not be refreshed"
     )
 
     @After
