@@ -111,8 +111,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     CustomerPushService.instance.initialize(
       onNotificationTap: (payload) {
         if (!mounted) return;
+        final bookingId = payload['booking_id']?.toString();
+        final isChatMessage = payload['type']?.toString() == 'chat_message';
         setState(() => tab = 1);
-        _loadBookings();
+        _loadBookings().then((_) {
+          if (!mounted || !isChatMessage || bookingId == null || bookingId.isEmpty) return;
+          CustomerBooking? target;
+          for (final booking in bookings) {
+            if (booking.id == bookingId) {
+              target = booking;
+              break;
+            }
+          }
+          if (target == null || target.assignedDriverId == null || target.assignedDriverId!.isEmpty ||
+              !const ['accepted', 'assigned', 'driver_assigned', 'driver_arrived', 'arrived', 'trip_started', 'in_progress'].contains(target.status.toLowerCase())) return;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            showModalBottomSheet<void>(
+              context: context,
+              useRootNavigator: true,
+              isScrollControlled: true,
+              builder: (_) => BookingChatSheet(bookingId: target!.id),
+            ).then((_) => _refreshChatUnreadCounts());
+          });
+        });
       },
     ).catchError((_) {});
     WidgetsBinding.instance.addPostFrameCallback((_) => _promptForProfileIfNeeded());
