@@ -2696,10 +2696,21 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
 
 @Composable
 private fun PartnerStatCard(title: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E7EA)), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(value, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(QorzI18n.t(title), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, lineHeight = 11.sp)
+    HeroSurfaceCard(modifier = modifier) {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text(value, color = HeroDesign.Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(
+                QorzI18n.t(title),
+                color = HeroDesign.Muted,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 12.sp,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
         }
     }
 }
