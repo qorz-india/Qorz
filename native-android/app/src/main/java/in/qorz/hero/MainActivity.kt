@@ -1051,12 +1051,14 @@ private fun PartnerNotificationsContent(onBack: () -> Unit) {
             TextButton(onClick = onBack, modifier = Modifier.height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)) { Text(QorzI18n.t("CLOSE"), color = Orange, fontWeight = FontWeight.Bold) }
         }
         HorizontalDivider(color = Line)
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(Icons.Filled.Notifications, contentDescription = null, tint = Muted, modifier = Modifier.size(34.dp))
-            Spacer(Modifier.height(14.dp))
-            Text(QorzI18n.t("No notifications yet"), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Text(QorzI18n.t("New booking and account updates will appear here."), color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+        Box(
+            Modifier.fillMaxSize().padding(18.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            HeroFeedbackPanel(
+                title = QorzI18n.t("No notifications yet"),
+                message = QorzI18n.t("New booking and account updates will appear here.")
+            )
         }
     }
 }
