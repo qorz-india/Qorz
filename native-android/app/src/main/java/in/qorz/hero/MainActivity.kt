@@ -1197,7 +1197,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             TextButton(onClick = {
                 showBatteryOptimizationDialog = false
                 scope.launch { activateNativePresence() }
-            }) { Text("CONTINUE WITHOUT", color = Ink) }
+            }) { Text(QorzI18n.t("CONTINUE WITHOUT"), color = Ink) }
         },
         containerColor = Color.White
     )
@@ -3606,7 +3606,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
      Text(QorzI18n.t("Fare / seat"),color=Ink,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
      OutlinedButton(onClick={ssFare=String.format(java.util.Locale.US,"%.2f",(fareValue-10.0).coerceAtLeast(0.01))},enabled=fareValue>0.01){Text("− ₹10")}
-     OutlinedTextField(value=ssFare,onValueChange={ssFare=it.filter{ch->ch.isDigit()||ch==46.toChar()}.take(9)},modifier=Modifier.width(112.dp),singleLine=true,label={Text("₹ / seat")})
+     OutlinedTextField(value=ssFare,onValueChange={ssFare=it.filter{ch->ch.isDigit()||ch==46.toChar()}.take(9)},modifier=Modifier.width(112.dp),singleLine=true,label={Text(QorzI18n.t("₹ / seat"))})
      OutlinedButton(onClick={if(ssPlusSteps<5 && fareValue>0){ssFare=String.format(java.util.Locale.US,"%.2f",fareValue+10.0);ssPlusSteps++}},enabled=fareValue>0 && ssPlusSteps<5){Text("+ ₹10")}
     }
     Text(QorzI18n.t("Base rate uses Book a Cab per-km pricing divided by full vehicle capacity. Plus: maximum 5 × ₹10. Minus: unlimited ₹10 steps."),color=Muted,fontSize=11.sp,lineHeight=15.sp)
