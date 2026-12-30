@@ -27,6 +27,31 @@ class BookingChatService {
     if(r.statusCode != 200) throw Exception('Unable to load chat. Please try again.');
     return (jsonDecode(r.body) as List).map((e)=>ChatMessage.fromJson(Map<String,dynamic>.from(e as Map))).toList();
   }
+  Future<int> unreadCount(String bookingId, {DateTime? bookingCreatedAt}) async {
+    final headers = await _headers();
+    final stored = await _storage.read(key: 'customer_chat_read_$bookingId');
+    final cursor = DateTime.tryParse(stored ?? '') ?? bookingCreatedAt;
+    final params = <String, String>{
+      'booking_id': 'eq.$bookingId',
+      'sender_type': 'eq.driver',
+      'select': 'id',
+      'limit': '200',
+      if (cursor != null) 'created_at': 'gt.${cursor.toUtc().toIso8601String()}',
+    };
+    final uri = Uri.parse('$_url/rest/v1/chat_messages').replace(queryParameters: params);
+    final response = await _client.get(uri, headers: headers).timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) throw Exception('Unable to refresh chat unread count.');
+    return (jsonDecode(response.body) as List).length;
+  }
+
+  Future<void> markRead(String bookingId, {DateTime? through}) async {
+    final key = 'customer_chat_read_$bookingId';
+    final previous = DateTime.tryParse(await _storage.read(key: key) ?? '');
+    final candidate = (through ?? DateTime.now()).toUtc();
+    final cursor = previous != null && previous.isAfter(candidate) ? previous : candidate;
+    await _storage.write(key: key, value: cursor.toIso8601String());
+  }
+
   Future<void> send(String bookingId,{String? text,String? quickId}) async {
     final headers=await _headers();
     final r=await _client.post(Uri.parse('$_url/rest/v1/chat_messages'),headers:headers,body:jsonEncode({'booking_id':bookingId,'sender_id':userId,'sender_type':'customer','message_type':quickId==null?'text':'quick_reply',if(quickId!=null)'quick_reply_id':quickId,if(text!=null)'original_text':text,if(text!=null)'original_language':'en',if(text!=null)'english_text':text})).timeout(const Duration(seconds:20));
