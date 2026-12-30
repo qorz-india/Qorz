@@ -1102,7 +1102,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                             Text(QorzI18n.t("NEW BOOKING"), modifier = Modifier.weight(1f), color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             Text("₹" + HeroAlertText.fare(booking), color = Color.Black, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Text("Review the pickup, destination and trip details before choosing an action.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                        Spacer(Modifier.height(12.dp))
                         @Composable
                         fun LocationBlock(label: String, address: String, distance: String, eta: String) {
                             Column(Modifier.fillMaxWidth()) {

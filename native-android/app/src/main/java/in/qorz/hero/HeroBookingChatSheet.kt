@@ -74,13 +74,30 @@ private suspend fun translate(text:String,from:String,to:String):String {
  LaunchedEffect(id){while(true){refresh();delay(3000)}}
  BackHandler(onBack=onClose)
  ModalBottomSheet(onDismissRequest=onClose){
-  Column(Modifier.fillMaxWidth().padding(16.dp)){
-   Text("Chat",style=MaterialTheme.typography.titleLarge)
-   LazyColumn(Modifier.weight(1f,false)){items(messages){m->Text(if(m.optString("message_type")=="quick_reply") label(m.optString("quick_reply_id")) else m.optString("display").ifBlank{m.optString("original_text")},Modifier.fillMaxWidth().padding(8.dp))}}
-   if(error.isNotBlank())Text(error)
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){quick.keys.forEach{k->TextButton(onClick={if(!sending)scope.launch{sending=true;try{val r=activity.authenticatedPost(chatPath,JSONObject().put("booking_id",id).put("quick_reply_id",k));if(r.ok)refresh() else error=r.message}finally{sending=false}}},enabled=!sending,modifier=Modifier.weight(1f)){Text(label(k),maxLines=3)}}}
-   OutlinedTextField(draft,{draft=it},Modifier.fillMaxWidth(),singleLine=true)
-   Button(onClick={val text=draft.trim();if(text.isNotBlank()&&!sending)scope.launch{sending=true;try{val language=lang();val english=translate(text,language,"en");val r=activity.authenticatedPost(chatPath,JSONObject().put("booking_id",id).put("original_text",text).put("original_language",language).put("english_text",english));if(r.ok){draft="";refresh()}else error=r.message}finally{sending=false}}},enabled=!sending&&draft.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Send")}
+  Column(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=12.dp)){
+   Text("Chat with customer",style=MaterialTheme.typography.titleLarge,color=Ink,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
+   Text("Messages between you (Hero) and the customer for this booking.",style=MaterialTheme.typography.bodySmall,color=Muted)
+   Spacer(Modifier.height(12.dp))
+   LazyColumn(Modifier.weight(1f,false),contentPadding=PaddingValues(vertical=6.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(messages){m->
+    val mine=m.optString("sender_type")=="driver"
+    val message=if(m.optString("message_type")=="quick_reply") label(m.optString("quick_reply_id")) else m.optString("display").ifBlank{m.optString("original_text")}
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=if(mine)Arrangement.End else Arrangement.Start){
+     Surface(color=if(mine)Color(0xFFFFEBDD) else Color(0xFFF1F3F5),shape=RoundedCornerShape(topStart=16.dp,topEnd=16.dp,bottomStart=if(mine)16.dp else 4.dp,bottomEnd=if(mine)4.dp else 16.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(mine)Color(0xFFFFD2B0) else Line),modifier=Modifier.widthIn(max=300.dp)){
+      Column(Modifier.padding(horizontal=13.dp,vertical=9.dp)){
+       Text(if(mine)"You (Hero)" else "Customer",style=MaterialTheme.typography.labelSmall,color=if(mine)Orange else Muted,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
+       Spacer(Modifier.height(3.dp))
+       Text(message,color=Ink,style=MaterialTheme.typography.bodyMedium)
+      }
+     }
+    }
+   }}
+   if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
+   Text("QUICK MESSAGES",style=MaterialTheme.typography.labelSmall,color=Muted,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
+   Column(verticalArrangement=Arrangement.spacedBy(2.dp)){quick.keys.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){row.forEach{k->TextButton(onClick={if(!sending)scope.launch{sending=true;try{val r=activity.authenticatedPost(chatPath,JSONObject().put("booking_id",id).put("quick_reply_id",k));if(r.ok)refresh() else error=r.message}finally{sending=false}}},enabled=!sending,modifier=Modifier.weight(1f)){Text(label(k),maxLines=2)}}}}}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+    OutlinedTextField(draft,{draft=it},Modifier.weight(1f),singleLine=true,placeholder={Text("Message customer…")})
+    Button(onClick={val text=draft.trim();if(text.isNotBlank()&&!sending)scope.launch{sending=true;try{val language=lang();val english=translate(text,language,"en");val r=activity.authenticatedPost(chatPath,JSONObject().put("booking_id",id).put("original_text",text).put("original_language",language).put("english_text",english));if(r.ok){draft="";refresh()}else error=r.message}finally{sending=false}}},enabled=!sending&&draft.isNotBlank()){Text("Send")}
+   }
    Spacer(Modifier.height(16.dp))
   }
  }
