@@ -131,6 +131,8 @@ jobs:
           done
           sudo apt-get -o Acquire::Retries=3 update
           sudo apt-get install -y webp
+      - name: Validate Android manifest XML
+        run: python3 -c "import xml.etree.ElementTree as ET; ET.parse('app/src/main/AndroidManifest.xml')"
       - name: Audit DND and full-screen notification removal
         run: |
           if grep -R -n -E 'ACCESS_NOTIFICATION_POLICY|ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS|isNotificationPolicyAccessGranted|USAGE_ALARM|STREAM_ALARM|DEFAULT_ALARM_ALERT_URI|setFullScreenIntent|USE_FULL_SCREEN_INTENT|VISIBILITY_PUBLIC|qorz_booking_alerts_v3' app/src/main; then
