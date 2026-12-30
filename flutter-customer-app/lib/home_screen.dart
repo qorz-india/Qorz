@@ -2599,8 +2599,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           builder: (context, controller) => Container(
             decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
             child: ListView(controller: controller, padding: const EdgeInsets.fromLTRB(20, 22, 20, 28), children: [
-              const Text('QORZ Support', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: qorzInk)),
-              const SizedBox(height: 14),
+              const QorzSectionHeader(title: 'QORZ Support', subtitle: 'We are here to help with your ride.'),
+              const SizedBox(height: 18),
               const Text('CONTACT SUPPORT', style: TextStyle(color: qorzOrange, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
               _supportAction(Icons.chat_bubble_outline_rounded, 'Chat', 'Contact QORZ support', () async {
                 await launchUrl(Uri.parse('https://qorz.in'), mode: LaunchMode.externalApplication);
@@ -2716,7 +2716,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             return Container(
             decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
             child: ListView(controller: scroll, padding: const EdgeInsets.all(22), children: [
-              const Text('My Profile', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: qorzInk)),
+              const QorzSectionHeader(title: 'My Profile', subtitle: 'Manage your customer details.'),
               const SizedBox(height: 18),
               if (error != null) Text(error, style: const TextStyle(color: qorzRed))
               else if (currentProfile == null) const Center(child: CircularProgressIndicator(color: qorzOrange))
@@ -2857,10 +2857,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         builder: (context, controller) => Container(
           decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
           child: ListView(controller: controller, padding: const EdgeInsets.fromLTRB(22, 22, 22, 30), children: [
-            const Text('Notifications', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: qorzInk, letterSpacing: -.4)),
-            const SizedBox(height: 6),
-            const Text('Your latest ride updates', style: TextStyle(fontSize: 12, color: Color(0xFF786F66))),
-            const SizedBox(height: 16),
+            const QorzSectionHeader(title: 'Notifications', subtitle: 'Your latest ride updates.'),
+            const SizedBox(height: 18),
             if (tripsError != null)
               Text(tripsError!, style: const TextStyle(color: qorzRed))
             else if (bookings.isEmpty)
@@ -2952,10 +2950,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         builder: (context, controller) => Container(
           decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
           child: ListView(controller: controller, padding: const EdgeInsets.fromLTRB(20, 22, 20, 30), children: [
-            const Text('My Bookings', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: qorzInk, letterSpacing: -.4)),
-            const SizedBox(height: 5),
-            const Text('Select a booking to view its details.', style: TextStyle(color: Color(0xFF786F66), fontSize: 12)),
-            const SizedBox(height: 16),
+            const QorzSectionHeader(title: 'My Bookings', subtitle: 'Select a booking to view its details.'),
+            const SizedBox(height: 18),
             if (tripsBusy) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: qorzOrange)))
             else if (tripsError != null) Text(tripsError!, style: const TextStyle(color: qorzRed))
             else if (bookings.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 34), child: Center(child: Text('No bookings yet. Your QORZ bookings will appear here.', textAlign: TextAlign.center)))
@@ -2999,7 +2995,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             padding: const EdgeInsets.fromLTRB(22, 22, 22, 24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                const Expanded(child: Text('Booking Details', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: qorzInk))),
+                const Expanded(child: QorzSectionHeader(title: 'Booking Details', subtitle: 'Your ride information.')),
                 IconButton(onPressed: () => Navigator.pop(dialogContext), icon: const Icon(Icons.close_rounded)),
               ]),
               Container(
