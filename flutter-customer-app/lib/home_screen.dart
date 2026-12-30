@@ -2427,6 +2427,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             ),
                             _locationField('Where to?', Icons.location_on_rounded, destination, false),
                             if (service != 'Seat Sharing' && routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 2)),
+                            if (service != 'Seat Sharing' && _routeError != null) Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: QorzFeedbackPanel(
+                                title: 'Route unavailable',
+                                message: 'We could not calculate the road route. Check the locations or connection, then try again.',
+                                icon: Icons.map_outlined,
+                                isError: true,
+                                actionLabel: 'TRY AGAIN',
+                                onAction: _calculateRoadRoute,
+                              ),
+                            ),
                             if (service != 'Seat Sharing' && routeKm != null && selectedPickup != null && selectedDrop != null) ...[_routePreviewCard(), if (service == 'Cab') _sharedBookingOptions()],
                             if (service == 'Seat Sharing') _seatSharingBookingOptions(),
                             if (rentalPackage && routeKm != null && service == 'Cab' && !_isCityTrip(selectedPickup!, selectedDrop!)) _outstationRentalDaysSelector(),
