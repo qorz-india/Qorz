@@ -88,7 +88,6 @@ class FloatingBubbleService : Service() {
     private var windowManager: WindowManager? = null
     private var bubbleView: ImageView? = null
     private val invitationOverlay by lazy { HeroInvitationOverlay(this) }
-    private val alarmVolume by lazy { HeroAlarmVolume(this) }
     internal fun handleInvitationAction(action:String, id:String) { invitationOverlay.hide(); sendBroadcast(Intent(this,BookingActionReceiver::class.java).setAction(action).putExtra("booking_id",id)) }
     private var locationManager: LocationManager? = null
     private var currentLocation: Location? = null
@@ -107,6 +106,7 @@ class FloatingBubbleService : Service() {
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var activeBookingId: String? = null
+    @Volatile private var appForeground = false
     private var reconnectDelayMs = 2000L
     private var reconnectScheduled = false
     private var heartbeatStarted = false
@@ -190,17 +190,20 @@ class FloatingBubbleService : Service() {
         startLocationUpdates()
         when (intent?.action) {
             ACTION_APP_BACKGROUND -> {
+                appForeground = false
                 setBubbleShouldShow(true)
                 showBubble()
             }
             ACTION_APP_FOREGROUND, ACTION_ENABLE -> {
+                appForeground = true
                 setBubbleShouldShow(false)
                 removeBubble()
             }
             ACTION_RECOVER, null -> {
                 // START_STICKY restarts the service with a null intent after process death.
                 // Restore the bubble only if Hero was online and the app was backgrounded.
-                if (shouldShowBubble()) showBubble()
+                appForeground = !shouldShowBubble()
+        if (shouldShowBubble()) showBubble()
             }
         }
         return START_STICKY
@@ -478,15 +481,18 @@ class FloatingBubbleService : Service() {
         if (activeBookingId != null) stopAlertNow()
         activeBookingId = bookingId
         QorzBookingEvents.current.value = JSONObject(data.toString())
-        startBookingToneAndVibration()
+        if (!appForeground) startBookingToneAndVibration()
         if (shouldShowBubble()) handler.post { if (activeBookingId == bookingId) invitationOverlay.show(data) }
+        // Foreground Hero receives the shared in-app booking event; only background Hero
+        // posts an OS notification, preventing two Accept/Ignore surfaces for one booking.
+        if (appForeground) return
 
         val payload = data.toString()
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("qorz_booking_payload", payload)
         }
-        val fullScreen = PendingIntent.getActivity(
+        val contentPending = PendingIntent.getActivity(
             this, bookingId.hashCode(), openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -515,7 +521,7 @@ class FloatingBubbleService : Service() {
             .setDeleteIntent(dismiss)
             .setAutoCancel(false)
             .setOnlyAlertOnce(true)
-            .setContentIntent(fullScreen)
+            .setContentIntent(contentPending)
             .addAction(0, HeroAlertText.t(this,"IGNORE"), reject)
             .addAction(0, HeroAlertText.t(this,"ACCEPT"), accept)
             .build()
