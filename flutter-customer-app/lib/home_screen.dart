@@ -3354,6 +3354,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             routeMinutes = null;
             routeLoading = false;
             routePoints = [];
+            _routeError = null;
           });
         },
         decoration: InputDecoration(
