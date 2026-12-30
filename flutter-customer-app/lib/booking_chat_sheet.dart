@@ -48,5 +48,5 @@ class _BookingChatSheetState extends State<BookingChatSheet>{
     Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),child:Align(alignment:Alignment.centerLeft,child:Text('QUICK MESSAGES',style:TextStyle(fontSize:10,fontWeight:FontWeight.w900,letterSpacing:.5,color:Color(0xFF786F66))))),
     Wrap(spacing:6,runSpacing:2,alignment:WrapAlignment.center,children:customerChatQuickReplies.entries.map((e)=>ActionChip(label:Text(e.value,style:const TextStyle(fontSize:11)),onPressed:_sending?null:()=>_send(quickId:e.key))).toList()),
     Padding(padding:const EdgeInsets.fromLTRB(12,8,12,12),child:Row(children:[Expanded(child:TextField(controller:_text,maxLength:2000,decoration:InputDecoration(hintText:'Message your Hero…',counterText:'',filled:true,fillColor:const Color(0xFFF7F7F7),border:OutlineInputBorder(borderRadius:BorderRadius.circular(18),borderSide:BorderSide.none),contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12)))),const SizedBox(width:8),IconButton.filled(onPressed:_sending?null:()=>_send(),style:IconButton.styleFrom(backgroundColor:const Color(0xFFE76523),foregroundColor:Colors.white),icon:const Icon(Icons.send_rounded))]))
-  ]))));
+  ])))));
 }
