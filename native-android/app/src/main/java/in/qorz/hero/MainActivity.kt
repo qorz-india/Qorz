@@ -2056,7 +2056,7 @@ private fun ActiveTripScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        QorzI18n.t(if (busy) "VERIFYING OTP AND STARTING TRIP…" else QorzI18n.t("Trip starts automatically after valid OTP entry.")),
+                        QorzI18n.t(if (busy) "VERIFYING OTP AND STARTING TRIP…" else "Trip starts automatically after valid OTP entry."),
                         color = if (busy) Orange else Muted,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
