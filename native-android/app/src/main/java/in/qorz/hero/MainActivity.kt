@@ -1574,6 +1574,33 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
                 else Text(QorzI18n.t("REFRESH"), color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
+        if (data == null && loading) {
+            HeroFeedbackPanel(
+                title = QorzI18n.t("Loading wallet and earnings"),
+                message = QorzI18n.t("Please wait while your wallet and payout information is retrieved."),
+                loading = true
+            )
+            return@Column
+        }
+        if (data == null && error.isNotBlank()) {
+            HeroFeedbackPanel(
+                title = QorzI18n.t("Wallet information could not be loaded"),
+                message = error,
+                isError = true,
+                actionLabel = QorzI18n.t("RETRY"),
+                onAction = onRefresh
+            )
+            return@Column
+        }
+        if (error.isNotBlank()) {
+            HeroFeedbackPanel(
+                title = QorzI18n.t("Wallet information could not be loaded"),
+                message = error,
+                isError = true,
+                actionLabel = QorzI18n.t("RETRY"),
+                onAction = onRefresh
+            )
+        }
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
             border = androidx.compose.foundation.BorderStroke(1.dp, Line), elevation = CardDefaults.cardElevation(1.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
