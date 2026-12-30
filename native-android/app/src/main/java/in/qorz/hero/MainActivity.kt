@@ -1912,6 +1912,29 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
 
 
 @Composable
+private fun HeroTripProgress(status: String) {
+    val currentStep = when (status) {
+        "accepted" -> 0
+        "driver_arrived" -> 1
+        "in_progress" -> 2
+        else -> 0
+    }
+    val labels = listOf("PICKUP", "CUSTOMER OTP", "ON TRIP")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        labels.forEachIndexed { index, label ->
+            val active = index <= currentStep
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp))
+                    .background(if (active) Orange else Line))
+                Text(QorzI18n.t(label), color = if (index == currentStep) Orange else Muted,
+                    fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
 private fun ActiveTripScreen(
     booking: JSONObject,
     otp: String,
@@ -2244,6 +2267,7 @@ private fun ActiveTripScreen(
                     Box(contentAlignment = Alignment.Center) { Text(QorzI18n.t("✉"), color = Orange, fontSize = 18.sp); if (heroChatUnread) androidx.compose.foundation.Canvas(Modifier.align(Alignment.TopEnd).size(9.dp)) { drawCircle(androidx.compose.ui.graphics.Color.Red) } }
                 }
             }
+            HeroTripProgress(status)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(QorzI18n.t("₹") + qorzRoundedFare(booking.optDouble("estimated_fare", booking.optDouble("payment_amount", 0.0))), color = Orange, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.width(10.dp))
