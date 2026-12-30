@@ -472,6 +472,8 @@ object QorzI18n {
         "Choose your Hero type" to listOf("ನಿಮ್ಮ Hero ಪ್ರಕಾರ ಆಯ್ಕೆಮಾಡಿ", "अपना Hero प्रकार चुनें", "உங்கள் Hero வகையைத் தேர்ந்தெடுக்கவும்", "మీ Hero రకాన్ని ఎంచుకోండి"),
         "SMS OTP sent. Check your inbox." to listOf("SMS OTP ಕಳುಹಿಸಲಾಗಿದೆ. ನಿಮ್ಮ ಸಂದೇಶಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.", "SMS OTP भेजा गया। अपना इनबॉक्स देखें।", "SMS OTP அனுப்பப்பட்டது. உங்கள் செய்திகளைப் பார்க்கவும்.", "SMS OTP పంపబడింది. మీ ఇన్‌బాక్స్ చూడండి."),
         "Enter the OTP" to listOf("OTP ನಮೂದಿಸಿ", "OTP दर्ज करें", "OTP உள்ளிடவும்", "OTP నమోదు చేయండి"),
+        "Pin location on map" to listOf("ನಕ್ಷೆಯಲ್ಲಿ ಸ್ಥಳ ಪಿನ್ ಮಾಡಿ", "मैप पर लोकेशन पिन करें", "வரைபடத்தில் இடத்தைப் பின் செய்யவும்", "మ్యాప్‌లో లొకేషన్‌ను పిన్ చేయండి"),
+        "Cashfree payout · " to listOf("Cashfree ಪಾವತಿ · ", "Cashfree भुगतान · ", "Cashfree பணப்பரிமாற்றம் · ", "Cashfree పేఔట్ · "),
     )
     fun t(source: String): String {
         val normalized = source.trim()
