@@ -49,7 +49,7 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
                 .setContentText(HeroAlertText.t(this,"PICKUP")+": "+HeroAlertText.value(j,"pickup","pickup_address"))
                 .setStyle(NotificationCompat.BigTextStyle().bigText(HeroAlertText.details(this,j)))
                 .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_CALL)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setContentIntent(open)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setContentIntent(open)
                 .addAction(0,HeroAlertText.t(this,"ACCEPT"),action(BookingActionReceiver.ACTION_ACCEPT,0x51))
                 .addAction(0,HeroAlertText.t(this,"IGNORE"),action(BookingActionReceiver.ACTION_REJECT,0x52))
                 .setDeleteIntent(action(BookingActionReceiver.ACTION_DISMISS,0x53))
