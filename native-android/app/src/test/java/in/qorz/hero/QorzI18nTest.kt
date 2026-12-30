@@ -1,6 +1,7 @@
 package `in`.qorz.hero
 
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -60,6 +61,14 @@ class QorzI18nTest {
                 assertNotEquals("Missing translation for '$source' in $language", source, translated)
             }
         }
+    }
+
+    @Test
+    fun heroQuickRepliesMatchTheDriverApiAllowlist() {
+        assertEquals(
+            listOf("driver_arrived", "driver_traffic", "driver_cant_find_location", "driver_at_gate"),
+            heroQuickReplyIds
+        )
     }
 
     @Test
