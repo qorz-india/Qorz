@@ -55,7 +55,7 @@ class FloatingBubbleService : Service() {
         const val ACTION_DISMISS_ALERT = "in.qorz.hero.DISMISS_BOOKING_ALERT"
         const val ACTION_PUSH_BOOKING = "in.qorz.hero.PUSH_BOOKING"
         private const val CHANNEL_ID = "qorz_booking_reminder"
-        private const val ALERT_CHANNEL_ID = "qorz_booking_alerts_v3"
+        private const val ALERT_CHANNEL_ID = "qorz_booking_alerts_v4"
         private const val NOTIFICATION_ID = 2401
         private const val SOCKET_URL = "wss://hero.qorz.in/ws/partner"
         private const val TAG = "BOOKING"
@@ -535,8 +535,7 @@ class FloatingBubbleService : Service() {
                 isLooping = true
                 setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setLegacyStreamType(android.media.AudioManager.STREAM_ALARM)
-                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
@@ -620,7 +619,7 @@ class FloatingBubbleService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(ALERT_CHANNEL_ID, "QORZ Instant Booking Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "High-priority booking alerts for online QORZ Heroes."
-                setSound(android.provider.Settings.System.DEFAULT_ALARM_ALERT_URI, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                     enableVibration(true)
                 lockscreenVisibility = Notification.VISIBILITY_PRIVATE
             }
