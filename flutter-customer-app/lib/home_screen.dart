@@ -678,7 +678,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(14),
-          child: SizedBox(height: 122, child: FlutterMap(
+          child: SizedBox(height: 154, child: FlutterMap(
             options: MapOptions(initialCameraFit: CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(28)), initialZoom: 12, interactionOptions: const InteractionOptions(flags: InteractiveFlag.none)),
             children: [
               TileLayer(urlTemplate: _mapTileUrl, additionalOptions: const {'accessToken': _mapboxToken}, userAgentPackageName: 'in.qorz.customer', errorTileCallback: _mapTileError),
@@ -725,10 +725,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(color: active ? const Color(0xFFFFF5EC) : Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: active ? qorzOrange : QorzDesign.border, width: active ? 1.6 : 1), boxShadow: active ? [BoxShadow(color: qorzOrange.withValues(alpha: .10), blurRadius: 16, offset: const Offset(0, 6))] : const []),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(color: active ? const Color(0xFFFFF5EC) : Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: active ? qorzOrange : QorzDesign.border, width: active ? 1.6 : 1), boxShadow: active ? [BoxShadow(color: qorzOrange.withValues(alpha: .10), blurRadius: 16, offset: const Offset(0, 6))] : const []),
             child: Row(children: [
-              SizedBox(width: 88, height: 52, child: vehicle == 'Auto' ? Image.asset('assets/vehicles/autorikshaw_right_side_cutout.png', fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.electric_rickshaw_rounded, size: 38, color: qorzOrange)) : Image.asset(_vehicleAsset(vehicle), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.local_taxi_rounded, size: 38, color: qorzOrange))),
+              SizedBox(width: 96, height: 62, child: vehicle == 'Auto' ? Image.asset('assets/vehicles/autorikshaw_right_side_cutout.png', fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.electric_rickshaw_rounded, size: 38, color: qorzOrange)) : Image.asset(_vehicleAsset(vehicle), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.local_taxi_rounded, size: 38, color: qorzOrange))),
               const SizedBox(width: 9),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(BookingFareCalculator.displayName(vehicle), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzInk, fontSize: 13)),
@@ -2338,8 +2338,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
               Expanded(
                 child: SingleChildScrollView(
-                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 190),
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 210),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -2678,16 +2678,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _supportAction(IconData icon, String title, String subtitle, VoidCallback onTap, {bool danger = false}) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    leading: CircleAvatar(
-      backgroundColor: danger ? const Color(0xFFFFEEEE) : const Color(0xFFFFE8D4),
-      child: Icon(icon, color: danger ? qorzRed : qorzOrange),
+  Widget _supportAction(IconData icon, String title, String subtitle, VoidCallback onTap, {bool danger = false}) => Container(
+    margin: const EdgeInsets.only(bottom: 8),
+    decoration: BoxDecoration(
+      color: danger ? const Color(0xFFFFF7F6) : const Color(0xFFFFFCF8),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: danger ? const Color(0xFFF2D5D2) : QorzDesign.border),
     ),
-    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, color: qorzInk)),
-    subtitle: Text(subtitle, style: const TextStyle(fontSize: 11)),
-    trailing: Icon(danger ? Icons.call_rounded : Icons.arrow_forward_ios_rounded, size: 17, color: danger ? qorzRed : qorzOrange),
-    onTap: onTap,
+    child: ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      leading: CircleAvatar(
+        radius: 21,
+        backgroundColor: danger ? const Color(0xFFFFEEEE) : const Color(0xFFFFE8D4),
+        child: Icon(icon, color: danger ? qorzRed : qorzOrange),
+      ),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: qorzInk)),
+      subtitle: Text(subtitle, style: const TextStyle(fontSize: 11, color: QorzDesign.muted)),
+      trailing: Icon(danger ? Icons.call_rounded : Icons.arrow_forward_ios_rounded, size: 16, color: danger ? qorzRed : qorzOrange),
+      onTap: onTap,
+    ),
   );
 
   Future<void> _showProfile() async {
