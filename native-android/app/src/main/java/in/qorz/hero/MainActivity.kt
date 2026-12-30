@@ -231,11 +231,10 @@ object QorzI18n {
         "Review the pickup, destination and trip details before choosing an action." to listOf("ಕ್ರಿಯೆ ಆಯ್ಕೆ ಮಾಡುವ ಮೊದಲು ಪಿಕಪ್, ಗಮ್ಯಸ್ಥಾನ ಮತ್ತು ಪ್ರಯಾಣದ ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.", "कोई कार्रवाई चुनने से पहले पिकअप, गंतव्य और यात्रा विवरण देखें।", "செயலைத் தேர்வு செய்வதற்கு முன் பிக்கப், சேருமிடம் மற்றும் பயண விவரங்களைப் பார்க்கவும்.", "చర్యను ఎంచుకునే ముందు పికప్, గమ్యస్థానం మరియు ట్రిప్ వివరాలను పరిశీలించండి."),
         "Route shown. Waiting for GPS to follow." to listOf("ಮಾರ್ಗ ತೋರಿಸಲಾಗಿದೆ. GPS ಅನುಸರಿಸಲು ಕಾಯಲಾಗುತ್ತಿದೆ.", "रूट दिखाया गया। GPS का अनुसरण करने की प्रतीक्षा है।", "பாதை காட்டப்பட்டது. GPS வழிகாட்டலுக்காக காத்திருக்கிறது.", "రూట్ చూపించబడింది. GPS అనుసరించడానికి వేచి ఉంది."),
         "In-app navigation active." to listOf("ಆಪ್‌ನಲ್ಲಿನ ನ್ಯಾವಿಗೇಶನ್ ಸಕ್ರಿಯವಾಗಿದೆ.", "ऐप में नेविगेशन सक्रिय है।", "செயலிக்குள் வழிசெலுத்தல் செயல்பாட்டில் உள்ளது.", "యాప్‌లో నావిగేషన్ సక్రియంగా ఉంది."),
-        QorzI18n.t("Destination coordinates are unavailable.") to listOf("ಗಮ್ಯಸ್ಥಾನದ ನಿರ್ದೇಶಾಂಕಗಳು ಲಭ್ಯವಿಲ್ಲ.", "गंतव्य के निर्देशांक उपलब्ध नहीं हैं।", "சேருமிட ஆயத்தொலைவுகள் கிடைக்கவில்லை.", "గమ్యస్థాన కోఆర్డినేట్లు అందుబాటులో లేవు."),
-        QorzI18n.t("Open navigation in external map") to listOf("ಬಾಹ್ಯ ನಕ್ಷೆಯಲ್ಲಿ ನ್ಯಾವಿಗೇಶನ್ ತೆರೆಯಿರಿ", "बाहरी मैप में नेविगेशन खोलें", "வெளிப்புற வரைபடத்தில் வழிசெலுத்தலைத் திறக்கவும்", "బాహ్య మ్యాప్‌లో నావిగేషన్ తెరవండి"),
-        QorzI18n.t("Open external map") to listOf("ಬಾಹ್ಯ ನಕ್ಷೆ ತೆರೆಯಿರಿ", "बाहरी मैप खोलें", "வெளிப்புற வரைபடத்தைத் திறக்கவும்", "బాహ్య మ్యాప్‌ను తెరవండి"),
-        QorzI18n.t("No external map app is installed.") to listOf("ಯಾವುದೇ ಬಾಹ್ಯ ನಕ್ಷೆ ಆಪ್ ಸ್ಥಾಪಿಸಿಲ್ಲ.", "कोई बाहरी मैप ऐप इंस्टॉल नहीं है।", "வெளிப்புற வரைபட செயலி நிறுவப்படவில்லை.", "బాహ్య మ్యాప్ యాప్ ఇన్‌స్టాల్ కాలేదు."),
-        QorzI18n.t("Customer phone number is unavailable.") to listOf("ಗ್ರಾಹಕರ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಲಭ್ಯವಿಲ್ಲ.", "ग्राहक का मोबाइल नंबर उपलब्ध नहीं है।", "வாடிக்கையாளரின் மொபைல் எண் கிடைக்கவில்லை.", "కస్టమర్ మొబైల్ నంబర్ అందుబాటులో లేదు."),
+        "Destination coordinates are unavailable." to listOf("ಗಮ್ಯಸ್ಥಾನದ ನಿರ್ದೇಶಾಂಕಗಳು ಲಭ್ಯವಿಲ್ಲ.", "गंतव्य के निर्देशांक उपलब्ध नहीं हैं।", "சேருமிட ஆயத்தொலைவுகள் கிடைக்கவில்லை.", "గమ్యస్థాన కోఆర్డినేట్లు అందుబాటులో లేవు."),
+        "Open navigation in external map" to listOf("ಬಾಹ್ಯ ನಕ್ಷೆಯಲ್ಲಿ ನ್ಯಾವಿಗೇಶನ್ ತೆರೆಯಿರಿ", "बाहरी मैप में नेविगेशन खोलें", "வெளிப்புற வரைபடத்தில் வழிசெலுத்தலைத் திறக்கவும்", "బాహ్య మ్యాప్‌లో నావిగేషన్ తెరవండి"),
+        "Open external map" to listOf("ಬಾಹ್ಯ ನಕ್ಷೆ ತೆರೆಯಿರಿ", "बाहरी मैप खोलें", "வெளிப்புற வரைபடத்தைத் திறக்கவும்", "బాహ్య మ్యాప్‌ను తెరవండి"),
+        "No external map app is installed." to listOf("ಯಾವುದೇ ಬಾಹ್ಯ ನಕ್ಷೆ ಆಪ್ ಸ್ಥಾಪಿಸಿಲ್ಲ.", "कोई बाहरी मैप ऐप इंस्टॉल नहीं है।", "வெளிப்புற வரைபட செயலி நிறுவப்படவில்லை.", "బాహ్య మ్యాప్ యాప్ ఇన్‌స్టాల్ కాలేదు."),
         "Trip starts automatically after valid OTP entry." to listOf("ಸರಿಯಾದ OTP ನಮೂದಿಸಿದ ನಂತರ ಪ್ರಯಾಣ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಪ್ರಾರಂಭವಾಗುತ್ತದೆ.", "सही OTP दर्ज करने के बाद यात्रा अपने आप शुरू होगी।", "சரியான OTP உள்ளிட்டதும் பயணம் தானாகத் தொடங்கும்.", "సరైన OTP నమోదు చేసిన తర్వాత ట్రిప్ ఆటోమేటిక్‌గా ప్రారంభమవుతుంది."),
         "VERIFYING OTP AND STARTING TRIP…" to listOf("OTP ಪರಿಶೀಲಿಸಿ ಪ್ರಯಾಣ ಪ್ರಾರಂಭಿಸಲಾಗುತ್ತಿದೆ…", "OTP सत्यापित करके यात्रा शुरू हो रही है…", "OTP சரிபார்த்து பயணம் தொடங்கப்படுகிறது…", "OTP ధృవీకరించి ట్రిప్ ప్రారంభిస్తోంది…"),
         "TAP TO VIEW FULL TRIP DETAILS" to listOf("ಪೂರ್ಣ ಪ್ರಯಾಣ ವಿವರಗಳನ್ನು ನೋಡಲು ಟ್ಯಾಪ್ ಮಾಡಿ", "पूरी यात्रा का विवरण देखने के लिए टैप करें", "முழு பயண விவரங்களைக் காண தட்டவும்", "పూర్తి ట్రిప్ వివరాల కోసం నొక్కండి"),
@@ -1965,7 +1964,7 @@ private fun ActiveTripScreen(
                 Surface(
                     onClick = {
                         if (!lat.isFinite() || !lng.isFinite()) {
-                            Toast.makeText(context, "Destination coordinates are unavailable.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, QorzI18n.t("Destination coordinates are unavailable."), Toast.LENGTH_SHORT).show()
                         } else {
                             manualRouteRefresh++
                             mapView.getMapAsync { map ->
@@ -2001,12 +2000,12 @@ private fun ActiveTripScreen(
                             val external = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$lat,$lng&mode=d"))
                                 .addCategory(Intent.CATEGORY_DEFAULT)
                             try {
-                                context.startActivity(Intent.createChooser(external, "Open navigation in external map"))
+                                context.startActivity(Intent.createChooser(external, QorzI18n.t("Open navigation in external map")))
                             } catch (_: android.content.ActivityNotFoundException) {
                                 try {
-                                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lng?q=$lat,$lng")), "Open external map"))
+                                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lng?q=$lat,$lng")), QorzI18n.t("Open external map")))
                                 } catch (_: android.content.ActivityNotFoundException) {
-                                    Toast.makeText(context, "No external map app is installed.", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, QorzI18n.t("No external map app is installed."), Toast.LENGTH_SHORT).show()
                                 }
                             }
                         }
@@ -2025,7 +2024,7 @@ private fun ActiveTripScreen(
                 Spacer(Modifier.width(8.dp))
                 Surface(onClick = {
                     if (phone.isNotBlank()) try { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))) } catch (_: Exception) {}
-                    else Toast.makeText(context, "Customer phone number is unavailable.", Toast.LENGTH_SHORT).show()
+                    else Toast.makeText(context, QorzI18n.t("Customer phone number is unavailable."), Toast.LENGTH_SHORT).show()
                 }, modifier = Modifier.size(38.dp), shape = androidx.compose.foundation.shape.CircleShape, color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
                     Box(contentAlignment = Alignment.Center) { Text(QorzI18n.t("☎"), color = Orange, fontSize = 18.sp) }
                 }
