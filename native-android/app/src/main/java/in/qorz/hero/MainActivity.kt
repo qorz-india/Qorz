@@ -180,6 +180,11 @@ object QorzI18n {
         "VEHICLE DOCUMENTS" to listOf("ವಾಹನ ದಾಖಲೆಗಳು", "वाहन दस्तावेज़", "வாகன ஆவணங்கள்", "వాహన పత్రాలు"),
         "Choose your preferred language" to listOf("ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ", "अपनी पसंदीदा भाषा चुनें", "உங்கள் விருப்ப மொழியைத் தேர்ந்தெடுக்கவும்", "మీకు నచ్చిన భాషను ఎంచుకోండి"),
         "Account" to listOf("ಖಾತೆ", "खाता", "கணக்கு", "ఖాతా"),
+        "Stay informed about new bookings" to listOf("ಹೊಸ ಬುಕ್ಕಿಂಗ್‌ಗಳ ಮಾಹಿತಿ ಪಡೆಯಿರಿ", "नई बुकिंग की जानकारी पाते रहें", "புதிய முன்பதிவுகள் பற்றிய தகவல்களைப் பெறுங்கள்", "కొత్త బుకింగ్‌ల గురించి సమాచారం పొందండి"),
+        "Allow notifications so you can receive booking alerts, trip updates and important account messages." to listOf("ಬುಕ್ಕಿಂಗ್ ಎಚ್ಚರಿಕೆಗಳು, ಪ್ರಯಾಣದ ಅಪ್‌ಡೇಟ್‌ಗಳು ಮತ್ತು ಮುಖ್ಯ ಖಾತೆ ಸಂದೇಶಗಳನ್ನು ಪಡೆಯಲು ಅಧಿಸೂಚನೆಗಳನ್ನು ಅನುಮತಿಸಿ.", "बुकिंग अलर्ट, यात्रा अपडेट और महत्वपूर्ण खाता संदेश पाने के लिए सूचनाओं की अनुमति दें।", "முன்பதிவு எச்சரிக்கைகள், பயணப் புதுப்பிப்புகள் மற்றும் முக்கிய கணக்கு செய்திகளைப் பெற அறிவிப்புகளை அனுமதிக்கவும்.", "బుకింగ్ అలర్ట్‌లు, ట్రిప్ అప్‌డేట్‌లు మరియు ముఖ్యమైన ఖాతా సందేశాల కోసం నోటిఫికేషన్‌లను అనుమతించండి."),
+        "ALLOW NOTIFICATIONS" to listOf("ಅಧಿಸೂಚನೆಗಳನ್ನು ಅನುಮತಿಸಿ", "सूचनाओं की अनुमति दें", "அறிவிப்புகளை அனுமதி", "నోటిఫికేషన్‌లను అనుమతించండి"),
+        "NOT NOW" to listOf("ಈಗ ಬೇಡ", "अभी नहीं", "இப்போது வேண்டாம்", "ఇప్పుడు వద్దు"),
+        "Notifications are optional. You can enable them later in Android Settings." to listOf("ಅಧಿಸೂಚನೆಗಳು ಐಚ್ಛಿಕ. ನಂತರ Android ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಸಕ್ರಿಯಗೊಳಿಸಬಹುದು.", "सूचनाएं वैकल्पिक हैं। आप इन्हें बाद में Android सेटिंग्स में चालू कर सकते हैं।", "அறிவிப்புகள் விருப்பமானவை. பின்னர் Android அமைப்புகளில் இயக்கலாம்.", "నోటిఫికేషన్‌లు ఐచ్ఛికం. తర్వాత Android సెట్టింగ్‌లలో ప్రారంభించవచ్చు."),
         "Manage wallet balance, payouts and history" to listOf("ವಾಲೆಟ್ ಬ್ಯಾಲೆನ್ಸ್, ಪಾವತಿ ಮತ್ತು ಇತಿಹಾಸ ನಿರ್ವಹಿಸಿ", "वॉलेट बैलेंस, भुगतान और इतिहास प्रबंधित करें", "வாலெட் இருப்பு, பணப்பரிமாற்றம் மற்றும் வரலாற்றை நிர்வகிக்கவும்", "వాలెట్ బ్యాలెన్స్, చెల్లింపులు మరియు చరిత్రను నిర్వహించండి"),
         "Review active and completed trips" to listOf("ಪ್ರಸ್ತುತ ಮತ್ತು ಪೂರ್ಣಗೊಂಡ ಪ್ರಯಾಣಗಳನ್ನು ಪರಿಶೀಲಿಸಿ", "सक्रिय और पूरी हुई यात्राएं देखें", "நடப்பு மற்றும் முடிந்த பயணங்களைப் பார்க்கவும்", "యాక్టివ్ మరియు పూర్తయిన ట్రిప్‌లను సమీక్షించండి"),
         "Track your completed-trip milestones" to listOf("ನಿಮ್ಮ ಪೂರ್ಣಗೊಂಡ ಪ್ರಯಾಣದ ಮೈಲಿಗಲ್ಲುಗಳನ್ನು ಗಮನಿಸಿ", "अपनी पूरी हुई यात्राओं के लक्ष्य देखें", "முடிந்த பயணங்களின் இலக்குகளைக் கண்காணிக்கவும்", "పూర్తయిన ట్రిప్ మైలురాళ్లను ట్రాక్ చేయండి"),
@@ -690,7 +695,14 @@ private fun QorzHeroApp() {
     val locationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
-        permissionStage = "notifications"
+        if (Build.VERSION.SDK_INT >= 33) {
+            permissionStage = "notification_explanation"
+        } else {
+            prefs.edit().putBoolean("setup_completed", true).apply()
+            permissionFlowComplete = true
+            showSplash = true
+            permissionStage = "done"
+        }
     }
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -732,9 +744,70 @@ private fun QorzHeroApp() {
     )) {
         Box(Modifier.fillMaxSize().background(QorzSoftBackground)) {
             when {
-                !permissionFlowComplete -> Box(
-                    Modifier.fillMaxSize().background(QorzSoftBackground)
-                )
+                !permissionFlowComplete -> if (permissionStage == "notification_explanation" || permissionStage == "notifications") {
+                    Column(
+                        Modifier.fillMaxSize().background(QorzSoftBackground).padding(horizontal = 26.dp, vertical = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(26.dp),
+                            color = Color.White,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, HeroDesign.Line),
+                            shadowElevation = 2.dp
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Text("🔔", fontSize = 44.sp)
+                                Text(
+                                    QorzI18n.t("Stay informed about new bookings"),
+                                    color = HeroDesign.Ink,
+                                    fontSize = 21.sp,
+                                    lineHeight = 27.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    QorzI18n.t("Allow notifications so you can receive booking alerts, trip updates and important account messages."),
+                                    color = HeroDesign.Muted,
+                                    fontSize = 14.sp,
+                                    lineHeight = 21.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                                Button(
+                                    onClick = { permissionStage = "notifications" },
+                                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = HeroDesign.Orange),
+                                    shape = RoundedCornerShape(16.dp)
+                                ) {
+                                    Text(QorzI18n.t("ALLOW NOTIFICATIONS"), fontWeight = FontWeight.Bold)
+                                }
+                                TextButton(
+                                    onClick = {
+                                        prefs.edit().putBoolean("setup_completed", true).apply()
+                                        permissionFlowComplete = true
+                                        showSplash = true
+                                        permissionStage = "done"
+                                    },
+                                    modifier = Modifier.fillMaxWidth().height(46.dp)
+                                ) {
+                                    Text(QorzI18n.t("NOT NOW"), color = HeroDesign.Ink, fontWeight = FontWeight.Bold)
+                                }
+                                Text(
+                                    QorzI18n.t("Notifications are optional. You can enable them later in Android Settings."),
+                                    color = HeroDesign.Muted,
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                } else Box(Modifier.fillMaxSize().background(QorzSoftBackground))
                 showSplash -> SplashScreen()
                 showDashboard -> PartnerDashboardScreen(
                     onLogout = { activity.clearPartnerSession(); showDashboard = false }
