@@ -898,10 +898,6 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             requestBatteryOptimizationOrStart()
         }
     }
-    val overlayPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (Settings.canDrawOverlays(activity)) beginOnlineActivation()
-        else Toast.makeText(activity, QorzI18n.t("Overlay permission is needed for the online booking reminder bubble."), Toast.LENGTH_LONG).show()
-    }
     BackHandler(enabled = true) {
         when {
             showNotifications -> showNotifications = false
@@ -3412,6 +3408,22 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
      option("My Documents","Aadhaar · PAN · Driving Licence",{page="documents"})
      option("Vehicle Details","RC · Insurance · FC · Road Tax · Permit",{page="vehicle"})
      option("Language",language,{page="language"})
+     val bubbleAllowed = android.provider.Settings.canDrawOverlays(context)
+     option(
+      "Floating Booking Bubble",
+      if(bubbleAllowed) "Allowed · appears while you are online and QORZ Hero is in the background" else "Optional · allow display over other apps to show the booking reminder",
+      {
+       if (!bubbleAllowed) {
+        runCatching {
+         context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+context.packageName)))
+        }.onFailure {
+         Toast.makeText(context,QorzI18n.t("Could not open overlay settings."),Toast.LENGTH_LONG).show()
+        }
+       } else {
+        Toast.makeText(context,QorzI18n.t("Floating Bubble is enabled for background booking reminders."),Toast.LENGTH_SHORT).show()
+       }
+      }
+     )
      option("Share & Rate Us","Coming later",{},false)
     }
     card {
