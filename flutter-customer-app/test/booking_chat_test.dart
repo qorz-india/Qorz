@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/chat_message.dart';
+import '../lib/chat_message.dart' hide customerChatQuickReplies;
 import '../lib/chat_quick_replies.dart';
 
 void main() {
