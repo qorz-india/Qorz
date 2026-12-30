@@ -6,12 +6,14 @@ on:
       - flutter-customer-app
       - customer-ux-batch2-5
       - customer-ux-completion
+      - customer-ux-final-staging
   push:
     branches:
       - flutter-customer-app
       - chat-fix-customer
       - customer-ux-batch1
       - customer-ux-batch2-5
+      - customer-ux-final-staging
     paths:
       - 'flutter-customer-app/**'
       - 'app/api/auth/whatsapp-otp/**'
@@ -136,9 +138,7 @@ jobs:
       - name: Run Flutter tests
         run: flutter test
       - name: Build ARM64 release APK
-        env:
-          QORZ_CUSTOMER_MAPBOX_TOKEN: ${{ secrets.QORZ_CUSTOMER_MAPBOX_TOKEN }}
-        run: flutter build apk --release --target-platform android-arm64 --dart-define=QORZ_CUSTOMER_MAPBOX_TOKEN=$QORZ_CUSTOMER_MAPBOX_TOKEN
+        run: flutter build apk --release --target-platform android-arm64
       - name: Report optimized APK size
         run: |
           apk=build/app/outputs/flutter-apk/app-release.apk
