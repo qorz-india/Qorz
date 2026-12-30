@@ -2400,7 +2400,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               Expanded(
                 child: SingleChildScrollView(
                   controller: _homeScrollController,
-                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 210),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -3370,6 +3370,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         controller: controller,
         focusNode: focusNode,
         textInputAction: TextInputAction.next,
+        // TextFieldTapRegion wraps the field and its suggestion/action lists, so
+        // only a true outside tap dismisses focus; internal taps and drags remain safe.
+        onTapOutside: (_) => focusNode.unfocus(),
         onTap: () => setState(() {
           if (isPickup) _pickupFocused = true;
           else _dropFocused = true;
