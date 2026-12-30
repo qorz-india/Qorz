@@ -35,7 +35,7 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
             Log.e("QORZ-FCM", "Unable to start online booking alert service", e)
             // Keep a localized high-priority notification if Android denies background start.
             val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-            val channelId = "qorz_booking_alerts_v3"
+            val channelId = "qorz_booking_alerts_v4"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(channelId) == null) {
                 manager.createNotificationChannel(NotificationChannel(channelId,"QORZ Instant Booking Alerts",NotificationManager.IMPORTANCE_HIGH))
             }
