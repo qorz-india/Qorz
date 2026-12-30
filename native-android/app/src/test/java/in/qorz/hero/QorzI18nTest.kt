@@ -43,7 +43,16 @@ class QorzI18nTest {
         "Send",
         "Message not sent. Try again.",
         "Unable to load chat. Please retry.",
-        "Chat could not be refreshed"
+        "Chat could not be refreshed",
+        "Review the pickup, destination and trip details before choosing an action.",
+        "Route shown. Waiting for GPS to follow.",
+        "In-app navigation active.",
+        "Destination coordinates are unavailable.",
+        "Open navigation in external map",
+        "Open external map",
+        "No external map app is installed.",
+        "Trip starts automatically after valid OTP entry.",
+        "VERIFYING OTP AND STARTING TRIP…"
     )
 
     @After
