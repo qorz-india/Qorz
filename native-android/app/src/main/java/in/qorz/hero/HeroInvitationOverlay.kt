@@ -1,11 +1,9 @@
 package `in`.qorz.hero
 
-import android.app.*
 import android.content.*
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
-import android.media.AudioManager
 import android.os.Build
 import android.provider.Settings
 import android.view.*
@@ -99,24 +97,3 @@ internal class HeroInvitationOverlay(private val service: FloatingBubbleService)
     }
 }
 
-/** Explicit driver-authorized alarm volume boost; never changes ringer mode or DND policy. */
-internal class HeroAlarmVolume(private val c:Context){
-    private val a=c.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private var previous:Int?=null
-    private var applied:Int?=null
-    fun boost(){
-        if(previous!=null)return
-        val max=a.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-        val old=a.getStreamVolume(AudioManager.STREAM_ALARM)
-        previous=old
-        try{a.setStreamVolume(AudioManager.STREAM_ALARM,max,0);applied=a.getStreamVolume(AudioManager.STREAM_ALARM)}catch(_:SecurityException){previous=null}
-    }
-    fun restore(){
-        val old=previous;val set=applied;previous=null;applied=null
-        if(old!=null && set!=null && a.getStreamVolume(AudioManager.STREAM_ALARM)==set)runCatching{a.setStreamVolume(AudioManager.STREAM_ALARM,old,0)}
-    }
-    fun enableChannelBypass(channel:NotificationChannel){
-        val nm=c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if(nm.isNotificationPolicyAccessGranted)channel.setBypassDnd(true)
-    }
-}
