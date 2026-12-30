@@ -2867,8 +2867,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ]),
               ))
             else
-              ...bookings.map((b) => ListTile(
-                contentPadding: EdgeInsets.zero,
+              ...bookings.map((b) => Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFCF8),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: QorzDesign.border),
+                ),
+                child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                 leading: CircleAvatar(
                   backgroundColor: b.isCancelled ? const Color(0xFFFFEEEE) : const Color(0xFFFFE8D4),
                   child: Icon(b.isCancelled ? Icons.cancel_outlined : b.isCompleted ? Icons.check_circle_outline : Icons.directions_car_rounded,
@@ -2882,7 +2889,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   Navigator.of(sheetContext).pop();
                   _showBookingDetails(b);
                 },
-              )),
+              ))),
           ]),
         ),
       ),
