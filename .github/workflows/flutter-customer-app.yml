@@ -4,6 +4,8 @@ on:
   pull_request:
     branches:
       - flutter-customer-app
+      - customer-ux-batch2-5
+      - customer-ux-completion
   push:
     branches:
       - flutter-customer-app
