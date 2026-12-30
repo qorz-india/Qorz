@@ -112,3 +112,55 @@ internal fun HeroStatusPill(
         )
     }
 }
+
+
+/** Reusable loading/empty/error panel; callbacks remain owned by the screen. */
+@Composable
+internal fun HeroFeedbackPanel(
+    title: String,
+    message: String,
+    modifier: Modifier = Modifier,
+    isError: Boolean = false,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    loading: Boolean = false
+) {
+    val tone = if (isError) HeroDesign.Danger else HeroDesign.Orange
+    HeroSurfaceCard(modifier = modifier) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            if (loading) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    color = tone,
+                    strokeWidth = 2.dp
+                )
+            }
+            Text(
+                text = title,
+                color = HeroDesign.Ink,
+                fontSize = 15.sp,
+                lineHeight = 21.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+            Text(
+                text = message,
+                color = HeroDesign.Muted,
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+            if (actionLabel != null && onAction != null) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onAction,
+                    shape = RoundedCornerShape(HeroDesign.ControlRadius)
+                ) {
+                    Text(actionLabel, color = tone, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
