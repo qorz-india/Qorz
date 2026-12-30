@@ -713,7 +713,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       const SizedBox(height: 14),
       Row(children: [
         const Expanded(child: Text('Choose your cab', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: qorzInk))),
-        Text(routeLabel, style: const TextStyle(fontSize: 9, letterSpacing: .8, fontWeight: FontWeight.w900, color: qorzOrange)),
+        Text(routeLabel, style: const TextStyle(fontSize: 9, letterSpacing: .7, fontWeight: FontWeight.w800, color: QorzDesign.orange)),
       ]),
       const SizedBox(height: 5),
       ...vehicles.map((vehicle) {
@@ -724,9 +724,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           onTap: () => setState(() { selectedVehicle = vehicle; if (vehicle == 'Auto') rentalPackage = false; }),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
-            margin: const EdgeInsets.only(bottom: 5),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(color: active ? const Color(0xFFFFF0E2) : Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: active ? qorzOrange : const Color(0xFFEDE1D5), width: active ? 1.7 : 1), boxShadow: active ? [BoxShadow(color: qorzOrange.withValues(alpha: .15), blurRadius: 12, offset: const Offset(0, 4))] : const []),
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(color: active ? const Color(0xFFFFF5EC) : Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: active ? qorzOrange : QorzDesign.border, width: active ? 1.6 : 1), boxShadow: active ? [BoxShadow(color: qorzOrange.withValues(alpha: .10), blurRadius: 16, offset: const Offset(0, 6))] : const []),
             child: Row(children: [
               SizedBox(width: 88, height: 52, child: vehicle == 'Auto' ? Image.asset('assets/vehicles/autorikshaw_right_side_cutout.png', fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.electric_rickshaw_rounded, size: 38, color: qorzOrange)) : Image.asset(_vehicleAsset(vehicle), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.local_taxi_rounded, size: 38, color: qorzOrange))),
               const SizedBox(width: 9),
@@ -736,7 +736,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ])),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Text(fare > 0 ? '₹' + (vehicle == 'Auto' ? fare.toStringAsFixed(2) : fare.round().toString()) : vehicle == 'Auto' ? (_autoTariffsLoading ? 'LOADING' : 'UNAVAILABLE') : '—', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: qorzOrange)),
-                Text(active ? 'SELECTED' : 'SELECT', style: TextStyle(fontSize: 8, letterSpacing: .8, fontWeight: FontWeight.w900, color: active ? qorzOrange : const Color(0xFF8B8178))),
+                Text(active ? 'SELECTED' : 'SELECT', style: TextStyle(fontSize: 8, letterSpacing: .7, fontWeight: FontWeight.w800, color: active ? qorzOrange : QorzDesign.muted)),
               ]),
               const SizedBox(width: 4),
               Icon(active ? Icons.radio_button_checked : Icons.radio_button_off, color: active ? qorzOrange : const Color(0xFFB9AA9C), size: 19),
@@ -2422,8 +2422,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             child: SafeArea(top: false, child: Container(
               height: 64, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFFFD5B0)),
-                boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .22), blurRadius: 20, offset: const Offset(0, 7))]),
+                border: Border.all(color: QorzDesign.border),
+                boxShadow: [BoxShadow(color: QorzDesign.ink.withValues(alpha: .08), blurRadius: 22, offset: const Offset(0, 8))]),
               child: Row(children: [
                 if (service != 'Seat Sharing') Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text(service == 'Driver' ? 'ESTIMATED DRIVER FARE' : 'FINAL ESTIMATED FARE',
