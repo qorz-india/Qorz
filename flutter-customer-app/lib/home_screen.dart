@@ -2418,6 +2418,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           const SizedBox(height: 4),
                           const Text('Choose a service, add your trip locations and review the details before booking.', style: TextStyle(color: Color(0xFF786F66), fontSize: 12, height: 1.4)),
                           const SizedBox(height: 12),
+                          _bookingProgressSteps(),
+                          const SizedBox(height: 14),
                           Row(children: [
                             _serviceChoice('Cab', Icons.local_taxi_rounded),
                             const SizedBox(width: 8),
@@ -3333,6 +3335,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ]),
       ),
     ));
+  }
+
+  Widget _bookingProgressSteps() {
+    final step = selectedPickup == null || selectedDrop == null ? 0 : (routeKm == null ? 1 : 2);
+    const labels = ['LOCATIONS', 'RIDE OPTIONS', 'REVIEW & BOOK'];
+    return Row(children: List.generate(labels.length, (index) {
+      final active = index <= step;
+      return Expanded(child: Padding(
+        padding: EdgeInsets.only(right: index == labels.length - 1 ? 0 : 7),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            AnimatedContainer(duration: const Duration(milliseconds: 180), width: 22, height: 22,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: active ? qorzOrange : const Color(0xFFF1E8DF)),
+              child: Center(child: Text('${index + 1}', style: TextStyle(color: active ? Colors.white : QorzDesign.muted, fontSize: 10, fontWeight: FontWeight.w900)))),
+            if (index < labels.length - 1) Expanded(child: Container(height: 2, margin: const EdgeInsets.only(left: 5), color: index < step ? qorzOrange : const Color(0xFFECE2D7))),
+          ]),
+          const SizedBox(height: 5),
+          Text(labels[index], maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 8, letterSpacing: .35, fontWeight: FontWeight.w900, color: active ? qorzOrange : QorzDesign.muted)),
+        ]),
+      ));
+    }));
   }
 
   Widget _locationField(String label, IconData icon, TextEditingController controller, bool isPickup) {
