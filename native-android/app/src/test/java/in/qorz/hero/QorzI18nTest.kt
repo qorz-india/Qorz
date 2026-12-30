@@ -61,7 +61,9 @@ class QorzI18nTest {
         "Not recorded",
         "FARE COLLECTED",
         "SLIDE TO COLLECT FARE",
-        "PLEASE WAIT…"
+        "PLEASE WAIT…",
+        "REACHED PICKUP",
+        "COMPLETE TRIP"
     )
 
     @After
