@@ -121,6 +121,20 @@ class QorzApp extends StatelessWidget {
         linearTrackColor: Color(0xFFFFE8D7),
         circularTrackColor: Color(0xFFFFE8D7),
       ),
+      iconTheme: const IconThemeData(color: QorzDesign.ink),
+      textSelectionTheme: const TextSelectionThemeData(
+        cursorColor: QorzDesign.orange,
+        selectionColor: Color(0x55FFC247),
+        selectionHandleColor: QorzDesign.orange,
+      ),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        type: BottomNavigationBarType.fixed,
+        selectedItemColor: QorzDesign.orange,
+        unselectedItemColor: QorzDesign.muted,
+        showUnselectedLabels: true,
+        elevation: 0,
+        backgroundColor: Colors.white,
+      ),
     ),
     home: const SplashScreen(),
   );
