@@ -618,7 +618,7 @@ class FloatingBubbleService : Service() {
 
     private fun createAlertNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(urgentChannelId(), "QORZ Instant Booking Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+            val channel = NotificationChannel(ALERT_CHANNEL_ID, "QORZ Instant Booking Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "High-priority booking alerts for online QORZ Heroes."
                 setSound(android.provider.Settings.System.DEFAULT_ALARM_ALERT_URI, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                     enableVibration(true)
