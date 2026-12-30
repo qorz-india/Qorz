@@ -43,7 +43,34 @@ class _BookingChatSheetState extends State<BookingChatSheet>{
       IconButton(onPressed:()=>Navigator.of(context).pop(),icon:const Icon(Icons.close))
     ])),
     const Divider(height:1,color:QorzDesign.border),
-    Expanded(child:_loading?const Center(child:CircularProgressIndicator()):_error!=null&&_messages.isEmpty?Center(child:TextButton(onPressed:_refresh,child:Text(_error!))):_messages.isEmpty?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.forum_outlined,size:34,color:Color(0xFF9A9188)),const SizedBox(height:8),const Text('No messages yet',style:TextStyle(fontWeight:FontWeight.w700,color:QorzDesign.ink)),const SizedBox(height:4),const Text('Send a message to your Hero when you need help.',textAlign:TextAlign.center,style:TextStyle(fontSize:12,color:Color(0xFF786F66)))])):ListView.builder(padding:const EdgeInsets.symmetric(vertical:10),itemCount:_messages.length,itemBuilder:(context,i){
+    Expanded(child:_loading
+      ? const Center(child: QorzFeedbackPanel(
+          title: 'Loading your chat',
+          message: 'Please wait while messages are retrieved.',
+          loading: true,
+        ))
+      : _error!=null&&_messages.isEmpty
+        ? Center(child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: QorzFeedbackPanel(
+              title: 'Chat could not be loaded',
+              message: _error!,
+              icon: Icons.cloud_off_rounded,
+              isError: true,
+              actionLabel: 'RETRY',
+              onAction: _refresh,
+            ),
+          ))
+        : _messages.isEmpty
+          ? const Center(child: Padding(
+              padding: EdgeInsets.all(18),
+              child: QorzFeedbackPanel(
+                title: 'No messages yet',
+                message: 'Send a message to your Hero when you need help.',
+                icon: Icons.forum_outlined,
+              ),
+            ))
+          : ListView.builder(padding:const EdgeInsets.symmetric(vertical:10),itemCount:_messages.length,itemBuilder:(context,i){
       final m=_messages[i];final mine=m.senderId==_service.userId;
       return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(
         constraints:BoxConstraints(maxWidth:MediaQuery.of(context).size.width*.78),
