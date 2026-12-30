@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
 
 @pragma('vm:entry-point')
 Future<void> qorzFirebaseMessagingBackgroundHandler(RemoteMessage message) async {\n  await Firebase.initializeApp();
@@ -42,9 +43,50 @@ class CustomerPushService {
   final FlutterLocalNotificationsPlugin _local = FlutterLocalNotificationsPlugin();
   bool _initialized = false;
   void Function(Map<String, dynamic>)? _onTap;
+  static const _url = 'https://wuoxlqhjguyvbehfhlot.supabase.co';
+  static const _key = 'sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-';
+  static const _storage = FlutterSecureStorage();
+  final http.Client _client = http.Client();
+
+  Future<void> _registerToken(String fcmToken) async {
+    final uid = await _storage.read(key: 'customer_user_id');
+    if (uid == null || uid.isEmpty) return;
+    var access = await _storage.read(key: 'customer_access_token');
+    final expiry = _expiry(access);
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    if (access == null || expiry == null || expiry <= now + 60) {
+      final refresh = await _storage.read(key: 'customer_refresh_token');
+      if (refresh == null || refresh.isEmpty) return;
+      final response = await _client.post(Uri.parse('$_url/auth/v1/token?grant_type=refresh_token'),
+        headers: {'apikey': _key, 'Content-Type': 'application/json'},
+        body: jsonEncode({'refresh_token': refresh}),
+      ).timeout(const Duration(seconds: 20));
+      if (response.statusCode < 200 || response.statusCode >= 300) return;
+      final result = jsonDecode(response.body) as Map<String, dynamic>;
+      access = result['access_token']?.toString();
+      final nextRefresh = result['refresh_token']?.toString();
+      if (access == null || access.isEmpty) return;
+      await _storage.write(key: 'customer_access_token', value: access);
+      if (nextRefresh != null && nextRefresh.isNotEmpty) await _storage.write(key: 'customer_refresh_token', value: nextRefresh);
+    }
+    final response = await _client.post(Uri.parse('$_url/rest/v1/customer_push_tokens?on_conflict=fcm_token'),
+      headers: {'apikey': _key, 'Authorization': 'Bearer $access', 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal'},
+      body: jsonEncode({'user_id': uid, 'fcm_token': fcmToken, 'platform': 'android', 'updated_at': DateTime.now().toUtc().toIso8601String()}),
+    ).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception('Customer push token registration failed (${response.statusCode}).');
+  }
+
+  int? _expiry(String? token) {
+    try {
+      if (token == null) return null;
+      final parts = token.split('.');
+      if (parts.length != 3) return null;
+      final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1])))) as Map;
+      return (payload['exp'] as num?)?.toInt();
+    } catch (_) { return null; }
+  }
 
   Future<void> initialize({
-    required Future<void> Function(String token) registerToken,
     required void Function(Map<String, dynamic> data) onNotificationTap,
   }) async {
     _onTap = onNotificationTap;
@@ -76,9 +118,9 @@ class CustomerPushService {
     if (settings.authorizationStatus == AuthorizationStatus.denied) return;
 
     final token = await messaging.getToken();
-    if (token != null && token.isNotEmpty) await registerToken(token);
+    if (token != null && token.isNotEmpty) await _registerToken(token);
     messaging.onTokenRefresh.listen((token) {
-      if (token.isNotEmpty) registerToken(token);
+      if (token.isNotEmpty) _registerToken(token).catchError((_) {});
     });
 
     final initial = await messaging.getInitialMessage();
