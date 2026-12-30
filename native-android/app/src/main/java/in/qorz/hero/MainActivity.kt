@@ -2096,31 +2096,53 @@ private fun TripBillCollectionScreen(
     val total = qorzRoundedFare(bill.optDouble("totalFare", booking?.optDouble("payment_amount", details.optDouble("total_fare", 0.0)) ?: details.optDouble("total_fare", 0.0)))
     var collected by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxSize().background(QorzSoftBackground).statusBarsPadding().padding(horizontal = 22.dp, vertical = 18.dp),
+        Modifier.fillMaxSize().background(QorzSoftBackground).statusBarsPadding().padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(QorzI18n.t("TRIP BILL SUMMARY"), color = Orange, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-        Text(QorzI18n.t("Pickup location"), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        Text(pickup, color = Ink, fontSize = 15.sp)
-        HorizontalDivider(color = Color(0xFFE9E9E9))
-        Text(QorzI18n.t("Drop location"), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        Text(drop, color = Ink, fontSize = 15.sp)
-        HorizontalDivider(color = Color(0xFFE9E9E9))
-        BillSummaryRow("Distance travelled", String.format(java.util.Locale.US, "%.2f km", distance))
-        BillSummaryRow("Travel time duration", if (durationMinutes > 0) "${durationMinutes / 60}h ${durationMinutes % 60}m" else "Not recorded")
-        if (waiting > 0) BillSummaryRow("Waiting charges", "₹" + qorzRoundedFare(waiting))
-        BillSummaryRow("Per km earning", "₹" + qorzRoundedFare(rate) + " / km")
-        Spacer(Modifier.weight(1f))
-        HorizontalDivider(color = Color(0xFFE9E9E9))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(QorzI18n.t("TOTAL FARE"), color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text(QorzI18n.t("₹$total"), color = Orange, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-        }
-        SwipeTripAction(
-            label = if (collected) "FARE COLLECTED" else "SLIDE TO COLLECT FARE",
-            busy = collected,
-            onComplete = { if (!collected) { collected = true; onCollected() } }
+        HeroSectionHeader(
+            title = QorzI18n.t("TRIP BILL SUMMARY"),
+            subtitle = QorzI18n.t("Review the completed trip before collecting fare.")
         )
+        HeroSurfaceCard {
+            Column(
+                Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(QorzI18n.t("Pickup location"), color = HeroDesign.Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(pickup, color = HeroDesign.Ink, fontSize = 14.sp, lineHeight = 20.sp)
+                HorizontalDivider(color = HeroDesign.Line)
+                Text(QorzI18n.t("Drop location"), color = HeroDesign.Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(drop, color = HeroDesign.Ink, fontSize = 14.sp, lineHeight = 20.sp)
+            }
+        }
+        HeroSurfaceCard {
+            Column(
+                Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                BillSummaryRow("Distance travelled", String.format(java.util.Locale.US, "%.2f km", distance))
+                BillSummaryRow("Travel time duration", if (durationMinutes > 0) "${durationMinutes / 60}h ${durationMinutes % 60}m" else QorzI18n.t("Not recorded"))
+                if (waiting > 0) BillSummaryRow("Waiting charges", "₹" + qorzRoundedFare(waiting))
+                BillSummaryRow("Per km earning", "₹" + qorzRoundedFare(rate) + " / km")
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        HeroSurfaceCard {
+            Column(
+                Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(QorzI18n.t("TOTAL FARE"), color = HeroDesign.Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(QorzI18n.t("₹$total"), color = HeroDesign.Orange, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                SwipeTripAction(
+                    label = if (collected) "FARE COLLECTED" else "SLIDE TO COLLECT FARE",
+                    busy = collected,
+                    onComplete = { if (!collected) { collected = true; onCollected() } }
+                )
+            }
+        }
     }
 }
 
