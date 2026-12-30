@@ -20,10 +20,32 @@ class _BookingChatSheetState extends State<BookingChatSheet>{
   Future<void> _refresh() async {try{final rows=await _service.load(widget.bookingId);if(mounted)setState((){_messages=rows;_loading=false;_error=null;});}catch(_){if(mounted)setState((){_loading=false;_error='Unable to load chat. Please try again.';});}}
   Future<void> _send({String? quickId}) async {final value=_text.text.trim();if(_sending||(quickId==null&&(value.isEmpty||value.length>2000)))return;setState(()=>_sending=true);try{await _service.send(widget.bookingId,quickId:quickId,text:quickId==null?value:null);if(quickId==null&&_text.text.trim()==value)_text.clear();await _refresh();}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Message not sent. Please try again.')));}finally{if(mounted)setState(()=>_sending=false);}}
   @override void dispose(){_poll?.cancel();_service.dispose();_text.dispose();super.dispose();}
-  @override Widget build(BuildContext context)=>SafeArea(child:Padding(padding:EdgeInsets.only(bottom:MediaQuery.of(context).viewInsets.bottom),child:SizedBox(height:MediaQuery.of(context).size.height*.72,child:Column(children:[
-    Row(children:[const Expanded(child:Padding(padding:EdgeInsets.all(16),child:Text('CHAT HERO',style:TextStyle(fontWeight:FontWeight.bold)))),IconButton(onPressed:()=>Navigator.of(context).pop(),icon:const Icon(Icons.close))]),
-    Expanded(child:_loading?const Center(child:CircularProgressIndicator()):_error!=null&&_messages.isEmpty?Center(child:TextButton(onPressed:_refresh,child:Text(_error!))):ListView.builder(itemCount:_messages.length,itemBuilder:(context,i){final m=_messages[i];final mine=m.senderId==_service.userId;return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(margin:const EdgeInsets.symmetric(horizontal:12,vertical:4),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:mine?Colors.orange.shade100:Colors.grey.shade200,borderRadius:BorderRadius.circular(12)),child:Text(m.text)));})),
-    Wrap(spacing:6,children:customerChatQuickReplies.entries.map((e)=>ActionChip(label:Text(e.value),onPressed:_sending?null:()=>_send(quickId:e.key))).toList()),
-    Padding(padding:const EdgeInsets.all(12),child:Row(children:[Expanded(child:TextField(controller:_text,maxLength:2000,decoration:const InputDecoration(hintText:'Type in English',counterText:''))),IconButton(onPressed:_sending?null:()=>_send(),icon:const Icon(Icons.send))])),
+  @override Widget build(BuildContext context)=>SafeArea(child:Padding(padding:EdgeInsets.only(bottom:MediaQuery.of(context).viewInsets.bottom),child:SizedBox(height:MediaQuery.of(context).size.height*.76,child:Column(children:[
+    Padding(padding:const EdgeInsets.fromLTRB(18,16,12,12),child:Row(children:[
+      const Icon(Icons.support_agent_rounded,color:Color(0xFFE76523),size:27),
+      const SizedBox(width:10),
+      const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text('CHAT WITH YOUR HERO',style:TextStyle(fontWeight:FontWeight.w900,fontSize:15,letterSpacing:.35,color:Color(0xFF292522))),
+        SizedBox(height:3),Text('Messages between you and your assigned Hero',style:TextStyle(fontSize:11,color:Color(0xFF786F66))),
+      ])),
+      IconButton(onPressed:()=>Navigator.of(context).pop(),icon:const Icon(Icons.close))
+    ])),
+    const Divider(height:1),
+    Expanded(child:_loading?const Center(child:CircularProgressIndicator()):_error!=null&&_messages.isEmpty?Center(child:TextButton(onPressed:_refresh,child:Text(_error!))):ListView.builder(padding:const EdgeInsets.symmetric(vertical:10),itemCount:_messages.length,itemBuilder:(context,i){
+      final m=_messages[i];final mine=m.senderId==_service.userId;
+      return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(
+        constraints:BoxConstraints(maxWidth:MediaQuery.of(context).size.width*.78),
+        margin:const EdgeInsets.symmetric(horizontal:14,vertical:5),padding:const EdgeInsets.fromLTRB(13,9,13,8),
+        decoration:BoxDecoration(color:mine?const Color(0xFFFFEBDD):const Color(0xFFF3F4F6),border:Border.all(color:mine?const Color(0xFFFFD2B0):const Color(0xFFE5E7EB)),borderRadius:BorderRadius.only(topLeft:const Radius.circular(16),topRight:const Radius.circular(16),bottomLeft:Radius.circular(mine?16:4),bottomRight:Radius.circular(mine?4:16))),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(mine?'You':'Your Hero',style:TextStyle(fontSize:10,fontWeight:FontWeight.w900,color:mine?const Color(0xFFB94D17):const Color(0xFF596273))),
+          const SizedBox(height:4),Text(m.text,style:const TextStyle(fontSize:14,color:Color(0xFF292522),height:1.35)),
+          const SizedBox(height:4),Align(alignment:Alignment.centerRight,child:Text(TimeOfDay.fromDateTime(m.createdAt).format(context),style:const TextStyle(fontSize:9,color:Color(0xFF8A8179))))
+        ])
+      ));
+    })),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),child:Align(alignment:Alignment.centerLeft,child:Text('QUICK MESSAGES',style:TextStyle(fontSize:10,fontWeight:FontWeight.w900,letterSpacing:.5,color:Color(0xFF786F66))))),
+    Wrap(spacing:6,runSpacing:2,alignment:WrapAlignment.center,children:customerChatQuickReplies.entries.map((e)=>ActionChip(label:Text(e.value,style:const TextStyle(fontSize:11)),onPressed:_sending?null:()=>_send(quickId:e.key))).toList()),
+    Padding(padding:const EdgeInsets.fromLTRB(12,8,12,12),child:Row(children:[Expanded(child:TextField(controller:_text,maxLength:2000,decoration:InputDecoration(hintText:'Message your Hero…',counterText:'',filled:true,fillColor:const Color(0xFFF7F7F7),border:OutlineInputBorder(borderRadius:BorderRadius.circular(18),borderSide:BorderSide.none),contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12)))),const SizedBox(width:8),IconButton.filled(onPressed:_sending?null:()=>_send(),style:IconButton.styleFrom(backgroundColor:const Color(0xFFE76523),foregroundColor:Colors.white),icon:const Icon(Icons.send_rounded))]))
   ]))));
 }

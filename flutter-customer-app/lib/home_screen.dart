@@ -2360,8 +2360,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           ],
                         ),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          const Text('Choose a service', style: TextStyle(color: qorzInk, fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 10),
+                          const Text('BOOK YOUR RIDE', style: TextStyle(color: qorzInk, fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: .5)),
+                          const SizedBox(height: 4),
+                          const Text('Choose a service, add your trip locations and review the details before booking.', style: TextStyle(color: Color(0xFF786F66), fontSize: 12, height: 1.4)),
+                          const SizedBox(height: 12),
                           Row(children: [
                             _serviceChoice('Cab', Icons.local_taxi_rounded),
                             const SizedBox(width: 8),
