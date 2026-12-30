@@ -1,7 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/chat_message.dart';
+import '../lib/chat_quick_replies.dart';
 
 void main() {
+  test('Customer quick replies use only customer-authorized message IDs', () {
+    expect(
+      customerChatQuickReplies.keys.toSet(),
+      {
+        'customer_here',
+        'customer_2min',
+        'customer_at_gate',
+        'customer_cant_see',
+      },
+    );
+  });
+
   group('ChatMessage display text', () {
     final baseRow = <String, dynamic>{
       'id': 'message-1',
