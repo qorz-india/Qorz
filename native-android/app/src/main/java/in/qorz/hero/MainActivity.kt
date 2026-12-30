@@ -1076,7 +1076,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         scope.launch { activateNativePresence() }
     }
     val backgroundLocationLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) Toast.makeText(activity, "Allow QORZ Hero background location for automatic recovery and continuous live GPS.", Toast.LENGTH_LONG).show()
+        if (!granted) Toast.makeText(activity, QorzI18n.t("Allow QORZ Hero background location for automatic recovery and continuous live GPS."), Toast.LENGTH_LONG).show()
         requestBatteryOptimizationOrStart()
     }
     fun beginOnlineActivation() {
@@ -1098,7 +1098,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     // Completed-trip bill is rendered as a full-screen collection step below, not a popup.
     if (showBatteryOptimizationDialog) AlertDialog(
         onDismissRequest = { showBatteryOptimizationDialog = false },
-        title = { Text("Keep QORZ Hero active in background?") },
+        title = { Text(QorzI18n.t("Keep QORZ Hero active in background?")) },
         text = { Text("Allow QORZ Hero to ignore battery optimization so live booking connection, GPS updates and the floating bubble can continue when the screen is off. Android may still stop the app if you force-stop it from Settings.") },
         confirmButton = {
             TextButton(onClick = {
@@ -2027,7 +2027,7 @@ private fun ActiveTripScreen(
                             } catch (e: Exception) {
                                 Log.w("QORZ_TRIP_NAV", "Could not restore compass follow mode", e)
                             }
-                        } else Toast.makeText(context, "Waiting for GPS location.", Toast.LENGTH_SHORT).show()
+                        } else Toast.makeText(context, QorzI18n.t("Waiting for GPS location."), Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.size(42.dp),
                     shape = androidx.compose.foundation.shape.CircleShape,
@@ -2525,7 +2525,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         }
         val center = currentLocation
         if (center == null) {
-            Toast.makeText(context, "Waiting for your current location.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, QorzI18n.t("Waiting for your current location."), Toast.LENGTH_SHORT).show()
             return
         }
         selectedPoi = category
@@ -2581,7 +2581,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                 if (features.isEmpty()) Toast.makeText(context, "No nearby $category locations found.", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 selectedPoi = null
-                Toast.makeText(context, "Could not load nearby places. Try again.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, QorzI18n.t("Could not load nearby places. Try again."), Toast.LENGTH_SHORT).show()
                 Log.w("QORZ_MAP", "Nearby POI lookup failed", e)
             } finally {
                 poiLoading = false
@@ -2621,7 +2621,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                         org.maplibre.android.geometry.LatLng(point.latitude, point.longitude), 16.0
                     ), 400
                 )
-            } ?: Toast.makeText(context, "Waiting for your location.", Toast.LENGTH_SHORT).show()
+            } ?: Toast.makeText(context, QorzI18n.t("Waiting for your location."), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -3328,14 +3328,14 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
     card {
      Text("TRIP LOCATIONS",color=Orange,fontSize=11.sp,fontWeight=FontWeight.ExtraBold)
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
-     OutlinedTextField(value=ssOrigin,onValueChange={ssOrigin=it;ssOriginCity="";ssOriginLat=Double.NaN;ssOriginLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssOriginFocused=true},modifier=Modifier.fillMaxWidth().onFocusChanged{ssOriginFocused=it.isFocused},label={Text("From location")},placeholder={Text("Search pickup location")},singleLine=true,shape=RoundedCornerShape(16.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Orange,unfocusedBorderColor=Line,cursorColor=Orange))
+     OutlinedTextField(value=ssOrigin,onValueChange={ssOrigin=it;ssOriginCity="";ssOriginLat=Double.NaN;ssOriginLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssOriginFocused=true},modifier=Modifier.fillMaxWidth().onFocusChanged{ssOriginFocused=it.isFocused},label={Text(QorzI18n.t("From location"))},placeholder={Text(QorzI18n.t("Search pickup location"))},singleLine=true,shape=RoundedCornerShape(16.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Orange,unfocusedBorderColor=Line,cursorColor=Orange))
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){TextButton(onClick={ssPinTarget="origin"}){Text("📍 Pin location on map",color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)};TextButton(onClick={val loc=activity.lastKnownLocationForPresence();if(loc==null)ssMessage="Turn on GPS and wait for your location." else scope.launch{ssBusy=true;runCatching{ssReversePlace(loc.latitude,loc.longitude)}.onSuccess{ssApplyPlace("origin",it)}.onFailure{ssMessage="Could not get current location name."};ssBusy=false}}){Text("Use current location",color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)}}
      if(ssOriginFocused && ssOrigin.trim().length<2 && ssRecent.isNotEmpty()) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { Text("RECENT SEARCHES",Modifier.padding(start=14.dp,top=10.dp),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold); ssRecent.forEach { item -> Text("↺  "+item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("origin",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
      if(ssOriginSuggestions.isNotEmpty() && ssOriginFocused) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { ssOriginSuggestions.forEach { item -> Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("origin",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center){Surface(onClick={val t1=ssOrigin;val t2=ssOriginCity;val t3=ssOriginAirport;val t4=ssOriginLat;val t5=ssOriginLng;ssOrigin=ssDestination;ssOriginCity=ssDestinationCity;ssOriginAirport=ssDestinationAirport;ssOriginLat=ssDestinationLat;ssOriginLng=ssDestinationLng;ssDestination=t1;ssDestinationCity=t2;ssDestinationAirport=t3;ssDestinationLat=t4;ssDestinationLng=t5;ssRouteOptions=emptyList();ssRouteConfirmed=false},shape=RoundedCornerShape(50),color=QorzPeach,border=androidx.compose.foundation.BorderStroke(1.dp,Orange)){Text("⇅  Swap",Modifier.padding(horizontal=16.dp,vertical=7.dp),color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)}}
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
-     OutlinedTextField(value=ssDestination,onValueChange={ssDestination=it;ssDestinationCity="";ssDestinationLat=Double.NaN;ssDestinationLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssDestinationFocused=true},modifier=Modifier.fillMaxWidth().onFocusChanged{ssDestinationFocused=it.isFocused},label={Text("Destination")},placeholder={Text("Search destination")},singleLine=true,shape=RoundedCornerShape(16.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Orange,unfocusedBorderColor=Line,cursorColor=Orange))
+     OutlinedTextField(value=ssDestination,onValueChange={ssDestination=it;ssDestinationCity="";ssDestinationLat=Double.NaN;ssDestinationLng=Double.NaN;ssRouteOptions=emptyList();ssRouteConfirmed=false;ssDestinationFocused=true},modifier=Modifier.fillMaxWidth().onFocusChanged{ssDestinationFocused=it.isFocused},label={Text(QorzI18n.t("Destination"))},placeholder={Text(QorzI18n.t("Search destination"))},singleLine=true,shape=RoundedCornerShape(16.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Orange,unfocusedBorderColor=Line,cursorColor=Orange))
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Start){TextButton(onClick={ssPinTarget="destination"}){Text("📍 Pin location on map",color=Orange,fontWeight=FontWeight.Bold,fontSize=12.sp)}}
      if(ssDestinationFocused && ssDestination.trim().length<2 && ssRecent.isNotEmpty()) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { Text("RECENT SEARCHES",Modifier.padding(start=14.dp,top=10.dp),color=Orange,fontSize=10.sp,fontWeight=FontWeight.ExtraBold); ssRecent.forEach { item -> Text("↺  "+item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("destination",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
      if(ssDestinationSuggestions.isNotEmpty() && ssDestinationFocused) Surface(shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=8.dp,border=androidx.compose.foundation.BorderStroke(1.dp,Line)){ Column { ssDestinationSuggestions.forEach { item -> Text(item.optString("label"),Modifier.fillMaxWidth().clickable{ssApplyPlace("destination",item)}.padding(14.dp),color=Ink,fontSize=13.sp);HorizontalDivider(color=Line) } } }
@@ -3404,9 +3404,9 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
         }
        }
        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-        TextButton(onClick={ssSelectedRoute=(ssSelectedRoute-1).coerceAtLeast(0)}){Text("Previous")}
+        TextButton(onClick={ssSelectedRoute=(ssSelectedRoute-1).coerceAtLeast(0)}){Text(QorzI18n.t("Previous"))}
         Text("${ssSelectedRoute+1} / ${ssRouteOptions.size}",color=Muted)
-        TextButton(onClick={ssSelectedRoute=(ssSelectedRoute+1).coerceAtMost(ssRouteOptions.lastIndex)}){Text("Next")}
+        TextButton(onClick={ssSelectedRoute=(ssSelectedRoute+1).coerceAtMost(ssRouteOptions.lastIndex)}){Text(QorzI18n.t("Next"))}
        }
        Button(onClick={ssShowRouteDialog=false;inferSeatShareTripType();ssRouteConfirmed=true},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Orange)){Text("CONFIRM ROUTE",color=Color.White)}
       }
