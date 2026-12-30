@@ -180,6 +180,18 @@ object QorzI18n {
         "VEHICLE DOCUMENTS" to listOf("ವಾಹನ ದಾಖಲೆಗಳು", "वाहन दस्तावेज़", "வாகன ஆவணங்கள்", "వాహన పత్రాలు"),
         "Choose your preferred language" to listOf("ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ", "अपनी पसंदीदा भाषा चुनें", "உங்கள் விருப்ப மொழியைத் தேர்ந்தெடுக்கவும்", "మీకు నచ్చిన భాషను ఎంచుకోండి"),
         "Account" to listOf("ಖಾತೆ", "खाता", "கணக்கு", "ఖాతా"),
+        "Your workday" to listOf("ನಿಮ್ಮ ಕೆಲಸದ ದಿನ", "आपका कार्यदिवस", "உங்கள் வேலை நாள்", "మీ పనిదినం"),
+        "Trips, earnings and live availability" to listOf("ಪ್ರಯಾಣಗಳು, ಆದಾಯ ಮತ್ತು ಲಭ್ಯತೆ", "यात्राएं, कमाई और लाइव उपलब्धता", "பயணங்கள், வருமானம் மற்றும் நேரடி கிடைக்கும் நிலை", "ట్రిప్‌లు, ఆదాయం మరియు ప్రత్యక్ష లభ్యత"),
+        "ONLINE" to listOf("ಆನ್‌ಲೈನ್", "ऑनलाइन", "ஆன்லைன்", "ఆన్‌లైన్"),
+        "OFFLINE" to listOf("ಆಫ್‌ಲೈನ್", "ऑफ़लाइन", "ஆஃப்லைன்", "ఆఫ్‌లైన్"),
+        "ON TRIP" to listOf("ಪ್ರಯಾಣದಲ್ಲಿದ್ದಾರೆ", "यात्रा पर", "பயணத்தில்", "ట్రిప్‌లో"),
+        "TODAY'S TRIPS" to listOf("ಇಂದಿನ ಪ್ರಯಾಣಗಳು", "आज की यात्राएं", "இன்றைய பயணங்கள்", "ఈరోజు ట్రిప్‌లు"),
+        "TODAY'S EARNINGS" to listOf("ಇಂದಿನ ಆದಾಯ", "आज की कमाई", "இன்றைய வருமானம்", "ఈరోజు ఆదాయం"),
+        "WALLET" to listOf("ವಾಲೆಟ್", "वॉलेट", "வாலெட்", "వాలెట్"),
+        "Map failed to load. Check your internet connection and retry." to listOf("ನಕ್ಷೆ ಲೋಡ್ ಆಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "मैप लोड नहीं हुआ। इंटरनेट कनेक्शन जांचें और फिर प्रयास करें।", "வரைபடம் ஏற்றப்படவில்லை. இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.", "మ్యాప్ లోడ్ కాలేదు. ఇంటర్నెట్ కనెక్షన్ తనిఖీ చేసి మళ్లీ ప్రయత్నించండి."),
+        "Loading map…" to listOf("ನಕ್ಷೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ…", "मैप लोड हो रहा है…", "வரைபடம் ஏற்றப்படுகிறது…", "మ్యాప్ లోడ్ అవుతోంది…"),
+        "CALCULATING FARE…" to listOf("ದರ ಲೆಕ್ಕಿಸಲಾಗುತ್ತಿದೆ…", "किराया गणना हो रहा है…", "கட்டணம் கணக்கிடப்படுகிறது…", "ఛార్జీ లెక్కించబడుతోంది…"),
+        "COMPLETE TRIP & GENERATE BILL" to listOf("ಪ್ರಯಾಣ ಮುಗಿಸಿ ಬಿಲ್ ರಚಿಸಿ", "यात्रा पूरी करें और बिल बनाएं", "பயணத்தை முடித்து ரசீதை உருவாக்கு", "ట్రిప్ పూర్తి చేసి బిల్ రూపొందించండి"),
         "ACCOUNT DETAILS" to listOf("ಖಾತೆ ವಿವರಗಳು", "खाता विवरण", "கணக்கு விவரங்கள்", "ఖాతా వివరాలు"),
         "HELP & SUPPORT" to listOf("ಸಹಾಯ ಮತ್ತು ಬೆಂಬಲ", "सहायता और समर्थन", "உதவி மற்றும் ஆதரவு", "సహాయం మరియు మద్దతు"),
         "Medical Emergency" to listOf("ವೈದ್ಯಕೀಯ ತುರ್ತುಸೇವೆ", "चिकित्सा आपातकाल", "மருத்துவ அவசரம்", "వైద్య అత్యవసరం"),
@@ -2611,7 +2623,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                     }
                     if (status == "in_progress") {
                         Text(QorzI18n.t("In-app navigation is active. Follow the orange route and turn guidance above."), color = Muted, fontSize = 12.sp)
-                        Button(onClick = { onTripAction("complete") }, enabled = !tripActionBusy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168A50))) { Text(if (tripActionBusy) "CALCULATING FARE…" else "COMPLETE TRIP & GENERATE BILL") }
+                        Button(onClick = { onTripAction("complete") }, enabled = !tripActionBusy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168A50))) { Text(QorzI18n.t(if (tripActionBusy) "CALCULATING FARE…" else "COMPLETE TRIP & GENERATE BILL")) }
                     }
                     if (status in listOf("accepted", "driver_arrived", "in_progress")) {
                         OutlinedButton(onClick = { onTripAction("cancel") }, enabled = !tripActionBusy, modifier = Modifier.fillMaxWidth()) {
@@ -2630,7 +2642,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                         addOnDidFailLoadingMapListener { error ->
                             Log.e("MAP", "style failed", RuntimeException(error.ifBlank { "MapLibre map/style load failed" }))
                             mapReady = false
-                            mapError = "Map failed to load. Check your internet connection and retry."
+                            mapError = QorzI18n.t("Map failed to load. Check your internet connection and retry.")
                         }
                         // Use the same initializer for first load and retry so GPS,
                         // navigation and POI layers are installed consistently.
@@ -2654,7 +2666,7 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
             if (!mapReady) {
                 Surface(Modifier.align(Alignment.TopStart).padding(12.dp), shape = RoundedCornerShape(12.dp), color = Color.White) {
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
-                        Text(if (mapError.isBlank()) "Loading map…" else mapError, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (mapError.isBlank()) QorzI18n.t("Loading map…") else mapError, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         if (mapError.isNotBlank()) TextButton(onClick = { loadMapStyle() }, modifier = Modifier.height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)) { Text(QorzI18n.t("RETRY"), color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                     }
                 }
@@ -2687,7 +2699,7 @@ private fun PartnerStatCard(title: String, value: String, modifier: Modifier = M
     Card(modifier, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E7EA)), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(value, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(title, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, lineHeight = 11.sp)
+            Text(QorzI18n.t(title), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, lineHeight = 11.sp)
         }
     }
 }
