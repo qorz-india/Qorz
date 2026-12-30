@@ -29,8 +29,28 @@ class BookingChatService {
   }
   Future<void> send(String bookingId,{String? text,String? quickId}) async {
     final headers=await _headers();
-    final r=await _client.post(Uri.parse('$_url/rest/v1/chat_messages'),headers:headers,body:jsonEncode({'booking_id':bookingId,'sender_id':userId,'sender_type':'customer','message_type':quickId==null?'text':'quick_reply',if(quickId!=null)'quick_reply_id':quickId,if(text!=null)'original_text':text,if(text!=null)'original_language':'en',if(text!=null)'english_text':text})).timeout(const Duration(seconds:20));
-    if(r.statusCode<200||r.statusCode>=300) throw Exception('Message not sent. Please try again.');
+    final response=await _client.post(
+      Uri.parse('$_url/rest/v1/chat_messages'),
+      headers:{...headers,'Prefer':'return=representation'},
+      body:jsonEncode({'booking_id':bookingId,'sender_id':userId,'sender_type':'customer','message_type':quickId==null?'text':'quick_reply',if(quickId!=null)'quick_reply_id':quickId,if(text!=null)'original_text':text,if(text!=null)'original_language':'en',if(text!=null)'english_text':text}),
+    ).timeout(const Duration(seconds:20));
+    if(response.statusCode<200||response.statusCode>=300) throw Exception('Message not sent. Please try again.');
+
+    // Persisted chat messages must still succeed if push delivery is temporarily unavailable.
+    try {
+      final rows=jsonDecode(response.body);
+      final messageId=rows is List && rows.isNotEmpty ? rows.first['id']?.toString() : null;
+      final token=headers['Authorization']?.replaceFirst('Bearer ','');
+      if(messageId!=null && token!=null && token.isNotEmpty) {
+        await _client.post(
+          Uri.parse('$_url/functions/v1/notify-partner-chat'),
+          headers:{'apikey':_key,'Authorization':'Bearer $token','Content-Type':'application/json'},
+          body:jsonEncode({'message_id':messageId}),
+        ).timeout(const Duration(seconds:8));
+      }
+    } catch (_) {
+      // Do not report a persisted chat message as failed solely because FCM is unavailable.
+    }
   }
   Future<void> watch(String bookingId,void Function() onChange) async {
     final h=await _headers();
