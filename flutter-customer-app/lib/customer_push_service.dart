@@ -42,6 +42,7 @@ class CustomerPushService {
   static final CustomerPushService instance = CustomerPushService._();
   final FlutterLocalNotificationsPlugin _local = FlutterLocalNotificationsPlugin();
   bool _initialized = false;
+  bool _tokenListenerAttached = false;
   void Function(Map<String, dynamic>)? _onTap;
   static const _url = 'https://wuoxlqhjguyvbehfhlot.supabase.co';
   static const _key = 'sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-';
@@ -108,6 +109,23 @@ class CustomerPushService {
       FirebaseMessaging.onMessageOpenedApp.listen((message) {
         _onTap?.call(message.data);
       });
+      final android = _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      await android?.createNotificationChannel(const AndroidNotificationChannel(
+        'qorz_customer_updates',
+        'QORZ Booking & Chat Updates',
+        description: 'Booking status, Hero chat and trip updates',
+        importance: Importance.max,
+        playSound: true,
+        enableVibration: true,
+      ));
+      final launch = await _local.getNotificationAppLaunchDetails();
+      final payload = launch?.notificationResponse?.payload;
+      if (launch?.didNotificationLaunchApp == true && payload != null && payload.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(payload);
+          if (decoded is Map) _onTap?.call(Map<String, dynamic>.from(decoded));
+        } catch (_) {}
+      }
       _initialized = true;
     }
 
@@ -119,9 +137,12 @@ class CustomerPushService {
 
     final token = await messaging.getToken();
     if (token != null && token.isNotEmpty) await _registerToken(token);
-    messaging.onTokenRefresh.listen((token) {
-      if (token.isNotEmpty) _registerToken(token).catchError((_) {});
-    });
+    if (!_tokenListenerAttached) {
+      messaging.onTokenRefresh.listen((token) {
+        if (token.isNotEmpty) _registerToken(token).catchError((_) {});
+      });
+      _tokenListenerAttached = true;
+    }
 
     final initial = await messaging.getInitialMessage();
     if (initial != null) _onTap?.call(initial.data);
