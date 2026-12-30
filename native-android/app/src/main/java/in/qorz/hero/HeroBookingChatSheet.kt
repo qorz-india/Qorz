@@ -67,11 +67,15 @@ private suspend fun translate(text:String,from:String,to:String):String {
  var draft by remember(id){mutableStateOf("")};var error by remember(id){mutableStateOf("")};var sending by remember(id){mutableStateOf(false)}
  val scope=rememberCoroutineScope()
  suspend fun refresh(){
-  val r=activity.authenticatedGet("$chatPath?booking_id="+id)
-  if(!r.ok){error=r.message;return}
-  val a=r.body.optJSONArray("messages"); val list=mutableListOf<JSONObject>()
-  if(a!=null)for(i in 0 until a.length()){val m=a.optJSONObject(i)?:continue; if(m.optString("message_type")=="text"){val en=m.optString("english_text").ifBlank{m.optString("original_text")};m.put("display",translate(en,"en",lang()))};list.add(m)}
-  messages=list;error=""
+  try {
+   val r=activity.authenticatedGet("$chatPath?booking_id="+id)
+   if(!r.ok){error=r.message.ifBlank{QorzI18n.t("Unable to load chat. Please retry.")};return}
+   val a=r.body.optJSONArray("messages"); val list=mutableListOf<JSONObject>()
+   if(a!=null)for(i in 0 until a.length()){val m=a.optJSONObject(i)?:continue; if(m.optString("message_type")=="text"){val en=m.optString("english_text").ifBlank{m.optString("original_text")};m.put("display",translate(en,"en",lang()))};list.add(m)}
+   messages=list;error=""
+  } catch(e:Exception) {
+   error=e.message?:QorzI18n.t("Unable to load chat. Please retry.")
+  }
  }
  LaunchedEffect(id){while(true){refresh();delay(3000)}}
  BackHandler(onBack=onClose)
