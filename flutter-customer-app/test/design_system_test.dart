@@ -43,6 +43,17 @@ void main() {
       expect(find.text('HERO ARRIVED'), findsOneWidget);
     });
 
+    testWidgets('global filled buttons meet the shared touch target', (tester) async {
+      await tester.pumpWidget(harness(
+        FilledButton(
+          onPressed: () {},
+          child: const Text('CONTINUE'),
+        ),
+      ));
+
+      expect(tester.getSize(find.byType(FilledButton)).height, greaterThanOrEqualTo(52));
+    });
+
     testWidgets('primary button dispatches its action', (tester) async {
       var tapped = false;
       await tester.pumpWidget(harness(
