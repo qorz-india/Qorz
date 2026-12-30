@@ -2000,19 +2000,51 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           height: MediaQuery.of(sheetContext).size.height * .78,
           decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
           child: Column(children: [
-            Padding(padding: const EdgeInsets.fromLTRB(20, 20, 12, 12), child: Row(children: [
-              Expanded(child: Image.asset('assets/qorz_tm_only_logo.png', width: 330, height: 120, alignment: Alignment.centerLeft)),
-              const Expanded(child: Text('Saved Locations', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: qorzInk))),
-              IconButton(onPressed: () => edit(), icon: const Icon(Icons.add_location_alt_rounded, color: qorzOrange), tooltip: 'Add location'),
-              IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close_rounded)),
-            ])),
+            Padding(padding: const EdgeInsets.fromLTRB(20, 20, 12, 12), child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                const Expanded(child: QorzSectionHeader(
+                  title: 'Saved Locations',
+                  subtitle: 'Manage your frequent pickup and drop points.',
+                )),
+                IconButton(onPressed: () => edit(), icon: const Icon(Icons.add_location_alt_rounded, color: qorzOrange), tooltip: 'Add location'),
+                IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close_rounded)),
+              ],
+            )),
             const Divider(height: 1),
             Expanded(child: loading
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(color: qorzOrange),
+                    SizedBox(height: 12),
+                    Text('Loading saved locations…', style: TextStyle(color: QorzDesign.muted)),
+                  ],
+                ))
               : error != null
-                ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(error!, textAlign: TextAlign.center)))
+                ? Center(child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.cloud_off_rounded, color: QorzDesign.muted, size: 38),
+                      const SizedBox(height: 10),
+                      Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: QorzDesign.ink)),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(onPressed: load, icon: const Icon(Icons.refresh_rounded), label: const Text('RETRY')),
+                    ]),
+                  ))
                 : rows.isEmpty
-                  ? const Center(child: Text('No saved locations yet. Tap + to add Home, Work or another place.'))
+                  ? Center(child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.location_off_outlined, color: QorzDesign.orange, size: 42),
+                        const SizedBox(height: 10),
+                        const Text('No saved locations yet', style: TextStyle(fontWeight: FontWeight.w800, color: QorzDesign.ink)),
+                        const SizedBox(height: 5),
+                        const Text('Add Home, Work or another place for faster booking.', textAlign: TextAlign.center, style: TextStyle(color: QorzDesign.muted)),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(onPressed: edit, icon: const Icon(Icons.add_location_alt_rounded), label: const Text('ADD LOCATION')),
+                      ]),
+                    ))
                   : ListView.separated(
                       padding: const EdgeInsets.all(16),
                       itemCount: rows.length,
@@ -2053,9 +2085,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(22, 10, 22, 26), children: [
           Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: const Color(0xFFE3D8CC), borderRadius: BorderRadius.circular(99)))),
           const SizedBox(height: 14),
-          Row(children: [
-            Image.asset('assets/qorz_tm_only_logo.png', width: 330, height: 120, fit: BoxFit.contain),
-          ]),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Image.asset('assets/qorz_tm_only_logo.png', width: 132, height: 44, fit: BoxFit.contain),
+          ),
           const Divider(),
           DefaultTextStyle.merge(style: TextStyle(color: orange ? qorzOrange : Colors.black, height: 1.45), child: child),
           const SizedBox(height: 16),
