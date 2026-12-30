@@ -68,6 +68,8 @@ class QorzI18nTest {
         "FARE COLLECTED",
         "SLIDE TO COLLECT FARE",
         "PLEASE WAIT…",
+        "CUSTOMER OTP",
+        "ON TRIP",
         "REACHED PICKUP",
         "COMPLETE TRIP",
         "Create your QORZ Hero account. You can add your profile and vehicle details later.",
