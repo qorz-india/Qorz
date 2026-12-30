@@ -18,6 +18,7 @@ import 'design_system.dart';
 import 'login_screen.dart';
 import 'customer_data_service.dart';
 import 'booking_chat_sheet.dart';
+import 'booking_chat_service.dart';
 import 'chat_quick_replies.dart';
 import 'booking_fare_calculator.dart';
 import 'qorz_map_view.dart';
@@ -88,6 +89,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _autoTariffsLoading = true;
   bool bookingBusy = false, tripsBusy = false;
   List<CustomerBooking> bookings = [];
+  Map<String, int> _chatUnreadCounts = {};
+  bool _chatUnreadRefreshing = false;
+  int get _chatUnreadTotal => _chatUnreadCounts.values.fold(0, (total, count) => total + count);
   final Set<String> _shownAdvanceAssignmentBookings = {};
   String? tripsError;
   String profileGender = '';
@@ -373,6 +377,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final rows = await data.loadMyBookings();
       if (!mounted) return;
       setState(() => bookings = rows);
+      unawaited(_refreshChatUnreadCounts(rows));
       if (previous.isNotEmpty) {
         for (final row in rows) {
           final status = row.status.toLowerCase();
@@ -389,6 +394,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (mounted) setState(() => tripsBusy = false);
     }
   }
+  Future<void> _refreshChatUnreadCounts([List<CustomerBooking>? source]) async {
+    if (_chatUnreadRefreshing || !mounted) return;
+    _chatUnreadRefreshing = true;
+    final chat = BookingChatService();
+    try {
+      final candidates = (source ?? bookings).where((booking) =>
+        !booking.isCancelled && booking.assignedDriverId != null && booking.assignedDriverId!.isNotEmpty
+      ).toList(growable: false);
+      final counts = await Future.wait(candidates.map((booking) async {
+        try {
+          return MapEntry(booking.id, await chat.unreadCount(booking.id, bookingCreatedAt: booking.createdAt));
+        } catch (_) {
+          return MapEntry(booking.id, _chatUnreadCounts[booking.id] ?? 0);
+        }
+      }));
+      if (!mounted) return;
+      setState(() => _chatUnreadCounts = Map.fromEntries(counts.where((entry) => entry.value > 0)));
+    } finally {
+      chat.dispose();
+      _chatUnreadRefreshing = false;
+    }
+  }
+
   bool _isCityTrip(Map<String, dynamic> from, Map<String, dynamic> to) {
     final pLat=(from['lat'] as num?)?.toDouble(), pLon=(from['lon'] as num?)?.toDouble();
     final dLat=(to['lat'] as num?)?.toDouble(), dLon=(to['lon'] as num?)?.toDouble();
@@ -1824,7 +1852,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   if (!arrived && _bookingCanCancel(current)) Expanded(child: OutlinedButton(onPressed: () { Navigator.pop(ctx); _cancelBooking(current); }, child: const Text('CANCEL BOOKING'))),
                   if (arrived) Expanded(child: FilledButton(onPressed: () => _callNumber('8147004744'), style: FilledButton.styleFrom(backgroundColor: qorzOrange, minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))), child: Text('SUPPORT', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10.5)))),
                   if ((d['phone'] ?? d['driver_phone']) != null) Expanded(child: FilledButton.icon(onPressed: () => _callNumber((d['phone'] ?? d['driver_phone']).toString()), icon: const Icon(Icons.call_rounded, size: 17), label: Text('CALL', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10.5)), style: FilledButton.styleFrom(backgroundColor: qorzOrange, minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))))),
-                  if (current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty && isCustomerChatActive(current.status)) Expanded(child: OutlinedButton.icon(onPressed: () => showModalBottomSheet<void>(context: ctx, useRootNavigator: true, isScrollControlled: true, builder: (_) => BookingChatSheet(bookingId: current.id)), icon: const Icon(Icons.chat_bubble_outline, size: 17), label: Text('CHAT', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10.5)), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))))),
+                  if (current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty && isCustomerChatActive(current.status)) Expanded(child: OutlinedButton.icon(onPressed: () async { await showModalBottomSheet<void>(context: ctx, useRootNavigator: true, isScrollControlled: true, builder: (_) => BookingChatSheet(bookingId: current.id)); await _refreshChatUnreadCounts(); }, icon: const Icon(Icons.chat_bubble_outline, size: 17), label: Text('CHAT', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10.5)), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))))),
                 ]),
               ]),
             ),
@@ -2637,7 +2665,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   child: Center(
                     child: index == 4
                         ? SizedBox(width: 23, height: 23, child: ClipOval(child: _profileAvatarImage()))
-                        : Icon(icon, size: 22, color: selected ? qorzOrange : qorzInk),
+                        : index == 1
+                            ? Stack(clipBehavior: Clip.none, children: [
+                                Icon(icon, size: 22, color: selected ? qorzOrange : qorzInk),
+                                if (_chatUnreadTotal > 0) Positioned(right: -12, top: -8, child: Container(
+                                  constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
+                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                  decoration: const BoxDecoration(color: qorzRed, shape: BoxShape.circle),
+                                  child: Text(_chatUnreadTotal > 99 ? '99+' : '$_chatUnreadTotal', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+                                )),
+                              ])
+                            : Icon(icon, size: 22, color: selected ? qorzOrange : qorzInk),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -3110,7 +3148,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               elevation: 0, color: const Color(0xFFFFFCF7), margin: const EdgeInsets.only(bottom: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: QorzDesign.border)),
               child: ListTile(
-                leading: const CircleAvatar(radius: 23, backgroundColor: Color(0xFFFFE8D4), child: Icon(Icons.route_rounded, color: qorzOrange)),
+                leading: Stack(clipBehavior: Clip.none, children: [
+                  const CircleAvatar(radius: 23, backgroundColor: Color(0xFFFFE8D4), child: Icon(Icons.route_rounded, color: qorzOrange)),
+                  if ((_chatUnreadCounts[b.id] ?? 0) > 0) Positioned(right: -4, top: -4, child: Container(
+                    constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                    decoration: const BoxDecoration(color: qorzRed, shape: BoxShape.circle),
+                    child: Text((_chatUnreadCounts[b.id] ?? 0) > 99 ? '99+' : '${_chatUnreadCounts[b.id]}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+                  )),
+                ]),
                 title: Text(b.code.isEmpty ? 'QORZ Booking' : b.code, style: const TextStyle(fontWeight: FontWeight.w800, color: qorzInk)),
                 subtitle: Padding(padding: const EdgeInsets.only(top: 5), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(b.pickup, maxLines: 1, overflow: TextOverflow.ellipsis),
