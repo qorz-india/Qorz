@@ -97,5 +97,6 @@ dependencies {
     implementation("org.maplibre.gl:android-sdk-opengl:13.6.1")
     implementation("com.google.firebase:firebase-messaging:24.1.1")
     implementation("com.google.errorprone:error_prone_annotations:2.36.0")
+    testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
