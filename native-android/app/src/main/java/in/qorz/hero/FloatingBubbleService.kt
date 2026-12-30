@@ -655,13 +655,17 @@ class FloatingBubbleService : Service() {
         val metrics = resources.displayMetrics
         val maxX = (metrics.widthPixels - size).coerceAtLeast(0)
         val maxY = (metrics.heightPixels - size).coerceAtLeast(0)
+        // Keep the draggable reminder clear of the status and navigation bar regions.
+        val minY = (32 * metrics.density).toInt().coerceAtMost(maxY)
+        val safeMaxY = (maxY - (48 * metrics.density).toInt()).coerceAtLeast(minY)
+        val edgeInset = (8 * metrics.density).toInt()
         val params = WindowManager.LayoutParams(size, size,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = prefs.getInt("x", maxX - (8 * metrics.density).toInt()).coerceIn(0, maxX)
-            y = prefs.getInt("y", (metrics.heightPixels - size) / 2).coerceIn(0, maxY)
+            x = prefs.getInt("x", maxX - edgeInset).coerceIn(0, maxX)
+            y = prefs.getInt("y", (metrics.heightPixels - size) / 2).coerceIn(minY, safeMaxY)
         }
         val image = ImageView(this).apply {
             setImageResource(R.drawable.qorz_hero_floating_bubble)
@@ -705,13 +709,21 @@ class FloatingBubbleService : Service() {
                     if (kotlin.math.abs(dx) > touchSlop || kotlin.math.abs(dy) > touchSlop) moved = true
                     if (moved) {
                         params.x = (startX + dx).coerceIn(0, maxX)
-                        params.y = (startY + dy).coerceIn(0, maxY)
+                        params.y = (startY + dy).coerceIn(minY, safeMaxY)
                         try { windowManager?.updateViewLayout(view, params) } catch (_: Exception) {}
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     if (moved) {
+                        // Snap to the nearest screen edge so the bubble is less likely
+                        // to cover central booking controls, amounts or map content.
+                        params.x = if (params.x + size / 2 < metrics.widthPixels / 2) {
+                            edgeInset.coerceAtMost(maxX)
+                        } else {
+                            (maxX - edgeInset).coerceAtLeast(0)
+                        }
+                        try { windowManager?.updateViewLayout(view, params) } catch (_: Exception) {}
                         prefs.edit().putInt("x", params.x).putInt("y", params.y).apply()
                     } else {
                         removeBubble()
