@@ -22,7 +22,7 @@ class BookingChatService {
   }
   Future<List<ChatMessage>> load(String bookingId) async {
     final headers = await _headers();
-    final uri = Uri.parse('$_url/rest/v1/chat_messages').replace(queryParameters:{'booking_id':'eq.$bookingId','select':'id,sender_id,quick_reply_id,original_text,created_at','order':'created_at.asc,id.asc'});
+    final uri = Uri.parse('$_url/rest/v1/chat_messages').replace(queryParameters:{'booking_id':'eq.$bookingId','select':'id,sender_id,quick_reply_id,original_text,original_language,english_text,created_at','order':'created_at.asc,id.asc'});
     final r = await _client.get(uri,headers:headers).timeout(const Duration(seconds:20));
     if(r.statusCode != 200) throw Exception('Unable to load chat. Please try again.');
     return (jsonDecode(r.body) as List).map((e)=>ChatMessage.fromJson(Map<String,dynamic>.from(e as Map))).toList();

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - flutter-customer-app
+      - chat-fix-customer
     paths:
       - 'flutter-customer-app/**'
       - 'app/api/auth/whatsapp-otp/**'
