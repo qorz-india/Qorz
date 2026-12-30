@@ -52,7 +52,16 @@ class QorzI18nTest {
         "Open external map",
         "No external map app is installed.",
         "Trip starts automatically after valid OTP entry.",
-        "VERIFYING OTP AND STARTING TRIP…"
+        "VERIFYING OTP AND STARTING TRIP…",
+        "Review the completed trip before collecting fare.",
+        "Distance travelled",
+        "Travel time duration",
+        "Waiting charges",
+        "Per km earning",
+        "Not recorded",
+        "FARE COLLECTED",
+        "SLIDE TO COLLECT FARE",
+        "PLEASE WAIT…"
     )
 
     @After
