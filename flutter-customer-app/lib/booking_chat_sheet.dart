@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'booking_chat_service.dart';
+import 'customer_push_service.dart';
 import 'chat_unread_service.dart';
 import 'design_system.dart';
 import 'chat_message.dart' hide customerChatQuickReplies;
@@ -18,7 +18,6 @@ class _BookingChatSheetState extends State<BookingChatSheet>{
   final _service=BookingChatService();
   static const _pushUrl='https://wuoxlqhjguyvbehfhlot.supabase.co';
   static const _pushKey='sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-';
-  static const _secureStorage=FlutterSecureStorage();
   final _pushClient=http.Client();
   final _readState=ChatUnreadService();
   final _text=TextEditingController();
@@ -54,8 +53,8 @@ class _BookingChatSheetState extends State<BookingChatSheet>{
         final rows=await _service.load(widget.bookingId);
         final own=rows.where((m)=>m.senderId==_service.userId).toList();
         if(own.isNotEmpty) {
-          own.sort((a,b)=>b.createdAt.compareTo(a.createdAt));
-          final token=await _secureStorage.read(key:'customer_access_token');
+          own.sort((a,b){final byTime=b.createdAt.compareTo(a.createdAt);return byTime!=0?byTime:b.id.compareTo(a.id);});
+          final token=await CustomerPushService.instance.validAccessToken();
           if(token!=null&&token.isNotEmpty) {
             await _pushClient.post(
               Uri.parse('$_pushUrl/functions/v1/notify-partner-chat'),
