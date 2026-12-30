@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'booking_chat_service.dart';
+import 'chat_unread_service.dart';
 import 'design_system.dart';
 import 'chat_message.dart' hide customerChatQuickReplies;
 import 'chat_quick_replies.dart';
@@ -12,6 +13,7 @@ class BookingChatSheet extends StatefulWidget {
 }
 class _BookingChatSheetState extends State<BookingChatSheet>{
   final _service=BookingChatService();
+  final _readState=ChatUnreadService();
   final _text=TextEditingController();
   List<ChatMessage> _messages=[];
   Timer? _poll;
@@ -25,7 +27,7 @@ class _BookingChatSheetState extends State<BookingChatSheet>{
       final rows = await _service.load(widget.bookingId);
       if (mounted) setState(() { _messages = rows; _loading = false; _error = null; });
       final lastMessageAt = rows.isEmpty ? DateTime.now() : rows.map((message) => message.createdAt).reduce((a, b) => a.isAfter(b) ? a : b);
-      await _service.markRead(widget.bookingId, through: lastMessageAt);
+      await _readState.markRead(widget.bookingId, through: lastMessageAt);
     } catch (_) {
       if (mounted) setState(() { _loading = false; _error = 'Unable to load chat. Please try again.'; });
     } finally {
@@ -33,7 +35,7 @@ class _BookingChatSheetState extends State<BookingChatSheet>{
     }
   }
   Future<void> _send({String? quickId}) async {final value=_text.text.trim();if(_sending||(quickId==null&&(value.isEmpty||value.length>2000)))return;setState(()=>_sending=true);try{await _service.send(widget.bookingId,quickId:quickId,text:quickId==null?value:null);if(quickId==null&&_text.text.trim()==value)_text.clear();await _refresh();}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Message not sent. Please try again.')));}finally{if(mounted)setState(()=>_sending=false);}}
-  @override void dispose(){_poll?.cancel();_service.dispose();_text.dispose();super.dispose();}
+  @override void dispose(){_poll?.cancel();_service.dispose();_readState.dispose();_text.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>SafeArea(child:Container(decoration:const BoxDecoration(color:QorzDesign.canvas,borderRadius:BorderRadius.vertical(top:Radius.circular(24))),child:Padding(padding:EdgeInsets.only(bottom:MediaQuery.of(context).viewInsets.bottom),child:SizedBox(height:MediaQuery.of(context).size.height*.76,child:Column(children:[
     Padding(padding:const EdgeInsets.fromLTRB(18,16,12,12),child:Row(children:[
       const Icon(Icons.support_agent_rounded,color:Color(0xFFE76523),size:27),
