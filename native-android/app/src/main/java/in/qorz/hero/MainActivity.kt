@@ -2849,7 +2849,21 @@ private fun PartnerTripsContent(data: JSONObject?, loading: Boolean, error: Stri
                 else Text(QorzI18n.t("REFRESH"), color = Orange, fontSize = 10.sp)
             }
         }
-        if (loading && data == null) Box(Modifier.fillMaxWidth().padding(36.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Orange) }
+        if (loading && data == null) {
+            HeroFeedbackPanel(
+                title = QorzI18n.t("Loading your trips"),
+                message = QorzI18n.t("Please wait while your latest trip history is retrieved."),
+                loading = true
+            )
+        } else if (error.isNotBlank()) {
+            HeroFeedbackPanel(
+                title = QorzI18n.t("Trips could not be loaded"),
+                message = error,
+                isError = true,
+                actionLabel = QorzI18n.t("RETRY"),
+                onAction = onRefresh
+            )
+        }
         if (activeTrips.isNotEmpty()) {
             Text(QorzI18n.t("ACTIVE / ONGOING"), color = Orange, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
             activeTrips.forEach { trip ->
@@ -2866,15 +2880,11 @@ private fun PartnerTripsContent(data: JSONObject?, loading: Boolean, error: Stri
                 }
             }
         }
-        if (trips.isEmpty() && activeTrips.isEmpty()) {
-            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
-                Column(Modifier.fillMaxWidth().padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(QorzI18n.t("No trips yet"), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text(QorzI18n.t("Your trip history will appear here."), color = Muted, fontSize = 12.sp)
-                    if (error.isNotBlank()) Text(error, color = Color(0xFFB23A32), fontSize = 11.sp)
-                }
-            }
+        if (!loading && error.isBlank() && trips.isEmpty() && activeTrips.isEmpty()) {
+            HeroFeedbackPanel(
+                title = QorzI18n.t("No trips yet"),
+                message = QorzI18n.t("Your trip history will appear here.")
+            )
         }
         trips.forEach { trip ->
             val completedAt = trip.optString("completedAt").ifBlank { trip.optString("created_at") }
