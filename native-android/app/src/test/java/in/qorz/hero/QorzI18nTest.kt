@@ -59,6 +59,7 @@ class QorzI18nTest {
         "Waiting charges",
         "Per km earning",
         "Not recorded",
+        "Location unavailable",
         "FARE COLLECTED",
         "SLIDE TO COLLECT FARE",
         "PLEASE WAIT…",
