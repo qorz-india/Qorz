@@ -3006,6 +3006,14 @@ private fun PartnerRewardsContent(completedTrips:Int,loading:Boolean,error:Strin
  val targets=listOf(1,10,25,50,100)
  Column(Modifier.fillMaxSize().background(QorzSoftBackground).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
   HeroSectionHeader(title = QorzI18n.t("Rewards"), subtitle = QorzI18n.t("Track your completed-trip milestones"))
+  if (loading) {
+   HeroFeedbackPanel(
+    title = QorzI18n.t("Loading rewards"),
+    message = QorzI18n.t("Please wait while your reward milestones are retrieved."),
+    loading = true
+   )
+   return@Column
+  }
   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Line),elevation=CardDefaults.cardElevation(0.dp)){
    Column(Modifier.fillMaxWidth().padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(9.dp)){
     Surface(Modifier.size(146.dp),shape=RoundedCornerShape(50),color=Color.White,border=androidx.compose.foundation.BorderStroke(9.dp,Orange)){Box(contentAlignment=Alignment.Center){if(loading)CircularProgressIndicator(color=Orange) else Text(completedTrips.toString(),color=Ink,fontSize=42.sp,fontWeight=FontWeight.ExtraBold)}}
