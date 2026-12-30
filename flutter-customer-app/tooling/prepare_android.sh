@@ -13,7 +13,7 @@ p = Path("android/app/build.gradle.kts")
 s = p.read_text()
 # flutter_local_notifications 23.x and AndroidX Core 1.19 require compileSdk 37.
 import re
-s, n = re.subn(r'compileSdk\\s*=\\s*flutter\\.compileSdkVersion', 'compileSdk = 37', s, count=1)
+s, n = re.subn(r'compileSdk\s*=\s*flutter\.compileSdkVersion', 'compileSdk = 37', s, count=1)
 if n != 1:
     raise SystemExit('Cannot safely set generated Android compileSdk to 37')
 # Enable Java 8+ API desugaring required by flutter_local_notifications.
