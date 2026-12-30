@@ -2893,11 +2893,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             const QorzSectionHeader(title: 'Notifications', subtitle: 'Your latest ride updates.'),
             const SizedBox(height: 18),
             if (tripsError != null)
-              Text(tripsError!, style: const TextStyle(color: qorzRed))
+              Center(child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.cloud_off_rounded, size: 40, color: QorzDesign.muted),
+                  const SizedBox(height: 10),
+                  Text(tripsError!, textAlign: TextAlign.center, style: const TextStyle(color: qorzRed)),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: () { Navigator.of(sheetContext).pop(); _showNotifications(); },
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('RETRY'),
+                  ),
+                ]),
+              ))
             else if (bookings.isEmpty)
               const Center(child: Padding(
                 padding: EdgeInsets.symmetric(vertical: 28),
-                child: Column(children: [
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.notifications_none_rounded, size: 42, color: qorzOrange),
                   SizedBox(height: 10),
                   Text("You're all caught up", style: TextStyle(color: qorzInk, fontWeight: FontWeight.w700)),
@@ -2986,8 +2999,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             const QorzSectionHeader(title: 'My Bookings', subtitle: 'Select a booking to view its details.'),
             const SizedBox(height: 18),
             if (tripsBusy) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: qorzOrange)))
-            else if (tripsError != null) Text(tripsError!, style: const TextStyle(color: qorzRed))
-            else if (bookings.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 34), child: Center(child: Text('No bookings yet. Your QORZ bookings will appear here.', textAlign: TextAlign.center)))
+            else if (tripsError != null) Center(child: Padding(
+              padding: const EdgeInsets.all(22),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.cloud_off_rounded, size: 40, color: QorzDesign.muted),
+                const SizedBox(height: 10),
+                Text(tripsError!, textAlign: TextAlign.center, style: const TextStyle(color: qorzRed)),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () { Navigator.of(sheetContext).pop(); _showTrips(); },
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('RETRY'),
+                ),
+              ]),
+            ))
+            else if (bookings.isEmpty) const Padding(
+              padding: EdgeInsets.symmetric(vertical: 34, horizontal: 20),
+              child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.route_outlined, size: 42, color: qorzOrange),
+                SizedBox(height: 10),
+                Text('No bookings yet', style: TextStyle(fontWeight: FontWeight.w800, color: qorzInk)),
+                SizedBox(height: 5),
+                Text('Your QORZ bookings will appear here.', textAlign: TextAlign.center, style: TextStyle(color: QorzDesign.muted)),
+              ])),
+            )
             else ...bookings.map((b) => Card(
               elevation: 0, color: const Color(0xFFFFFCF7), margin: const EdgeInsets.only(bottom: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: QorzDesign.border)),
