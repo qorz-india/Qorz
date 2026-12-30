@@ -3173,11 +3173,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _bookingDetailRow(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 7),
-    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(flex: 5, child: Text(label, style: const TextStyle(color: Color(0xFF786F66), fontSize: 12))),
-      const SizedBox(width: 10),
-      Expanded(flex: 6, child: Text(value, textAlign: TextAlign.right, style: const TextStyle(color: qorzInk, fontSize: 12, fontWeight: FontWeight.w700))),
-    ]),
+    child: LayoutBuilder(builder: (context, constraints) {
+      final compact = constraints.maxWidth < 340;
+      final labelStyle = const TextStyle(color: QorzDesign.muted, fontSize: 12);
+      final valueStyle = const TextStyle(color: qorzInk, fontSize: 12, fontWeight: FontWeight.w700, height: 1.35);
+      if (compact) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: labelStyle),
+          const SizedBox(height: 3),
+          Text(value, style: valueStyle),
+        ]);
+      }
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(flex: 5, child: Text(label, style: labelStyle)),
+        const SizedBox(width: 10),
+        Expanded(flex: 6, child: Text(value, textAlign: TextAlign.right, style: valueStyle)),
+      ]);
+    }),
   );
 
   Future<void> _downloadReceipt(CustomerBooking b) async {
