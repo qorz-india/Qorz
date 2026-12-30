@@ -2457,8 +2457,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           child: SafeArea(
             top: false,
             child: Container(
-              height: 66,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              height: 72,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(24),
@@ -2529,34 +2529,37 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             onTap();
           },
           onTapCancel: () => setState(() => pressedNavIndex = null),
-          child: Center(
-            child: AnimatedScale(
-              scale: pressed ? .82 : 1,
-              duration: const Duration(milliseconds: 120),
-              curve: Curves.easeOutBack,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                width: 43,
-                height: 43,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Colors.white, Color(0xFFFFF7F0)],
+          child: AnimatedScale(
+            scale: pressed ? .92 : 1,
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOutBack,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: 25,
+                  child: Center(
+                    child: index == 4
+                        ? SizedBox(width: 23, height: 23, child: ClipOval(child: _profileAvatarImage()))
+                        : Icon(icon, size: 22, color: selected ? qorzOrange : qorzInk),
                   ),
-                  border: Border.all(color: Colors.white, width: 1.2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: qorzOrange.withValues(alpha: selected ? .30 : .16),
-                      blurRadius: selected ? 10 : 6,
-                      offset: const Offset(0, 4),
-                    ),
-                    const BoxShadow(color: Colors.white, blurRadius: 3, offset: Offset(-2, -2)),
-                  ],
                 ),
-                child: index == 4 ? _profileAvatarImage() : Icon(icon, size: 21, color: selected ? qorzOrange : qorzInk),
-              ),
+                const SizedBox(height: 2),
+                Text(
+                  tooltip,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 9,
+                    height: 1.1,
+                    fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
+                    color: selected ? qorzOrange : const Color(0xFF77716B),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
