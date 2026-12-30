@@ -131,6 +131,8 @@ jobs:
           done
           sudo apt-get -o Acquire::Retries=3 update
           sudo apt-get install -y webp
+      - name: Run Hero unit tests
+        run: gradle --no-daemon testDebugUnitTest
       - name: Build minimized ARM64 Hero release APK
         run: gradle --no-daemon clean assembleRelease
       - name: Report APK file size
