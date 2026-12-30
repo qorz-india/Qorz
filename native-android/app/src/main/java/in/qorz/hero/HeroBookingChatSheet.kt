@@ -71,16 +71,20 @@ private suspend fun translate(text:String,from:String,to:String):String {
 @Composable internal fun HeroBookingChatSheet(activity:MainActivity,id:String,onClose:()->Unit){
  var messages by remember(id){mutableStateOf<List<JSONObject>>(emptyList())}
  var draft by remember(id){mutableStateOf("")};var error by remember(id){mutableStateOf("")};var sending by remember(id){mutableStateOf(false)}
+ var loading by remember(id){mutableStateOf(true)}
+ var hasLoaded by remember(id){mutableStateOf(false)}
  val scope=rememberCoroutineScope()
- suspend fun refresh(){
+ suspend fun refresh(forceLoading:Boolean=false){
+  if(!hasLoaded||forceLoading)loading=true
   try {
    val r=activity.authenticatedGet("$chatPath?booking_id="+id)
-   if(!r.ok){error=r.message.ifBlank{QorzI18n.t("Unable to load chat. Please retry.")};return}
+   if(!r.ok){error=r.message.ifBlank{QorzI18n.t("Unable to load chat. Please retry.")};hasLoaded=true;loading=false;return}
    val a=r.body.optJSONArray("messages"); val list=mutableListOf<JSONObject>()
    if(a!=null)for(i in 0 until a.length()){val m=a.optJSONObject(i)?:continue; if(m.optString("message_type")=="text"){val en=m.optString("english_text").ifBlank{m.optString("original_text")};m.put("display",translate(en,"en",lang()))};list.add(m)}
-   messages=list;error=""
+   messages=list;error="";hasLoaded=true;loading=false
   } catch(e:Exception) {
    error=e.message?:QorzI18n.t("Unable to load chat. Please retry.")
+   hasLoaded=true;loading=false
   }
  }
  LaunchedEffect(id){while(true){refresh();delay(3000)}}
@@ -90,26 +94,40 @@ private suspend fun translate(text:String,from:String,to:String):String {
    Text(QorzI18n.t("Chat with customer"),style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.onSurface,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
    Text(QorzI18n.t("Messages between you (Hero) and the customer for this booking."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
    Spacer(Modifier.height(12.dp))
-   LazyColumn(Modifier.weight(1f,false),contentPadding=PaddingValues(vertical=6.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(messages){m->
-    val mine=m.optString("sender_type")=="driver"
-    val message=if(m.optString("message_type")=="quick_reply") label(m.optString("quick_reply_id")) else m.optString("display").ifBlank{m.optString("original_text")}
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=if(mine)Arrangement.End else Arrangement.Start){
-     Surface(color=if(mine)Color(0xFFFFEBDD) else Color(0xFFF1F3F5),shape=RoundedCornerShape(topStart=16.dp,topEnd=16.dp,bottomStart=if(mine)16.dp else 4.dp,bottomEnd=if(mine)4.dp else 16.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(mine)Color(0xFFFFD2B0) else MaterialTheme.colorScheme.outline),modifier=Modifier.widthIn(max=300.dp)){
-      Column(Modifier.padding(horizontal=13.dp,vertical=9.dp)){
-       Text(if(mine)QorzI18n.t("You (Hero)") else QorzI18n.t("Customer"),style=MaterialTheme.typography.labelSmall,color=if(mine)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
-       Spacer(Modifier.height(3.dp))
-       Text(message,color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.bodyMedium)
+   if(loading) {
+    HeroFeedbackPanel(
+     title=QorzI18n.t("Loading chat messages"),
+     message=QorzI18n.t("Please wait while the conversation is retrieved."),
+     loading=true
+    )
+   } else if(error.isNotBlank()) {
+    HeroFeedbackPanel(
+     title=QorzI18n.t("Chat could not be refreshed"),
+     message=error,
+     isError=true,
+     actionLabel=QorzI18n.t("RETRY"),
+     onAction={scope.launch{refresh(forceLoading=true)}}
+    )
+   } else if(messages.isEmpty()) {
+    HeroFeedbackPanel(
+     title=QorzI18n.t("No messages yet"),
+     message=QorzI18n.t("Send a message to your customer when you need help.")
+    )
+   } else {
+    LazyColumn(Modifier.weight(1f,false),contentPadding=PaddingValues(vertical=6.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(messages){m->
+     val mine=m.optString("sender_type")=="driver"
+     val message=if(m.optString("message_type")=="quick_reply") label(m.optString("quick_reply_id")) else m.optString("display").ifBlank{m.optString("original_text")}
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=if(mine)Arrangement.End else Arrangement.Start){
+      Surface(color=if(mine)HeroDesign.Canvas else Color(0xFFF1F3F5),shape=RoundedCornerShape(topStart=16.dp,topEnd=16.dp,bottomStart=if(mine)16.dp else 4.dp,bottomEnd=if(mine)4.dp else 16.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(mine)Color(0xFFFFD2B0) else MaterialTheme.colorScheme.outline),modifier=Modifier.widthIn(max=300.dp)){
+       Column(Modifier.padding(horizontal=13.dp,vertical=9.dp)){
+        Text(if(mine)QorzI18n.t("You (Hero)") else QorzI18n.t("Customer"),style=MaterialTheme.typography.labelSmall,color=if(mine)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
+        Spacer(Modifier.height(3.dp))
+        Text(message,color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.bodyMedium)
+       }
       }
      }
-    }
-   }}
-   if(error.isNotBlank()) HeroFeedbackPanel(
-    title=QorzI18n.t("Chat could not be refreshed"),
-    message=error,
-    isError=true,
-    actionLabel=QorzI18n.t("RETRY"),
-    onAction={scope.launch{refresh()}}
-   )
+    }}
+   }
    if(sending) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(14.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp));Text(QorzI18n.t("Sending message…"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)}
    Text(QorzI18n.t("QUICK MESSAGES"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
    Column(verticalArrangement=Arrangement.spacedBy(2.dp)){quick.keys.filter{it in heroQuickReplyIds}.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){row.forEach{k->OutlinedButton(onClick={if(!sending)scope.launch{sending=true;error="";try{val r=activity.authenticatedPost(chatPath,JSONObject().put("booking_id",id).put("quick_reply_id",k));if(r.ok)refresh() else error=r.message.ifBlank{QorzI18n.t("Message not sent. Try again.")}}catch(e:Exception){error=e.message?: QorzI18n.t("Message not sent. Try again.")}finally{sending=false}}},enabled=!sending,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=6.dp)){Text(label(k),maxLines=2,style=MaterialTheme.typography.labelSmall)}}}}}
