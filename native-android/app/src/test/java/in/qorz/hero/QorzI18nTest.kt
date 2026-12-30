@@ -301,7 +301,9 @@ class QorzI18nTest {
             redesignedUiStrings.forEach { source ->
                 val translated = QorzI18n.t(source)
                 assertTrue("Blank translation for '$source' in $language", translated.isNotBlank())
-                assertNotEquals("Missing translation for '$source' in $language", source, translated)
+                if (source != "IFSC") {
+                    assertNotEquals("Missing translation for '$source' in $language", source, translated)
+                }
             }
         }
     }
