@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'customer_push_service.dart';
 import 'splash_screen.dart';
 import 'design_system.dart';
 const qorzCream = QorzDesign.cream;
@@ -6,7 +9,7 @@ const qorzOrange = QorzDesign.orange;
 const qorzGold = QorzDesign.gold;
 const qorzRed = QorzDesign.red;
 const qorzInk = QorzDesign.ink;
-void main() { WidgetsFlutterBinding.ensureInitialized(); runApp(const QorzApp()); }
+Future<void> main() async {\n  WidgetsFlutterBinding.ensureInitialized();\n  await Firebase.initializeApp();\n  FirebaseMessaging.onBackgroundMessage(qorzFirebaseMessagingBackgroundHandler);\n  runApp(const QorzApp());\n}
 class QorzBackdrop extends StatelessWidget {
   const QorzBackdrop({super.key});
   @override
