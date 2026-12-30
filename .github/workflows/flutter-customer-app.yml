@@ -37,7 +37,7 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           git -C .. fetch --no-tags origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
-          if ! git -C .. diff --quiet "origin/$BASE_REF...HEAD" -- \
+          if ! git -C .. diff --quiet "origin/$BASE_REF" HEAD -- \
             flutter-customer-app/lib/customer_data_service.dart \
             flutter-customer-app/lib/booking_fare_calculator.dart \
             flutter-customer-app/lib/booking_chat_service.dart \
