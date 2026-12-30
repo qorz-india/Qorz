@@ -1537,15 +1537,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               const SizedBox(height: 7),
               Text(elapsed.toString() + ' sec', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: qorzOrange)),
               const SizedBox(height: 8),
-              Text(
-                timedOut
-                    ? (dispatchFailed
-                        ? 'We could not confirm that the Hero search started. Retry to connect to the dispatch service, or cancel this booking.'
-                        : 'No eligible Hero has accepted yet. Retry the search or cancel this booking.')
-                    : 'Checking eligible Heroes within 5 km of your selected pickup location.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, height: 1.45, color: Color(0xFF786F66)),
-              ),
+              if (timedOut)
+                QorzFeedbackPanel(
+                  title: dispatchFailed ? 'Search could not be confirmed' : 'No Hero has accepted yet',
+                  message: dispatchFailed
+                      ? 'We could not confirm that the Hero search started. Retry to reconnect to the dispatch service, or cancel this booking.'
+                      : 'No eligible Hero has accepted yet. Retry the search or cancel this booking.',
+                  icon: Icons.search_off_rounded,
+                  isError: true,
+                )
+              else
+                const Text(
+                  'Checking eligible Heroes within 5 km of your selected pickup location.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, height: 1.45, color: Color(0xFF786F66)),
+                ),
               const SizedBox(height: 10),
               Text(booking.code.isEmpty ? booking.id : 'Booking ' + booking.code, style: const TextStyle(fontSize: 10, color: Color(0xFF8B8178))),
               const SizedBox(height: 16),
