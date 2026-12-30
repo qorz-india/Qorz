@@ -97,7 +97,13 @@ private suspend fun translate(text:String,from:String,to:String):String {
      }
     }
    }}
-   if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
+   if(error.isNotBlank()) HeroFeedbackPanel(
+    title=QorzI18n.t("Chat could not be refreshed"),
+    message=error,
+    isError=true,
+    actionLabel=QorzI18n.t("RETRY"),
+    onAction={scope.launch{refresh()}}
+   )
    if(sending) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(14.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp));Text(QorzI18n.t("Sending message…"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)}
    Text(QorzI18n.t("QUICK MESSAGES"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
    Column(verticalArrangement=Arrangement.spacedBy(2.dp)){quick.keys.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){row.forEach{k->OutlinedButton(onClick={if(!sending)scope.launch{sending=true;error="";try{val r=activity.authenticatedPost(chatPath,JSONObject().put("booking_id",id).put("quick_reply_id",k));if(r.ok)refresh() else error=r.message.ifBlank{QorzI18n.t("Message not sent. Try again.")}}catch(e:Exception){error=e.message?: QorzI18n.t("Message not sent. Try again.")}finally{sending=false}}},enabled=!sending,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=6.dp)){Text(label(k),maxLines=2,style=MaterialTheme.typography.labelSmall)}}}}}
