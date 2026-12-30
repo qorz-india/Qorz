@@ -1758,6 +1758,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }
         final arrived = ['driver_arrived', 'arrived', 'trip_started', 'in_progress', 'trip_completed', 'completed'].contains(current.status.toLowerCase());
         final locationPending = DateTime.now().difference(trackingStartedAt) < const Duration(seconds: 10);
+        final locationUpdatedAt = DateTime.tryParse(d['location_updated_at']?.toString() ?? '')?.toLocal();
+        final driverLocationFresh = locationUpdatedAt != null && DateTime.now().difference(locationUpdatedAt).abs() <= const Duration(seconds: 45);
         return Dialog(
           insetPadding: EdgeInsets.zero,
           backgroundColor: Colors.white,
@@ -1772,9 +1774,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 const Text('LIVE HERO TRACKING', style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
                 Text(current.code.isEmpty ? current.id : current.code, style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
               ])),
-              const Icon(Icons.circle, color: Color(0xFF23834A), size: 9),
+              Icon(Icons.circle, color: driverLocationFresh ? const Color(0xFF23834A) : const Color(0xFF9A8F85), size: 9),
               const SizedBox(width: 5),
-              const Text('LIVE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF23834A))),
+              Text(driverLocationFresh ? 'LIVE GPS' : driverLat != null && driverLng != null ? 'LAST GPS' : 'WAITING FOR GPS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: driverLocationFresh ? const Color(0xFF23834A) : const Color(0xFF81766D))),
             ])),
             SizedBox(
               height: MediaQuery.of(ctx).size.height * .36,
@@ -1786,7 +1788,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 markers: [
                   if (pickupLat != null && pickupLng != null) QorzMapMarker(id: 'pickup', position: LatLng(pickupLat, pickupLng), color: const Color(0xFF23834A)),
                   if (dropLat != null && dropLng != null) QorzMapMarker(id: 'drop', position: LatLng(dropLat, dropLng), color: qorzRed),
-                  if (driverLat != null && driverLng != null) QorzMapMarker(id: 'hero', position: LatLng(driverLat, driverLng), color: const Color(0xFFE76523), isHero: true),
+                  if (driverLat != null && driverLng != null) QorzMapMarker(id: 'hero', position: LatLng(driverLat, driverLng), color: driverLocationFresh ? const Color(0xFFE76523) : const Color(0xFF8A8179), isHero: true),
                 ],
               ),
             ),
@@ -1881,7 +1883,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             final lat = double.tryParse((liveDriver['current_lat'] ?? row.details['driver_latitude'])?.toString() ?? '');
             final lng = double.tryParse((liveDriver['current_lng'] ?? row.details['driver_longitude'])?.toString() ?? '');
             final latestPoint = tripRoute.isNotEmpty ? tripRoute.last : (lat != null && lng != null ? LatLng(lat, lng) : null);
-            if (latestPoint != null) { try { mapController.move(latestPoint, 14); } catch (_) {} }
             final started = ['trip_started', 'in_progress'].contains(status);
             final targetLat = started ? (row.dropLat ?? double.tryParse((row.details['drop_lat'] ?? row.details['dropoff_lat'])?.toString() ?? '')) : (row.pickupLat ?? double.tryParse(row.details['pickup_lat']?.toString() ?? ''));
             final targetLng = started ? (row.dropLng ?? double.tryParse((row.details['drop_lng'] ?? row.details['dropoff_lng'])?.toString() ?? '')) : (row.pickupLng ?? double.tryParse(row.details['pickup_lng']?.toString() ?? ''));
@@ -3472,6 +3473,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               dense: true, leading: const Icon(Icons.location_on_outlined, color: qorzOrange, size: 19),
               title: Text(place['label'] as String, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               onTap: () {
+                if (isPickup) _stopCurrentLocationRefresh();
                 controller.text = place['label'] as String;
                 setState(() {
                   if (isPickup) { selectedPickup = place; pickupSuggestions = []; }
@@ -3629,15 +3631,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         return route;
       }
       final params = {'overview': 'full', 'geometries': 'polyline', 'steps': 'false'};
-      Map<String, dynamic> route;
-      Object? primaryError;
-      try {
-        if (!_mapboxToken.startsWith('pk.')) throw Exception('Mapbox public token not configured');
-        route = await fetchRoute(Uri.https('router.project-osrm.org', '/route/v1/driving/$coordinates', params));
-      } catch (e) {
-        primaryError = e;
-        throw Exception('Road route unavailable: $primaryError');
-      }
+      final route = await fetchRoute(Uri.https('router.project-osrm.org', '/route/v1/driving/$coordinates', params));
       if (!mounted || requestId != _routeRequestId || !identical(from, selectedPickup) || !identical(to, selectedDrop)) return;
       final points = _decodeRoute(route['geometry'] as String);
       if (points.length < 2) throw Exception('Road geometry unavailable');
