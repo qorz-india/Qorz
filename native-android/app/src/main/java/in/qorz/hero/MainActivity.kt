@@ -924,7 +924,7 @@ private fun QorzHeroApp() {
 
     LaunchedEffect(showSplash) {
         if (showSplash) {
-            kotlinx.coroutines.delay(2400)
+            kotlinx.coroutines.delay(1000)
             showSplash = false
         }
     }
@@ -1137,9 +1137,11 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var walletData by remember { mutableStateOf<JSONObject?>(null) }
     var walletLoading by remember { mutableStateOf(false) }
     var walletError by remember { mutableStateOf("") }
+    var walletLastLoadedAt by remember { mutableLongStateOf(0L) }
     var tripsData by remember { mutableStateOf<JSONObject?>(null) }
     var tripsLoading by remember { mutableStateOf(false) }
     var tripsError by remember { mutableStateOf("") }
+    var tripsLastLoadedAt by remember { mutableLongStateOf(0L) }
     var selected by remember { mutableStateOf(PartnerTab.HOME) }
     LaunchedEffect(liveConfig.rewardsVisible) { if (!liveConfig.rewardsVisible && selected == PartnerTab.REWARDS) selected = PartnerTab.HOME }
     var showNotifications by remember { mutableStateOf(false) }
@@ -1221,10 +1223,11 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         containerColor = Color.White
     )
     suspend fun refreshWallet() {
+        if (walletData != null && walletError.isBlank() && System.currentTimeMillis() - walletLastLoadedAt < 30_000L) return
         walletLoading = true
         try {
             val result = kotlinx.coroutines.withTimeout(12_000) { activity.authenticatedGet("/api/partner/native-wallet") }
-            if (result.ok) { walletData = result.body; walletError = "" }
+            if (result.ok) { walletData = result.body; walletError = ""; walletLastLoadedAt = System.currentTimeMillis() }
             else {
                 walletError = result.message
                 if (result.message.contains("Session expired", true) || result.message.contains("sign-in required", true)) { walletError = ""; onLogout() }
@@ -1235,11 +1238,12 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         finally { walletLoading = false }
     }
     suspend fun refreshTrips() {
+        if (tripsData != null && tripsError.isBlank() && System.currentTimeMillis() - tripsLastLoadedAt < 30_000L) return
         tripsLoading = true
         tripsError = ""
         try {
             val result = kotlinx.coroutines.withTimeout(12_000) { activity.authenticatedGet("/api/partner/native-trips") }
-            if (result.ok) tripsData = result.body
+            if (result.ok) { tripsData = result.body; tripsLastLoadedAt = System.currentTimeMillis() }
             else {
                 tripsError = result.message
                 if (result.message.contains("Session expired", true) || result.message.contains("sign-in required", true)) { tripsError = ""; onLogout() }
