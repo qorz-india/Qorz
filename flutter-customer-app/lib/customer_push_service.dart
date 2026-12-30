@@ -6,7 +6,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 @pragma('vm:entry-point')
-Future<void> qorzFirebaseMessagingBackgroundHandler(RemoteMessage message) async {\n  await Firebase.initializeApp();
+Future<void> qorzFirebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
   // Notification payloads are displayed by Android automatically while backgrounded.
   // Data-only messages are surfaced through a local notification.
   if (message.notification != null) return;
