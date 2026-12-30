@@ -2756,7 +2756,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   const Icon(Icons.person_off_outlined, size: 40, color: QorzDesign.muted),
                   const SizedBox(height: 10),
-                  Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: qorzRed)),
+                  Text(error, textAlign: TextAlign.center, style: const TextStyle(color: qorzRed)),
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: () { Navigator.of(ctx).pop(); _showProfile(); },
