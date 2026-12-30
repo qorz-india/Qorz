@@ -33,9 +33,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   static const _mapboxToken = String.fromEnvironment('QORZ_CUSTOMER_MAPBOX_TOKEN');
   bool _mapboxTilesFailed = false;
   String? _routeError;
-  String get _mapTileUrl => _mapboxToken.startsWith('pk.') && !_mapboxTilesFailed
-      ? 'https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}?access_token={accessToken}'
-      : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  String get _mapTileUrl =>
+      'https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}?access_token={accessToken}';
   void _mapTileError(TileImage tile, Object error, StackTrace? stackTrace) {
     if (_mapboxToken.startsWith('pk.') && !_mapboxTilesFailed) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1779,14 +1778,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final arrived = ['driver_arrived', 'arrived', 'trip_started', 'in_progress', 'trip_completed', 'completed'].contains(current.status.toLowerCase());
         final locationPending = DateTime.now().difference(trackingStartedAt) < const Duration(seconds: 10);
         return Dialog(
-          insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
+          insetPadding: EdgeInsets.zero,
           backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
           child: SizedBox(
-            width: double.infinity,
-            height: MediaQuery.of(ctx).size.height * .88,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(26),
+            width: MediaQuery.of(ctx).size.width,
+            height: MediaQuery.of(ctx).size.height,
               child: SafeArea(child: Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 8), child: Row(children: [
               IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.arrow_back_rounded)),
@@ -1798,9 +1795,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               const SizedBox(width: 5),
               const Text('LIVE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF23834A))),
             ])),
-            Expanded(child: FlutterMap(
+            SizedBox(
+              height: MediaQuery.of(ctx).size.height * .36,
+              width: double.infinity,
+              child: FlutterMap(
               mapController: mapController,
-              options: MapOptions(initialCenter: center, initialZoom: 14),
+              options: MapOptions(
+                initialCenter: center,
+                initialZoom: 15,
+                initialCameraFit: markers.length > 1
+                    ? CameraFit.bounds(
+                        bounds: LatLngBounds.fromPoints(markers.map((m) => m.point).toList()),
+                        padding: const EdgeInsets.all(46),
+                      )
+                    : null,
+              ),
               children: [
                 TileLayer(urlTemplate: _mapTileUrl, additionalOptions: const {'accessToken': _mapboxToken}, userAgentPackageName: 'in.qorz.customer', errorTileCallback: _mapTileError),
                 if (route.length > 1) PolylineLayer(polylines: [Polyline(points: route, strokeWidth: 4, color: qorzOrange.withValues(alpha: .75))])
@@ -1809,6 +1818,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 MarkerLayer(markers: markers),
               ],
             )),
+            ),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
