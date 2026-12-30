@@ -2158,7 +2158,7 @@ private fun TripBillCollectionScreen(
 @Composable
 private fun BillSummaryRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(QorzI18n.t(label), color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
         Text(value, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -2172,7 +2172,7 @@ private fun SwipeTripAction(label: String, busy: Boolean, modifier: Modifier = M
     ) {
         val widthPx = with(density) { maxWidth.toPx() }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(if (busy) "PLEASE WAIT…" else "›  ›  ›     $label", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+            Text(if (busy) QorzI18n.t("PLEASE WAIT…") else "›  ›  ›     ${QorzI18n.t(label)}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
         }
         Box(
             Modifier.offset { IntOffset(offsetPx.roundToInt(), 0) }
