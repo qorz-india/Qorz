@@ -7,7 +7,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:sendotp_flutter_sdk/sendotp_flutter_sdk.dart';
 
-import 'main.dart';
 import 'design_system.dart';
 import 'home_screen.dart';
 
