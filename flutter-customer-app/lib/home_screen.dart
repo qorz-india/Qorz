@@ -109,7 +109,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     CustomerPushService.instance.initialize(
-      registerToken: data.registerCustomerPushToken,
       onNotificationTap: (payload) {
         if (!mounted) return;
         setState(() => tab = 1);
