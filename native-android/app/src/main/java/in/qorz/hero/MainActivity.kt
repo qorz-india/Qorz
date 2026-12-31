@@ -2153,7 +2153,7 @@ private fun ActiveTripScreen(
     val chatActivity = context as MainActivity
     val chatBookingId = booking.optString("id").ifBlank { booking.optString("booking_id") }
     var heroChatOpen by remember(chatBookingId) { mutableStateOf(false) }
-    var heroChatUnread by remember(chatBookingId) { mutableStateOf(false) }
+    var heroChatUnread by remember(chatBookingId) { mutableIntStateOf(0) }
     val openChatBookingId by QorzBookingEvents.openChatBookingId.collectAsState()
     LaunchedEffect(openChatBookingId, chatBookingId) {
         if (!openChatBookingId.isNullOrBlank() && openChatBookingId == chatBookingId) {
@@ -2475,10 +2475,19 @@ private fun ActiveTripScreen(
                 }
                 Spacer(Modifier.width(6.dp))
                 Surface(onClick = {
-                    heroChatUnread = false
+                    heroChatUnread = 0
                     heroChatOpen = true
-                }, modifier = Modifier.size(38.dp), shape = androidx.compose.foundation.shape.CircleShape, color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
-                    Box(contentAlignment = Alignment.Center) { Text(QorzI18n.t("✉"), color = Orange, fontSize = 18.sp); if (heroChatUnread) androidx.compose.foundation.Canvas(Modifier.align(Alignment.TopEnd).size(9.dp)) { drawCircle(androidx.compose.ui.graphics.Color.Red) } }
+                }, modifier = Modifier.widthIn(min = 64.dp).height(38.dp), shape = RoundedCornerShape(19.dp), color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(QorzI18n.t("CHAT"), color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                        if (heroChatUnread > 0) Box(
+                            Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-5).dp)
+                                .background(Color(0xFFD93025), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 5.dp, vertical = 2.dp)
+                        ) {
+                            Text(if (heroChatUnread > 99) "99+" else heroChatUnread.toString(), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
                 }
             }
             HeroTripProgress(status)
@@ -2606,7 +2615,7 @@ private fun TripBillCollectionScreen(
                                 collecting = true
                                 scope.launch {
                                     try {
-                                        val result = activity.authenticatedPost("/api/partner/cash-collected", JSONObject().put("booking_id", bookingId))
+                                        val result = activity.nativeTripAction(bookingId, "cash_collected")
                                         if (result.ok) {
                                             collected = true
                                             onCollected()
