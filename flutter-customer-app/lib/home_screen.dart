@@ -1949,6 +1949,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     double? liveEtaMinutes, liveDistanceKm;
     bool? routingToDrop;
     bool sharingTrip = false;
+    bool trackingOffline = false;
     bool trackingClosed = false, pollingTracking = false;
     final trackingStartedAt = DateTime.now();
     int liveUnreadCount = _chatUnreadCounts[booking.id] ?? 0;
@@ -2095,6 +2096,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Text(searching ? tx('Searching for your Hero') : arrivingSoon ? tx('Arriving Soon') : tx(_bookingDisplayStatus(current)), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzOrange, fontSize: 17)),
                 if (searching) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Searching for ${DateTime.now().difference(current.createdAt ?? trackingStartedAt).inMinutes} min • Still looking for an available Hero', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
                 if (searching) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 4)),
+                if (trackingOffline) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Internet connection lost. ETA and distance are temporarily hidden until live updates return.', style: const TextStyle(fontSize: 11, color: qorzRed, fontWeight: FontWeight.w700))),
                 const SizedBox(height: 9),
                 Row(children: List.generate(stageLabels.length, (index) => Expanded(child: Padding(
                   padding: EdgeInsets.only(right: index == stageLabels.length - 1 ? 0 : 5),
@@ -2342,6 +2344,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           }
           if (latest == null) return;
           current = latest;
+          trackingOffline = false;
           final status = latest.status.toLowerCase();
           final routingPhase = status == 'trip_started' || status == 'in_progress';
           if (routingToDrop != routingPhase) {
@@ -2419,7 +2422,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }
         try { refreshDialog(() {}); } catch (_) {}
       } catch (_) {
-        // Keep the last known trip and map snapshot on transient network errors.
+        trackingOffline = true;
+        liveEtaMinutes = null;
+        liveDistanceKm = null;
+        try { refreshDialog(() {}); } catch (_) {}
       } finally {
         pollingTracking = false;
       }
