@@ -2254,12 +2254,12 @@ private fun ActiveTripScreen(
             map.style?.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>("qorz-trip-poi-source")?.setGeoJson(places)
         }
     }
-    Column(
-        Modifier.fillMaxSize().background(QorzSoftBackground)
-            .verticalScroll(androidx.compose.foundation.rememberScrollState()).imePadding()
-            .padding(bottom = 12.dp)
-    ) {
-        Box(Modifier.fillMaxWidth().height((screenHeightDp * 0.36f).coerceIn(210f, 300f).dp).padding(horizontal = 0.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))) {
+    Column(Modifier.fillMaxSize().background(QorzSoftBackground).imePadding()) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth()
+                .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(bottom = 8.dp)
+        ) {
+        Box(Modifier.fillMaxWidth().height((screenHeightDp * 0.30f).coerceIn(175f, 260f).dp).padding(horizontal = 0.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { mapView.apply {
@@ -2479,6 +2479,7 @@ private fun ActiveTripScreen(
             Text(pickup, color = Ink, fontSize = 12.sp, maxLines = 2, lineHeight = 15.sp)
             Text(QorzI18n.t("DROP"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             Text(drop, color = Ink, fontSize = 12.sp, maxLines = 2, lineHeight = 15.sp)
+        }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             when (status) {
