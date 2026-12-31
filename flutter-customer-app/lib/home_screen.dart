@@ -21,7 +21,6 @@ import 'customer_startup_cache.dart';
 import 'customer_rating_service.dart';
 import 'booking_chat_sheet.dart';
 import 'chat_unread_service.dart';
-import 'chat_quick_replies.dart';
 import 'customer_push_service.dart';
 import 'booking_fare_calculator.dart';
 import 'qorz_map_view.dart';
