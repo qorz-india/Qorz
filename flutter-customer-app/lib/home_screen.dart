@@ -802,7 +802,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final fare = _fareForVehicle(vehicle);
         final subtitle = vehicle == 'Auto' ? 'Auto rickshaw • 3 seats' : vehicle == 'Hatchback' ? 'Compact • 4 seats' : vehicle == 'Sedan' ? 'Comfort • 4 seats' : vehicle == 'Ertiga' ? 'Family • 6 seats' : 'Premium • 6 seats';
         return GestureDetector(
-          onTap: () => setState(() { selectedVehicle = vehicle; if (vehicle == 'Auto') rentalPackage = false; }),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            setState(() { selectedVehicle = vehicle; if (vehicle == 'Auto') rentalPackage = false; });
+          },
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             margin: const EdgeInsets.only(bottom: 8),
@@ -3446,6 +3449,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _selectBookingService(String label) {
         if (service != label) {
+          HapticFeedback.selectionClick();
           _pickupFocus.unfocus();
           _dropFocus.unfocus();
           _pickupSearchTimer?.cancel();
@@ -3742,6 +3746,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _swapLocations() {
+    HapticFeedback.selectionClick();
     _stopCurrentLocationRefresh();
     final oldPickupText = pickup.text;
     final oldPickup = selectedPickup;
