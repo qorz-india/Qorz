@@ -481,7 +481,7 @@ class FloatingBubbleService : Service() {
         activeBookingId = bookingId
         QorzBookingEvents.current.value = JSONObject(data.toString())
         if (!appForeground) startBookingToneAndVibration()
-        if (shouldShowBubble()) handler.post { if (activeBookingId == bookingId) invitationOverlay.show(data) }
+        if (!appForeground) handler.post { if (activeBookingId == bookingId) invitationOverlay.show(data) }
         // Foreground Hero receives the shared in-app booking event; only background Hero
         // posts an OS notification, preventing two Accept/Ignore surfaces for one booking.
         if (appForeground) return
