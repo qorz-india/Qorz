@@ -1657,6 +1657,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                         }
                         else -> if (tripBill != null) {
                             TripBillCollectionScreen(
+                                activity = activity,
                                 bill = tripBill!!,
                                 booking = lastCompletedBooking,
                                 onCollected = {
@@ -2519,12 +2520,12 @@ private fun ActiveTripScreen(
 
 @Composable
 private fun TripBillCollectionScreen(
+    activity: MainActivity,
     bill: JSONObject,
     booking: JSONObject?,
     onCollected: () -> Unit
 ) {
     val context = LocalContext.current
-    val activity = context as? MainActivity
     val scope = rememberCoroutineScope()
     val bookingId = booking?.optString("id").orEmpty()
     val details = booking?.optJSONObject("booking_details") ?: JSONObject()
@@ -2587,7 +2588,7 @@ private fun TripBillCollectionScreen(
                     busy = collected || collecting,
                     onComplete = {
                         if (!collected && !collecting) {
-                            if (activity == null || bookingId.isBlank()) {
+                            if (bookingId.isBlank()) {
                                 Toast.makeText(context, "Trip details are unavailable. Please retry.", Toast.LENGTH_LONG).show()
                             } else {
                                 collecting = true
