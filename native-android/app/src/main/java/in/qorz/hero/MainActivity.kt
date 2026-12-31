@@ -3250,6 +3250,16 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                                     Text(pickup, color = Ink, fontSize = 12.sp, lineHeight = 16.sp)
                                 }
                             }
+                            details.optString("pickup_note").takeIf { it.isNotBlank() }?.let { note ->
+                                Row(verticalAlignment = Alignment.Top) {
+                                    Text(QorzI18n.t("NOTE"), color = Orange, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                    Spacer(Modifier.width(9.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(QorzI18n.t("PICKUP NOTE / LANDMARK"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        Text(note, color = Ink, fontSize = 12.sp, lineHeight = 16.sp)
+                                    }
+                                }
+                            }
                             HorizontalDivider(color = HeroDesign.Line)
                             Row(verticalAlignment = Alignment.Top) {
                                 Text("●", color = Orange, fontSize = 17.sp)
