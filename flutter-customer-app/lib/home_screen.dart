@@ -44,6 +44,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Timer? _promotionTimer;
   Timer? _currentLocationRefreshTimer;
   BookingRealtimeWatch? _bookingsRealtimeWatch;
+  bool _bookingRefreshQueued = false;
   bool _autoPickupLocation = true;
   int _promotionIndex = 0;
   Timer? _pickupSearchTimer, _dropSearchTimer;
@@ -164,7 +165,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     unawaited(() async {
       try {
         final watch = await data.watchCustomerBookings(() {
-          if (mounted && !tripsBusy) unawaited(_loadBookings());
+          if (mounted) unawaited(_loadBookings());
         });
         if (!mounted) {
           await watch.close();
@@ -412,7 +413,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
   Future<void> _loadBookings() async {
-    if (!mounted || tripsBusy) return;
+    if (!mounted) return;
+    if (tripsBusy) { _bookingRefreshQueued = true; return; }
+    _bookingRefreshQueued = false;
     final previous = List<CustomerBooking>.from(bookings);
     if (mounted) setState(() { tripsBusy = true; tripsError = null; });
     try {
@@ -434,6 +437,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (mounted) setState(() => tripsError = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => tripsBusy = false);
+      if (mounted && _bookingRefreshQueued) {
+        _bookingRefreshQueued = false;
+        unawaited(_loadBookings());
+      }
     }
   }
   Future<void> _refreshChatUnreadCounts([List<CustomerBooking>? source]) async {
