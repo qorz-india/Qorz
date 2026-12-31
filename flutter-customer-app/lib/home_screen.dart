@@ -2195,6 +2195,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ),
                   ],
                 ),
+                if (!searching) Padding(padding: const EdgeInsets.only(top: 8), child: SizedBox(width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => showModalBottomSheet<void>(
+                      context: ctx,
+                      builder: (safetyContext) => SafeArea(child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const Text('Trip Safety', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 8),
+                          const Text('Booking ID'),
+                          SelectableText(current.code.isEmpty ? current.id : current.code),
+                          const SizedBox(height: 12),
+                          SizedBox(width: double.infinity, child: FilledButton.icon(
+                            onPressed: () => _callNumber('112'),
+                            icon: const Icon(Icons.emergency_rounded), label: const Text('Call Emergency 112'),
+                            style: FilledButton.styleFrom(backgroundColor: qorzRed),
+                          )),
+                          SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                            onPressed: () => launchUrl(Uri.parse('https://wa.me/918147004744?text=' + Uri.encodeComponent('Safety help needed for booking ' + (current.code.isEmpty ? current.id : current.code))), mode: LaunchMode.externalApplication),
+                            icon: const Icon(Icons.support_agent_rounded), label: const Text('Contact QORZ Support'),
+                          )),
+                        ]),
+                      )),
+                    ),
+                    icon: const Icon(Icons.shield_outlined), label: const Text('SAFETY'),
+                  ),
+                )),
               ]),
             ))),
           ]))),
