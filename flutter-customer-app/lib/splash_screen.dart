@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'main.dart';
 import 'login_screen.dart';
 import 'home_screen.dart';
+import 'customer_data_service.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -18,10 +19,11 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
+    unawaited(_preloadSignedInCustomer());
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: qorzCream,
       statusBarIconBrightness: Brightness.dark, systemNavigationBarColor: qorzCream,
       systemNavigationBarIconBrightness: Brightness.dark));
-    Timer(const Duration(milliseconds: 2600), () async {
+    Timer(const Duration(milliseconds: 3800), () async {
       if (!mounted) return;
       const storage = FlutterSecureStorage();
       var hasSession = false;
@@ -42,6 +44,22 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
         transitionDuration: const Duration(milliseconds: 550)));
     });
   }
+  Future<void> _preloadSignedInCustomer() async {
+    try {
+      const storage = FlutterSecureStorage();
+      final access = await storage.read(key: 'customer_access_token');
+      final refresh = await storage.read(key: 'customer_refresh_token');
+      final userId = await storage.read(key: 'customer_user_id');
+      if ((access?.isNotEmpty ?? false) &&
+          (refresh?.isNotEmpty ?? false) &&
+          (userId?.isNotEmpty ?? false)) {
+        await CustomerDataService().preloadForStartup();
+      }
+    } catch (_) {
+      // Home performs its normal first-load path if startup preloading is unavailable.
+    }
+  }
+
   @override
   void dispose() { intro.dispose(); super.dispose(); }
   @override
