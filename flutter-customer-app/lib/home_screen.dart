@@ -1930,12 +1930,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           }
           try { refreshDialog(() {}); } catch (_) {}
           if (latest.isCancelled || latest.isCompleted || status == 'trip_completed' || status == 'completed') {
+            final completedBooking = latest;
             trackingClosed = true;
             timer.cancel();
             if (mounted) Navigator.of(context, rootNavigator: true).pop();
             unawaited(() async {
               await dialogFuture;
-              if (!latest!.isCancelled && mounted) await _showBill(latest);
+              if (!completedBooking.isCancelled && mounted) await _showBill(completedBooking);
               if (mounted) {
                 await _loadBookings();
                 if (mounted) _resetBookingHome();
