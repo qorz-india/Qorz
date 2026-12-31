@@ -69,7 +69,15 @@ class CustomerDataService {
   Future<BookingRealtimeWatch> watchBooking(String bookingId, void Function() onChange) async {
     final token = await _validAccessToken();
     final socket = await WebSocket.connect('wss://wuoxlqhjguyvbehfhlot.supabase.co/realtime/v1/websocket?apikey=$_key&vsn=1.0.0').timeout(const Duration(seconds: 8));
-    return BookingRealtimeWatch(socket, bookingId, token, onChange);
+    return BookingRealtimeWatch(socket, 'bookings', 'id', bookingId, token, onChange);
+  }
+
+  Future<BookingRealtimeWatch> watchCustomerBookings(void Function() onChange) async {
+    final uid = await _storage.read(key: 'customer_user_id');
+    if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
+    final token = await _validAccessToken();
+    final socket = await WebSocket.connect('wss://wuoxlqhjguyvbehfhlot.supabase.co/realtime/v1/websocket?apikey=$_key&vsn=1.0.0').timeout(const Duration(seconds: 8));
+    return BookingRealtimeWatch(socket, 'bookings', 'user_id', uid, token, onChange);
   }
 
   int? _jwtExpiry(String token) {
@@ -497,15 +505,15 @@ class CustomerDataService {
 }
 
 class BookingRealtimeWatch {
-  BookingRealtimeWatch(this._socket, String bookingId, String token, void Function() onChange) {
-    final topic = 'realtime:booking:$bookingId';
+  BookingRealtimeWatch(this._socket, String table, String filterColumn, String filterValue, String token, void Function() onChange) {
+    final topic = 'realtime:$table:$filterValue';
     _subscription = _socket.listen((raw) {
       try {
         final msg = jsonDecode(raw.toString()) as Map<String,dynamic>;
         if (msg['event'] == 'postgres_changes') onChange();
       } catch (_) {}
     }, onError: (_) {}, onDone: () {});
-    _socket.add(jsonEncode({'topic':topic,'event':'phx_join','payload':{'config':{'broadcast':{'ack':false,'self':false},'presence':{'key':''},'postgres_changes':[{'event':'UPDATE','schema':'public','table':'bookings','filter':'id=eq.$bookingId'}]},'access_token':token},'ref':'1','join_ref':'1'}));
+    _socket.add(jsonEncode({'topic':topic,'event':'phx_join','payload':{'config':{'broadcast':{'ack':false,'self':false},'presence':{'key':''},'postgres_changes':[{'event':'UPDATE','schema':'public','table':table,'filter':'$filterColumn=eq.$filterValue'}]},'access_token':token},'ref':'1','join_ref':'1'}));
     _heartbeat = Timer.periodic(const Duration(seconds: 25), (_) {
       try { _socket.add(jsonEncode({'topic':'phoenix','event':'heartbeat','payload':{},'ref':(++_ref).toString()})); } catch (_) {}
     });
