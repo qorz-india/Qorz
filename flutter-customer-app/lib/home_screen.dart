@@ -2122,7 +2122,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           ),
                         ),
                       ),
-                    if (!searching && (d['phone'] ?? d['driver_phone']) != null)
+                    if (!searching)
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
