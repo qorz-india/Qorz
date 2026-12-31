@@ -4028,6 +4028,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             return ListTile(
               dense: true, leading: const Icon(Icons.location_on_outlined, color: qorzOrange, size: 19),
               title: Text(place['label'] as String, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              subtitle: place['_km'] is num
+                  ? Text('${(place['_km'] as num).toStringAsFixed(1)} km from your location', style: const TextStyle(fontSize: 10, color: Color(0xFF786F66)))
+                  : null,
               onTap: () {
                 if (isPickup) _stopCurrentLocationRefresh();
                 controller.text = place['label'] as String;
