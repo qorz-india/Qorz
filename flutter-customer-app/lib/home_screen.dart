@@ -2943,6 +2943,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 label: const Text('Swap pickup and drop'))),
                             ),
                             _locationField('Where to?', Icons.location_on_rounded, destination, false),
+                            if (service != 'Seat Sharing') Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: TextField(
+                                controller: pickupNote,
+                                maxLength: 120,
+                                textCapitalization: TextCapitalization.sentences,
+                                decoration: InputDecoration(
+                                  labelText: 'Pickup note / landmark (optional)',
+                                  hintText: 'Add a nearby landmark or pickup instruction',
+                                  prefixIcon: const Icon(Icons.place_outlined),
+                                  counterText: '',
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                                ),
+                              ),
+                            ),
                             if (service != 'Seat Sharing' && routeLoading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 2)),
                             if (service != 'Seat Sharing' && _routeError != null) Padding(
                               padding: const EdgeInsets.only(top: 10),
