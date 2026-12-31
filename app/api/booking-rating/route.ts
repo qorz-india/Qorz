@@ -36,7 +36,7 @@ async function eligibleBooking(admin: ReturnType<typeof createClient>, userId: s
 export async function GET(request: NextRequest) {
   try {
     const auth = await context(request);
-    if (auth.error) return auth.error;
+    if ("error" in auth) return auth.error;
     const bookingId = request.nextUrl.searchParams.get("bookingId") || "";
     if (!uuid.test(bookingId)) return NextResponse.json({ error: "A valid booking ID is required." }, { status: 400 });
     const info = await eligibleBooking(auth.admin, auth.user.id, bookingId);
@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const auth = await context(request);
-    if (auth.error) return auth.error;
+    if ("error" in auth) return auth.error;
     const body = await request.json().catch(() => ({}));
     const bookingId = typeof body.bookingId === "string" ? body.bookingId : "";
     const rating = Number(body.rating);
