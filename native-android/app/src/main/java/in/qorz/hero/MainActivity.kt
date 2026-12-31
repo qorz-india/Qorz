@@ -2511,7 +2511,11 @@ private fun TripBillCollectionScreen(
     bill: JSONObject,
     booking: JSONObject?,
     onCollected: () -> Unit
-) {
+ ) {
+    val context = LocalContext.current
+    val activity = context as? MainActivity
+    val scope = rememberCoroutineScope()
+    val bookingId = booking?.optString("id").orEmpty()
     val details = booking?.optJSONObject("booking_details") ?: JSONObject()
     val pickup = bill.optString("pickupLocation").ifBlank { booking?.optString("pickup").orEmpty().ifBlank { details.optString("pickup").ifBlank { details.optString("pickup_address").ifBlank { QorzI18n.t("Location unavailable") } } } }
     val drop = bill.optString("dropLocation").ifBlank { booking?.optString("dropoff").orEmpty().ifBlank { booking?.optString("drop").orEmpty().ifBlank { details.optString("dropoff").ifBlank { details.optString("drop").ifBlank { details.optString("drop_address").ifBlank { QorzI18n.t("Location unavailable") } } } } } }
@@ -2525,6 +2529,7 @@ private fun TripBillCollectionScreen(
     val rate = bill.optDouble("perKmRate", bill.optDouble("rate", details.optDouble("per_km_rate", 0.0)))
     val total = qorzRoundedFare(bill.optDouble("totalFare", booking?.optDouble("payment_amount", details.optDouble("total_fare", 0.0)) ?: details.optDouble("total_fare", 0.0)))
     var collected by remember { mutableStateOf(false) }
+    var collecting by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().background(QorzSoftBackground).statusBarsPadding().padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -2567,9 +2572,32 @@ private fun TripBillCollectionScreen(
                     Text(QorzI18n.t("₹$total"), color = HeroDesign.Orange, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 SwipeTripAction(
-                    label = if (collected) "FARE COLLECTED" else "SLIDE TO COLLECT FARE",
-                    busy = collected,
-                    onComplete = { if (!collected) { collected = true; onCollected() } }
+                    label = if (collected) "FARE COLLECTED" else if (collecting) "PLEASE WAIT…" else "SLIDE TO COLLECT FARE",
+                    busy = collected || collecting,
+                    onComplete = {
+                        if (!collected && !collecting) {
+                            if (activity == null || bookingId.isBlank()) {
+                                Toast.makeText(context, "Trip details are unavailable. Please retry.", Toast.LENGTH_LONG).show()
+                            } else {
+                                collecting = true
+                                scope.launch {
+                                    try {
+                                        val result = activity.nativeTripAction(bookingId, "cash_collected")
+                                        if (result.ok) {
+                                            collected = true
+                                            onCollected()
+                                        } else {
+                                            Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+                                        }
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, e.message ?: "Cash collection could not be confirmed.", Toast.LENGTH_LONG).show()
+                                    } finally {
+                                        collecting = false
+                                    }
+                                }
+                            }
+                        }
+                    }
                 )
             }
         }
