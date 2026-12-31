@@ -9,6 +9,7 @@ on:
       - hero-ux-completion
       - hero-ux-final-staging
       - hero-booking-recovery-live-20261231
+      - hero-background-recovery-fcm-20261231
 
 concurrency:
   group: qorz-hero-native-${{ github.ref }}
