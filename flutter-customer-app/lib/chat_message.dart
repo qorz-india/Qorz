@@ -5,7 +5,7 @@ class ChatMessage {
   final String? quickReplyId, originalText, englishText;
   factory ChatMessage.fromJson(Map<String, dynamic> row) => ChatMessage(
     id: row['id'] as String, senderId: row['sender_id'] as String,
-    createdAt: DateTime.parse(row['created_at'] as String),
+    createdAt: DateTime.parse(row['created_at'] as String).toLocal(),
     quickReplyId: row['quick_reply_id'] as String?,
     originalText: row['original_text'] as String?,
     englishText: row['english_text'] as String?,
