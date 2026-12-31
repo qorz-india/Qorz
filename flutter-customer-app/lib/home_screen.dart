@@ -1890,6 +1890,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           }
         }
         final arrived = ['driver_arrived', 'arrived', 'trip_started', 'in_progress', 'trip_completed', 'completed'].contains(current.status.toLowerCase());
+        final normalizedStatus = current.status.toLowerCase();
+        final stageIndex = normalizedStatus == 'trip_started' || normalizedStatus == 'in_progress' ? 3
+            : normalizedStatus == 'driver_arrived' || normalizedStatus == 'arrived' ? 2
+            : normalizedStatus == 'accepted' || normalizedStatus == 'assigned' || normalizedStatus == 'driver_assigned' ? 1 : 0;
+        final stageLabels = ['Searching', 'On the Way', 'Arrived', 'On Trip'];
+        final originalFare = current.estimatedFare > 0 ? current.estimatedFare : current.paymentAmount;
+        final serviceType = (d['service_type'] ?? d['service'] ?? current.details['service_type'] ?? '').toString();
+        final bookedVehicle = (d['vehicle_type'] ?? d['selected_vehicle'] ?? d['driver_vehicle_type'] ?? '').toString();
+        final paymentLabel = (current.paymentMethod ?? '').trim();
         final locationPending = DateTime.now().difference(trackingStartedAt) < const Duration(seconds: 10);
         final locationUpdatedAt = DateTime.tryParse(d['location_updated_at']?.toString() ?? '')?.toLocal();
         final driverLocationFresh = locationUpdatedAt != null && DateTime.now().difference(locationUpdatedAt).abs() <= const Duration(seconds: 45);
@@ -1957,9 +1966,39 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               decoration: const BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: Color(0x16000000), blurRadius: 12, offset: Offset(0, -4))]),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(_bookingDisplayStatus(current), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzOrange)),
-                const SizedBox(height: 6),
-                Text((d['full_name'] ?? d['driver_name'] ?? 'QORZ Hero').toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: qorzInk)),
-                Text((d['driver_vehicle_type'] ?? d['vehicle_type'] ?? 'Vehicle').toString() + ' • ' + (d['vehicle_number'] ?? d['driver_vehicle_number'] ?? 'Number updating').toString(), style: const TextStyle(fontSize: 12, color: Color(0xFF786F66))),
+                const SizedBox(height: 9),
+                Row(children: List.generate(stageLabels.length, (index) => Expanded(child: Padding(
+                  padding: EdgeInsets.only(right: index == stageLabels.length - 1 ? 0 : 5),
+                  child: Column(children: [
+                    AnimatedContainer(duration: const Duration(milliseconds: 220), height: 5,
+                      decoration: BoxDecoration(color: index <= stageIndex ? qorzOrange : const Color(0xFFE8E2DC), borderRadius: BorderRadius.circular(8))),
+                    const SizedBox(height: 5),
+                    Text(stageLabels[index], maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 9, fontWeight: index == stageIndex ? FontWeight.w900 : FontWeight.w600,
+                        color: index == stageIndex ? qorzOrange : const Color(0xFF786F66))),
+                  ]),
+                )))),
+                const SizedBox(height: 10),
+                Wrap(spacing: 12, runSpacing: 6, children: [
+                  Text('Booking ID  ' + (current.code.isEmpty ? current.id : current.code), style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
+                  if (paymentLabel.isNotEmpty) Text(paymentLabel, style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
+                  if (originalFare > 0) Text('₹' + originalFare.toStringAsFixed(0), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: qorzInk)),
+                ]),
+                const SizedBox(height: 10),
+                if (current.pickup.isNotEmpty) Text('PICKUP  ' + current.pickup, maxLines: 3, overflow: TextOverflow.visible,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk)),
+                if (current.dropoff.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5),
+                  child: Text('DROP  ' + current.dropoff, maxLines: 3, overflow: TextOverflow.visible,
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF786F66)))),
+                if (serviceType.isNotEmpty || bookedVehicle.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8),
+                  child: Text([serviceType, bookedVehicle].where((v) => v.isNotEmpty).join(' • '),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))),
+                const SizedBox(height: 8),
+                if ((d['full_name'] ?? d['driver_name']) != null)
+                  Text((d['full_name'] ?? d['driver_name']).toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: qorzInk)),
+                if ((d['driver_vehicle_type'] ?? d['vehicle_type']) != null)
+                  Text((d['driver_vehicle_type'] ?? d['vehicle_type']).toString() + ' • ' + (d['vehicle_number'] ?? d['driver_vehicle_number'] ?? '').toString(),
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF786F66))),
                 const SizedBox(height: 7),
                 Row(children: [
                   Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? 'ETA  Calculating…' : 'ETA  Location unavailable') : 'ETA  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontWeight: FontWeight.w800))),
