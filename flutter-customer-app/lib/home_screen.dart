@@ -50,6 +50,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> Function()? _activeTrackingRefresh;
   final Map<String, BookingRealtimeWatch> _activeBookingWatches = {};
   final Set<String> _shownCompletedBills = {};
+  final Set<String> _cancellingBookings = {};
   bool _autoPickupLocation = true;
   int _promotionIndex = 0;
   Timer? _pickupSearchTimer, _dropSearchTimer;
@@ -1872,7 +1873,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _cancelBooking(CustomerBooking booking) async {
+    if (!_cancellingBookings.add(booking.id)) return;
     if (!_bookingCanCancel(booking)) {
+      _cancellingBookings.remove(booking.id);
       _notice('This booking can no longer be cancelled in the app.', error: true);
       return;
     }
@@ -1892,7 +1895,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted) { _cancellingBookings.remove(booking.id); return; }
     try {
       await data.cancelBooking(bookingId: booking.id, reason: '');
       await _loadBookings();
@@ -1902,6 +1905,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     } catch (e) {
       if (mounted) _notice(e.toString().replaceFirst('Exception: ', ''), error: true);
+    } finally {
+      _cancellingBookings.remove(booking.id);
     }
   }
 
@@ -2114,12 +2119,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 if (!searching && d['rating'] != null) Text('★ ${d['rating']}  •  ${d['total_trips'] ?? ''} trips', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzOrange)),
                 if (!searching && vehiclePhoto != null && vehiclePhoto.startsWith('http'))
                   Padding(padding: const EdgeInsets.only(top: 8), child: ClipRRect(borderRadius: BorderRadius.circular(14),
-                    child: Image.network(vehiclePhoto, width: 112, height: 68, fit: BoxFit.cover,
+                    child: Image.network(vehiclePhoto, width: 176, height: 104, fit: BoxFit.contain,
                       errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
                 if (!searching && [bookedVehicleName, bookedVehicleModel, bookedVehicleColor, bookedVehiclePlate].any((v) => v != null && v.trim().isNotEmpty))
-                  Padding(padding: const EdgeInsets.only(top: 5), child: Text(
-                    [bookedVehicleName, bookedVehicleModel, bookedVehicleColor, bookedVehiclePlate].where((v) => v != null && v.trim().isNotEmpty).join(' • '),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
+                  Padding(padding: const EdgeInsets.only(top: 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (bookedVehicleName != null && bookedVehicleName.trim().isNotEmpty) Text(bookedVehicleName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: qorzInk)),
+                    if (bookedVehicleModel != null && bookedVehicleModel.trim().isNotEmpty) Text(bookedVehicleModel, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: qorzInk)),
+                    if (bookedVehicleColor != null && bookedVehicleColor.trim().isNotEmpty) Text(bookedVehicleColor, style: const TextStyle(fontSize: 12, color: Color(0xFF786F66))),
+                    if (bookedVehiclePlate != null && bookedVehiclePlate.trim().isNotEmpty) Container(margin: const EdgeInsets.only(top: 7), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7), decoration: BoxDecoration(color: const Color(0xFFF7F5F2), border: Border.all(color: const Color(0xFFB7B1A9), width: 1.5), borderRadius: BorderRadius.circular(7)), child: Text(bookedVehiclePlate, style: const TextStyle(fontSize: 18, letterSpacing: 1.5, fontWeight: FontWeight.w900, color: qorzInk))),
+                  ])),
                 if (pickupNote.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8),
                   child: Text(tx('Pickup note') + ': ' + pickupNote, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))),
                 const SizedBox(height: 7),
