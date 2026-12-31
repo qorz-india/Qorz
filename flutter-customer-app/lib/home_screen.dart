@@ -128,13 +128,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           if (target == null) return;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
-            _showLiveTracking(target!);
-            if (isChatMessage && target!.assignedDriverId != null && target!.assignedDriverId!.isNotEmpty) {
+            _showLiveTracking(target);
+            if (isChatMessage && target.assignedDriverId != null && target!.assignedDriverId!.isNotEmpty) {
               Future<void>.delayed(const Duration(milliseconds: 500), () {
                 if (!mounted) return;
                 showModalBottomSheet<void>(
                   context: context, useRootNavigator: true, isScrollControlled: true,
-                  builder: (_) => BookingChatSheet(bookingId: target!.id),
+                  builder: (_) => BookingChatSheet(bookingId: target.id),
                 ).then((_) => _refreshChatUnreadCounts());
               });
             }
@@ -2031,9 +2031,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   child: Text([serviceType, bookedVehicle].where((v) => v.isNotEmpty).join(' • '),
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))),
                 const SizedBox(height: 8),
-                if (!searching && heroPhoto != null && heroPhoto!.startsWith('http'))
+                if (!searching && heroPhoto != null && heroPhoto.startsWith('http'))
                   Padding(padding: const EdgeInsets.only(top: 8), child: ClipRRect(borderRadius: BorderRadius.circular(30),
-                    child: Image.network(heroPhoto!, width: 56, height: 56, fit: BoxFit.cover,
+                    child: Image.network(heroPhoto, width: 56, height: 56, fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => const CircleAvatar(radius: 28, child: Icon(Icons.person_rounded))))),
                 if (!searching && (d['full_name'] ?? d['driver_name']) != null)
                   Text((d['full_name'] ?? d['driver_name']).toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: qorzInk)),
