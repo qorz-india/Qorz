@@ -107,6 +107,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          id="${{ steps.create.outputs.id || steps.existing.outputs.id }}"
           for attempt in $(seq 1 12); do
             code="$(curl --silent --show-error -o /tmp/live-response.json -w '%{http_code}' "$LIVE_URL" || true)"
             echo "Live recovery GET attempt $attempt returned HTTP $code"
