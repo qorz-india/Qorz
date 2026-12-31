@@ -1971,7 +1971,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (token == null || token.isEmpty) return;
         final headers = {'apikey': supabaseKey, 'Authorization': 'Bearer $token', 'Accept': 'application/json'};
         final uri = Uri.parse('$supabaseUrl/rest/v1/driver_profiles').replace(queryParameters: {
-          'select': 'profile_photo_path,profile_details',
+          'select': 'profile_photo_path',
           'user_id': 'eq.$driverId',
           'limit': '1',
         });
@@ -1980,14 +1980,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final rows = jsonDecode(response.body) as List<dynamic>;
         if (rows.isEmpty) return;
         final profile = Map<String, dynamic>.from(rows.first as Map);
-        final details = profile['profile_details'] is Map
-            ? Map<String, dynamic>.from(profile['profile_details'] as Map)
-            : <String, dynamic>{};
-        final paths = details['document_paths'] is Map
-            ? Map<String, dynamic>.from(details['document_paths'] as Map)
-            : <String, dynamic>{};
-        final photoPath = (profile['profile_photo_path'] ?? paths['selfie'] ?? paths['profilePhoto'] ??
-            details['profilePhotoPath'] ?? details['profile_photo_path'])?.toString().trim() ?? '';
+        final photoPath = profile['profile_photo_path']?.toString().trim() ?? '';
         String? photoUrl;
         if (photoPath.startsWith('https://') || photoPath.startsWith('http://')) {
           photoUrl = photoPath;
@@ -2009,10 +2002,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           }
         }
         heroPresentation = {
-          'profile_details': details,
           if (photoUrl != null) 'profile_photo_url': photoUrl,
-          'rating': details['rating'] ?? details['average_rating'] ?? details['hero_rating'],
-          'total_trips': details['total_trips'] ?? details['rating_count'],
         };
         heroPresentationLoadedFor = driverId;
       } catch (_) {
