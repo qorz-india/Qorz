@@ -1960,6 +1960,65 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     String? tripOtp;
     var liveDriver = <String, dynamic>{};
+    String? heroPresentationLoadedFor;
+    var heroPresentation = <String, dynamic>{};
+    Future<void> loadHeroPresentation(String driverId) async {
+      if (heroPresentationLoadedFor == driverId) return;
+      try {
+        const supabaseUrl = 'https://wuoxlqhjguyvbehfhlot.supabase.co';
+        const supabaseKey = 'sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-';
+        final token = await storage.read(key: 'customer_access_token');
+        if (token == null || token.isEmpty) return;
+        final headers = {'apikey': supabaseKey, 'Authorization': 'Bearer $token', 'Accept': 'application/json'};
+        final uri = Uri.parse('$supabaseUrl/rest/v1/driver_profiles').replace(queryParameters: {
+          'select': 'profile_photo_path,profile_details',
+          'user_id': 'eq.$driverId',
+          'limit': '1',
+        });
+        final response = await http.get(uri, headers: headers).timeout(const Duration(seconds: 10));
+        if (response.statusCode < 200 || response.statusCode >= 300) return;
+        final rows = jsonDecode(response.body) as List<dynamic>;
+        if (rows.isEmpty) return;
+        final profile = Map<String, dynamic>.from(rows.first as Map);
+        final details = profile['profile_details'] is Map
+            ? Map<String, dynamic>.from(profile['profile_details'] as Map)
+            : <String, dynamic>{};
+        final paths = details['document_paths'] is Map
+            ? Map<String, dynamic>.from(details['document_paths'] as Map)
+            : <String, dynamic>{};
+        final photoPath = (profile['profile_photo_path'] ?? paths['selfie'] ?? paths['profilePhoto'] ??
+            details['profilePhotoPath'] ?? details['profile_photo_path'])?.toString().trim() ?? '';
+        String? photoUrl;
+        if (photoPath.startsWith('https://') || photoPath.startsWith('http://')) {
+          photoUrl = photoPath;
+        } else if (photoPath.isNotEmpty) {
+          final encodedPath = photoPath.split('/').map(Uri.encodeComponent).join('/');
+          final signed = await http.post(
+            Uri.parse('$supabaseUrl/storage/v1/object/sign/partner-photos/$encodedPath'),
+            headers: {...headers, 'Content-Type': 'application/json'},
+            body: jsonEncode({'expiresIn': 3600}),
+          ).timeout(const Duration(seconds: 10));
+          if (signed.statusCode >= 200 && signed.statusCode < 300) {
+            final payload = jsonDecode(signed.body) as Map<String, dynamic>;
+            final signedUrl = payload['signedURL']?.toString() ?? payload['signedUrl']?.toString();
+            if (signedUrl != null && signedUrl.isNotEmpty) {
+              photoUrl = signedUrl.startsWith('http')
+                  ? signedUrl
+                  : '$supabaseUrl/storage/v1${signedUrl.startsWith('/') ? signedUrl : '/$signedUrl'}';
+            }
+          }
+        }
+        heroPresentation = {
+          'profile_details': details,
+          if (photoUrl != null) 'profile_photo_url': photoUrl,
+          'rating': details['rating'] ?? details['average_rating'] ?? details['hero_rating'],
+          'total_trips': details['total_trips'] ?? details['rating_count'],
+        };
+        heroPresentationLoadedFor = driverId;
+      } catch (_) {
+        // Do not block live GPS updates if optional Hero presentation data is unavailable.
+      }
+    }
     var tripRoute = <LatLng>[];
     double? liveEtaMinutes, liveDistanceKm;
     bool? routingToDrop;
@@ -2384,6 +2443,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty) {
           try {
             liveDriver = await data.loadAssignedDriverLocation(current.assignedDriverId!) ?? <String, dynamic>{};
+            await loadHeroPresentation(current.assignedDriverId!);
+            liveDriver = {...liveDriver, ...heroPresentation};
           } catch (_) {}
         }
         if (status == 'trip_started' || status == 'in_progress') {
