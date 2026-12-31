@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 27
     env:
-      VERCEL_TOKEN: \${{ secrets.VERCEL_TOKEN }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_TEAM_ID: team_8rpm2L30mu3JQuEUa46tU8sU
       VERCEL_PROJECT_ID: prj_oLykCPiWqhzdmBu10cgCZEe60sAn
       QUEUED_BRANCH: backend-production-20261231
@@ -28,7 +28,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "\${VERCEL_TOKEN:-}" ]]; then
+          if [[ -z "${VERCEL_TOKEN:-}" ]]; then
             echo "::error::Missing GitHub Actions secret VERCEL_TOKEN. No deployment was attempted; next scheduled slot will retry."
             exit 1
           fi
@@ -51,7 +51,7 @@ jobs:
           ' <<<"$response")"
           echo "state=$state" >> "$GITHUB_OUTPUT"
           echo "id=$id" >> "$GITHUB_OUTPUT"
-          echo "Existing matching deployment state: \${state:-none}"
+          echo "Existing matching deployment state: ${state:-none}"
 
       - name: Create the single queued production deployment
         id: create
@@ -82,7 +82,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          id="\${{ steps.create.outputs.id || steps.existing.outputs.id }}"
+          id="${{ steps.create.outputs.id || steps.existing.outputs.id }}"
           if [[ -z "$id" ]]; then
             echo "::error::No deployment ID is available."
             exit 1
