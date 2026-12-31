@@ -651,7 +651,6 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
                     } else {
                         Toast.makeText(this@MainActivity, "Recharge successful. Wallet updated.", Toast.LENGTH_LONG).show()
                     }
-                    if (activation) signalWalletDataChanged()
                 } else if (result.ok && result.body.optString("status") == "PENDING") {
                     Toast.makeText(this@MainActivity, "Payment is processing. Check again shortly.", Toast.LENGTH_LONG).show()
                 } else {
@@ -698,7 +697,7 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
     }
 
     override fun onStop() {
-        if (isPartnerOnline()) startService(Intent(this, FloatingBubbleService::class.java).setAction(FloatingBubbleService.ACTION_APP_BACKGROUND))
+        if (isPartnerOnline()) startForegroundService(Intent(this, FloatingBubbleService::class.java).setAction(FloatingBubbleService.ACTION_APP_BACKGROUND))
         super.onStop()
     }
 
@@ -1203,9 +1202,14 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     }
     fun requestBatteryOptimizationOrStart() {
         val power = activity.getSystemService(Context.POWER_SERVICE) as PowerManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !power.isIgnoringBatteryOptimizations(activity.packageName)) {
+        val preferences = activity.getSharedPreferences("qorz_partner_preferences", Context.MODE_PRIVATE)
+        val alreadyExplained = preferences.getBoolean("battery_optimization_prompted", false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            !power.isIgnoringBatteryOptimizations(activity.packageName) && !alreadyExplained) {
+            preferences.edit().putBoolean("battery_optimization_prompted", true).apply()
             showBatteryOptimizationDialog = true
         } else {
+            // Do not repeat the same battery-optimization prompt every time Hero goes online.
             scope.launch { activateNativePresence() }
         }
     }
@@ -1217,11 +1221,15 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         requestBatteryOptimizationOrStart()
     }
     fun beginOnlineActivation() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED
-        ) {
+        val preferences = activity.getSharedPreferences("qorz_partner_preferences", Context.MODE_PRIVATE)
+        val backgroundLocationGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val alreadyAsked = preferences.getBoolean("background_location_prompted", false)
+        if (!backgroundLocationGranted && !alreadyAsked) {
+            preferences.edit().putBoolean("background_location_prompted", true).apply()
             backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         } else {
+            // A denied optional background permission must not trigger another prompt on every Online tap.
             requestBatteryOptimizationOrStart()
         }
     }
@@ -1423,7 +1431,11 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         if (liveBooking != null) refresh(showLoader = false)
     }
     LaunchedEffect(activity.walletRefreshVersion) {
-        if (activity.walletRefreshVersion > 0) refreshWallet(force = true)
+        if (activity.walletRefreshVersion > 0) {
+            refreshWallet(force = true)
+            // Recharge changes the Home dashboard's wallet snapshot as well.
+            refresh(showLoader = false)
+        }
     }
     LaunchedEffect(activeBooking?.optString("id")) {
         if (activeBooking != null) {
@@ -2561,7 +2573,13 @@ private fun TripBillCollectionScreen(
     val waiting = bill.optDouble("waitingCharge", 0.0)
     val rate = bill.optDouble("perKmRate", bill.optDouble("rate", details.optDouble("per_km_rate", 0.0)))
     val total = qorzRoundedFare(bill.optDouble("totalFare", booking?.optDouble("payment_amount", details.optDouble("total_fare", 0.0)) ?: details.optDouble("total_fare", 0.0)))
-    var collected by remember { mutableStateOf(false) }
+    val paymentMode = bill.optString("paymentMode").ifBlank {
+        booking?.optString("payment_method").orEmpty().ifBlank { details.optString("payment_mode", "Cash") }
+    }.trim()
+    val isUpiPayment = paymentMode.contains("upi", ignoreCase = true)
+    val collectionAction = if (isUpiPayment) "upi_collected" else "cash_collected"
+    val collectionLabel = if (isUpiPayment) "SLIDE TO CONFIRM UPI RECEIVED" else "SLIDE TO COLLECT CASH"
+    var collected by remember(bookingId) { mutableStateOf(booking?.optString("payment_status").equals("paid", ignoreCase = true)) }
     var collecting by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().background(QorzSoftBackground).statusBarsPadding().padding(horizontal = 18.dp, vertical = 16.dp),
@@ -2590,6 +2608,7 @@ private fun TripBillCollectionScreen(
             ) {
                 BillSummaryRow("Distance travelled", String.format(java.util.Locale.US, "%.2f km", distance))
                 BillSummaryRow("Travel time duration", if (durationMinutes > 0) "${durationMinutes / 60}h ${durationMinutes % 60}m" else QorzI18n.t("Not recorded"))
+                BillSummaryRow("Payment method", paymentMode.ifBlank { "Cash" })
                 if (waiting > 0) BillSummaryRow("Waiting charges", "₹" + qorzRoundedFare(waiting))
                 BillSummaryRow("Per km earning", "₹" + qorzRoundedFare(rate) + " / km")
             }
@@ -2605,7 +2624,7 @@ private fun TripBillCollectionScreen(
                     Text(QorzI18n.t("₹$total"), color = HeroDesign.Orange, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 SwipeTripAction(
-                    label = if (collected) "FARE COLLECTED" else if (collecting) "PLEASE WAIT…" else "SLIDE TO COLLECT FARE",
+                    label = if (collected) "PAYMENT CONFIRMED" else if (collecting) "PLEASE WAIT…" else collectionLabel,
                     busy = collected || collecting,
                     onComplete = {
                         if (!collected && !collecting) {
@@ -2615,7 +2634,7 @@ private fun TripBillCollectionScreen(
                                 collecting = true
                                 scope.launch {
                                     try {
-                                        val result = activity.nativeTripAction(bookingId, "cash_collected")
+                                        val result = activity.nativeTripAction(bookingId, collectionAction)
                                         if (result.ok) {
                                             collected = true
                                             onCollected()
@@ -3248,6 +3267,16 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
                                 Column(Modifier.weight(1f)) {
                                     Text(QorzI18n.t("PICKUP LOCATION"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                     Text(pickup, color = Ink, fontSize = 12.sp, lineHeight = 16.sp)
+                                }
+                            }
+                            details.optString("pickup_note").takeIf { it.isNotBlank() }?.let { note ->
+                                Row(verticalAlignment = Alignment.Top) {
+                                    Text(QorzI18n.t("NOTE"), color = Orange, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                    Spacer(Modifier.width(9.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(QorzI18n.t("PICKUP NOTE / LANDMARK"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        Text(note, color = Ink, fontSize = 12.sp, lineHeight = 16.sp)
+                                    }
                                 }
                             }
                             HorizontalDivider(color = HeroDesign.Line)

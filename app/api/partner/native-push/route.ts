@@ -4,6 +4,47 @@ import { createClient } from "@supabase/supabase-js";
 export const runtime = "nodejs";
 export const preferredRegion = "bom1";
 
+export async function GET(request: NextRequest) {
+  try {
+    const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+    if (!token) return NextResponse.json({ error: "Partner sign-in required." }, { status: 401 });
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !anonKey || !serviceKey) return NextResponse.json({ error: "Partner service is not configured." }, { status: 503 });
+
+    const auth = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const { data: authData, error: authError } = await auth.auth.getUser(token);
+    const user = authData?.user ?? null;
+    if (authError || !user) return NextResponse.json({ error: "Session expired. Please log in again." }, { status: 401 });
+
+    const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const [profile, application] = await Promise.all([
+      admin.from("driver_profiles").select("user_id,is_online,is_active,is_blocked,approval_status").eq("user_id", user.id).maybeSingle(),
+      admin.from("partner_applications").select("user_id").eq("user_id", user.id).maybeSingle()
+    ]);
+    if (profile.error) throw profile.error;
+    if (application.error) throw application.error;
+    if (!profile.data && !application.data) return NextResponse.json({ error: "This account is not a QORZ Partner account." }, { status: 403 });
+    if (profile.data?.is_online !== true || profile.data?.is_active === false || profile.data?.is_blocked === true) {
+      return NextResponse.json({ bookings: [] }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    const userClient = createClient(url, anonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+      global: { headers: { Authorization: "Bearer " + token } }
+    });
+    const { data, error } = await userClient.rpc("qorz_partner_open_bookings");
+    if (error) throw error;
+    return NextResponse.json({ bookings: Array.isArray(data) ? data : [] }, {
+      headers: { "Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache" }
+    });
+  } catch (error) {
+    console.error("QORZ pending Hero bookings recovery failed", error instanceof Error ? error.message : "Unknown error");
+    return NextResponse.json({ error: "Could not recover pending bookings. Please retry." }, { status: 500 });
+  }
+}
+
 export async function POST(request: NextRequest) {
   let action = "unknown";
   try {
@@ -110,7 +151,17 @@ export async function POST(request: NextRequest) {
       });
       const rpc = action === "accept" ? "qorz_partner_accept_booking" : "qorz_partner_decline_booking";
       const { data, error } = await userClient.rpc(rpc, { p_booking_id: bookingId });
-      if (error) return NextResponse.json({ error: error.message }, { status: 409 });
+      if (error) {
+        const message = String(error.message || "").toLowerCase();
+        // Keep database/RPC internals out of the Hero UI. A booking race is an
+        // expected conflict, not a raw server error that should be shown to users.
+        const friendly = message.includes("no longer available") || message.includes("already accepted") || message.includes("not available")
+          ? "This booking is no longer available. Another Hero may have accepted it, or the booking was cancelled. Refresh your booking list."
+          : action === "accept"
+            ? "Could not accept this booking right now. Refresh your booking list and try again."
+            : "Could not update this booking right now. Please try again.";
+        return NextResponse.json({ error: friendly, code: "BOOKING_ACTION_CONFLICT" }, { status: 409 });
+      }
       return NextResponse.json({ ok: true, action, result: data });
     }
 

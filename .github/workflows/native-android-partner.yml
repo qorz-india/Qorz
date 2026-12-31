@@ -8,6 +8,9 @@ on:
       - chat-fix-hero
       - hero-ux-completion
       - hero-ux-final-staging
+      - hero-booking-recovery-live-20261231
+      - hero-background-recovery-fcm-20261231
+      - hero-background-recovery-final-20261231
 
 concurrency:
   group: qorz-hero-native-${{ github.ref }}
@@ -143,10 +146,11 @@ jobs:
           grep -q 'USAGE_NOTIFICATION' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
           grep -q 'Settings.canDrawOverlays' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
           grep -q 'invitationOverlay.show(data)' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
-          grep -q 'Ignoring legacy booking push' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
+          grep -q 'ACTION_PUSH_BOOKING' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
+          grep -q 'showBookingFallbackNotification' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
           grep -q 'customer_chat_message' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
-          ! grep -q 'qorz_booking_alerts_v4' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
-          ! grep -q 'showBookingFallback' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
+          grep -q 'createBookingNotificationChannel' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          ! grep -q 'setFullScreenIntent' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
       - name: Run Hero unit tests
         run: gradle --no-daemon testDebugUnitTest
       - name: Build minimized ARM64 Hero release APK

@@ -92,17 +92,8 @@ Deno.serve(async (req) => {
     return json({ message: "Booking is not an immediate open request", sent: 0 });
   }
 
-  // Temporary rollout switch: realtime WebSocket dispatch is the active
-  // Hero booking channel. Keep this endpoint callable for compatibility, but
-  // stop sending new_booking FCM messages. Chat and account push are unaffected.
-  return json({
-    booking_id: bookingId,
-    eligible_partners: 0,
-    registered_tokens: 0,
-    sent: 0,
-    disabled: true,
-    message: "Hero booking push is temporarily disabled; use realtime dispatch.",
-  });
+  // Deliver high-priority data-only invitations as a process-death fallback.
+  // WebSocket remains the primary channel; FCM wakes the Hero service if needed.
 
   const { data: targets, error: targetsError } = await admin.rpc("qorz_partner_dispatch_targets", { p_booking_id: bookingId });
   if (targetsError) return json({ error: "Could not calculate eligible Partner targets: " + targetsError.message }, 500);

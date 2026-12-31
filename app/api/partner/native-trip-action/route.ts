@@ -180,6 +180,33 @@ export async function POST(request: NextRequest) {
       }
       return NextResponse.json({ error: "Cash collection could not be confirmed. Refresh and try again." }, { status: 409 });
     }
+    if (action === "cash_collected" || action === "upi_collected") {
+      if (booking.status !== "completed") return NextResponse.json({ error: "Only a completed trip can be marked paid." }, { status: 409 });
+      const details = (booking.booking_details && typeof booking.booking_details === "object" ? booking.booking_details : {}) as Record<string, any>;
+      const paymentMode = String(booking.payment_method || details.payment_mode || "Cash").trim().toLowerCase();
+      const isUpi = paymentMode.includes("upi");
+      if ((action === "upi_collected") !== isUpi) {
+        return NextResponse.json({ error: isUpi ? "This booking requires UPI payment confirmation." : "This booking requires cash collection confirmation." }, { status: 409 });
+      }
+      if (String(booking.payment_status || "").toLowerCase() === "paid") {
+        return NextResponse.json({ ok: true, alreadyPaid: true, payment_status: "paid", booking });
+      }
+      const confirmedAt = new Date().toISOString();
+      const note = isUpi ? "UPI payment received and confirmed by assigned Hero" : "Cash collected and confirmed by assigned Hero";
+      const { data: paidBooking, error: paymentError } = await admin.from("bookings").update({
+        payment_status: "paid", payment_updated_at: confirmedAt, payment_notes: note
+      }).eq("id", booking_id).eq("assigned_driver_id", userId).eq("status", "completed")
+        .eq("payment_status", "pending").select("*").maybeSingle();
+      if (paymentError) throw paymentError;
+      if (paidBooking) return NextResponse.json({ ok: true, payment_status: "paid", booking: paidBooking });
+      const { data: currentBooking, error: currentError } = await admin.from("bookings")
+        .select("id,payment_status").eq("id", booking_id).eq("assigned_driver_id", userId).maybeSingle();
+      if (currentError) throw currentError;
+      if (String(currentBooking?.payment_status || "").toLowerCase() === "paid") {
+        return NextResponse.json({ ok: true, alreadyPaid: true, payment_status: "paid" });
+      }
+      return NextResponse.json({ error: "Payment status changed. Refresh the trip bill and try again." }, { status: 409 });
+    }
     if (action === "cancel") {
       if (!["accepted", "driver_arrived", "in_progress"].includes(String(booking.status))) return NextResponse.json({ error: "This booking can no longer be cancelled by Hero." }, { status: 409 });
       const finishedAt = new Date().toISOString();
