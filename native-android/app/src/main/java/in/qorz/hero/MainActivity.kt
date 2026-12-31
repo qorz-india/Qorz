@@ -1432,7 +1432,11 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         if (liveBooking != null) refresh(showLoader = false)
     }
     LaunchedEffect(activity.walletRefreshVersion) {
-        if (activity.walletRefreshVersion > 0) refreshWallet(force = true)
+        if (activity.walletRefreshVersion > 0) {
+            refreshWallet(force = true)
+            // Recharge changes the Home dashboard's wallet snapshot as well.
+            refresh(showLoader = false)
+        }
     }
     LaunchedEffect(activeBooking?.optString("id")) {
         if (activeBooking != null) {
