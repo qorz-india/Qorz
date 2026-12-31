@@ -164,8 +164,7 @@ class FloatingBubbleService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val online = isHeroOnline()
         if (intent?.action == ACTION_DISMISS_ALERT) {
-            val id = intent.getStringExtra("booking_id").orEmpty()
-            if (id == activeBookingId) { stopToneAndVibration(); invitationOverlay.hide() }
+            // A dismissed OS notification is not a booking decision. Keep the active card visible.
             return START_STICKY
         }
         if (intent?.action == ACTION_STOP_ALERT) {
@@ -507,7 +506,6 @@ class FloatingBubbleService : Service() {
                 putExtra("booking_id", bookingId)
             }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-        val dismiss = PendingIntent.getBroadcast(this, bookingId.hashCode() xor 0x53, Intent(this, BookingActionReceiver::class.java).setAction(BookingActionReceiver.ACTION_DISMISS).putExtra("booking_id", bookingId), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val details = HeroAlertText.details(this, data)
         val notification = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
             .setSmallIcon(R.mipmap.qorz_hero_app_icon)
@@ -517,8 +515,7 @@ class FloatingBubbleService : Service() {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setOngoing(false)
-            .setDeleteIntent(dismiss)
+            .setOngoing(true)
             .setAutoCancel(false)
             .setOnlyAlertOnce(true)
             .setContentIntent(contentPending)

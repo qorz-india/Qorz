@@ -135,6 +135,7 @@ object QorzI18n {
         "No notifications yet" to listOf("ಇನ್ನೂ ಅಧಿಸೂಚನೆಗಳಿಲ್ಲ", "अभी तक कोई सूचना नहीं", "இன்னும் அறிவிப்புகள் இல்லை", "ఇంకా నోటిఫికేషన్‌లు లేవు"),
         "NEW BOOKING" to listOf("ಹೊಸ ಬುಕ್ಕಿಂಗ್", "नई बुकिंग", "புதிய முன்பதிவு", "కొత్త బుకింగ్"),
         "PICKUP" to listOf("ಪಿಕಪ್", "पिकअप", "பிக்கப்", "పికప్"),
+        "VEHICLE" to listOf("ವಾಹನ", "वाहन", "வாகனம்", "వాహనం"),
         "DROP" to listOf("ಡ್ರಾಪ್", "ड्रॉप", "இறங்கும் இடம்", "డ్రాప్"),
         "ACCEPT" to listOf("ಸ್ವೀಕರಿಸಿ", "स्वीकारें", "ஏற்கவும்", "అంగీకరించు"),
         "IGNORE" to listOf("ನಿರ್ಲಕ್ಷಿಸಿ", "अनदेखा करें", "புறக்கணி", "విస్మరించు"),
@@ -473,7 +474,9 @@ object QorzI18n {
         "Spare Driver accounts do not require vehicle documents." to listOf("Spare Driver ಖಾತೆಗಳಿಗೆ ವಾಹನ ದಾಖಲೆಗಳ ಅಗತ್ಯವಿಲ್ಲ.", "Spare Driver खातों को वाहन दस्तावेज़ों की आवश्यकता नहीं है।", "Spare Driver கணக்குகளுக்கு வாகன ஆவணங்கள் தேவையில்லை.", "Spare Driver ఖాతాలకు వాహన పత్రాలు అవసరం లేదు."),
         "Phone number verified" to listOf("ಫೋನ್ ಸಂಖ್ಯೆ ಪರಿಶೀಲಿಸಲಾಗಿದೆ", "फोन नंबर सत्यापित", "தொலைபேசி எண் சரிபார்க்கப்பட்டது", "ఫోన్ నంబర్ ధృవీకరించబడింది"),
         "Choose your Hero type" to listOf("ನಿಮ್ಮ Hero ಪ್ರಕಾರ ಆಯ್ಕೆಮಾಡಿ", "अपना Hero प्रकार चुनें", "உங்கள் Hero வகையைத் தேர்ந்தெடுக்கவும்", "మీ Hero రకాన్ని ఎంచుకోండి"),
-        "SMS OTP sent. Check your inbox." to listOf("SMS OTP ಕಳುಹಿಸಲಾಗಿದೆ. ನಿಮ್ಮ ಸಂದೇಶಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.", "SMS OTP भेजा गया। अपना इनबॉक्स देखें।", "SMS OTP அனுப்பப்பட்டது. உங்கள் செய்திகளைப் பார்க்கவும்.", "SMS OTP పంపబడింది. మీ ఇన్‌బాక్స్ చూడండి."),
+        "SMS OTP sent. Check your inbox." to listOf("SMS OTP ಕಳುಹಿಸಲಾಗಿದೆ. ನಿಮ್ಮ ಸಂದೇಶಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.", "SMS OTP भेजा गया। अपना इनबॉक्स देखें।", "SMS OTP அனுப்பப்பட்டது. உங்கள் செய்திகளைப் பார்க்கவும்.", "SMS OTP పంపబడింది. మీ ఇನ್‌బాక్స్ చూడండి."),
+        "Resend OTP" to listOf("OTP ಮತ್ತೆ ಕಳುಹಿಸಿ", "OTP फिर से भेजें", "OTP மீண்டும் அனுப்பு", "OTP మళ్లీ పంపండి"),
+        "Resend available in" to listOf("ಮತ್ತೆ ಕಳುಹಿಸಲು", "दोबारा भेजने में", "மீண்டும் அனுப்ப", "మళ్లీ పంపడానికి"),
         "Enter the OTP" to listOf("OTP ನಮೂದಿಸಿ", "OTP दर्ज करें", "OTP உள்ளிடவும்", "OTP నమోదు చేయండి"),
         "Pin location on map" to listOf("ನಕ್ಷೆಯಲ್ಲಿ ಸ್ಥಳ ಪಿನ್ ಮಾಡಿ", "मैप पर लोकेशन पिन करें", "வரைபடத்தில் இடத்தைப் பின் செய்யவும்", "మ్యాప్‌లో లొకేషన్‌ను పిన్ చేయండి"),
         "Cashfree payout · " to listOf("Cashfree ಪಾವತಿ · ", "Cashfree भुगतान · ", "Cashfree பணப்பரிமாற்றம் · ", "Cashfree పేఔట్ · "),
@@ -550,10 +553,14 @@ private val QorzSuccess = Color(0xFF218838)
 private val QorzDanger = Color(0xFFB23A32)
 private val QorzPeach = Color(0xFFFFF0E6)
 
-private fun qorzRoundedFare(value: Double): String {
+private fun qorzDisplayAmount(value: Double): String {
     if (!value.isFinite()) return "0"
-    return kotlin.math.floor(value + 0.5).toLong().toString()
+    val rounded = kotlin.math.round(value * 100.0) / 100.0
+    return if (kotlin.math.abs(rounded - kotlin.math.round(rounded)) < 0.000001) String.format(java.util.Locale.US, "%,.0f", rounded)
+    else String.format(java.util.Locale.US, "%,.2f", rounded).trimEnd('0').trimEnd('.')
 }
+
+private fun qorzRoundedFare(value: Double): String = if (!value.isFinite()) "0" else kotlin.math.floor(value + 0.5).toLong().toString()
 
 object QorzBookingEvents {
     val current = MutableStateFlow<JSONObject?>(null)
@@ -1522,24 +1529,25 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 Modifier.fillMaxSize().background(Color.Transparent).statusBarsPadding().padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
-                val invitationHeight = maxHeight * 0.40f
+                val invitationHeight = maxHeight * 0.82f
                 Surface(
-                    modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp).heightIn(min = invitationHeight),
+                    modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp).heightIn(min = invitationHeight, max = maxHeight * 0.90f),
                     shape = RoundedCornerShape(24.dp),
                     color = Color(0xFFFFF3E0),
                     shadowElevation = 18.dp,
                     border = androidx.compose.foundation.BorderStroke(2.dp, Color(0xFFFF6B00))
                 ) {
                     Column(
-                        Modifier.fillMaxWidth().padding(16.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
+                        Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(QorzI18n.t("NEW BOOKING"), modifier = Modifier.weight(1f), color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             Text("₹" + HeroAlertText.fare(booking), color = Color.Black, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
                         }
                         Text(QorzI18n.t("Review the pickup, destination and trip details before choosing an action."), color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
-                        Spacer(Modifier.height(12.dp))
+                        Text(QorzI18n.t("VEHICLE") + ": " + HeroAlertText.value(booking, "vehicle_type", "vehicleType", "vehicle_category", "vehicle"), color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
                         @Composable
                         fun LocationBlock(label: String, address: String, distance: String, eta: String) {
                             Column(Modifier.fillMaxWidth()) {
@@ -1802,7 +1810,7 @@ private fun PartnerEarningsWalletContent(data: JSONObject?, loading: Boolean, er
     val dailyQueued = queuedPlan?.optString("plan_type") == "daily"
     val perRideQueued = queuedPlan?.optString("plan_type") == "per_ride"
     val dailyAutoRenew = dailyActive && activePlan?.optBoolean("auto_renew", false) == true
-    fun money(value: Double) = "₹" + String.format("%,.2f", value)
+    fun money(value: Double) = "₹" + qorzDisplayAmount(value)
     Column(
         Modifier.fillMaxSize().background(QorzSoftBackground)
             .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),
@@ -3440,7 +3448,7 @@ private fun PartnerTripsContent(data: JSONObject?, loading: Boolean, error: Stri
                     HorizontalDivider(color = Line)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(localDate(completedAt), Modifier.weight(1f), color = Muted, fontSize = 11.sp)
-                        Text(QorzI18n.t("₹") + String.format("%,.2f", fare), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(QorzI18n.t("₹") + qorzDisplayAmount(fare), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                     }
                     Text(QorzI18n.t("TAP TO VIEW FULL TRIP DETAILS"), color = Orange, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
@@ -3476,13 +3484,13 @@ private fun PartnerTripsContent(data: JSONObject?, loading: Boolean, error: Stri
                     tripDetailRow("Travel distance", if (actualKm > 0) String.format(java.util.Locale.US, "%.2f km", actualKm) else "Not recorded")
                     tripDetailRow("Trip started", if (startAt.isNotBlank()) localDate(startAt) else "Not recorded")
                     HorizontalDivider(color = Line)
-                    tripDetailRow("Base fare", "₹" + String.format("%,.2f", baseFare))
-                    tripDetailRow("Distance fare", "₹" + String.format("%,.2f", distanceFare))
-                    tripDetailRow("Waiting charge", "₹" + String.format("%,.2f", waitingCharge))
-                    tripDetailRow("Total trip fare", "₹" + String.format("%,.2f", fare), true)
-                    tripDetailRow("Customer paid", "₹" + String.format("%,.2f", paid))
-                    tripDetailRow("Wallet / commission deduction", "₹" + String.format("%,.2f", deduction))
-                    tripDetailRow("Company promotion credited", "₹" + String.format("%,.2f", promotion))
+                    tripDetailRow("Base fare", "₹" + qorzDisplayAmount(baseFare))
+                    tripDetailRow("Distance fare", "₹" + qorzDisplayAmount(distanceFare))
+                    tripDetailRow("Waiting charge", "₹" + qorzDisplayAmount(waitingCharge))
+                    tripDetailRow("Total trip fare", "₹" + qorzDisplayAmount(fare), true)
+                    tripDetailRow("Customer paid", "₹" + qorzDisplayAmount(paid))
+                    tripDetailRow("Wallet / commission deduction", "₹" + qorzDisplayAmount(deduction))
+                    tripDetailRow("Company promotion credited", "₹" + qorzDisplayAmount(promotion))
                     Text(QorzI18n.t("Payment: ") + trip.optString("payment_method", details.optString("payment_mode", "—")) +
                         " · " + trip.optString("payment_status", "—"), color = Muted, fontSize = 10.sp)
                 }
@@ -4171,6 +4179,8 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     var msg91ReqId by remember { mutableStateOf("") }
     var otpChannel by remember { mutableStateOf("sms") }
     var statusMessage by remember { mutableStateOf("") }
+    var otpSendVersion by remember { mutableIntStateOf(0) }
+    var resendSeconds by remember { mutableIntStateOf(0) }
 
     var autoVerifyAttempted by remember { mutableStateOf(false) }
     val otpFocusRequester = remember { FocusRequester() }
@@ -4190,6 +4200,15 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
             otpFocusRequester.requestFocus()
             keyboardController?.show()
         }
+    }
+    LaunchedEffect(otpSent, otpSendVersion) {
+        if (otpSent) {
+            for (remaining in 30 downTo 1) {
+                resendSeconds = remaining
+                kotlinx.coroutines.delay(1_000)
+            }
+            resendSeconds = 0
+        } else resendSeconds = 0
     }
 
     fun request(path: String, values: JSONObject, onSuccess: (JSONObject) -> Unit) {
@@ -4242,6 +4261,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     otp = ""
                     autoVerifyAttempted = false
                     otpSent = true
+                    otpSendVersion += 1
                     statusMessage = "SMS OTP sent. Check your inbox."
                 }
             } catch (e: Exception) {
@@ -4270,7 +4290,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                         val parts = candidate.split(".")
                         candidate.length in 20..4096 && parts.size == 3 && parts.all { it.isNotBlank() }
                     }.orEmpty()
-                    if (!parsed.optString("type").equals("success", true) || accessToken.isBlank()) { error = "MSG91 could not verify this OTP. Please try again."; return@launch }
+                    if (!parsed.optString("type").equals("success", true) || accessToken.isBlank()) { error = QorzI18n.t("OTP is invalid or expired."); return@launch }
                     if (registerMode) {
                         pendingRegistrationAccessToken = accessToken
                         registrationOtpVerified = true
@@ -4451,6 +4471,12 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                                     cursorColor = Orange
                                 )
                             )
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(if (resendSeconds > 0) "${QorzI18n.t("Resend available in")} ${resendSeconds}s" else "", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                TextButton(onClick = { if (!busy && resendSeconds == 0) sendSmsOtp() }, enabled = !busy && resendSeconds == 0, modifier = Modifier.height(42.dp).physicalButtonFeedback()) {
+                                    Text(QorzI18n.t("Resend OTP"), color = if (!busy && resendSeconds == 0) Orange else Muted, fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
                     if (!registrationOtpVerified) Button(

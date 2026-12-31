@@ -14,6 +14,7 @@ internal object HeroAlertText {
     private val words = mapOf(
         "NEW BOOKING" to listOf("ಹೊಸ ಬುಕ್ಕಿಂಗ್","नई बुकिंग","புதிய முன்பதிவு","కొత్త బుకింగ్"),
         "PICKUP" to listOf("ಪಿಕಪ್","पिकअप","பிக்கப்","పికప్"),
+        "VEHICLE" to listOf("ವಾಹನ","वाहन","வாகனம்","వాహనం"),
         "DROP" to listOf("ಡ್ರಾಪ್","ड्रॉप","இறங்கும் இடம்","డ్రాప్"),
         "FARE" to listOf("ದರ","किराया","கட்டணம்","ఛార్జీ"),
         "DISTANCE" to listOf("ದೂರ","दूरी","தூரம்","దూరం"),
@@ -78,6 +79,7 @@ internal class HeroInvitationOverlay(private val service: FloatingBubbleService)
             root.addView(text(address,14f).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END})
             root.addView(text(metrics,13f).apply{setTextColor(Color.DKGRAY)})
         }
+        root.addView(text(HeroAlertText.t(service,"VEHICLE")+": "+HeroAlertText.value(j,"vehicle_type","vehicleType","vehicle_category","vehicle"),14f,true))
         location(HeroAlertText.t(service,"PICKUP"),HeroAlertText.value(j,"pickup","pickup_address"),HeroAlertText.distance(j,"pickup_distance_km","pickup_distance")+" · "+HeroAlertText.eta(j,"pickup_eta","pickup_eta_minutes"))
         location(HeroAlertText.t(service,"DROP"),HeroAlertText.value(j,"drop","dropoff","drop_address"),HeroAlertText.distance(j,"trip_distance_km","distance_km","distance","km")+" · "+HeroAlertText.eta(j,"trip_eta","drop_eta","trip_eta_minutes","eta_minutes"))
         val row=LinearLayout(service).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
@@ -92,8 +94,9 @@ internal class HeroInvitationOverlay(private val service: FloatingBubbleService)
         row.addView(ignore,LinearLayout.LayoutParams(0,dp(48),1f).apply{leftMargin=dp(6)})
         root.addView(row,LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8)})
         val m=service.resources.displayMetrics
-        val params=WindowManager.LayoutParams(m.widthPixels-dp(24),(m.heightPixels*0.4f).toInt(),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.TOP or Gravity.CENTER_HORIZONTAL;y=dp(48)}
-        try{wm.addView(root,params);view=root}catch(_:Exception){view=null}
+        val scroll=ScrollView(service).apply { isFillViewport=true; addView(root,ScrollView.LayoutParams(-1,-2)) }
+        val params=WindowManager.LayoutParams(m.widthPixels-dp(24),(m.heightPixels*0.82f).toInt(),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.TOP or Gravity.CENTER_HORIZONTAL;y=dp(48)}
+        try{wm.addView(scroll,params);view=scroll}catch(_:Exception){view=null}
     }
 }
 
