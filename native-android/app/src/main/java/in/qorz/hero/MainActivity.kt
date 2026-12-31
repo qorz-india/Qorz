@@ -1388,6 +1388,9 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         succeeded
     }
     LaunchedEffect(Unit) {
+        // Warm independent account sections concurrently with the dashboard and map startup.
+        scope.launch { refreshWallet() }
+        scope.launch { refreshTrips() }
         refresh(showLoader = pendingAcceptedBookingId.isBlank())
         // Reconcile a previously accepted trip once on startup. No periodic dashboard polling:
         // booking actions and explicit app events update the dashboard when they occur.
@@ -1408,9 +1411,6 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             }
             // If every server request failed, do not show Home based on an unknown booking state.
         }
-        // Warm wallet and trip/reward snapshots while Home and the MapLibre view are becoming ready.
-        scope.launch { refreshWallet() }
-        scope.launch { refreshTrips() }
     }
     LaunchedEffect(liveBooking?.optString("booking_id"), liveBooking?.optString("status")) {
         if (liveBooking != null) refresh(showLoader = false)
