@@ -1262,14 +1262,19 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 if (bookingId.isBlank()) return@TextButton
                 scope.launch {
                     heroRatingBusy = true
-                    val result = activity.authenticatedPost("/api/booking-rating",
-                        JSONObject().put("bookingId", bookingId).put("rating", heroRatingStars).put("comment", heroRatingComment))
-                    heroRatingBusy = false
-                    if (result.ok) {
-                        pendingHeroRatingBooking = null
-                        Toast.makeText(activity, "Thank you for rating the customer.", Toast.LENGTH_LONG).show()
-                    } else {
-                        Toast.makeText(activity, result.message, Toast.LENGTH_LONG).show()
+                    try {
+                        val result = activity.authenticatedPost("/api/booking-rating",
+                            JSONObject().put("bookingId", bookingId).put("rating", heroRatingStars).put("comment", heroRatingComment))
+                        if (result.ok) {
+                            pendingHeroRatingBooking = null
+                            Toast.makeText(activity, "Thank you for rating the customer.", Toast.LENGTH_LONG).show()
+                        } else {
+                            Toast.makeText(activity, result.message, Toast.LENGTH_LONG).show()
+                        }
+                    } catch (e: Exception) {
+                        Toast.makeText(activity, e.message ?: "Rating could not be submitted.", Toast.LENGTH_LONG).show()
+                    } finally {
+                        heroRatingBusy = false
                     }
                 }
             }) {
@@ -1667,10 +1672,11 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                                     scope.launch {
                                         refresh(showLoader = false)
                                         if (completed != null) {
-                                            val ratingState = activity.authenticatedGet("/api/booking-rating?bookingId=${completed.optString("id")}")
-                                            if (!ratingState.ok || ratingState.body.isNull("rating")) {
-                                                pendingHeroRatingBooking = completed
-                                            }
+                                            val shouldAskForRating = try {
+                                                val ratingState = activity.authenticatedGet("/api/booking-rating?bookingId=${completed.optString("id")}")
+                                                !ratingState.ok || ratingState.body.isNull("rating")
+                                            } catch (_: Exception) { true }
+                                            if (shouldAskForRating) pendingHeroRatingBooking = completed
                                         }
                                     }
                                 }
