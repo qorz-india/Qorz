@@ -49,24 +49,38 @@ private suspend fun translate(text:String,from:String,to:String):String {
   return suspendCancellableCoroutine {c->client.translate(text).addOnSuccessListener{if(c.isActive)c.resume(it)}.addOnFailureListener{if(c.isActive)c.resume(text)}}
  } catch (_:Exception){return text} finally {client.close()}
 }
-@Composable internal fun HeroChatWatcher(activity:MainActivity,id:String,open:Boolean,onUnread:(Boolean)->Unit){
- val context=LocalContext.current
- LaunchedEffect(id,open){
-  if(id.isBlank())return@LaunchedEffect
-  val prefs=context.getSharedPreferences("hero_chat_unread_v1",Context.MODE_PRIVATE)
-  var baseline=prefs.getString(id,"").orEmpty()
-  while(true){
-   val r=activity.authenticatedGet("$chatPath?booking_id="+id)
-   if(r.ok){
-    val a=r.body.optJSONArray("messages"); var latest=baseline
-    if(a!=null)for(i in 0 until a.length()){val m=a.optJSONObject(i)?:continue;if(m.optString("sender_type")=="customer")latest=m.optString("id")}
-    if(open){baseline=latest;prefs.edit().putString(id,latest).apply();onUnread(false)}
-    else if(latest.isNotBlank()&&latest!=baseline)onUnread(true)
+@Composable internal fun HeroChatWatcher(activity:MainActivity,id:String,open:Boolean,onUnread:(Int)->Unit){
+  val context=LocalContext.current
+  LaunchedEffect(id,open){
+   if(id.isBlank())return@LaunchedEffect
+   val prefs=context.getSharedPreferences("hero_chat_unread_v1",Context.MODE_PRIVATE)
+   var baseline=prefs.getString(id,"").orEmpty()
+   while(true){
+    val r=activity.authenticatedGet("$chatPath?booking_id="+id)
+    if(r.ok){
+     val a=r.body.optJSONArray("messages")
+     val customerMessages=mutableListOf<JSONObject>()
+     if(a!=null)for(i in 0 until a.length()){
+      val m=a.optJSONObject(i)?:continue
+      if(m.optString("sender_type")=="customer")customerMessages.add(m)
+     }
+     val baselineIndex=customerMessages.indexOfFirst{it.optString("id")==baseline}
+     val unread=when{
+      baseline.isBlank()->customerMessages.size
+      baselineIndex>=0->customerMessages.size-baselineIndex-1
+      else->customerMessages.size
+     }.coerceAtLeast(0)
+     val latest=customerMessages.lastOrNull()?.optString("id")?.takeIf{it.isNotBlank()}?:baseline
+     if(open){
+      baseline=latest
+      prefs.edit().putString(id,latest).apply()
+      onUnread(0)
+     }else onUnread(unread)
+    }
+    delay(3000)
    }
-   delay(3000)
   }
  }
-}
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun HeroBookingChatSheet(activity:MainActivity,id:String,onClose:()->Unit){
  var messages by remember(id){mutableStateOf<List<JSONObject>>(emptyList())}
