@@ -4089,13 +4089,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (!isCurrent()) return;
       final device = _cachedSearchPosition;
       final anchor = isPickup ? null : selectedPickup;
-      final lat = device?.latitude ?? (anchor?['lat'] as num?)?.toDouble() ?? 12.9716;
-      final lon = device?.longitude ?? (anchor?['lon'] as num?)?.toDouble() ?? 77.5946;
-      final origin = LatLng(lat, lon);
-      final uri = Uri.https('photon.komoot.io', '/api/', {
-        'q': search, 'limit': '25', 'lang': 'en', 'lat': '$lat', 'lon': '$lon',
+      final lat = device?.latitude ?? (anchor?['lat'] as num?)?.toDouble();
+      final lon = device?.longitude ?? (anchor?['lon'] as num?)?.toDouble();
+      // Never pretend the customer is in Bengaluru when GPS is unavailable.
+      // Without a real origin, keep Photon relevance order and omit distance labels.
+      final origin = lat != null && lon != null ? LatLng(lat, lon) : null;
+      final parameters = <String, String>{
+        'q': search, 'limit': '25', 'lang': 'en',
         'bbox': '68.0,6.0,98.0,38.0',
-      });
+        if (lat != null && lon != null) 'lat': '$lat',
+        if (lat != null && lon != null) 'lon': '$lon',
+      };
+      final uri = Uri.https('photon.komoot.io', '/api/', parameters);
       final response = await http.get(uri, headers: {'Accept': 'application/json', 'User-Agent': 'QORZ-Customer-App/1.0'}).timeout(const Duration(seconds: 6));
       if (!isCurrent()) return;
       if (response.statusCode != 200) throw Exception('Location search unavailable');
@@ -4120,12 +4125,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final terms = search.split(RegExp(r'\s+')).where((v) => v.isNotEmpty);
         if (!terms.every((term) => words.any((word) => word.startsWith(term)))) continue;
         final point = LatLng((coordinates[1] as num).toDouble(), (coordinates[0] as num).toDouble());
-        final km = distance.as(LengthUnit.Kilometer, origin, point);
+        final km = origin == null ? null : distance.as(LengthUnit.Kilometer, origin, point);
         final key = '${label.toLowerCase()}:${point.latitude.toStringAsFixed(3)}:${point.longitude.toStringAsFixed(3)}';
         if (!seen.add(key)) continue;
-        places.add({'label': label, 'lat': point.latitude, 'lon': point.longitude, 'city': city, 'state': state, '_km': km});
+        places.add({
+          'label': label, 'lat': point.latitude, 'lon': point.longitude, 'city': city, 'state': state,
+          if (km != null) '_km': km,
+        });
       }
-      places.sort((a, b) => (a['_km'] as double).compareTo(b['_km'] as double));
+      if (origin != null) {
+        places.sort((a, b) => (a['_km'] as double).compareTo(b['_km'] as double));
+      }
       if (!isCurrent()) return;
       _locationSearchCache[cacheKey] = places;
       if (_locationSearchCache.length > 80) _locationSearchCache.remove(_locationSearchCache.keys.first);
