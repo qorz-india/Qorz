@@ -1859,6 +1859,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final trackingStartedAt = DateTime.now();
     int liveUnreadCount = _chatUnreadCounts[booking.id] ?? 0;
     var lastChatUnreadRefresh = DateTime.fromMillisecondsSinceEpoch(0);
+    var chatUnreadRefreshing = false;
     late StateSetter refreshDialog;
     final dialogFuture = showDialog<void>(
       context: context,
@@ -2064,8 +2065,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (trackingClosed || pollingTracking) return;
       pollingTracking = true;
       try {
-        if (DateTime.now().difference(lastChatUnreadRefresh) >= const Duration(seconds: 8)) {
+        if (!chatUnreadRefreshing && DateTime.now().difference(lastChatUnreadRefresh) >= const Duration(seconds: 8)) {
           lastChatUnreadRefresh = DateTime.now();
+          chatUnreadRefreshing = true;
           unawaited(() async {
             final chat = ChatUnreadService();
             try {
@@ -2078,6 +2080,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               // Keep the last visible unread count when the chat endpoint is unavailable.
             } finally {
               chat.dispose();
+              chatUnreadRefreshing = false;
             }
           }());
         }
