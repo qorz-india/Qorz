@@ -1676,6 +1676,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _showInstantSearchDialog(CustomerBooking booking, {Future<bool>? dispatch}) async {
+    var searchLanguage = (await storage.read(key: 'customer_language') ?? 'en').toLowerCase();
+    if (!const ['en', 'kn', 'ta', 'te', 'hi'].contains(searchLanguage)) searchLanguage = 'en';
+    String searchText(String key) {
+      const labels = <String, Map<String, String>>{
+        'kn': {'Searching for your Hero':'ನಿಮ್ಮ ಹೀರೋ ಹುಡುಕಲಾಗುತ್ತಿದೆ','Booking ID':'ಬುಕಿಂಗ್ ಐಡಿ','Pickup':'ಪಿಕಪ್','Drop':'ಗಮ್ಯಸ್ಥಾನ','CANCEL BOOKING':'ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಿ','Finding nearby Heroes':'ಹತ್ತಿರದ ಹೀರೋಗಳನ್ನು ಹುಡುಕುತ್ತಿದ್ದೇವೆ','Choose language':'ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ'},
+        'ta': {'Searching for your Hero':'உங்கள் ஹீரோவைத் தேடுகிறது','Booking ID':'முன்பதிவு எண்','Pickup':'பிக்கப்','Drop':'இறங்கும் இடம்','CANCEL BOOKING':'முன்பதிவை ரத்து செய்','Finding nearby Heroes':'அருகிலுள்ள ஹீரோக்களைத் தேடுகிறது','Choose language':'மொழியைத் தேர்ந்தெடுக்கவும்'},
+        'te': {'Searching for your Hero':'మీ హీరో కోసం వెతుకుతున్నాం','Booking ID':'బుకింగ్ ఐడి','Pickup':'పికప్','Drop':'గమ్యస్థానం','CANCEL BOOKING':'బుకింగ్ రద్దు','Finding nearby Heroes':'సమీపంలోని హీరోల కోసం వెతుకుతున్నాం','Choose language':'భాషను ఎంచుకోండి'},
+        'hi': {'Searching for your Hero':'आपके हीरो को खोज रहे हैं','Booking ID':'बुकिंग आईडी','Pickup':'पिकअप','Drop':'गंतव्य','CANCEL BOOKING':'बुकिंग रद्द करें','Finding nearby Heroes':'आस-पास के हीरो खोज रहे हैं','Choose language':'भाषा चुनें'}
+      };
+      return labels[searchLanguage]?[key] ?? key;
+    }
     int elapsed = 0;
     bool timedOut = false;
     bool dispatchFailed = false;
@@ -1702,6 +1713,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: Row(children: [
               const Text('QORZ', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.2, color: qorzInk)),
               const Spacer(),
+              PopupMenuButton<String>(tooltip: searchText('Choose language'), icon: const Icon(Icons.language_rounded),
+                onSelected: (value) async { searchLanguage = value; await storage.write(key: 'customer_language', value: value); updateDialog(() {}); },
+                itemBuilder: (_) => const [PopupMenuItem(value: 'en', child: Text('English')), PopupMenuItem(value: 'kn', child: Text('ಕನ್ನಡ')), PopupMenuItem(value: 'ta', child: Text('தமிழ்')), PopupMenuItem(value: 'te', child: Text('తెలుగు')), PopupMenuItem(value: 'hi', child: Text('हिन्दी'))]),
               OutlinedButton.icon(
                 onPressed: () => showModalBottomSheet<void>(context: ctx, builder: (supportContext) => SafeArea(child: Padding(
                   padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1734,26 +1748,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             Expanded(flex: 5, child: SingleChildScrollView(child: Padding(
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Searching for your Hero', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: qorzInk)),
+                Text(searchText('Searching for your Hero'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: qorzInk)),
                 const SizedBox(height: 8),
                 const LinearProgressIndicator(minHeight: 4),
                 const SizedBox(height: 8),
                 Row(children: [
                   Expanded(child: Text('Searching for $elapsed sec', style: const TextStyle(fontWeight: FontWeight.w800, color: qorzOrange))),
-                  if (!timedOut) const Text('Finding nearby Heroes', style: TextStyle(fontSize: 11, color: Color(0xFF786F66))),
+                  if (!timedOut) Text(searchText('Finding nearby Heroes'), style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
                 ]),
                 const SizedBox(height: 12),
                 Wrap(spacing: 12, runSpacing: 6, children: [
-                  Text('Booking ID  ' + (booking.code.isEmpty ? booking.id : booking.code), style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
+                  Text(searchText('Booking ID') + '  ' + (booking.code.isEmpty ? booking.id : booking.code), style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
                   if ((booking.paymentMethod ?? '').isNotEmpty) Text(booking.paymentMethod ?? '', style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
                   if (searchFare > 0) Text('₹' + searchFare.toStringAsFixed(0), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: qorzInk)),
                 ]),
                 const SizedBox(height: 10),
                 if ((booking.details['vehicle_type'] ?? booking.details['selected_vehicle']) != null)
                   Text((booking.details['vehicle_type'] ?? booking.details['selected_vehicle']).toString(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-                Text('PICKUP  ' + booking.pickup, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                Text(searchText('Pickup').toUpperCase() + '  ' + booking.pickup, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 5),
-                Text('DROP  ' + booking.dropoff, style: const TextStyle(fontSize: 12, color: Color(0xFF786F66))),
+                Text(searchText('Drop').toUpperCase() + '  ' + booking.dropoff, style: const TextStyle(fontSize: 12, color: Color(0xFF786F66))),
                 if (timedOut) Padding(padding: const EdgeInsets.only(top: 10), child: QorzFeedbackPanel(
                   title: dispatchFailed ? 'Search could not be confirmed' : 'No Hero has accepted yet',
                   message: dispatchFailed
@@ -1764,7 +1778,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 14),
                 if (!timedOut) SizedBox(width: double.infinity, child: OutlinedButton(
                   onPressed: () { Navigator.pop(ctx); _cancelBooking(booking); },
-                  child: const FittedBox(fit: BoxFit.scaleDown, child: Text('CANCEL BOOKING')),
+                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(searchText('CANCEL BOOKING'))),
                 )) else Row(children: [
                   Expanded(child: OutlinedButton(
                     onPressed: () async {
@@ -1783,7 +1797,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   Expanded(child: FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: qorzOrange),
                     onPressed: () { Navigator.pop(ctx); _cancelBooking(booking); },
-                    child: const FittedBox(fit: BoxFit.scaleDown, child: Text('CANCEL BOOKING')),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(searchText('CANCEL BOOKING'))),
                   )),
                 ]),
               ]),
@@ -2149,7 +2163,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           padding: const EdgeInsets.only(right: 4),
                           child: OutlinedButton(
                             onPressed: () { Navigator.pop(ctx); _cancelBooking(current); },
-                            child: const FittedBox(fit: BoxFit.scaleDown, child: Text('CANCEL BOOKING')),
+                            child: FittedBox(fit: BoxFit.scaleDown, child: Text(searchText('CANCEL BOOKING'))),
                           ),
                         ),
                       ),
