@@ -43,7 +43,6 @@ jobs:
             flutter-customer-app/lib/customer_data_service.dart \
             flutter-customer-app/lib/booking_fare_calculator.dart \
             flutter-customer-app/lib/booking_chat_service.dart \
-            flutter-customer-app/lib/chat_message.dart \
             flutter-customer-app/lib/chat_quick_replies.dart \
             flutter-customer-app/lib/login_screen.dart \
             flutter-customer-app/lib/splash_screen.dart; then
