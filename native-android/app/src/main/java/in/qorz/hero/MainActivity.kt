@@ -1151,6 +1151,10 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var tripActionBusy by remember { mutableStateOf(false) }
     var tripBill by remember { mutableStateOf<JSONObject?>(null) }
     var lastCompletedBooking by remember { mutableStateOf<JSONObject?>(null) }
+    var pendingHeroRatingBooking by remember { mutableStateOf<JSONObject?>(null) }
+    var heroRatingStars by remember { mutableIntStateOf(5) }
+    var heroRatingComment by remember { mutableStateOf("") }
+    var heroRatingBusy by remember { mutableStateOf(false) }
     var walletData by remember { mutableStateOf<JSONObject?>(null) }
     var walletLoading by remember { mutableStateOf(false) }
     var walletError by remember { mutableStateOf("") }
@@ -1218,6 +1222,61 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         }
     }
     // Completed-trip bill is rendered as a full-screen collection step below, not a popup.
+    LaunchedEffect(pendingHeroRatingBooking?.optString("id")) {
+        heroRatingStars = 5
+        heroRatingComment = ""
+        heroRatingBusy = false
+    }
+    if (pendingHeroRatingBooking != null) AlertDialog(
+        onDismissRequest = { if (!heroRatingBusy) pendingHeroRatingBooking = null },
+        title = { Text("Rate Customer", color = Ink, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("How was your customer experience?", color = Muted, fontSize = 13.sp)
+                Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                    (1..5).forEach { value ->
+                        TextButton(onClick = { heroRatingStars = value }, enabled = !heroRatingBusy,
+                            modifier = Modifier.size(42.dp), contentPadding = PaddingValues(0.dp)) {
+                            Text(if (value <= heroRatingStars) "★" else "☆",
+                                color = if (value <= heroRatingStars) Orange else Muted, fontSize = 27.sp)
+                        }
+                    }
+                }
+                Text("$heroRatingStars / 5", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                    color = Ink, fontWeight = FontWeight.Bold)
+                OutlinedTextField(value = heroRatingComment, onValueChange = { heroRatingComment = it.take(500) },
+                    enabled = !heroRatingBusy, modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Comment (optional)") }, minLines = 2, maxLines = 3)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !heroRatingBusy, onClick = {
+                val bookingId = pendingHeroRatingBooking?.optString("id").orEmpty()
+                if (bookingId.isBlank()) return@TextButton
+                scope.launch {
+                    heroRatingBusy = true
+                    val result = activity.authenticatedPost("/api/booking-rating",
+                        JSONObject().put("bookingId", bookingId).put("rating", heroRatingStars).put("comment", heroRatingComment))
+                    heroRatingBusy = false
+                    if (result.ok) {
+                        pendingHeroRatingBooking = null
+                        Toast.makeText(activity, "Thank you for rating the customer.", Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(activity, result.message, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }) {
+                if (heroRatingBusy) CircularProgressIndicator(Modifier.size(16.dp), color = Orange, strokeWidth = 2.dp)
+                else Text("SUBMIT RATING", color = Orange, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !heroRatingBusy, onClick = { pendingHeroRatingBooking = null }) {
+                Text("LATER", color = Muted)
+            }
+        },
+        containerColor = Color.White
+    )
     if (showBatteryOptimizationDialog) AlertDialog(
         onDismissRequest = { showBatteryOptimizationDialog = false },
         title = { Text(QorzI18n.t("Keep QORZ Hero active in background?")) },
@@ -1591,11 +1650,17 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                                 bill = tripBill!!,
                                 booking = lastCompletedBooking,
                                 onCollected = {
+                                    val completed = lastCompletedBooking
                                     tripBill = null
                                     lastCompletedBooking = null
                                     scope.launch {
                                         refresh(showLoader = false)
-                                        refreshTrips()
+                                        if (completed != null) {
+                                            val ratingState = activity.authenticatedGet("/api/booking-rating?bookingId=${completed.optString("id")}")
+                                            if (!ratingState.ok || ratingState.body.isNull("rating")) {
+                                                pendingHeroRatingBooking = completed
+                                            }
+                                        }
                                     }
                                 }
                             )
