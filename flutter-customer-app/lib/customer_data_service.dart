@@ -260,7 +260,7 @@ class CustomerDataService {
 
   Future<Map<String, dynamic>?> loadAssignedDriverLocation(String driverId) async {
     final uri = Uri.parse('$_url/rest/v1/driver_profiles').replace(queryParameters: {
-      'select': 'current_lat,current_lng,location_updated_at,full_name,phone,vehicle_type,vehicle_number',
+      'select': 'current_lat,current_lng,current_bearing,location_updated_at,full_name,phone,vehicle_type,vehicle_number',
       'user_id': 'eq.' + driverId,
       'limit': '1',
     });
