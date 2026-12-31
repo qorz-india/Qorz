@@ -64,32 +64,12 @@ class CustomerDataService {
   static const _storage = FlutterSecureStorage();
 
   static Future<String?>? _refreshing;
-  static Future<void>? _startupPreload;
-  static List<CustomerBooking>? _preloadedBookings;
-  static List<Map<String, dynamic>>? _preloadedSavedLocations;
-
-  Future<void> preloadForStartup() => _startupPreload ??= _runStartupPreload();
-
-  Future<void> _runStartupPreload() async {
-    await Future.wait([
-      _fetchMyBookings().then((rows) { _preloadedBookings = rows; }).catchError((_) {}),
-      _fetchSavedLocations().then((rows) { _preloadedSavedLocations = rows; }).catchError((_) {}),
-    ]);
-  }
 
   /// Booking-scoped Supabase Realtime; REST refresh remains the fallback.
   Future<BookingRealtimeWatch> watchBooking(String bookingId, void Function() onChange) async {
     final token = await _validAccessToken();
     final socket = await WebSocket.connect('wss://wuoxlqhjguyvbehfhlot.supabase.co/realtime/v1/websocket?apikey=$_key&vsn=1.0.0').timeout(const Duration(seconds: 8));
-    return BookingRealtimeWatch(socket, 'bookings', 'id', bookingId, token, onChange);
-  }
-
-  Future<BookingRealtimeWatch> watchCustomerBookings(void Function() onChange) async {
-    final uid = await _storage.read(key: 'customer_user_id');
-    if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
-    final token = await _validAccessToken();
-    final socket = await WebSocket.connect('wss://wuoxlqhjguyvbehfhlot.supabase.co/realtime/v1/websocket?apikey=$_key&vsn=1.0.0').timeout(const Duration(seconds: 8));
-    return BookingRealtimeWatch(socket, 'bookings', 'user_id', uid, token, onChange);
+    return BookingRealtimeWatch(socket, bookingId, token, onChange);
   }
 
   int? _jwtExpiry(String token) {
@@ -371,17 +351,6 @@ class CustomerDataService {
   }
 
   Future<List<Map<String, dynamic>>> loadSavedLocations() async {
-    final pending = _startupPreload;
-    if (pending != null) await pending;
-    final cached = _preloadedSavedLocations;
-    if (cached != null) {
-      _preloadedSavedLocations = null;
-      return cached;
-    }
-    return _fetchSavedLocations();
-  }
-
-  Future<List<Map<String, dynamic>>> _fetchSavedLocations() async {
     final uid = await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
     final uri = Uri.parse('$_url/rest/v1/customer_saved_locations').replace(queryParameters: {
@@ -459,65 +428,19 @@ class CustomerDataService {
   }
 
   Future<bool> dispatchCustomerBooking(String bookingId) async {
-    final token = await _validAccessToken();
-    var websocketDispatched = false;
+    final token=await _validAccessToken();
     try {
-      final response = await _qorzHttp.post(
-        Uri.parse('https://hero.qorz.in/ws/dispatch'),
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: jsonEncode({'booking_id': bookingId}),
-      ).timeout(const Duration(seconds: 12));
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        final body = jsonDecode(response.body);
-        websocketDispatched = body is Map && body['dispatched'] == true;
-      }
-    } catch (_) {
-      // Cloudflare/WebSocket dispatch may be unavailable when the Hero app is closed.
-      // Continue to the FCM path instead of silently losing the booking invitation.
-    }
-
-    if (websocketDispatched) return true;
-
-    // Fallback for online Heroes whose app process has been backgrounded or removed
-    // from Recents: the Edge Function selects eligible, fresh, nearby online Heroes
-    // and delivers a high-priority data-only FCM booking card.
-    try {
-      final response = await _qorzHttp.post(
-        Uri.parse('$_url/functions/v1/notify-partner-booking'),
-        headers: {
-          'apikey': _key,
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: jsonEncode({'booking_id': bookingId}),
-      ).timeout(const Duration(seconds: 15));
-      if (response.statusCode < 200 || response.statusCode >= 300) return false;
-      final body = jsonDecode(response.body);
-      if (body is! Map) return false;
-      final sent = (body['sent'] as num?)?.toInt() ?? 0;
-      return sent > 0 || body['queued'] == true || body['dispatched'] == true;
-    } catch (_) {
-      return false;
-    }
+      final response=await _qorzHttp.post(Uri.parse('https://hero.qorz.in/ws/dispatch'),
+        headers:{'Authorization':'Bearer $token','Content-Type':'application/json','Accept':'application/json'},
+        body:jsonEncode({'booking_id':bookingId}),
+      ).timeout(const Duration(seconds:20));
+      if(response.statusCode<200||response.statusCode>=300) return false;
+      final body=jsonDecode(response.body);
+      return body is! Map || (body['success']!=false && body['ok']!=false);
+    } catch (_) { return false; }
   }
 
   Future<List<CustomerBooking>> loadMyBookings() async {
-    final pending = _startupPreload;
-    if (pending != null) await pending;
-    final cached = _preloadedBookings;
-    if (cached != null) {
-      _preloadedBookings = null;
-      return cached;
-    }
-    return _fetchMyBookings();
-  }
-
-  Future<List<CustomerBooking>> _fetchMyBookings() async {
     final uid = await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
     final uri = Uri.parse('$_url/rest/v1/bookings').replace(queryParameters: {
@@ -527,23 +450,6 @@ class CustomerDataService {
     final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 20));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     return (jsonDecode(response.body) as List<dynamic>).map((e) => CustomerBooking.fromJson(Map<String, dynamic>.from(e as Map))).toList();
-  }
-
-  Future<Map<String, dynamic>> loadBookingRating(String bookingId) async {
-    final uri = Uri.parse('https://customer.qorz.in/api/booking-rating').replace(queryParameters: {'bookingId': bookingId});
-    final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 20));
-    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
-    return Map<String, dynamic>.from(jsonDecode(response.body) as Map);
-  }
-
-  Future<void> submitBookingRating({required String bookingId, required int rating, String comment = ''}) async {
-    if (rating < 1 || rating > 5) throw Exception('Choose a rating from 1 to 5 stars.');
-    final response = await _qorzHttp.post(
-      Uri.parse('https://customer.qorz.in/api/booking-rating'),
-      headers: await _headers(),
-      body: jsonEncode({'bookingId': bookingId, 'rating': rating, 'comment': comment.trim()}),
-    ).timeout(const Duration(seconds: 20));
-    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
   }
 
   String _error(http.Response response) {
@@ -556,15 +462,15 @@ class CustomerDataService {
 }
 
 class BookingRealtimeWatch {
-  BookingRealtimeWatch(this._socket, String table, String filterColumn, String filterValue, String token, void Function() onChange) {
-    final topic = 'realtime:$table:$filterValue';
+  BookingRealtimeWatch(this._socket, String bookingId, String token, void Function() onChange) {
+    final topic = 'realtime:booking:$bookingId';
     _subscription = _socket.listen((raw) {
       try {
         final msg = jsonDecode(raw.toString()) as Map<String,dynamic>;
         if (msg['event'] == 'postgres_changes') onChange();
       } catch (_) {}
     }, onError: (_) {}, onDone: () {});
-    _socket.add(jsonEncode({'topic':topic,'event':'phx_join','payload':{'config':{'broadcast':{'ack':false,'self':false},'presence':{'key':''},'postgres_changes':[{'event':'UPDATE','schema':'public','table':table,'filter':'$filterColumn=eq.$filterValue'}]},'access_token':token},'ref':'1','join_ref':'1'}));
+    _socket.add(jsonEncode({'topic':topic,'event':'phx_join','payload':{'config':{'broadcast':{'ack':false,'self':false},'presence':{'key':''},'postgres_changes':[{'event':'UPDATE','schema':'public','table':'bookings','filter':'id=eq.$bookingId'}]},'access_token':token},'ref':'1','join_ref':'1'}));
     _heartbeat = Timer.periodic(const Duration(seconds: 25), (_) {
       try { _socket.add(jsonEncode({'topic':'phoenix','event':'heartbeat','payload':{},'ref':(++_ref).toString()})); } catch (_) {}
     });
