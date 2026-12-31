@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({ message: {
           token, notification: { title, body: notificationBody },
           data: { type: "customer_chat_message", qorz_booking: "true", booking_id: String(booking.id), booking_code: String(booking.booking_code || ""), message_id: String(message.id), title, body: notificationBody },
-          android: { priority: "HIGH", ttl: "86400s", notification: { channel_id: "qorz_chat_messages", sound: "default", click_action: "QORZ_OPEN_CHAT" } },
+          android: { priority: "HIGH", ttl: "86400s", notification: { channel_id: "qorz_chat_messages", sound: "default" } },
         } }),
       });
       const result = await response.json().catch(() => ({}));
