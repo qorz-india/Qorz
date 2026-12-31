@@ -1958,6 +1958,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   color: Colors.white, elevation: 4, shape: const CircleBorder(),
                   child: IconButton(tooltip: 'Recenter map', onPressed: () => setDialogState(() => mapRecenterToken++), icon: const Icon(Icons.my_location_rounded, color: qorzInk)),
                 )),
+                if (normalizedStatus == 'driver_arrived' && tripOtp != null)
+                  Positioned(left: 12, bottom: 12, child: Container(
+                    constraints: BoxConstraints(maxWidth: MediaQuery.of(ctx).size.width * .62),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(color: const Color(0xFFFFF0E2), borderRadius: BorderRadius.circular(15),
+                      border: Border.all(color: const Color(0xFFFFD5B0)), boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 10)]),
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('EXAMPLE OTP', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8, color: qorzOrange)),
+                      Text(tripOtp!, style: const TextStyle(fontSize: 26, letterSpacing: 5, fontWeight: FontWeight.w900, color: qorzRed)),
+                    ]),
+                  )),
               ]),
             ),
             Expanded(child: SingleChildScrollView(child: Container(
@@ -2004,18 +2015,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? 'ETA  Calculating…' : 'ETA  Location unavailable') : 'ETA  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontWeight: FontWeight.w800))),
                   Expanded(child: Text(liveDistanceKm == null ? (locationPending ? 'Distance  Calculating…' : 'Distance  Location unavailable') : 'Distance  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800))),
                 ]),
-                if (current.status.toLowerCase() == 'driver_arrived' && tripOtp != null) Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(13),
-                  decoration: BoxDecoration(color: const Color(0xFFFFF0E2), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFFFD5B0))),
-                  child: Column(children: [
-                    const Text('YOUR TRIP START OTP', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1, color: qorzOrange)),
-                    const SizedBox(height: 5),
-                    Text(tripOtp!, style: const TextStyle(fontSize: 30, letterSpacing: 9, fontWeight: FontWeight.w900, color: qorzRed)),
-                    const Text('Share this code with your Hero to start the trip.', style: TextStyle(fontSize: 10, color: Color(0xFF786F66))),
-                  ]),
-                ),
+
                 const SizedBox(height: 10),
                 if (arrived) const Text('Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.', style: TextStyle(fontSize: 11, color: qorzRed, fontWeight: FontWeight.w700)),
                 Row(
