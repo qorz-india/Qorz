@@ -2127,14 +2127,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           child: FilledButton.icon(
-                            onPressed: () => showDialog<void>(
-                              context: ctx,
-                              builder: (callContext) => AlertDialog(
-                                title: const Text('Private calling unavailable'),
-                                content: const Text('QORZ secure call relay is not configured for this booking yet. Your personal number and the Hero’s personal number remain private. Please use booking chat or QORZ Support.'),
-                                actions: [TextButton(onPressed: () => Navigator.pop(callContext), child: const Text('CLOSE'))],
-                              ),
-                            ),
+                            // Use the existing in-app direct-call flow until a verified
+                            // booking-scoped private call relay is available.
+                            onPressed: () {
+                              final heroPhone = (d['phone'] ?? d['driver_phone'] ?? '').toString().trim();
+                              if (heroPhone.isEmpty) {
+                                _notice('Hero call number is not available for this booking.', error: true);
+                                return;
+                              }
+                              _callNumber(heroPhone);
+                            },
                             icon: const Icon(Icons.call_rounded, size: 17),
                             label: const Text('CALL HERO', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 10.5)),
                             style: FilledButton.styleFrom(
