@@ -657,7 +657,6 @@ class FloatingBubbleService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(BOOKING_ALERT_CHANNEL_ID, "QORZ new booking invitations", NotificationManager.IMPORTANCE_HIGH)
             channel.description = "Alerts for new QORZ bookings when the floating invitation overlay is unavailable."
-            channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
     }
