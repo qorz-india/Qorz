@@ -896,8 +896,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Text(subtitle, style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
               ])),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(fare > 0 ? '₹' + (vehicle == 'Auto' ? fare.toStringAsFixed(2) : fare.round().toString()) : vehicle == 'Auto' ? (routeKm == null ? 'CALCULATE ROUTE' : _autoTariffsLoading ? 'LOADING' : 'UNAVAILABLE') : '—', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: qorzOrange)),
-                Text(active ? 'SELECTED' : unavailable ? 'UNAVAILABLE' : 'SELECT', style: TextStyle(fontSize: 8, letterSpacing: .7, fontWeight: FontWeight.w800, color: active ? qorzOrange : unavailable ? const Color(0xFFB24B3B) : QorzDesign.muted)),
+                Text(fare > 0 ? '₹' + (vehicle == 'Auto' ? fare.toStringAsFixed(2) : fare.round().toString()) : vehicle == 'Auto' ? (routeKm == null ? 'CALCULATE ROUTE' : _autoTariffsLoading ? 'LOADING' : 'FARE ON REQUEST') : '—', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: qorzOrange)),
+                Text(active ? 'SELECTED' : 'SELECT', style: TextStyle(fontSize: 8, letterSpacing: .7, fontWeight: FontWeight.w800, color: active ? qorzOrange : QorzDesign.muted)),
               ]),
               const SizedBox(width: 4),
               Icon(active ? Icons.radio_button_checked : Icons.radio_button_off, color: active ? qorzOrange : const Color(0xFFB9AA9C), size: 19),
