@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
     }
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: dashboardFetch } });
-    const [profileResult, applicationResult, walletResult, activeBookingResult, completedResult] = await Promise.all([
+    const [profileResult, applicationResult, walletResult, rechargeWalletResult, activeBookingResult, completedResult] = await Promise.all([
       admin.from("driver_profiles")
         .select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active,profile_photo_path,profile_details,document_review,license_front_path,license_back_path,rc_document_path")
         .eq("user_id", user.id).maybeSingle(),
@@ -37,6 +37,8 @@ export async function GET(request: NextRequest) {
         .eq("user_id", user.id).maybeSingle(),
       admin.from("driver_wallets").select("balance,currency,is_online_blocked")
         .eq("driver_user_id", user.id).maybeSingle(),
+      admin.from("recharge_wallet").select("balance,currency,updated_at")
+        .eq("hero_user_id", user.id).maybeSingle(),
       admin.from("bookings")
         .select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,payment_amount,status,created_at,booking_details")
         .eq("assigned_driver_id", user.id)
@@ -55,6 +57,7 @@ export async function GET(request: NextRequest) {
     if (profileResult.error) throw profileResult.error;
     if (applicationResult.error) throw applicationResult.error;
     if (walletResult.error) throw walletResult.error;
+    if (rechargeWalletResult.error && rechargeWalletResult.error.code !== "42P01") throw rechargeWalletResult.error;
     if (activeBookingResult.error) throw activeBookingResult.error;
     if (completedResult.error) throw completedResult.error;
 
@@ -144,9 +147,11 @@ export async function GET(request: NextRequest) {
         isOnline: profile?.is_online === true,
         isActive: profile?.is_active !== false,
         isBlocked: profile?.is_blocked === true,
-        walletBalance: Number(walletResult.data?.balance || 0),
-        walletCurrency: walletResult.data?.currency || "INR",
-        walletOnlineBlocked: walletResult.data?.is_online_blocked === true,
+        // Home and Wallet must read the same canonical recharge balance.
+        walletBalance: Number(rechargeWalletResult.data?.balance ?? walletResult.data?.balance ?? 0),
+        walletCurrency: rechargeWalletResult.data?.currency || walletResult.data?.currency || "INR",
+        walletOnlineBlocked: walletResult.data?.is_online_blocked === true ||
+          Number(rechargeWalletResult.data?.balance ?? walletResult.data?.balance ?? 0) < -200,
         todayTrips: todayBookings.length,
         todayEarnings
       },
