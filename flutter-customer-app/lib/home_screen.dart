@@ -1702,11 +1702,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: Row(children: [
               const Text('QORZ', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.2, color: qorzInk)),
               const Spacer(),
-              PopupMenuButton<String>(
-                tooltip: tx('Choose language'), icon: const Icon(Icons.language_rounded),
-                onSelected: (value) async { trackingLanguage = value; await storage.write(key: 'customer_language', value: value); refreshDialog(() {}); },
-                itemBuilder: (_) => const [PopupMenuItem(value: 'en', child: Text('English')), PopupMenuItem(value: 'kn', child: Text('ಕನ್ನಡ')), PopupMenuItem(value: 'ta', child: Text('தமிழ்')), PopupMenuItem(value: 'te', child: Text('తెలుగు')), PopupMenuItem(value: 'hi', child: Text('हिन्दी'))],
-              ),
               OutlinedButton.icon(
                 onPressed: () => showModalBottomSheet<void>(context: ctx, builder: (supportContext) => SafeArea(child: Padding(
                   padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1769,7 +1764,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 14),
                 if (!timedOut) SizedBox(width: double.infinity, child: OutlinedButton(
                   onPressed: () { Navigator.pop(ctx); _cancelBooking(booking); },
-                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(tx('CANCEL BOOKING'))),
+                  child: const FittedBox(fit: BoxFit.scaleDown, child: Text('CANCEL BOOKING')),
                 )) else Row(children: [
                   Expanded(child: OutlinedButton(
                     onPressed: () async {
@@ -1932,7 +1927,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         'te': {'Searching for your Hero':'మీ హీరో కోసం వెతుకుతున్నాం','Hero is on the way':'హీరో మీవైపు వస్తున్నారు','Arriving Soon':'త్వరలో చేరుకుంటారు','Hero has arrived':'హీరో వచ్చారు','On Trip':'ప్రయాణంలో ఉన్నారు','Trip Complete':'ప్రయాణం పూర్తయింది','Searching':'వెతుకుతోంది','On the Way':'దారిలో ఉన్నారు','Arrived':'చేరుకున్నారు','Booking ID':'బుకింగ్ ఐడి','Pickup':'పికప్','Drop':'గమ్యస్థానం','Support':'సహాయం','CHAT':'చాట్','SAFETY':'భద్రత','CANCEL BOOKING':'బుకింగ్ రద్దు','EXAMPLE OTP':'OTP','Waiting time':'వేచి ఉన్న సమయం','Pickup note':'పికప్ గమనిక','Distance':'దూరం','ETA':'చేరుకునే సమయం','Choose language':'భాషను ఎంచుకోండి'},
         'hi': {'Searching for your Hero':'आपके हीरो को खोज रहे हैं','Hero is on the way':'हीरो रास्ते में हैं','Arriving Soon':'जल्द पहुँचेंगे','Hero has arrived':'हीरो पहुँच गए हैं','On Trip':'यात्रा जारी है','Trip Complete':'यात्रा पूरी हुई','Searching':'खोज जारी','On the Way':'रास्ते में','Arrived':'पहुँच गए','Booking ID':'बुकिंग आईडी','Pickup':'पिकअप','Drop':'गंतव्य','Support':'सहायता','CHAT':'चैट','SAFETY':'सुरक्षा','CANCEL BOOKING':'बुकिंग रद्द करें','EXAMPLE OTP':'ओटीपी','Waiting time':'प्रतीक्षा समय','Pickup note':'पिकअप नोट','Distance':'दूरी','ETA':'पहुँचने का समय','Choose language':'भाषा चुनें'}
       };
-      return values[trackingLanguage]?.[key] ?? key;
+      return values[trackingLanguage]?[key] ?? key;
     }
     String? tripOtp;
     var liveDriver = <String, dynamic>{};
@@ -2015,6 +2010,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: Row(children: [
               const Text('QORZ', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.2, color: qorzInk)),
               const Spacer(),
+              PopupMenuButton<String>(tooltip: tx('Choose language'), icon: const Icon(Icons.language_rounded),
+                onSelected: (value) async { trackingLanguage = value; await storage.write(key: 'customer_language', value: value); refreshDialog(() {}); },
+                itemBuilder: (_) => const [PopupMenuItem(value: 'en', child: Text('English')), PopupMenuItem(value: 'kn', child: Text('ಕನ್ನಡ')), PopupMenuItem(value: 'ta', child: Text('தமிழ்')), PopupMenuItem(value: 'te', child: Text('తెలుగు')), PopupMenuItem(value: 'hi', child: Text('हिन्दी'))]),
               OutlinedButton.icon(
                 onPressed: () => showModalBottomSheet<void>(
                   context: ctx,
