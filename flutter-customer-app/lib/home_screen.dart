@@ -394,9 +394,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _chooseMapPin(bool isPickup) async {
     final current = isPickup ? selectedPickup : selectedDrop;
     LatLng point = current == null ? const LatLng(12.9716, 77.5946) : LatLng((current['lat'] as num).toDouble(), (current['lon'] as num).toDouble());
-    final chosen = await showModalBottomSheet<LatLng>(context: context, useRootNavigator: true, isScrollControlled: true, backgroundColor: Colors.white, builder: (ctx) => SizedBox(height: MediaQuery.of(ctx).size.height * .78, child: Column(children: [
-      const Padding(padding: EdgeInsets.all(12), child: Text('Tap the map to pin your location', style: TextStyle(fontWeight: FontWeight.w800))),
-      Expanded(child: StatefulBuilder(builder: (ctx, refresh) => QorzMapView(center: point, zoom: 13, markers: [QorzMapMarker(id: 'pin', position: point, color: qorzRed, radius: 10)], onTap: (position) { point = position; refresh(() {}); }))),
+    var zoomDelta = 0.0;
+    var recenterToken = 0;
+    final chosen = await showModalBottomSheet<LatLng>(context: context, useRootNavigator: true, isScrollControlled: true, backgroundColor: Colors.white, builder: (ctx) => SizedBox(height: MediaQuery.of(ctx).size.height * .82, child: Column(children: [
+      Padding(padding: const EdgeInsets.all(12), child: Text(isPickup ? 'Pin your pickup location' : 'Pin your drop location', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+      Expanded(child: StatefulBuilder(builder: (ctx, refresh) => Stack(children: [
+        Positioned.fill(child: QorzMapView(center: point, zoom: 14, zoomDelta: zoomDelta, recenterToken: recenterToken,
+          onCameraMove: (position) { point = position; },
+        )),
+        const IgnorePointer(child: Center(child: Icon(Icons.location_pin, size: 46, color: qorzRed))),
+        Positioned(right: 12, top: 12, child: Column(children: [
+          FloatingActionButton.small(heroTag: 'pin-zoom-in', onPressed: () => refresh(() => zoomDelta += 1), child: const Icon(Icons.add)),
+          const SizedBox(height: 8),
+          FloatingActionButton.small(heroTag: 'pin-zoom-out', onPressed: () => refresh(() => zoomDelta -= 1), child: const Icon(Icons.remove)),
+          const SizedBox(height: 8),
+          FloatingActionButton.small(heroTag: 'pin-recenter', onPressed: () async {
+            try {
+              final position = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 8)));
+              point = LatLng(position.latitude, position.longitude);
+              refresh(() => recenterToken++);
+            } catch (_) { _notice('Current location is unavailable. Move the map to choose a pin.', error: true); }
+          }, child: const Icon(Icons.my_location_rounded)),
+        ])),
+        Positioned(left: 12, bottom: 12, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)), child: const Text('Drag map • Pin stays centred', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)))),
+      ]))),
       SafeArea(child: Padding(padding: const EdgeInsets.all(12), child: SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.of(ctx).pop(point), child: const Text('USE THIS LOCATION'))))),
     ])));
     if (chosen == null || !mounted) return;
