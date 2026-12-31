@@ -1,0 +1,93 @@
+name: QORZ Production Deployment Queue
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'lib/**'
+      - 'pages/**'
+      - 'src/**'
+      - 'public/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'pnpm-lock.yaml'
+      - 'yarn.lock'
+      - 'next.config.*'
+      - 'vercel.json'
+      - '.github/workflows/qorz-production-deploy-queue.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qorz-production-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      VERCEL_ORG_ID: team_8rpm2L30mu3JQuEUa46tU8sU
+      VERCEL_PROJECT_ID: prj_oLykCPiWqhzdmBu10cgCZEe60sAn
+    steps:
+      - name: Checkout reviewed main commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install pinned Vercel CLI
+        run: npm install --global vercel@69.12.0
+
+      - name: Link the QORZ production project
+        run: vercel link --yes --project qorz --scope qorz-technologies
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+      - name: Wait for existing production deployments and 30-minute spacing
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="https://api.vercel.com/v6/deployments?projectId=${VERCEL_PROJECT_ID}&target=production&limit=30"
+          while true; do
+            response="$(curl --fail --silent --show-error "$api" -H "Authorization: Bearer ${VERCEL_TOKEN}")"
+            pending="$(jq '[.deployments[]? | select((.readyState // .state // "") == "QUEUED" or (.readyState // .state // "") == "BUILDING" or (.readyState // .state // "") == "INITIALIZING")] | length' <<<"$response")"
+            if [ "$pending" -eq 0 ]; then break; fi
+            echo "Waiting: $pending production deployment(s) are still pending."
+            sleep 60
+          done
+          last_created="$(jq -r '[.deployments[]? | select((.target // "") == "production")][0] | (.createdAt // .created // 0)' <<<"$response")"
+          now_ms="$(( $(date +%s) * 1000 ))"
+          remaining_ms="$(( 1800000 - (now_ms - last_created) ))"
+          if [ "$remaining_ms" -gt 0 ]; then
+            wait_seconds="$(( (remaining_ms + 999) / 1000 ))"
+            echo "Enforcing the 30-minute production deployment interval; waiting ${wait_seconds}s."
+            sleep "$wait_seconds"
+          else
+            echo "30-minute interval already satisfied."
+          fi
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+      - name: Pull production environment
+        run: vercel pull --yes --environment=production
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+      - name: Build production output
+        run: vercel build --prod
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+      - name: Deploy the prebuilt production output once
+        run: vercel deploy --prebuilt --prod --yes
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
