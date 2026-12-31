@@ -1909,6 +1909,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final serviceType = (d['service_type'] ?? d['service'] ?? current.details['service_type'] ?? '').toString();
         final bookedVehicle = (d['vehicle_type'] ?? d['selected_vehicle'] ?? d['driver_vehicle_type'] ?? '').toString();
         final paymentLabel = (current.paymentMethod ?? '').trim();
+        final etaAt = liveEtaMinutes == null ? null : DateTime.now().add(Duration(minutes: liveEtaMinutes!.ceil()));
+        final arrivedAt = DateTime.tryParse(d['driver_arrived_at']?.toString() ?? '')?.toLocal();
+        final waitingFor = arrivedAt == null ? null : DateTime.now().difference(arrivedAt);
+        final vehiclePhoto = (serviceType.toLowerCase().contains('driver')
+            ? (d['customer_vehicle_image_url'] ?? d['customer_vehicle_photo_url'])
+            : (d['vehicle_image_url'] ?? d['vehicle_photo_url']))?.toString();
+        final heroPhoto = (d['avatar_url'] ?? d['profile_photo_url'] ?? d['driver_photo_url'])?.toString();
         final locationPending = DateTime.now().difference(trackingStartedAt) < const Duration(seconds: 10);
         final locationUpdatedAt = DateTime.tryParse(d['location_updated_at']?.toString() ?? '')?.toLocal();
         final driverLocationFresh = locationUpdatedAt != null && DateTime.now().difference(locationUpdatedAt).abs() <= const Duration(seconds: 45);
@@ -1989,6 +1996,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(searching ? 'Searching for your Hero' : _bookingDisplayStatus(current), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzOrange, fontSize: 17)),
                 if (searching) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Searching for ${DateTime.now().difference(current.createdAt ?? trackingStartedAt).inMinutes} min • Still looking for an available Hero', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
+                if (searching) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 4)),
                 const SizedBox(height: 9),
                 Row(children: List.generate(stageLabels.length, (index) => Expanded(child: Padding(
                   padding: EdgeInsets.only(right: index == stageLabels.length - 1 ? 0 : 5),
@@ -2017,8 +2025,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   child: Text([serviceType, bookedVehicle].where((v) => v.isNotEmpty).join(' • '),
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))),
                 const SizedBox(height: 8),
+                if (!searching && heroPhoto != null && heroPhoto!.startsWith('http'))
+                  Padding(padding: const EdgeInsets.only(top: 8), child: ClipRRect(borderRadius: BorderRadius.circular(30),
+                    child: Image.network(heroPhoto!, width: 56, height: 56, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const CircleAvatar(radius: 28, child: Icon(Icons.person_rounded))))),
                 if (!searching && (d['full_name'] ?? d['driver_name']) != null)
                   Text((d['full_name'] ?? d['driver_name']).toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: qorzInk)),
+                if (!searching && d['rating'] != null) Text('★ ${d['rating']}  •  ${d['total_trips'] ?? ''} trips', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzOrange)),
+                if (!searching && vehiclePhoto != null && vehiclePhoto.startsWith('http'))
+                  Padding(padding: const EdgeInsets.only(top: 8), child: ClipRRect(borderRadius: BorderRadius.circular(14),
+                    child: Image.network(vehiclePhoto, width: 112, height: 68, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
                 if (!searching && (d['driver_vehicle_type'] ?? d['vehicle_type']) != null)
                   Text((d['driver_vehicle_type'] ?? d['vehicle_type']).toString() + ' • ' + (d['vehicle_number'] ?? d['driver_vehicle_number'] ?? '').toString(),
                     style: const TextStyle(fontSize: 12, color: Color(0xFF786F66))),
@@ -2027,6 +2044,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? 'ETA  Calculating…' : 'ETA  Location unavailable') : 'ETA  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontWeight: FontWeight.w800))),
                   Expanded(child: Text(liveDistanceKm == null ? (locationPending ? 'Distance  Calculating…' : 'Distance  Location unavailable') : 'Distance  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800))),
                 ]),
+                if (!searching && etaAt != null) Padding(padding: const EdgeInsets.only(top: 4),
+                  child: Text('Expected arrival  ${TimeOfDay.fromDateTime(etaAt).format(ctx)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
+                if (normalizedStatus == 'driver_arrived' && waitingFor != null) Padding(padding: const EdgeInsets.only(top: 4),
+                  child: Text('Waiting time  ${waitingFor.inMinutes} min ${waitingFor.inSeconds.remainder(60)} sec', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: qorzOrange))),
 
                 const SizedBox(height: 10),
                 if (arrived) const Text('Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.', style: TextStyle(fontSize: 11, color: qorzRed, fontWeight: FontWeight.w700)),
