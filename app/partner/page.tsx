@@ -76,7 +76,7 @@ type DriverProfile = {
 type Booking = {
   id: string; user_id?: string; booking_code: string; service_type: string; vehicle_type: string | null;
   pickup: string; dropoff: string | null; scheduled_at: string | null;
-  estimated_fare: number; status: string; created_at: string; booking_details?: Record<string, any> | null; distance_km?: number | null;
+  estimated_fare: number; final_fare?: number | null; payment_amount?: number | null; status: string; created_at: string; booking_details?: Record<string, any> | null; distance_km?: number | null;
 };
 type DriverWallet = { balance: number; is_online_blocked: boolean };
 type WalletTransaction = { id: string; transaction_type: string; amount: number; balance_after: number; description: string | null; payment_status: string; created_at: string; reference_id: string | null };
@@ -214,7 +214,7 @@ export default function PartnerPage() {
       setFamilyTwo(contacts[1]?.phone || "");
     }
     if (p?.current_lat != null && p?.current_lng != null) setDriverLocation({lat:Number(p.current_lat),lng:Number(p.current_lng)});
-    const { data: b, error: be } = await supabase.from("bookings").select("id,user_id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("assigned_driver_id", session.user.id).order("created_at", { ascending: false }).limit(200);
+    const { data: b, error: be } = await supabase.from("bookings").select("id,user_id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,final_fare,payment_amount,distance_km,status,created_at,booking_details").eq("assigned_driver_id", session.user.id).order("created_at", { ascending: false }).limit(200);
     if (be) setError(be.message);
     setBookings((b || []) as Booking[]);
     const active = ((b || []) as Booking[]).find(row => ["accepted","driver_arrived","in_progress"].includes(row.status));
@@ -265,7 +265,7 @@ export default function PartnerPage() {
           const data:any = notification.data || {};
           const bookingId = String(data.booking_id || data.bookingId || "");
           if (bookingId) {
-            const {data:booking} = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("id",bookingId).maybeSingle();
+            const {data:booking} = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,final_fare,payment_amount,distance_km,status,created_at,booking_details").eq("id",bookingId).maybeSingle();
             if (booking && active) {
               const item=booking as Booking;
               if (!seenBookingAlerts.current.has(item.id)) {
@@ -284,7 +284,7 @@ export default function PartnerPage() {
           const bookingId = String(action.notification.data?.booking_id || action.notification.data?.bookingId || "");
           if (bookingId) {
             setTab("home");
-            const {data:booking} = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("id",bookingId).maybeSingle();
+            const {data:booking} = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,final_fare,payment_amount,distance_km,status,created_at,booking_details").eq("id",bookingId).maybeSingle();
             if (booking && active) {
             seenBookingAlerts.current.add(booking.id);
             setUnreadNotificationCount(0);
@@ -397,7 +397,7 @@ export default function PartnerPage() {
         const pending = await PartnerBackground.consumeBookingAction();
         if (!pending.bookingId || !["accept","reject"].includes(String(pending.action))) return;
         await PartnerBackground.stopBookingAlert();
-        const {data,error:readError}=await supabase.from("bookings").select("id,user_id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("id",pending.bookingId).maybeSingle();
+        const {data,error:readError}=await supabase.from("bookings").select("id,user_id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,final_fare,payment_amount,distance_km,status,created_at,booking_details").eq("id",pending.bookingId).maybeSingle();
         if(readError||!data){setError(readError?.message||"This booking is no longer available.");return;}
         if(pending.action==="accept") await acceptNearbyBooking(data as Booking);
         else {
@@ -998,9 +998,9 @@ export default function PartnerPage() {
       const deviated=estimatedKm>0&&actualKm>estimatedKm*1.2;
       const finishedAt=new Date().toISOString();
       const finalDetails={...d,estimated_km_at_booking:estimatedKm,actual_travelled_km:actualKm,billable_km:billableKm,base_fare:baseFare,per_km_rate:rate,km_fare:kmFare,waiting_minutes:waitingMinutes,waiting_charge:waitingFare,total_fare:totalFare,payment_mode:d.payment_mode||"Cash",route_deviated:deviated,trip_finished_at:finishedAt,gps_points_count:gps.length};
-      const {error:updateError}=await supabase.from("bookings").update({status:"completed",payment_amount:totalFare,payment_method:finalDetails.payment_mode,payment_status:"pending",booking_details:finalDetails}).eq("id",b.id).eq("assigned_driver_id",session.user.id);
+      const {error:updateError}=await supabase.from("bookings").update({status:"completed",payment_amount:totalFare,final_fare:totalFare,distance_km:actualKm,payment_method:finalDetails.payment_mode,payment_status:"pending",booking_details:finalDetails}).eq("id",b.id).eq("assigned_driver_id",session.user.id);
       if(updateError)throw updateError;
-      setBookings(rows=>rows.map(row=>row.id===b.id?{...row,status:"completed",payment_amount:totalFare,booking_details:finalDetails}:row));
+      setBookings(rows=>rows.map(row=>row.id===b.id?{...row,status:"completed",payment_amount:totalFare,final_fare:totalFare,distance_km:actualKm,booking_details:finalDetails}:row));
       setActiveTrip(null);setTripGpsPath([]);setTripEta(null);setTripDistance(null);
       await supabase.from("driver_profiles").update({is_online:true,last_seen_at:finishedAt}).eq("user_id",session.user.id);
       setProfile(current=>current?{...current,is_online:true}:current);
@@ -1107,7 +1107,7 @@ export default function PartnerPage() {
   const active = bookings.filter(b => !["completed","cancelled"].includes(b.status));
   const history = bookings.filter(b => ["completed","cancelled"].includes(b.status));
   const completed = bookings.filter(b => b.status === "completed");
-  const completedFare = completed.reduce((s,b)=>s+Number(b.estimated_fare||0),0);
+  const completedFare = completed.reduce((s,b)=>s+Number(b.final_fare??b.payment_amount??b.booking_details?.total_fare??b.estimated_fare??0),0);
   const today = new Date();
   const monthFare = completed.filter(b=>{const d=new Date(b.created_at);return d.getMonth()===today.getMonth()&&d.getFullYear()===today.getFullYear();}).reduce((s,b)=>s+Number(b.estimated_fare||0),0);
   const visibleTrips = tripFilter==="active"?active:tripFilter==="completed"?history:bookings;
