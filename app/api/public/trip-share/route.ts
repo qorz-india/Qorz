@@ -74,10 +74,21 @@ export async function GET(request: NextRequest) {
     if (!booking || !booking.assigned_driver_id || ["cancelled", "completed", "trip_completed"].includes(String(booking.status).toLowerCase())) {
       return NextResponse.json({ error: "Live tracking is no longer available for this trip." }, { status: 404, headers: noStore });
     }
-    const { data: point, error: locationError } = await admin.from("trip_locations")
-      .select("lat,lng,recorded_at,timestamp")
-      .eq("trip_id", bookingId).order("recorded_at", { ascending: false }).limit(1).maybeSingle();
+    const [{ data: point, error: locationError }, { data: profilePoint, error: profileError }] = await Promise.all([
+      admin.from("trip_locations").select("lat,lng,recorded_at,timestamp")
+        .eq("trip_id", bookingId).order("recorded_at", { ascending: false }).limit(1).maybeSingle(),
+      admin.from("driver_profiles").select("current_lat,current_lng,location_updated_at")
+        .eq("user_id", booking.assigned_driver_id).maybeSingle(),
+    ]);
     if (locationError && locationError.code !== "PGRST116") throw locationError;
+    if (profileError && profileError.code !== "PGRST116") throw profileError;
+    const tripAt = point?.recorded_at || point?.timestamp || null;
+    const profileAt = profilePoint?.location_updated_at || null;
+    const useProfile = profilePoint?.current_lat != null && profilePoint?.current_lng != null &&
+      (!point || !tripAt || !profileAt || new Date(profileAt).getTime() >= new Date(tripAt).getTime());
+    const livePoint = useProfile
+      ? { lat: profilePoint.current_lat, lng: profilePoint.current_lng, at: profileAt }
+      : point ? { lat: point.lat, lng: point.lng, at: tripAt } : null;
     const details = booking.booking_details && typeof booking.booking_details === "object" ? booking.booking_details as Record<string, unknown> : {};
     return NextResponse.json({
       ok: true,
@@ -85,7 +96,7 @@ export async function GET(request: NextRequest) {
       status: booking.status,
       pickup: booking.pickup,
       dropoff: booking.dropoff,
-      location: point ? { lat: Number(point.lat), lng: Number(point.lng), updatedAt: point.recorded_at || point.timestamp || null } : null,
+      location: livePoint ? { lat: Number(livePoint.lat), lng: Number(livePoint.lng), updatedAt: livePoint.at } : null,
       pickupPoint: details.pickup_lat != null && details.pickup_lng != null ? { lat: Number(details.pickup_lat), lng: Number(details.pickup_lng) } : null,
       dropPoint: details.drop_lat != null && details.drop_lng != null ? { lat: Number(details.drop_lat), lng: Number(details.drop_lng) } : null,
     }, { headers: noStore });
