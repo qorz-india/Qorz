@@ -597,7 +597,7 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
             try { QorzBookingEvents.current.value = JSONObject(raw) } catch (_: Exception) { }
         }
         intent.getStringExtra("qorz_open_trip_booking_id")?.let { QorzBookingEvents.openTripBookingId.value = it }
-        intent.getStringExtra("qorz_open_chat_booking_id")?.let { QorzBookingEvents.openChatBookingId.value = it }
+        handleChatNotificationIntent(intent)
         setContent { QorzHeroApp() }
         registerNativePushToken()
     }
@@ -666,7 +666,15 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
             try { QorzBookingEvents.current.value = JSONObject(raw) } catch (_: Exception) { }
         }
         intent.getStringExtra("qorz_open_trip_booking_id")?.let { QorzBookingEvents.openTripBookingId.value = it }
-        intent.getStringExtra("qorz_open_chat_booking_id")?.let { QorzBookingEvents.openChatBookingId.value = it }
+        handleChatNotificationIntent(intent)
+    }
+
+    private fun handleChatNotificationIntent(intent: Intent) {
+        val localBookingId = intent.getStringExtra("qorz_open_chat_booking_id")
+        val fcmBookingId = intent.getStringExtra("booking_id")
+        val messageType = intent.getStringExtra("type")
+        val bookingId = localBookingId ?: if (messageType == "customer_chat_message") fcmBookingId else null
+        if (!bookingId.isNullOrBlank()) QorzBookingEvents.openChatBookingId.value = bookingId
     }
 
     override fun onStart() {
