@@ -2375,33 +2375,96 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _showBill(CustomerBooking b, {bool alreadyMarked = false}) async {
     if (!alreadyMarked && !_shownCompletedBills.add(b.id)) return;
-    final amount = b.billAmount;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        title: const Text('Trip Completed', style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('PLEASE PAY TO HERO', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2, color: qorzOrange)),
-          const SizedBox(height: 8),
-          Text(amount > 0 ? '₹' + amount.toStringAsFixed(0) : 'Fare updating', style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w900, color: qorzInk)),
-          const SizedBox(height: 6),
-          Text((double.tryParse(b.details['actual_travelled_km']?.toString() ?? '') ?? b.distanceKm) > 0 ? (double.tryParse(b.details['actual_travelled_km']?.toString() ?? '') ?? b.distanceKm).toStringAsFixed(1) + ' km  •  Cash / UPI to Hero' : 'Distance unavailable  •  Cash / UPI to Hero', style: const TextStyle(fontSize: 12, color: Color(0xFF786F66), fontWeight: FontWeight.w700)),
-          const SizedBox(height: 14),
-          Text(b.pickup + '  →  ' + b.dropoff, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-        ]),
-        actions: [
-          SizedBox(width: double.infinity, child: FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: qorzOrange, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('DONE', style: TextStyle(fontWeight: FontWeight.w900)),
-          )),
-        ],
-      ),
-    );
-    // Rating is available after trip completion even when the fare is still syncing.
-    if (mounted) await _showCustomerRating(b);
+    var latest = b;
+    Timer? paymentPoll;
+    var pollBusy = false;
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => StatefulBuilder(builder: (ctx, refreshBill) {
+          paymentPoll ??= Timer.periodic(const Duration(seconds: 3), (_) {
+            if (pollBusy) return;
+            pollBusy = true;
+            unawaited(() async {
+              try {
+                final rows = await data.loadMyBookings();
+                for (final row in rows) {
+                  if (row.id == b.id && ctx.mounted) {
+                    if (row.paymentStatus != latest.paymentStatus) {
+                      refreshBill(() => latest = row);
+                    }
+                    break;
+                  }
+                }
+              } catch (_) {
+                // Keep the completed receipt visible while payment status reconnects.
+              } finally {
+                pollBusy = false;
+              }
+            }());
+          });
+          final amount = latest.billAmount;
+          final paymentMethod = (latest.paymentMethod ?? latest.details['payment_mode']?.toString() ?? 'Cash').trim();
+          final isUpi = paymentMethod.toLowerCase().contains('upi');
+          final paid = latest.paymentStatus?.toLowerCase() == 'paid';
+          final actualKm = double.tryParse(latest.details['actual_travelled_km']?.toString() ?? '') ?? latest.distanceKm;
+          final duration = int.tryParse(latest.details['travel_duration_minutes']?.toString() ?? '') ?? 0;
+          final started = DateTime.tryParse(latest.details['trip_started_at']?.toString() ?? '');
+          final finished = DateTime.tryParse(latest.details['trip_finished_at']?.toString() ?? '');
+          final durationMinutes = duration > 0 ? duration : (started != null && finished != null
+              ? finished.difference(started).inMinutes.clamp(0, 100000) : 0);
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+            title: const Text('Trip Completed', style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
+            content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Center(child: Text(amount > 0 ? '₹' + amount.toStringAsFixed(0) : 'Fare updating',
+                style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w900, color: qorzInk))),
+              const SizedBox(height: 10),
+              Text('Payment method  ·  $paymentMethod', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text('Payment status  ·  ${paid ? 'PAID' : 'PENDING'}',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: paid ? const Color(0xFF218653) : qorzOrange)),
+              const SizedBox(height: 8),
+              Text(paid
+                  ? 'Payment received. Your trip is complete.'
+                  : isUpi
+                      ? 'UPI payment is pending. Complete payment to your Hero; this screen updates after the Hero confirms receipt.'
+                      : 'Cash of ₹${amount.toStringAsFixed(0)} is payable to your Hero. This screen updates after the Hero confirms collection.',
+                style: const TextStyle(fontSize: 12, color: Color(0xFF786F66), height: 1.35)),
+              const Divider(height: 22),
+              Text('Pickup  ·  ${latest.pickup}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 5),
+              Text('Drop  ·  ${latest.dropoff}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              Text(actualKm > 0 ? 'Actual distance  ·  ${actualKm.toStringAsFixed(2)} km' : 'Actual distance  ·  Not recorded',
+                style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
+              if (durationMinutes > 0) Padding(padding: const EdgeInsets.only(top: 4),
+                child: Text('Trip duration  ·  $durationMinutes min', style: const TextStyle(fontSize: 11, color: Color(0xFF786F66)))),
+              const SizedBox(height: 5),
+              Text('Booking ID  ·  ${latest.code.isEmpty ? latest.id : latest.code}',
+                style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
+            ])),
+            actions: [
+              SizedBox(width: double.infinity, child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: qorzOrange,
+                  disabledBackgroundColor: const Color(0xFFE5DED7),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                onPressed: paid ? () => Navigator.pop(ctx) : null,
+                child: Text(paid ? 'DONE' : 'WAITING FOR PAYMENT', style: const TextStyle(fontWeight: FontWeight.w900)),
+              )),
+            ],
+          );
+        }),
+      );
+    } finally {
+      paymentPoll?.cancel();
+    }
+    if (mounted && latest.paymentStatus?.toLowerCase() == 'paid') {
+      await _showCustomerRating(latest);
+    }
   }
 
   Future<void> _showCustomerRating(CustomerBooking booking) async {
