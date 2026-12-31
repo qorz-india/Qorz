@@ -3977,11 +3977,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           setState(() {
             if (isPickup) {
               selectedPickup = null; _pickupSearchTimer?.cancel();
-              if (value.trim().length < 2) pickupSuggestions = [];
+              if (value.trim().length < 2) { pickupSuggestions = []; pickupSearchBusy = false; _pickupSearchRequestId++; }
               else _pickupSearchTimer = Timer(const Duration(milliseconds: 180), () => _searchPlaces(value, true));
             } else {
               selectedDrop = null; _dropSearchTimer?.cancel();
-              if (value.trim().length < 2) dropSuggestions = [];
+              if (value.trim().length < 2) { dropSuggestions = []; dropSearchBusy = false; _dropSearchRequestId++; }
               else _dropSearchTimer = Timer(const Duration(milliseconds: 180), () => _searchPlaces(value, false));
             }
             routeKm = null;
