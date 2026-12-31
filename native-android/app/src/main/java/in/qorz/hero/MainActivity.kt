@@ -1358,6 +1358,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     LaunchedEffect(activeBooking?.optString("id")) {
         if (activeBooking != null) {
             selected = PartnerTab.HOME
+            loading = false
             pendingAcceptedBookingId = ""
             activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit()
                 .putString("active_booking_id", activeBooking?.optString("id").orEmpty()).apply()
