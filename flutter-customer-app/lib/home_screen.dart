@@ -1909,6 +1909,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final serviceType = (d['service_type'] ?? d['service'] ?? current.details['service_type'] ?? '').toString();
         final bookedVehicle = (d['vehicle_type'] ?? d['selected_vehicle'] ?? d['driver_vehicle_type'] ?? '').toString();
         final paymentLabel = (current.paymentMethod ?? '').trim();
+        final isDriverBooking = serviceType.toLowerCase().contains('driver');
+        final bookedVehicleName = (isDriverBooking ? d['customer_vehicle_type'] : (d['driver_vehicle_type'] ?? d['vehicle_type']))?.toString();
+        final bookedVehicleModel = (isDriverBooking ? d['customer_vehicle_model'] : (d['vehicle_model'] ?? d['model']))?.toString();
+        final bookedVehicleColor = (isDriverBooking ? d['customer_vehicle_color'] : (d['vehicle_color'] ?? d['color']))?.toString();
+        final bookedVehiclePlate = (isDriverBooking ? d['customer_vehicle_number'] : (d['vehicle_number'] ?? d['driver_vehicle_number']))?.toString();
+        final pickupNote = (d['pickup_note'] ?? d['landmark'] ?? '').toString().trim();
         final etaAt = liveEtaMinutes == null ? null : DateTime.now().add(Duration(minutes: liveEtaMinutes!.ceil()));
         final arrivedAt = DateTime.tryParse(d['driver_arrived_at']?.toString() ?? '')?.toLocal();
         final waitingFor = arrivedAt == null ? null : DateTime.now().difference(arrivedAt);
@@ -2036,9 +2042,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   Padding(padding: const EdgeInsets.only(top: 8), child: ClipRRect(borderRadius: BorderRadius.circular(14),
                     child: Image.network(vehiclePhoto, width: 112, height: 68, fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
-                if (!searching && (d['driver_vehicle_type'] ?? d['vehicle_type']) != null)
-                  Text((d['driver_vehicle_type'] ?? d['vehicle_type']).toString() + ' • ' + (d['vehicle_number'] ?? d['driver_vehicle_number'] ?? '').toString(),
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF786F66))),
+                if (!searching && [bookedVehicleName, bookedVehicleModel, bookedVehicleColor, bookedVehiclePlate].any((v) => v != null && v.trim().isNotEmpty))
+                  Padding(padding: const EdgeInsets.only(top: 5), child: Text(
+                    [bookedVehicleName, bookedVehicleModel, bookedVehicleColor, bookedVehiclePlate].where((v) => v != null && v.trim().isNotEmpty).join(' • '),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
+                if (pickupNote.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8),
+                  child: Text('Pickup note: ' + pickupNote, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))),
                 const SizedBox(height: 7),
                 if (!searching) Row(children: [
                   Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? 'ETA  Calculating…' : 'ETA  Location unavailable') : 'ETA  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontWeight: FontWeight.w800))),
