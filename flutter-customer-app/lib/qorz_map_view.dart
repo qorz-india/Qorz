@@ -10,6 +10,7 @@ class QorzMapMarker {
     required this.color,
     this.radius = 8,
     this.isHero = false,
+    this.bearing = 0,
   });
 
   final String id;
@@ -17,6 +18,7 @@ class QorzMapMarker {
   final Color color;
   final double radius;
   final bool isHero;
+  final double bearing;
 }
 
 class QorzMapView extends StatefulWidget {
@@ -132,11 +134,15 @@ class _QorzMapViewState extends State<QorzMapView> {
               textField: '🚕',
               textSize: 22,
               textAnchor: 'center',
+              textRotate: marker.bearing,
             ));
             await controller.setSymbolTextAllowOverlap(true);
             await controller.setSymbolTextIgnorePlacement(true);
           } else {
-            await controller.updateSymbol(symbol, ml.SymbolOptions(geometry: geometry));
+            await controller.updateSymbol(symbol, ml.SymbolOptions(
+              geometry: geometry,
+              textRotate: marker.bearing,
+            ));
           }
           if (widget.followMarkerId == marker.id &&
               (_lastFollowPosition == null ||
