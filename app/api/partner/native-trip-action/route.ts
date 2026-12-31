@@ -143,6 +143,43 @@ export async function POST(request: NextRequest) {
       if (details.route_deviated) await admin.rpc("qorz_report_route_deviation", { p_booking_id: booking_id, p_actual_km: actualKm, p_estimated_km: estimatedKm });
       return NextResponse.json({ ok: true, booking: updated, bill: { actualKm, estimatedKm, baseFare, billableKm, rate, perKmRate: rate, kmFare, waitingMinutes, waitingCharge, totalFare, paymentMode: details.payment_mode, routeDeviated: details.route_deviated, travelDurationMinutes, pickupLocation: booking.pickup || d.pickup || d.pickup_address || "", dropLocation: booking.drop || d.drop || d.drop_address || "" } });
     }
+    if (action === "cash_collected") {
+      if (booking.status !== "completed") {
+        return NextResponse.json({ error: "Cash can be collected only after trip completion." }, { status: 409 });
+      }
+      if (booking.payment_status === "paid") {
+        return NextResponse.json({ ok: true, alreadyCollected: true, booking: { id: booking.id, status: booking.status, payment_status: "paid" } }, { headers: { "Cache-Control": "no-store" } });
+      }
+      if (booking.payment_status !== "pending") {
+        return NextResponse.json({ error: "This trip is not awaiting cash collection." }, { status: 409 });
+      }
+      const method = String(booking.payment_method || booking.booking_details?.payment_mode || "Cash").toLowerCase();
+      if (!method.includes("cash") && !method.includes("upi")) {
+        return NextResponse.json({ error: "This trip is not configured for cash or UPI collection by Hero." }, { status: 409 });
+      }
+      const collectedAt = new Date().toISOString();
+      const details = {
+        ...(booking.booking_details && typeof booking.booking_details === "object" ? booking.booking_details : {}),
+        cash_collected_at: collectedAt,
+        cash_collected_by_hero: true
+      };
+      const { data: updated, error: updateError } = await admin.from("bookings")
+        .update({ payment_status: "paid", payment_updated_at: collectedAt, booking_details: details })
+        .eq("id", booking_id).eq("assigned_driver_id", userId).eq("status", "completed").eq("payment_status", "pending")
+        .select("id,status,payment_status,payment_amount").maybeSingle();
+      if (updateError) throw updateError;
+      if (updated) {
+        return NextResponse.json({ ok: true, booking: updated }, { headers: { "Cache-Control": "no-store" } });
+      }
+      const { data: latest, error: latestError } = await admin.from("bookings")
+        .select("id,status,payment_status,payment_amount")
+        .eq("id", booking_id).eq("assigned_driver_id", userId).maybeSingle();
+      if (latestError) throw latestError;
+      if (latest?.status === "completed" && latest?.payment_status === "paid") {
+        return NextResponse.json({ ok: true, alreadyCollected: true, booking: latest }, { headers: { "Cache-Control": "no-store" } });
+      }
+      return NextResponse.json({ error: "Cash collection could not be confirmed. Refresh and try again." }, { status: 409 });
+    }
     if (action === "cancel") {
       if (!["accepted", "driver_arrived", "in_progress"].includes(String(booking.status))) return NextResponse.json({ error: "This booking can no longer be cancelled by Hero." }, { status: 409 });
       const finishedAt = new Date().toISOString();
