@@ -42,8 +42,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _pickupFocused = false, _dropFocused = false;
   final PageController _promotionController = PageController(viewportFraction: 1);
   Timer? _promotionTimer;
-  Timer? _bookingRefreshTimer;
   Timer? _currentLocationRefreshTimer;
+  BookingRealtimeWatch? _bookingsRealtimeWatch;
   bool _autoPickupLocation = true;
   int _promotionIndex = 0;
   Timer? _pickupSearchTimer, _dropSearchTimer;
@@ -160,10 +160,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     });
     _loadBookings();
-    _bookingRefreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (!mounted || tripsBusy || !bookings.any((b) => !b.isCancelled && !b.isCompleted)) return;
-      _loadBookings();
-    });
+    // Booking history and status are event-driven. Keep map/location updates separate.
+    unawaited(() async {
+      try {
+        final watch = await data.watchCustomerBookings(() {
+          if (mounted && !tripsBusy) unawaited(_loadBookings());
+        });
+        if (!mounted) {
+          await watch.close();
+        } else {
+          _bookingsRealtimeWatch = watch;
+        }
+      } catch (_) {
+        // Reconnect on the next app resume; do not poll every few seconds.
+      }
+    }());
     _loadSavedLocations();
     _loadAutoTariffs();
     _loadProfileAvatar();
@@ -401,6 +412,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
   Future<void> _loadBookings() async {
+    if (!mounted || tripsBusy) return;
     final previous = List<CustomerBooking>.from(bookings);
     if (mounted) setState(() { tripsBusy = true; tripsError = null; });
     try {
@@ -2265,7 +2277,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     pickup.dispose();
     destination.dispose();
     _promotionTimer?.cancel();
-    _bookingRefreshTimer?.cancel();
+    final bookingWatch = _bookingsRealtimeWatch;
+    if (bookingWatch != null) unawaited(bookingWatch.close());
     _currentLocationRefreshTimer?.cancel();
     _pickupSearchTimer?.cancel();
     _dropSearchTimer?.cancel();
