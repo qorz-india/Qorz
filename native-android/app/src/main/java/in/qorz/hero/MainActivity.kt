@@ -2561,7 +2561,13 @@ private fun TripBillCollectionScreen(
     val waiting = bill.optDouble("waitingCharge", 0.0)
     val rate = bill.optDouble("perKmRate", bill.optDouble("rate", details.optDouble("per_km_rate", 0.0)))
     val total = qorzRoundedFare(bill.optDouble("totalFare", booking?.optDouble("payment_amount", details.optDouble("total_fare", 0.0)) ?: details.optDouble("total_fare", 0.0)))
-    var collected by remember { mutableStateOf(false) }
+    val paymentMode = bill.optString("paymentMode").ifBlank {
+        booking?.optString("payment_method").orEmpty().ifBlank { details.optString("payment_mode", "Cash") }
+    }.trim()
+    val isUpiPayment = paymentMode.contains("upi", ignoreCase = true)
+    val collectionAction = if (isUpiPayment) "upi_collected" else "cash_collected"
+    val collectionLabel = if (isUpiPayment) "SLIDE TO CONFIRM UPI RECEIVED" else "SLIDE TO COLLECT CASH"
+    var collected by remember(bookingId) { mutableStateOf(booking?.optString("payment_status").equals("paid", ignoreCase = true)) }
     var collecting by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().background(QorzSoftBackground).statusBarsPadding().padding(horizontal = 18.dp, vertical = 16.dp),
@@ -2590,6 +2596,7 @@ private fun TripBillCollectionScreen(
             ) {
                 BillSummaryRow("Distance travelled", String.format(java.util.Locale.US, "%.2f km", distance))
                 BillSummaryRow("Travel time duration", if (durationMinutes > 0) "${durationMinutes / 60}h ${durationMinutes % 60}m" else QorzI18n.t("Not recorded"))
+                BillSummaryRow("Payment method", paymentMode.ifBlank { "Cash" })
                 if (waiting > 0) BillSummaryRow("Waiting charges", "₹" + qorzRoundedFare(waiting))
                 BillSummaryRow("Per km earning", "₹" + qorzRoundedFare(rate) + " / km")
             }
@@ -2605,7 +2612,7 @@ private fun TripBillCollectionScreen(
                     Text(QorzI18n.t("₹$total"), color = HeroDesign.Orange, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 SwipeTripAction(
-                    label = if (collected) "FARE COLLECTED" else if (collecting) "PLEASE WAIT…" else "SLIDE TO COLLECT FARE",
+                    label = if (collected) "PAYMENT CONFIRMED" else if (collecting) "PLEASE WAIT…" else collectionLabel,
                     busy = collected || collecting,
                     onComplete = {
                         if (!collected && !collecting) {
@@ -2615,7 +2622,7 @@ private fun TripBillCollectionScreen(
                                 collecting = true
                                 scope.launch {
                                     try {
-                                        val result = activity.nativeTripAction(bookingId, "cash_collected")
+                                        val result = activity.nativeTripAction(bookingId, collectionAction)
                                         if (result.ok) {
                                             collected = true
                                             onCollected()
