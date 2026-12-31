@@ -47,11 +47,13 @@ async function handle(req: NextRequest) {
           },
           body: JSON.stringify({ message_id: result.data.id })
         });
-        notificationQueued = pushResponse.ok;
-        if (!pushResponse.ok) {
-          console.error("QORZ customer chat push was not queued", {
+        const pushResult = await pushResponse.json().catch(() => ({}));
+        notificationQueued = pushResponse.ok && pushResult.ok === true && Number(pushResult.sent || 0) > 0;
+        if (!pushResponse.ok || pushResult.ok !== true || Number(pushResult.sent || 0) === 0) {
+          console.warn("QORZ customer chat push was not delivered to a registered device", {
             status: pushResponse.status,
-            response: (await pushResponse.text()).slice(0, 500)
+            sent: Number(pushResult.sent || 0),
+            reason: pushResult.reason || pushResult.error || "No successful FCM delivery."
           });
         }
       } catch (pushError) {
