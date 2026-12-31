@@ -120,24 +120,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final isChatMessage = payload['type']?.toString() == 'chat_message';
         setState(() => tab = 1);
         _loadBookings().then((_) {
-          if (!mounted || !isChatMessage || bookingId == null || bookingId.isEmpty) return;
+          if (!mounted || bookingId == null || bookingId.isEmpty) return;
           CustomerBooking? target;
           for (final booking in bookings) {
-            if (booking.id == bookingId) {
-              target = booking;
-              break;
-            }
+            if (booking.id == bookingId) { target = booking; break; }
           }
-          if (target == null || target.assignedDriverId == null || target.assignedDriverId!.isEmpty ||
-              !const ['accepted', 'assigned', 'driver_assigned', 'driver_arrived', 'arrived', 'trip_started', 'in_progress'].contains(target.status.toLowerCase())) return;
+          if (target == null) return;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
-            showModalBottomSheet<void>(
-              context: context,
-              useRootNavigator: true,
-              isScrollControlled: true,
-              builder: (_) => BookingChatSheet(bookingId: target!.id),
-            ).then((_) => _refreshChatUnreadCounts());
+            _showLiveTracking(target!);
+            if (isChatMessage && target!.assignedDriverId != null && target!.assignedDriverId!.isNotEmpty) {
+              Future<void>.delayed(const Duration(milliseconds: 500), () {
+                if (!mounted) return;
+                showModalBottomSheet<void>(
+                  context: context, useRootNavigator: true, isScrollControlled: true,
+                  builder: (_) => BookingChatSheet(bookingId: target!.id),
+                ).then((_) => _refreshChatUnreadCounts());
+              });
+            }
           });
         });
       },
@@ -164,7 +164,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _useCurrentLocation(true, automatic: true);
       }
     });
-    _loadBookings();
+    _loadBookings().then((_) {
+      if (!mounted) return;
+      final active = _activeTrackingBooking();
+      if (active != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showLiveTracking(active);
+        });
+      }
+    });
     _loadSavedLocations();
     _loadAutoTariffs();
     _loadProfileAvatar();
