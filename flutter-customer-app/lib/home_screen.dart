@@ -2607,10 +2607,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
             title: Text(bt('Trip Completed'), style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
             content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Center(child: Text(bt('Total Fare'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF786F66)))),
-              const SizedBox(height: 3),
-              Center(child: Text(amount > 0 ? '₹' + amount.toStringAsFixed(0) : bt('Fare updating'),
-                style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w900, color: qorzInk))),
+              Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Expanded(child: Text(bt('Booking ID') + '  ·  ${latest.code.isEmpty ? latest.id : latest.code}', maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10, color: Color(0xFF786F66)))),
+                const SizedBox(width: 8),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text(bt('Total Fare'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF786F66))),
+                  Text(amount > 0 ? '₹' + amount.toStringAsFixed(0) : bt('Fare updating'),
+                    style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: qorzInk)),
+                ]),
+              ]),
               const SizedBox(height: 10),
               Text(bt('Payment method') + '  ·  $paymentMethod', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
@@ -2624,17 +2630,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       : bt('Cash of') + ' ₹${amount.toStringAsFixed(0)} ' + bt('is payable to your Hero. This screen updates after the Hero confirms collection.'),
                 style: const TextStyle(fontSize: 12, color: Color(0xFF786F66), height: 1.35)),
               const Divider(height: 22),
-              Text(bt('Pickup') + '  ·  ${latest.pickup}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+              RichText(text: TextSpan(style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: qorzInk), children: [
+                TextSpan(text: bt('Pickup') + '  ·  ', style: const TextStyle(color: Color(0xFF23834A))),
+                TextSpan(text: latest.pickup),
+              ])),
               const SizedBox(height: 5),
-              Text(bt('Drop') + '  ·  ${latest.dropoff}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+              RichText(text: TextSpan(style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: qorzInk), children: [
+                TextSpan(text: bt('Drop') + '  ·  ', style: const TextStyle(color: qorzRed)),
+                TextSpan(text: latest.dropoff),
+              ])),
               const SizedBox(height: 8),
               Text(actualKm > 0 ? bt('Actual distance') + '  ·  ${actualKm.toStringAsFixed(2)} km' : bt('Actual distance') + '  ·  ' + bt('Not recorded'),
                 style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
               if (durationMinutes > 0) Padding(padding: const EdgeInsets.only(top: 4),
                 child: Text(bt('Trip duration') + '  ·  $durationMinutes min', style: const TextStyle(fontSize: 11, color: Color(0xFF786F66)))),
-              const SizedBox(height: 5),
-              Text(bt('Booking ID') + '  ·  ${latest.code.isEmpty ? latest.id : latest.code}',
-                style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
+
             ])),
             actions: [
               TextButton.icon(
