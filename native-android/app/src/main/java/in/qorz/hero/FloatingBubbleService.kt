@@ -41,6 +41,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 class FloatingBubbleService : Service() {
     companion object {
@@ -56,6 +57,7 @@ class FloatingBubbleService : Service() {
         const val ACTION_PUSH_BOOKING = "in.qorz.hero.PUSH_BOOKING"
         private const val CHANNEL_ID = "qorz_booking_reminder"
         private const val NOTIFICATION_ID = 2401
+        private const val BOOKING_ALERT_CHANNEL_ID = "qorz_booking_invitation"
         private const val SOCKET_URL = "wss://hero.qorz.in/ws/partner"
         private const val TAG = "BOOKING"
 
@@ -112,6 +114,14 @@ class FloatingBubbleService : Service() {
     private var manuallyStopping = false
     @Volatile private var socketConnected = false
     @Volatile private var tokenRefreshInProgress = false
+    private val recoveryRequestInFlight = AtomicBoolean(false)
+    private val pendingRecoveryRunnable = object : Runnable {
+        override fun run() {
+            recoverPendingBookings()
+            handler.postDelayed(this, 5_000L)
+        }
+    }
+    private val pendingBookingPrefs by lazy { getSharedPreferences("qorz_pending_booking", MODE_PRIVATE) }
 
     private val handler = Handler(Looper.getMainLooper())
     private val client by lazy {
@@ -157,6 +167,7 @@ class FloatingBubbleService : Service() {
         locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
         vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
         createNotificationChannel()
+        createBookingNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -181,6 +192,9 @@ class FloatingBubbleService : Service() {
         }
 
         startForeground(NOTIFICATION_ID, buildNotification(if (socketConnected) "Live booking connection active." else "Connecting to live booking server…"))
+        restorePersistedBooking()
+        handler.removeCallbacks(pendingRecoveryRunnable)
+        handler.postDelayed(pendingRecoveryRunnable, 500L)
         manuallyStopping = false
         if (intent?.action == ACTION_PUSH_BOOKING) intent.getStringExtra("payload")?.let { raw -> runCatching { showBookingAlert(JSONObject(raw)) } }
         ensureConnected()
@@ -478,15 +492,80 @@ class FloatingBubbleService : Service() {
         }
     }
 
-    private fun showBookingAlert(data: JSONObject) {
+    private fun restorePersistedBooking() {
+        val raw = pendingBookingPrefs.getString("payload", null) ?: return
+        val savedAt = pendingBookingPrefs.getLong("saved_at", 0L)
+        if (savedAt <= 0L || System.currentTimeMillis() - savedAt > 65_000L) {
+            pendingBookingPrefs.edit().clear().commit()
+            return
+        }
+        runCatching { showBookingAlert(JSONObject(raw), persist = false) }
+            .onFailure { Log.e(TAG, "Could not restore persisted booking invitation", it) }
+    }
+
+    private fun recoverPendingBookings() {
+        if (!isHeroOnline() || manuallyStopping || !recoveryRequestInFlight.compareAndSet(false, true)) return
+        val token = accessToken()
+        if (token.isBlank()) { recoveryRequestInFlight.set(false); return }
+        val request = Request.Builder()
+            .url("https://hero.qorz.in/api/partner/native-push")
+            .header("Authorization", "Bearer $token")
+            .header("Accept", "application/json")
+            .header("Cache-Control", "no-cache")
+            .get()
+            .build()
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: java.io.IOException) {
+                recoveryRequestInFlight.set(false)
+                Log.w(TAG, "Pending booking recovery request failed; will retry", e)
+            }
+            override fun onResponse(call: Call, response: Response) {
+                val raw = response.body?.string().orEmpty()
+                recoveryRequestInFlight.set(false)
+                if (!response.isSuccessful) {
+                    Log.w(TAG, "Pending booking recovery returned HTTP ${response.code}")
+                    return
+                }
+                try {
+                    val payload = JSONObject(raw)
+                    val bookings = payload.optJSONArray("bookings") ?: org.json.JSONArray()
+                    handler.post {
+                        val currentId = activeBookingId
+                        val currentStillOpen = (0 until bookings.length()).any { bookings.optJSONObject(it)?.optString("id") == currentId }
+                        if (!currentId.isNullOrBlank() && !currentStillOpen) stopAlertNow()
+                        if (activeBookingId.isNullOrBlank() && bookings.length() > 0) {
+                            val next = bookings.optJSONObject(0) ?: return@post
+                            val normalized = JSONObject(next.toString())
+                            if (!normalized.has("booking_id")) normalized.put("booking_id", normalized.optString("id"))
+                            showBookingAlert(normalized)
+                        }
+                    }
+                } catch (error: Exception) {
+                    Log.e(TAG, "Invalid pending booking recovery response", error)
+                }
+            }
+        })
+    }
+
+    private fun showBookingAlert(data: JSONObject, persist: Boolean = true) {
         val bookingId = data.optString("booking_id")
         if (bookingId.isBlank() || activeBookingId == bookingId) return
         if (activeBookingId != null) stopAlertNow()
         activeBookingId = bookingId
+        if (persist) {
+            val saved = JSONObject(data.toString()).put("booking_id", bookingId).toString()
+            val stored = pendingBookingPrefs.edit().putString("payload", saved)
+                .putLong("saved_at", System.currentTimeMillis()).commit()
+            if (!stored) Log.e(TAG, "Could not durably persist pending booking invitation")
+        }
         QorzBookingEvents.current.value = JSONObject(data.toString())
         if (!appForeground) {
             startBookingToneAndVibration()
-            handler.post { if (activeBookingId == bookingId) invitationOverlay.show(data) }
+            handler.post {
+                if (activeBookingId != bookingId) return@post
+                if (Settings.canDrawOverlays(this)) invitationOverlay.show(data)
+                else showBookingNotification(data)
+            }
         }
         // Booking invitations are delivered through the authenticated WebSocket.
         // Foreground: render the in-app booking card. Background: render the overlay.
@@ -556,6 +635,7 @@ class FloatingBubbleService : Service() {
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(bookingId.hashCode())
         }
         QorzBookingEvents.current.value = null
+        pendingBookingPrefs.edit().clear().commit()
     }
 
     private fun sendOfflineAndClose() {
@@ -572,6 +652,48 @@ class FloatingBubbleService : Service() {
         socketConnected = false
         try { locationManager?.removeUpdates(locationListener) } catch (_: Exception) {}
         currentLocation = null
+    }
+
+    private fun createBookingNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(BOOKING_ALERT_CHANNEL_ID, "QORZ new booking invitations", NotificationManager.IMPORTANCE_HIGH)
+            channel.description = "Alerts for new QORZ bookings when the floating invitation overlay is unavailable."
+            channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
+        }
+    }
+
+    private fun showBookingNotification(data: JSONObject) {
+        val bookingId = data.optString("booking_id").ifBlank { data.optString("id") }
+        if (bookingId.isBlank()) return
+        val open = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("qorz_booking_payload", data.toString())
+        }
+        val content = PendingIntent.getActivity(this, bookingId.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        fun actionIntent(action: String, requestCode: Int): PendingIntent {
+            val intent = Intent(this, BookingActionReceiver::class.java).apply {
+                this.action = action
+                putExtra("booking_id", bookingId)
+            }
+            return PendingIntent.getBroadcast(this, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        }
+        val notification = NotificationCompat.Builder(this, BOOKING_ALERT_CHANNEL_ID)
+            .setSmallIcon(R.mipmap.qorz_hero_app_icon)
+            .setContentTitle("New QORZ booking")
+            .setContentText(data.optString("pickup", "New nearby booking"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(
+                "Pickup: ${data.optString("pickup", "—")}\nDrop: ${data.optString("drop", data.optString("dropoff", "—"))}\nFare: ₹${data.optString("fare", data.optString("estimated_fare", "—"))}"
+            ))
+            .setContentIntent(content)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setAutoCancel(false)
+            .setOngoing(true)
+            .addAction(0, "ACCEPT", actionIntent(BookingActionReceiver.ACTION_ACCEPT, bookingId.hashCode() xor 1))
+            .addAction(0, "IGNORE", actionIntent(BookingActionReceiver.ACTION_REJECT, bookingId.hashCode() xor 2))
+            .build()
+        NotificationManagerCompat.from(this).notify(bookingId.hashCode(), notification)
     }
 
     private fun createNotificationChannel() {
@@ -719,9 +841,12 @@ class FloatingBubbleService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(heartbeatRunnable)
         handler.removeCallbacks(reconnectRunnable)
+        handler.removeCallbacks(pendingRecoveryRunnable)
         try { locationManager?.removeUpdates(locationListener) } catch (_: Exception) {}
         removeBubble()
-        stopAlertNow()
+        invitationOverlay.hide()
+        stopToneAndVibration()
+        // Keep the persisted pending invitation across service/process teardown.
         try { socket?.cancel() } catch (_: Exception) {}
         socket = null
         activeSocket = null
