@@ -569,6 +569,12 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
     private val heroLiveConfigRepository by lazy { HeroLiveConfigRepository(applicationContext) }
     internal var heroLiveConfig by mutableStateOf(HeroLiveConfig())
         private set
+    internal var walletRefreshVersion by mutableIntStateOf(0)
+        private set
+
+    private fun signalWalletDataChanged() {
+        walletRefreshVersion += 1
+    }
 
     fun refreshHeroLiveConfig() {
         lifecycleScope.launch {
@@ -635,8 +641,10 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
                         QorzActivationEvents.verifiedOrder.value = orderID
                         Toast.makeText(this@MainActivity, "₹350 first recharge successful. Wallet credited.", Toast.LENGTH_LONG).show()
                     } else {
+                        signalWalletDataChanged()
                         Toast.makeText(this@MainActivity, "Recharge successful. Wallet updated.", Toast.LENGTH_LONG).show()
                     }
+                    if (activation) signalWalletDataChanged()
                 } else if (result.ok && result.body.optString("status") == "PENDING") {
                     Toast.makeText(this@MainActivity, "Payment is processing. Check again shortly.", Toast.LENGTH_LONG).show()
                 } else {
@@ -1149,11 +1157,17 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var walletLoading by remember { mutableStateOf(false) }
     var walletError by remember { mutableStateOf("") }
     var walletLastLoadedAt by remember { mutableLongStateOf(0L) }
+    val walletRefreshMutex = remember { Mutex() }
+    val tripsRefreshMutex = remember { Mutex() }
+    val dashboardRefreshMutex = remember { Mutex() }
     var tripsData by remember { mutableStateOf<JSONObject?>(null) }
     var tripsLoading by remember { mutableStateOf(false) }
     var tripsError by remember { mutableStateOf("") }
     var tripsLastLoadedAt by remember { mutableLongStateOf(0L) }
     var selected by remember { mutableStateOf(PartnerTab.HOME) }
+    var pendingAcceptedBookingId by remember {
+        mutableStateOf(activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).getString("active_booking_id", "").orEmpty())
+    }
     LaunchedEffect(liveConfig.rewardsVisible) { if (!liveConfig.rewardsVisible && selected == PartnerTab.REWARDS) selected = PartnerTab.HOME }
     var showNotifications by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
@@ -1234,33 +1248,44 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         dismissButton = { TextButton(onClick = { showExitDialog = false }, modifier = Modifier.height(44.dp).physicalButtonFeedback(), shape = RoundedCornerShape(22.dp)) { Text(QorzI18n.t("CANCEL"), color = Ink) } },
         containerColor = Color.White
     )
-    suspend fun refreshWallet() {
-        if (walletData != null && walletError.isBlank() && System.currentTimeMillis() - walletLastLoadedAt < 30_000L) return
-        walletLoading = true
+    suspend fun refreshWallet(force: Boolean = false) = walletRefreshMutex.withLock {
+        if (!force && walletData != null && walletError.isBlank() && System.currentTimeMillis() - walletLastLoadedAt < 30_000L) return@withLock
+        // Keep cached balances visible while a refresh is in flight.
+        walletLoading = walletData == null
         try {
             val result = kotlinx.coroutines.withTimeout(12_000) { activity.authenticatedGet("/api/partner/native-wallet") }
-            if (result.ok) { walletData = result.body; walletError = ""; walletLastLoadedAt = System.currentTimeMillis() }
-            else {
+            if (result.ok) {
+                walletData = result.body
+                walletError = ""
+                walletLastLoadedAt = System.currentTimeMillis()
+            } else {
+                // A failed refresh must never discard the last confirmed wallet snapshot.
                 walletError = result.message
                 if (result.message.contains("Session expired", true) || result.message.contains("sign-in required", true)) { walletError = ""; onLogout() }
             }
-        } catch (e: kotlinx.coroutines.TimeoutCancellationException) { walletError = "Request timed out. Please retry." }
-        catch (e: kotlinx.coroutines.CancellationException) { throw e }
-        catch (e: Exception) { walletError = e.message ?: "Could not refresh wallet." }
-        finally { walletLoading = false }
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            walletError = "Request timed out. Please retry."
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e
+        } catch (e: Exception) {
+            walletError = e.message ?: "Could not refresh wallet."
+        } finally { walletLoading = false }
     }
-    suspend fun refreshTrips() {
-        if (tripsData != null && tripsError.isBlank() && System.currentTimeMillis() - tripsLastLoadedAt < 30_000L) return
-        tripsLoading = true
-        tripsError = ""
+    suspend fun refreshTrips(force: Boolean = false) = tripsRefreshMutex.withLock {
+        if (!force && tripsData != null && tripsError.isBlank() && System.currentTimeMillis() - tripsLastLoadedAt < 30_000L) return@withLock
+        tripsLoading = tripsData == null
         try {
             val result = kotlinx.coroutines.withTimeout(12_000) { activity.authenticatedGet("/api/partner/native-trips") }
-            if (result.ok) { tripsData = result.body; tripsLastLoadedAt = System.currentTimeMillis() }
-            else {
+            if (result.ok) {
+                tripsData = result.body
+                tripsError = ""
+                tripsLastLoadedAt = System.currentTimeMillis()
+            } else {
+                // Retain the previous trips snapshot on transient errors.
                 tripsError = result.message
                 if (result.message.contains("Session expired", true) || result.message.contains("sign-in required", true)) { tripsError = ""; onLogout() }
             }
-        } catch (e: kotlinx.coroutines.TimeoutCancellationException) { tripsError = "Request timed out. Please retry."
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            tripsError = "Request timed out. Please retry."
         } catch (e: kotlinx.coroutines.CancellationException) { throw e
         } catch (e: Exception) {
             tripsError = e.message ?: "Could not load completed trips."
@@ -1269,32 +1294,68 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         }
     }
     var dashboardRefreshing by remember { mutableStateOf(false) }
-    suspend fun refresh(showLoader: Boolean = true) {
-        if (dashboardRefreshing) return
+    suspend fun refresh(showLoader: Boolean = true): Boolean = dashboardRefreshMutex.withLock {
         dashboardRefreshing = true
         if (showLoader) { loading = true; message = "" }
+        var succeeded = false
         try {
             val result = kotlinx.coroutines.withTimeout(12_000) { activity.authenticatedGet("/api/partner/native-dashboard") }
             if (result.ok) {
-                partner = result.body.optJSONObject("partner")
+                succeeded = true
+                partner = result.body.optJSONObject("partner") ?: partner
+                // The server response is authoritative for active-trip state.
                 activeBooking = result.body.optJSONObject("activeBooking")
-                if (partner == null) message = "Dashboard data was empty."
+                if (partner == null) message = "Dashboard data was empty." else message = ""
+            } else {
+                message = result.message
+                if (message.contains("Session expired", true) || message.contains("sign-in required", true)) onLogout()
             }
-            else { message = result.message; if (message.contains("Session expired", true) || message.contains("sign-in required", true)) onLogout() }
-        } catch (e: kotlinx.coroutines.TimeoutCancellationException) { message = "Dashboard timed out. Please retry." }
-        catch (e: kotlinx.coroutines.CancellationException) { throw e }
-        catch (e: Exception) { message = e.message ?: "Could not load dashboard." }
-        finally { if (showLoader) loading = false; dashboardRefreshing = false }
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            message = "Dashboard timed out. Please retry."
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e
+        } catch (e: Exception) {
+            message = e.message ?: "Could not load dashboard."
+        } finally {
+            if (showLoader) loading = false
+            dashboardRefreshing = false
+        }
+        succeeded
     }
     LaunchedEffect(Unit) {
         refresh()
+        // If an accepted booking was persisted before the app closed, keep Home hidden
+        // until the server has had a chance to confirm its authoritative active status.
+        if (pendingAcceptedBookingId.isNotBlank() && activeBooking == null) {
+            loading = true
+            var serverConfirmed = false
+            repeat(8) {
+                kotlinx.coroutines.delay(750)
+                val ok = refresh(showLoader = false)
+                if (ok) serverConfirmed = true
+                if (activeBooking != null) return@repeat
+            }
+            if (activeBooking != null || serverConfirmed) {
+                pendingAcceptedBookingId = ""
+                activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit().remove("active_booking_id").apply()
+                if (activeBooking != null) activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit().putString("active_booking_id", activeBooking?.optString("id").orEmpty()).apply()
+            }
+            loading = false
+        }
         while (true) {
             kotlinx.coroutines.delay(20_000)
             refresh(showLoader = false)
         }
     }
+    LaunchedEffect(activity.walletRefreshVersion) {
+        if (activity.walletRefreshVersion > 0) refreshWallet(force = true)
+    }
     LaunchedEffect(activeBooking?.optString("id")) {
-        if (activeBooking != null) selected = PartnerTab.HOME
+        if (activeBooking != null) {
+            selected = PartnerTab.HOME
+            pendingAcceptedBookingId = ""
+            activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit()
+                .putString("active_booking_id", activeBooking?.optString("id").orEmpty()).apply()
+        }
     }
     LaunchedEffect(openTripBookingId) {
         if (!openTripBookingId.isNullOrBlank()) {
@@ -1337,11 +1398,13 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                     tripBill = result.body.optJSONObject("bill")
                 }
                 activeBooking = null
+                pendingAcceptedBookingId = ""
                 activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit().remove("active_booking_id").apply()
-                // Show the next state immediately; refresh secondary lists in the background.
+                // Completion changes earnings and wallet deductions: force those snapshots to reconcile.
                 scope.launch {
                     refresh(showLoader = false)
-                    refreshTrips()
+                    refreshTrips(force = true)
+                    refreshWallet(force = true)
                 }
             } else {
                 tripOtp = ""
@@ -1354,8 +1417,18 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             Toast.makeText(activity, e.message ?: "Trip action failed.", Toast.LENGTH_LONG).show()
         } finally { tripActionBusy = false }
     }
-    LaunchedEffect(selected) { if (selected == PartnerTab.EARNINGS) { refreshWallet(); while (true) { kotlinx.coroutines.delay(30_000); refreshWallet() } } }
-    LaunchedEffect(selected) { if (selected == PartnerTab.TRIPS || selected == PartnerTab.REWARDS) refreshTrips() }
+    LaunchedEffect(selected) {
+        if (selected == PartnerTab.EARNINGS) {
+            refreshWallet()
+            while (true) { kotlinx.coroutines.delay(30_000); refreshWallet() }
+        }
+    }
+    LaunchedEffect(selected) {
+        if (selected == PartnerTab.TRIPS || selected == PartnerTab.REWARDS) {
+            refreshTrips()
+            while (true) { kotlinx.coroutines.delay(30_000); refreshTrips() }
+        }
+    }
     val p = partner
     fun toggleOnline() {
         if (online) {
@@ -1420,6 +1493,28 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                                 this.action = action
                                 putExtra("booking_id", bookingId)
                             })
+                            if (action == BookingActionReceiver.ACTION_ACCEPT) {
+                                pendingAcceptedBookingId = bookingId
+                                activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE)
+                                    .edit().putString("active_booking_id", bookingId).apply()
+                                loading = true
+                                scope.launch {
+                                    // The receiver commits the accept; poll only the read endpoint.
+                                    // Do not expose Home ONLINE while the server confirms the trip.
+                                    repeat(8) {
+                                        kotlinx.coroutines.delay(750)
+                                        val ok = refresh(showLoader = false)
+                                        if (activeBooking != null) return@launch
+                                        if (!ok) return@repeat
+                                    }
+                                    if (activeBooking == null) {
+                                        pendingAcceptedBookingId = ""
+                                        activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE)
+                                            .edit().remove("active_booking_id").apply()
+                                    }
+                                    loading = false
+                                }
+                            }
                             QorzBookingEvents.current.value = null
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1521,7 +1616,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                             )
                         } else when (animatedTab) {
                             PartnerTab.HOME -> PartnerHomeContent(p, online, activity, ::toggleOnline, null, tripOtp, { tripOtp = it }, tripActionBusy, { action -> scope.launch { performTripAction(action) } })
-                            PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet() } })
+                            PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet(force = true) } })
                             PartnerTab.REWARDS -> PartnerRewardsContent(tripsData?.optInt("completedTrips", 0) ?: 0, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
                             PartnerTab.TRIPS -> PartnerTripsContent(tripsData, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
                             PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout, { name -> activity.updateHeroProfile(name) }, { scope.launch { refresh(showLoader = false) } })
