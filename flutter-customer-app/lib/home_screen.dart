@@ -47,6 +47,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Timer? _currentLocationRefreshTimer;
   bool _bookingRefreshQueued = false;
   Future<void> Function()? _activeTrackingRefresh;
+  final Map<String, BookingRealtimeWatch> _activeBookingWatches = {};
+  final Set<String> _shownCompletedBills = {};
   bool _autoPickupLocation = true;
   int _promotionIndex = 0;
   Timer? _pickupSearchTimer, _dropSearchTimer;
@@ -416,7 +418,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final rows = cached ?? await data.loadMyBookings();
       if (!mounted) return;
       setState(() => bookings = rows);
+      _syncActiveBookingWatches(rows);
       unawaited(_refreshChatUnreadCounts(rows));
+      if (_activeTrackingRefresh == null) {
+        for (final row in rows) {
+          CustomerBooking? before;
+          for (final old in previous) {
+            if (old.id == row.id) { before = old; break; }
+          }
+          if (before != null && !before.isCompleted && !before.isCancelled && row.isCompleted &&
+              _shownCompletedBills.add(row.id)) {
+            Future<void>.microtask(() { if (mounted) _showBill(row, alreadyMarked: true); });
+          }
+        }
+      }
       if (previous.isNotEmpty) {
         for (final row in rows) {
           final status = row.status.toLowerCase();
@@ -437,6 +452,43 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     }
   }
+  void _syncActiveBookingWatches(List<CustomerBooking> rows) {
+    final activeIds = rows.where((booking) =>
+      !booking.isCompleted && !booking.isCancelled &&
+      const ['accepted', 'assigned', 'driver_assigned', 'driver_arrived', 'arrived', 'trip_started', 'in_progress']
+          .contains(booking.status.toLowerCase())
+    ).map((booking) => booking.id).toSet();
+    for (final entry in _activeBookingWatches.entries.toList()) {
+      if (!activeIds.contains(entry.key) || _activeTrackingRefresh != null) {
+        _activeBookingWatches.remove(entry.key);
+        unawaited(entry.value.close());
+      }
+    }
+    if (_activeTrackingRefresh != null) return;
+    for (final id in activeIds) {
+      if (_activeBookingWatches.containsKey(id)) continue;
+      unawaited(_watchActiveBooking(id));
+    }
+  }
+
+  Future<void> _watchActiveBooking(String bookingId) async {
+    try {
+      final watch = await data.watchBooking(bookingId, () {
+        if (mounted && _activeTrackingRefresh == null) unawaited(_loadBookings());
+      });
+      final stillActive = bookings.any((booking) => booking.id == bookingId &&
+          !booking.isCompleted && !booking.isCancelled);
+      if (!mounted || !stillActive || _activeTrackingRefresh != null) {
+        await watch.close();
+        return;
+      }
+      final existing = _activeBookingWatches.putIfAbsent(bookingId, () => watch);
+      if (!identical(existing, watch)) await watch.close();
+    } catch (_) {
+      // Booking status will refresh on the next app resume or active-trip event.
+    }
+  }
+
   Future<void> _refreshChatUnreadCounts([List<CustomerBooking>? source]) async {
     if (_chatUnreadRefreshing || !mounted) return;
     _chatUnreadRefreshing = true;
@@ -1999,6 +2051,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     }
     _activeTrackingRefresh = () => refreshTracking(refreshBooking: true);
+    final homeWatch = _activeBookingWatches.remove(booking.id);
+    if (homeWatch != null) unawaited(homeWatch.close());
     BookingRealtimeWatch? realtimeWatch;
     // Only live map/ETA data refreshes on a short interval. Booking state is event-driven.
     timer = Timer.periodic(const Duration(seconds: 3), (_) => refreshTracking());
@@ -2014,7 +2068,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (realtimeWatch != null) unawaited(realtimeWatch.close());
   }
 
-  Future<void> _showBill(CustomerBooking b) async {
+  Future<void> _showBill(CustomerBooking b, {bool alreadyMarked = false}) async {
+    if (!alreadyMarked && !_shownCompletedBills.add(b.id)) return;
     final amount = b.billAmount;
     await showDialog<void>(
       context: context,
@@ -2369,6 +2424,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     pickup.dispose();
     destination.dispose();
     _promotionTimer?.cancel();
+    for (final watch in _activeBookingWatches.values) {
+      unawaited(watch.close());
+    }
+    _activeBookingWatches.clear();
     _currentLocationRefreshTimer?.cancel();
     _pickupSearchTimer?.cancel();
     _dropSearchTimer?.cancel();
