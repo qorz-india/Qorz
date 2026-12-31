@@ -2201,24 +2201,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ]),
                 const SizedBox(height: 10),
                 if (current.pickup.isNotEmpty) RichText(text: TextSpan(style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk), children: [TextSpan(text: tx('Pickup').toUpperCase() + '  ', style: const TextStyle(color: Color(0xFF23834A))), TextSpan(text: current.pickup)])),
-                if (!searching) Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [
-                  Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? tx('ETA') + '  ' + tx('Calculating…') : tx('ETA') + '  ' + tx('Location unavailable')) : tx('ETA') + '  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
-                  Expanded(child: Text(liveDistanceKm == null ? (locationPending ? tx('Distance') + '  ' + tx('Calculating…') : tx('Distance') + '  ' + tx('Location unavailable')) : tx('Distance') + '  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
-                ])),
-                if (!searching && etaAt != null) Padding(padding: const EdgeInsets.only(top: 2),
-                  child: Text(tx('Expected arrival') + '  ${TimeOfDay.fromDateTime(etaAt).format(ctx)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
-                if (current.dropoff.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5), child: RichText(text: TextSpan(style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk), children: [TextSpan(text: tx('Drop').toUpperCase() + '  ', style: const TextStyle(color: qorzRed)), TextSpan(text: current.dropoff)]))),
-                if (!searching && onTrip) Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [
-                  Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? tx('ETA') + '  ' + tx('Calculating…') : tx('ETA') + '  ' + tx('Location unavailable')) : tx('ETA') + '  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
-                  Expanded(child: Text(liveDistanceKm == null ? (locationPending ? tx('Distance') + '  ' + tx('Calculating…') : tx('Distance') + '  ' + tx('Location unavailable')) : tx('Distance') + '  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
-                ])),
-                if (!searching && onTrip && etaAt != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(tx('Expected arrival') + '  ${TimeOfDay.fromDateTime(etaAt).format(ctx)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
                 if (!searching && !onTrip) Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [
                   Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? tx('ETA') + '  ' + tx('Calculating…') : tx('ETA') + '  ' + tx('Location unavailable')) : tx('ETA') + '  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
                   Expanded(child: Text(liveDistanceKm == null ? (locationPending ? tx('Distance') + '  ' + tx('Calculating…') : tx('Distance') + '  ' + tx('Location unavailable')) : tx('Distance') + '  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
                 ])),
                 if (!searching && !onTrip && etaAt != null) Padding(padding: const EdgeInsets.only(top: 2),
                   child: Text(tx('Expected arrival') + '  ${TimeOfDay.fromDateTime(etaAt).format(ctx)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
+
+                if (current.dropoff.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5), child: RichText(text: TextSpan(style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk), children: [TextSpan(text: tx('Drop').toUpperCase() + '  ', style: const TextStyle(color: qorzRed)), TextSpan(text: current.dropoff)]))),
+                if (!searching && onTrip) Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [
+                  Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? tx('ETA') + '  ' + tx('Calculating…') : tx('ETA') + '  ' + tx('Location unavailable')) : tx('ETA') + '  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+                  Expanded(child: Text(liveDistanceKm == null ? (locationPending ? tx('Distance') + '  ' + tx('Calculating…') : tx('Distance') + '  ' + tx('Location unavailable')) : tx('Distance') + '  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+                ])),
+                if (!searching && onTrip && etaAt != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(tx('Expected arrival') + '  ${TimeOfDay.fromDateTime(etaAt).format(ctx)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
+
         if (!searching)
           Padding(padding: const EdgeInsets.only(top: 7), child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             Expanded(flex: 6, child: Row(children: [
@@ -2325,7 +2321,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           padding: const EdgeInsets.only(right: 4),
                           child: OutlinedButton(
                             onPressed: () { Navigator.pop(ctx); _cancelBooking(current); },
-                            child: FittedBox(fit: BoxFit.scaleDown, child: Text(tx('CANCEL BOOKING'))),
+                            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 4)),
+                            child: FittedBox(fit: BoxFit.scaleDown, child: Text(tx('CANCEL BOOKING'), maxLines: 1, softWrap: false)),
                           ),
                         ),
                       ),
@@ -2340,7 +2337,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             label: FittedBox(fit: BoxFit.scaleDown, child: Text(tx('CALL SUPPORT'), maxLines: 1, softWrap: false, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800))),
                             style: FilledButton.styleFrom(
                               backgroundColor: qorzOrange,
-                              minimumSize: const Size(0, 44),
+                              minimumSize: const Size(0, 48),
                               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                             ),
@@ -2375,7 +2372,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 icon: const Icon(Icons.chat_bubble_outline, size: 17),
                                 label: FittedBox(fit: BoxFit.scaleDown, child: Text(tx('CHAT'), maxLines: 1, softWrap: false, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))),
                                 style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(0, 44),
+                                  backgroundColor: arrived ? qorzOrange : Colors.white,
+                                  foregroundColor: arrived ? Colors.white : qorzOrange,
+                                  side: BorderSide(color: arrived ? qorzOrange : const Color(0xFFECE2DC)),
+                                  minimumSize: const Size(0, 48),
                                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                 ),
