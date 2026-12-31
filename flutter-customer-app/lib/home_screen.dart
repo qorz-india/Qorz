@@ -1654,7 +1654,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final dropLat = booking.dropLat ?? double.tryParse(booking.details['drop_lat']?.toString() ?? '');
         final dropLng = booking.dropLng ?? double.tryParse(booking.details['drop_lng']?.toString() ?? '');
         final hasSearchMap = pickupLat != null && pickupLng != null;
-        final searchCenter = hasSearchMap ? LatLng(pickupLat!, pickupLng!) : const LatLng(0, 0);
+        final searchCenter = hasSearchMap ? LatLng(pickupLat, pickupLng) : const LatLng(0, 0);
         final searchFare = booking.estimatedFare > 0 ? booking.estimatedFare : booking.paymentAmount;
         return Scaffold(
           backgroundColor: Colors.white,
