@@ -30,6 +30,7 @@ abstract final class QorzDesign {
     );
     return ThemeData(
       useMaterial3: true,
+      splashFactory: InkRipple.splashFactory,
       brightness: Brightness.light,
       colorScheme: scheme,
       scaffoldBackgroundColor: canvas,
