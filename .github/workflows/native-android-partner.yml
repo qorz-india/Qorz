@@ -141,11 +141,12 @@ jobs:
             exit 1
           fi
           grep -q 'USAGE_NOTIFICATION' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
-          grep -q 'VISIBILITY_PRIVATE' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
-          grep -q 'VISIBILITY_PRIVATE' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
           grep -q 'Settings.canDrawOverlays' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
-          grep -q 'qorz_booking_alerts_v4' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
-          grep -q 'qorz_booking_alerts_v4' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
+          grep -q 'invitationOverlay.show(data)' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'Ignoring legacy booking push' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
+          grep -q 'customer_chat_message' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
+          ! grep -q 'qorz_booking_alerts_v4' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          ! grep -q 'showBookingFallback' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
       - name: Run Hero unit tests
         run: gradle --no-daemon testDebugUnitTest
       - name: Build minimized ARM64 Hero release APK
