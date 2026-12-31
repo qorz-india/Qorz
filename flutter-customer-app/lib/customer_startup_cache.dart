@@ -10,14 +10,18 @@ class CustomerStartupCache {
   static Future<void> preload() => _pending ??= _load();
 
   static Future<void> _load() async {
-    const storage = FlutterSecureStorage();
-    final userId = await storage.read(key: 'customer_user_id');
-    if (userId == null || userId.isEmpty) return;
-    final service = CustomerDataService();
-    await Future.wait([
-      service.loadMyBookings().then((rows) { _bookings = rows; }).catchError((_) {}),
-      service.loadSavedLocations().then((rows) { _savedLocations = rows; }).catchError((_) {}),
-    ]);
+    try {
+      const storage = FlutterSecureStorage();
+      final userId = await storage.read(key: 'customer_user_id');
+      if (userId == null || userId.isEmpty) return;
+      final service = CustomerDataService();
+      await Future.wait([
+        service.loadMyBookings().then((rows) { _bookings = rows; }).catchError((_) {}),
+        service.loadSavedLocations().then((rows) { _savedLocations = rows; }).catchError((_) {}),
+      ]);
+    } catch (_) {
+      // The regular Home first-load path remains available if secure storage is unavailable.
+    }
   }
 
   static Future<List<CustomerBooking>?> takeBookings() async {
