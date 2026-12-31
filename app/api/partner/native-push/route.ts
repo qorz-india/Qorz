@@ -151,7 +151,17 @@ export async function POST(request: NextRequest) {
       });
       const rpc = action === "accept" ? "qorz_partner_accept_booking" : "qorz_partner_decline_booking";
       const { data, error } = await userClient.rpc(rpc, { p_booking_id: bookingId });
-      if (error) return NextResponse.json({ error: error.message }, { status: 409 });
+      if (error) {
+        const message = String(error.message || "").toLowerCase();
+        // Keep database/RPC internals out of the Hero UI. A booking race is an
+        // expected conflict, not a raw server error that should be shown to users.
+        const friendly = message.includes("no longer available") || message.includes("already accepted") || message.includes("not available")
+          ? "This booking is no longer available. Another Hero may have accepted it, or the booking was cancelled. Refresh your booking list."
+          : action === "accept"
+            ? "Could not accept this booking right now. Refresh your booking list and try again."
+            : "Could not update this booking right now. Please try again.";
+        return NextResponse.json({ error: friendly, code: "BOOKING_ACTION_CONFLICT" }, { status: 409 });
+      }
       return NextResponse.json({ ok: true, action, result: data });
     }
 
