@@ -2481,7 +2481,7 @@ private fun ActiveTripScreen(
                     Box(contentAlignment = Alignment.Center) {
                         Text(QorzI18n.t("CHAT"), color = Orange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                         if (heroChatUnread > 0) Box(
-                            Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-5).dp)
+                            Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 2.dp)
                                 .background(Color(0xFFD93025), RoundedCornerShape(12.dp))
                                 .padding(horizontal = 5.dp, vertical = 2.dp)
                         ) {
