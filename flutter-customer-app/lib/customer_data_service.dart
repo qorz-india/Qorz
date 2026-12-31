@@ -260,7 +260,7 @@ class CustomerDataService {
 
   Future<Map<String, dynamic>?> loadAssignedDriverLocation(String driverId) async {
     final uri = Uri.parse('$_url/rest/v1/driver_profiles').replace(queryParameters: {
-      'select': 'current_lat,current_lng,current_bearing,location_updated_at,full_name,phone,vehicle_type,vehicle_number',
+      'select': 'current_lat,current_lng,current_bearing,location_updated_at,full_name,phone,vehicle_type,vehicle_number,profile_photo_path,profile_details',
       'user_id': 'eq.' + driverId,
       'limit': '1',
     });
@@ -268,7 +268,41 @@ class CustomerDataService {
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     final rows = jsonDecode(response.body) as List<dynamic>;
     if (rows.isEmpty) return null;
-    return Map<String, dynamic>.from(rows.first as Map);
+    final profile = Map<String, dynamic>.from(rows.first as Map);
+    final details = profile['profile_details'] is Map
+        ? Map<String, dynamic>.from(profile['profile_details'] as Map)
+        : <String, dynamic>{};
+    final paths = details['document_paths'] is Map
+        ? Map<String, dynamic>.from(details['document_paths'] as Map)
+        : <String, dynamic>{};
+    final photoPath = (profile['profile_photo_path'] ?? paths['selfie'] ?? paths['profilePhoto'] ??
+        details['profilePhotoPath'] ?? details['profile_photo_path'])?.toString().trim() ?? '';
+    if (photoPath.startsWith('https://') || photoPath.startsWith('http://')) {
+      profile['profile_photo_url'] = photoPath;
+    } else if (photoPath.isNotEmpty) {
+      try {
+        final encodedPath = photoPath.split('/').map(Uri.encodeComponent).join('/');
+        final signed = await _qorzHttp.post(
+          Uri.parse('$_url/storage/v1/object/sign/partner-photos/$encodedPath'),
+          headers: await _headers(),
+          body: jsonEncode({'expiresIn': 3600}),
+        ).timeout(const Duration(seconds: 10));
+        if (signed.statusCode >= 200 && signed.statusCode < 300) {
+          final payload = jsonDecode(signed.body) as Map<String, dynamic>;
+          final signedUrl = payload['signedURL']?.toString() ?? payload['signedUrl']?.toString();
+          if (signedUrl != null && signedUrl.isNotEmpty) {
+            profile['profile_photo_url'] = signedUrl.startsWith('http')
+                ? signedUrl
+                : '$_url/storage/v1${signedUrl.startsWith('/') ? signedUrl : '/$signedUrl'}';
+          }
+        }
+      } catch (_) {
+        // Keep the Hero details visible when the private profile photo is unavailable.
+      }
+    }
+    profile['rating'] ??= details['rating'] ?? details['average_rating'] ?? details['hero_rating'];
+    profile['total_trips'] ??= details['total_trips'] ?? details['rating_count'];
+    return profile;
   }
 
   Future<List<Map<String, dynamic>>> loadTripLocations(String bookingId) async {
