@@ -190,9 +190,16 @@ class FloatingBubbleService : Service() {
                 appForeground = false
                 setBubbleShouldShow(true)
                 showBubble()
+                // A booking received while foregrounded must still become the
+                // 40% invitation overlay when the Hero app is backgrounded.
+                QorzBookingEvents.current.value?.let { booking ->
+                    if (booking.optString("booking_id") == activeBookingId) invitationOverlay.show(booking)
+                }
             }
             ACTION_APP_FOREGROUND, ACTION_ENABLE -> {
                 appForeground = true
+                // Foreground uses only the in-app invitation card.
+                invitationOverlay.hide()
                 setBubbleShouldShow(false)
                 removeBubble()
             }
