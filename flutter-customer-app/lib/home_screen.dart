@@ -1883,6 +1883,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _cancelBooking(CustomerBooking booking) async {
     if (!_cancellingBookings.add(booking.id)) return;
+    final cancelLanguage = (await storage.read(key: 'customer_language') ?? 'en').toLowerCase();
+    String cancelText(String key) {
+      const labels = <String, Map<String, String>>{
+        'kn': {'Cancel booking?':'ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಬೇಕೇ?','Are you sure you want to cancel this booking?':'ಈ ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಲು ಖಚಿತವೇ?','YES, CANCEL':'ಹೌದು, ರದ್ದುಮಾಡಿ','NO':'ಬೇಡ'},
+        'ta': {'Cancel booking?':'முன்பதிவை ரத்து செய்யவா?','Are you sure you want to cancel this booking?':'இந்த முன்பதிவை ரத்து செய்ய விரும்புகிறீர்களா?','YES, CANCEL':'ஆம், ரத்து செய்','NO':'வேண்டாம்'},
+        'te': {'Cancel booking?':'బుకింగ్ రద్దు చేయాలా?','Are you sure you want to cancel this booking?':'ఈ బుకింగ్‌ను రద్దు చేయాలనుకుంటున్నారా?','YES, CANCEL':'అవును, రద్దు చేయండి','NO':'వద్దు'},
+        'hi': {'Cancel booking?':'बुकिंग रद्द करें?','Are you sure you want to cancel this booking?':'क्या आप यह बुकिंग रद्द करना चाहते हैं?','YES, CANCEL':'हाँ, रद्द करें','NO':'नहीं'}
+      };
+      return labels[cancelLanguage]?[key] ?? key;
+    }
     if (!_bookingCanCancel(booking)) {
       _cancellingBookings.remove(booking.id);
       _notice('This booking can no longer be cancelled in the app.', error: true);
