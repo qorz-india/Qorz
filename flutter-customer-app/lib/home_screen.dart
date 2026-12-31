@@ -2399,7 +2399,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ],
       ),
     );
-    if (mounted && amount > 0) await _showCustomerRating(b);
+    // Rating is available after trip completion even when the fare is still syncing.
+    if (mounted) await _showCustomerRating(b);
   }
 
   Future<void> _showCustomerRating(CustomerBooking booking) async {
