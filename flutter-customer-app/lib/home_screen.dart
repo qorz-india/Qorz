@@ -2446,6 +2446,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
             ])),
             actions: [
+              TextButton.icon(
+                onPressed: () => _downloadReceipt(latest),
+                icon: const Icon(Icons.receipt_long_rounded, size: 17),
+                label: const Text('RECEIPT'),
+              ),
+              TextButton.icon(
+                onPressed: () => launchUrl(
+                  Uri.parse('https://wa.me/918147004744?text=' + Uri.encodeComponent(
+                    'I need help with completed booking ' + (latest.code.isEmpty ? latest.id : latest.code))),
+                  mode: LaunchMode.externalApplication),
+                icon: const Icon(Icons.report_problem_outlined, size: 17),
+                label: const Text('REPORT ISSUE'),
+              ),
               SizedBox(width: double.infinity, child: FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: qorzOrange,
