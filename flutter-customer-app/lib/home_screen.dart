@@ -2178,7 +2178,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (homeWatch != null) unawaited(homeWatch.close());
     BookingRealtimeWatch? realtimeWatch;
     // Only live map/ETA data refreshes on a short interval. Booking state is event-driven.
-    timer = Timer.periodic(const Duration(seconds: 3), (_) => refreshTracking());
+    // Poll persisted booking state as well as live GPS so pickup, OTP, trip start and completion
+    // advance automatically even if a realtime event is missed or the socket reconnects.
+    timer = Timer.periodic(const Duration(seconds: 3), (_) => refreshTracking(refreshBooking: true));
     unawaited(refreshTracking(refreshBooking: true));
     try {
       final watch = await data.watchBooking(booking.id, () => unawaited(refreshTracking(refreshBooking: true)));
@@ -2218,7 +2220,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ],
       ),
     );
-    if (mounted && amount > 0) await _showCustomerRating(b);
+    if (mounted) await _showCustomerRating(b);
   }
 
   Future<void> _showCustomerRating(CustomerBooking booking) async {
