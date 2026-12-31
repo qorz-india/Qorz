@@ -2072,6 +2072,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }
         final arrived = ['driver_arrived', 'arrived', 'trip_started', 'in_progress', 'trip_completed', 'completed'].contains(current.status.toLowerCase());
         final normalizedStatus = current.status.toLowerCase();
+        final onTrip = normalizedStatus == 'trip_started' || normalizedStatus == 'in_progress';
         final searching = normalizedStatus == 'requested' || normalizedStatus == 'searching';
         // Use the existing live road ETA to pickup; switch the display when five minutes or less remain.
         final arrivingSoon = normalizedStatus == 'arriving_soon' || normalizedStatus == 'near_pickup' || d['arriving_soon'] == true || (liveEtaMinutes != null && liveEtaMinutes! <= 5);
@@ -2082,19 +2083,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final originalFare = current.estimatedFare > 0 ? current.estimatedFare : current.paymentAmount;
         final serviceType = (d['service_type'] ?? d['service'] ?? current.details['service_type'] ?? '').toString();
         final bookedVehicle = (d['vehicle_type'] ?? d['selected_vehicle'] ?? d['driver_vehicle_type'] ?? '').toString();
-        final paymentLabel = (current.paymentMethod ?? '').trim();
+        
         final isDriverBooking = serviceType.toLowerCase().contains('driver');
         final bookedVehicleName = (isDriverBooking ? d['customer_vehicle_type'] : (d['driver_vehicle_type'] ?? d['vehicle_type']))?.toString();
-        final bookedVehicleModel = (isDriverBooking ? d['customer_vehicle_model'] : (d['vehicle_model'] ?? d['model']))?.toString();
-        final bookedVehicleColor = (isDriverBooking ? d['customer_vehicle_color'] : (d['vehicle_color'] ?? d['color']))?.toString();
         final bookedVehiclePlate = (isDriverBooking ? d['customer_vehicle_number'] : (d['vehicle_number'] ?? d['driver_vehicle_number']))?.toString();
         final pickupNote = (d['pickup_note'] ?? d['landmark'] ?? '').toString().trim();
         final etaAt = liveEtaMinutes == null ? null : DateTime.now().add(Duration(minutes: liveEtaMinutes!.ceil()));
         final arrivedAt = DateTime.tryParse(d['driver_arrived_at']?.toString() ?? '')?.toLocal();
         final waitingFor = arrivedAt == null ? null : DateTime.now().difference(arrivedAt);
-        final vehiclePhoto = (serviceType.toLowerCase().contains('driver')
-            ? (d['customer_vehicle_image_url'] ?? d['customer_vehicle_photo_url'])
-            : (d['vehicle_image_url'] ?? d['vehicle_photo_url']))?.toString();
         final profileDetails = d['profile_details'] is Map ? Map<String, dynamic>.from(d['profile_details'] as Map) : <String, dynamic>{};
         final heroPhoto = (d['profile_photo_url'] ?? d['avatar_url'] ?? d['driver_photo_url'])?.toString();
         final heroRating = d['rating'] ?? profileDetails['rating'] ?? profileDetails['average_rating'] ?? profileDetails['hero_rating'];
@@ -2183,8 +2179,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
               decoration: const BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: Color(0x16000000), blurRadius: 12, offset: Offset(0, -4))]),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(searching ? tx('Searching for your Hero') : (normalizedStatus == 'driver_arrived' || normalizedStatus == 'arrived') ? tx('Hero Arrived') : arrivingSoon ? tx('Arriving Soon') : tx(_bookingDisplayStatus(current)), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzOrange, fontSize: 17)),
-                if (searching) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${tx('Searching for')} ${DateTime.now().difference(current.createdAt ?? trackingStartedAt).inMinutes} ${tx('min • Still looking for an available Hero')}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
+                Text(searching ? tx('Searching for nearby Heroes') : (normalizedStatus == 'driver_arrived' || normalizedStatus == 'arrived') ? tx('Hero Arrived') : arrivingSoon ? tx('Arriving Soon') : tx(_bookingDisplayStatus(current)), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzOrange, fontSize: 17)),
                 if (searching) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 4)),
                 if (trackingOffline) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tx('Internet connection lost. ETA and distance are temporarily hidden until live updates return.'), style: const TextStyle(fontSize: 11, color: qorzRed, fontWeight: FontWeight.w700))),
                 const SizedBox(height: 9),
@@ -2206,12 +2201,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ]),
                 const SizedBox(height: 10),
                 if (current.pickup.isNotEmpty) RichText(text: TextSpan(style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk), children: [TextSpan(text: tx('Pickup').toUpperCase() + '  ', style: const TextStyle(color: Color(0xFF23834A))), TextSpan(text: current.pickup)])),
-                if (current.dropoff.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5), child: RichText(text: TextSpan(style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk), children: [TextSpan(text: tx('Drop').toUpperCase() + '  ', style: const TextStyle(color: qorzRed)), TextSpan(text: current.dropoff)]))),
                 if (!searching) Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [
                   Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? tx('ETA') + '  ' + tx('Calculating…') : tx('ETA') + '  ' + tx('Location unavailable')) : tx('ETA') + '  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
                   Expanded(child: Text(liveDistanceKm == null ? (locationPending ? tx('Distance') + '  ' + tx('Calculating…') : tx('Distance') + '  ' + tx('Location unavailable')) : tx('Distance') + '  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
                 ])),
                 if (!searching && etaAt != null) Padding(padding: const EdgeInsets.only(top: 2),
+                  child: Text(tx('Expected arrival') + '  ${TimeOfDay.fromDateTime(etaAt).format(ctx)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
+                if (current.dropoff.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5), child: RichText(text: TextSpan(style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk), children: [TextSpan(text: tx('Drop').toUpperCase() + '  ', style: const TextStyle(color: qorzRed)), TextSpan(text: current.dropoff)]))),
+                if (!searching && onTrip) Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [
+                  Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? tx('ETA') + '  ' + tx('Calculating…') : tx('ETA') + '  ' + tx('Location unavailable')) : tx('ETA') + '  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+                  Expanded(child: Text(liveDistanceKm == null ? (locationPending ? tx('Distance') + '  ' + tx('Calculating…') : tx('Distance') + '  ' + tx('Location unavailable')) : tx('Distance') + '  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+                ])),
+                if (!searching && onTrip && etaAt != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(tx('Expected arrival') + '  ${TimeOfDay.fromDateTime(etaAt).format(ctx)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
+                if (!searching && !onTrip) Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [
+                  Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? tx('ETA') + '  ' + tx('Calculating…') : tx('ETA') + '  ' + tx('Location unavailable')) : tx('ETA') + '  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+                  Expanded(child: Text(liveDistanceKm == null ? (locationPending ? tx('Distance') + '  ' + tx('Calculating…') : tx('Distance') + '  ' + tx('Location unavailable')) : tx('Distance') + '  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+                ])),
+                if (!searching && !onTrip && etaAt != null) Padding(padding: const EdgeInsets.only(top: 2),
                   child: Text(tx('Expected arrival') + '  ${TimeOfDay.fromDateTime(etaAt).format(ctx)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
         if (!searching)
           Padding(padding: const EdgeInsets.only(top: 7), child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
