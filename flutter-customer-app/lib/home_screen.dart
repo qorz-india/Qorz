@@ -1704,7 +1704,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 12),
                 Wrap(spacing: 12, runSpacing: 6, children: [
                   Text('Booking ID  ' + (booking.code.isEmpty ? booking.id : booking.code), style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
-                  if ((booking.paymentMethod ?? '').isNotEmpty) Text(booking.paymentMethod!, style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
+                  if ((booking.paymentMethod ?? '').isNotEmpty) Text(booking.paymentMethod ?? '', style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
                   if (searchFare > 0) Text('₹' + searchFare.toStringAsFixed(0), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: qorzInk)),
                 ]),
                 const SizedBox(height: 10),
@@ -1732,7 +1732,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         await data.restartCustomerSearch(booking);
                         final ok = await data.dispatchCustomerBooking(booking.id);
                         if (!ok && mounted) setDialogState(() { elapsed = 60; timedOut = true; dispatchFailed = true; });
-                      } catch (e) {
+                      } catch (_) {
                         if (mounted) setDialogState(() { elapsed = 60; timedOut = true; dispatchFailed = true; });
                       }
                     },
