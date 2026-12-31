@@ -2452,6 +2452,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _showBill(CustomerBooking b, {bool alreadyMarked = false}) async {
     if (!alreadyMarked && !_shownCompletedBills.add(b.id)) return;
+    var billLanguage = (await storage.read(key: 'customer_language') ?? 'en').toLowerCase();
+    if (!const ['en', 'kn', 'ta', 'te', 'hi'].contains(billLanguage)) billLanguage = 'en';
+    String bt(String key) {
+      const labels = <String, Map<String, String>>{
+        'kn': {'Trip Completed':'ಪ್ರಯಾಣ ಪೂರ್ಣಗೊಂಡಿದೆ','Fare updating':'ದರ ನವೀಕರಿಸಲಾಗುತ್ತಿದೆ','Payment method':'ಪಾವತಿ ವಿಧಾನ','Payment status':'ಪಾವತಿ ಸ್ಥಿತಿ','PAID':'ಪಾವತಿಸಲಾಗಿದೆ','PENDING':'ಬಾಕಿ ಇದೆ','Payment received. Your trip is complete.':'ಪಾವತಿ ಸ್ವೀಕರಿಸಲಾಗಿದೆ. ನಿಮ್ಮ ಪ್ರಯಾಣ ಪೂರ್ಣಗೊಂಡಿದೆ.','UPI payment is pending. Complete payment to your Hero; this screen updates after the Hero confirms receipt.':'UPI ಪಾವತಿ ಬಾಕಿಯಿದೆ. ಹೀರೋಗೆ ಪಾವತಿಸಿ; ಅವರು ದೃಢಪಡಿಸಿದ ನಂತರ ಸ್ಥಿತಿ ನವೀಕರಿಸುತ್ತದೆ.','Cash of':'ನಗದು ಮೊತ್ತ','is payable to your Hero. This screen updates after the Hero confirms collection.':'ಹೀರೋಗೆ ಪಾವತಿಸಬೇಕು. ಅವರು ಸ್ವೀಕರಿಸಿದ ನಂತರ ಸ್ಥಿತಿ ನವೀಕರಿಸುತ್ತದೆ.','Pickup':'ಪಿಕಪ್','Drop':'ಗಮ್ಯಸ್ಥಾನ','Actual distance':'ನಿಜವಾದ ದೂರ','Not recorded':'ದಾಖಲಾಗಿಲ್ಲ','Trip duration':'ಪ್ರಯಾಣದ ಅವಧಿ','Booking ID':'ಬುಕಿಂಗ್ ಐಡಿ','RECEIPT':'ರಸೀದಿ','REPORT ISSUE':'ದೂರು ದಾಖಲಿಸಿ','DONE':'ಮುಗಿಸಿ','WAITING FOR PAYMENT':'ಪಾವತಿಗಾಗಿ ಕಾಯುತ್ತಿದೆ'},
+        'ta': {'Trip Completed':'பயணம் முடிந்தது','Fare updating':'கட்டணம் புதுப்பிக்கப்படுகிறது','Payment method':'கட்டண முறை','Payment status':'கட்டண நிலை','PAID':'செலுத்தப்பட்டது','PENDING':'நிலுவையில்','Payment received. Your trip is complete.':'கட்டணம் பெறப்பட்டது. உங்கள் பயணம் முடிந்தது.','UPI payment is pending. Complete payment to your Hero; this screen updates after the Hero confirms receipt.':'UPI கட்டணம் நிலுவையில் உள்ளது. ஹீரோவுக்கு செலுத்துங்கள்; அவர் உறுதிப்படுத்தியதும் நிலை புதுப்பிக்கப்படும்.','Pickup':'பிக்கப்','Drop':'இறங்கும் இடம்','Actual distance':'உண்மையான தூரம்','Not recorded':'பதிவு செய்யப்படவில்லை','Trip duration':'பயண நேரம்','Booking ID':'முன்பதிவு எண்','RECEIPT':'ரசீது','REPORT ISSUE':'புகார் அளிக்க','DONE':'முடிந்தது','WAITING FOR PAYMENT':'கட்டணத்திற்காக காத்திருக்கிறது'},
+        'te': {'Trip Completed':'ప్రయాణం పూర్తయింది','Fare updating':'ధర నవీకరిస్తోంది','Payment method':'చెల్లింపు విధానం','Payment status':'చెల్లింపు స్థితి','PAID':'చెల్లించబడింది','PENDING':'పెండింగ్','Payment received. Your trip is complete.':'చెల్లింపు అందింది. మీ ప్రయాణం పూర్తయింది.','UPI payment is pending. Complete payment to your Hero; this screen updates after the Hero confirms receipt.':'UPI చెల్లింపు పెండింగ్‌లో ఉంది. హీరోకు చెల్లించండి; వారు నిర్ధారించిన తర్వాత స్థితి మారుతుంది.','Pickup':'పికప్','Drop':'గమ్యస్థానం','Actual distance':'నిజమైన దూరం','Not recorded':'నమోదు కాలేదు','Trip duration':'ప్రయాణ వ్యవధి','Booking ID':'బుకింగ్ ఐడి','RECEIPT':'రసీదు','REPORT ISSUE':'సమస్యను నివేదించండి','DONE':'పూర్తి','WAITING FOR PAYMENT':'చెల్లింపు కోసం వేచి ఉంది'},
+        'hi': {'Trip Completed':'यात्रा पूरी हुई','Fare updating':'किराया अपडेट हो रहा है','Payment method':'भुगतान का तरीका','Payment status':'भुगतान की स्थिति','PAID':'भुगतान हुआ','PENDING':'बाकी है','Payment received. Your trip is complete.':'भुगतान मिल गया। आपकी यात्रा पूरी हुई।','UPI payment is pending. Complete payment to your Hero; this screen updates after the Hero confirms receipt.':'UPI भुगतान बाकी है। हीरो को भुगतान करें; पुष्टि के बाद स्थिति अपडेट होगी।','Pickup':'पिकअप','Drop':'गंतव्य','Actual distance':'वास्तविक दूरी','Not recorded':'दर्ज नहीं है','Trip duration':'यात्रा की अवधि','Booking ID':'बुकिंग आईडी','RECEIPT':'रसीद','REPORT ISSUE':'समस्या बताएं','DONE':'पूरा','WAITING FOR PAYMENT':'भुगतान की प्रतीक्षा'}
+      };
+      return labels[billLanguage]?[key] ?? key;
+    }
     var latest = b;
     Timer? paymentPoll;
     var pollBusy = false;
@@ -2493,40 +2504,40 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ? finished.difference(started).inMinutes.clamp(0, 100000) : 0);
           return AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-            title: const Text('Trip Completed', style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
+            title: Text(bt('Trip Completed'), style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
             content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Center(child: Text(amount > 0 ? '₹' + amount.toStringAsFixed(0) : 'Fare updating',
+              Center(child: Text(amount > 0 ? '₹' + amount.toStringAsFixed(0) : bt('Fare updating'),
                 style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w900, color: qorzInk))),
               const SizedBox(height: 10),
-              Text('Payment method  ·  $paymentMethod', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              Text(bt('Payment method') + '  ·  $paymentMethod', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
-              Text('Payment status  ·  ${paid ? 'PAID' : 'PENDING'}',
+              Text(bt('Payment status') + '  ·  ${paid ? bt('PAID') : bt('PENDING')}',
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: paid ? const Color(0xFF218653) : qorzOrange)),
               const SizedBox(height: 8),
               Text(paid
-                  ? 'Payment received. Your trip is complete.'
+                  ? bt('Payment received. Your trip is complete.')
                   : isUpi
-                      ? 'UPI payment is pending. Complete payment to your Hero; this screen updates after the Hero confirms receipt.'
+                      ? bt('UPI payment is pending. Complete payment to your Hero; this screen updates after the Hero confirms receipt.')
                       : 'Cash of ₹${amount.toStringAsFixed(0)} is payable to your Hero. This screen updates after the Hero confirms collection.',
                 style: const TextStyle(fontSize: 12, color: Color(0xFF786F66), height: 1.35)),
               const Divider(height: 22),
-              Text('Pickup  ·  ${latest.pickup}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+              Text(bt('Pickup') + '  ·  ${latest.pickup}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
               const SizedBox(height: 5),
-              Text('Drop  ·  ${latest.dropoff}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+              Text(bt('Drop') + '  ·  ${latest.dropoff}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
-              Text(actualKm > 0 ? 'Actual distance  ·  ${actualKm.toStringAsFixed(2)} km' : 'Actual distance  ·  Not recorded',
+              Text(actualKm > 0 ? bt('Actual distance') + '  ·  ${actualKm.toStringAsFixed(2)} km' : bt('Actual distance') + '  ·  ' + bt('Not recorded'),
                 style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
               if (durationMinutes > 0) Padding(padding: const EdgeInsets.only(top: 4),
-                child: Text('Trip duration  ·  $durationMinutes min', style: const TextStyle(fontSize: 11, color: Color(0xFF786F66)))),
+                child: Text(bt('Trip duration') + '  ·  $durationMinutes min', style: const TextStyle(fontSize: 11, color: Color(0xFF786F66)))),
               const SizedBox(height: 5),
-              Text('Booking ID  ·  ${latest.code.isEmpty ? latest.id : latest.code}',
+              Text(bt('Booking ID') + '  ·  ${latest.code.isEmpty ? latest.id : latest.code}',
                 style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
             ])),
             actions: [
               TextButton.icon(
                 onPressed: () => _downloadReceipt(latest),
                 icon: const Icon(Icons.receipt_long_rounded, size: 17),
-                label: const Text('RECEIPT'),
+                label: Text(bt('RECEIPT')),
               ),
               TextButton.icon(
                 onPressed: () => launchUrl(
@@ -2534,7 +2545,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     'I need help with completed booking ' + (latest.code.isEmpty ? latest.id : latest.code))),
                   mode: LaunchMode.externalApplication),
                 icon: const Icon(Icons.report_problem_outlined, size: 17),
-                label: const Text('REPORT ISSUE'),
+                label: Text(bt('REPORT ISSUE')),
               ),
               SizedBox(width: double.infinity, child: FilledButton(
                 style: FilledButton.styleFrom(
@@ -2543,7 +2554,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                 onPressed: paid ? () => Navigator.pop(ctx) : null,
-                child: Text(paid ? 'DONE' : 'WAITING FOR PAYMENT', style: const TextStyle(fontWeight: FontWeight.w900)),
+                child: Text(paid ? bt('DONE') : bt('WAITING FOR PAYMENT'), style: const TextStyle(fontWeight: FontWeight.w900)),
               )),
             ],
           );
