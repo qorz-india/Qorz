@@ -76,7 +76,7 @@ type DriverProfile = {
 type Booking = {
   id: string; user_id?: string; booking_code: string; service_type: string; vehicle_type: string | null;
   pickup: string; dropoff: string | null; scheduled_at: string | null;
-  estimated_fare: number; status: string; created_at: string; booking_details?: Record<string, any> | null; distance_km?: number | null;
+  estimated_fare: number; final_fare?: number | null; payment_amount?: number | null; status: string; created_at: string; booking_details?: Record<string, any> | null; distance_km?: number | null;
 };
 type DriverWallet = { balance: number; is_online_blocked: boolean };
 type WalletTransaction = { id: string; transaction_type: string; amount: number; balance_after: number; description: string | null; payment_status: string; created_at: string; reference_id: string | null };
@@ -214,7 +214,7 @@ export default function PartnerPage() {
       setFamilyTwo(contacts[1]?.phone || "");
     }
     if (p?.current_lat != null && p?.current_lng != null) setDriverLocation({lat:Number(p.current_lat),lng:Number(p.current_lng)});
-    const { data: b, error: be } = await supabase.from("bookings").select("id,user_id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("assigned_driver_id", session.user.id).order("created_at", { ascending: false }).limit(200);
+    const { data: b, error: be } = await supabase.from("bookings").select("id,user_id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,final_fare,payment_amount,distance_km,status,created_at,booking_details").eq("assigned_driver_id", session.user.id).order("created_at", { ascending: false }).limit(200);
     if (be) setError(be.message);
     setBookings((b || []) as Booking[]);
     const active = ((b || []) as Booking[]).find(row => ["accepted","driver_arrived","in_progress"].includes(row.status));
@@ -265,7 +265,7 @@ export default function PartnerPage() {
           const data:any = notification.data || {};
           const bookingId = String(data.booking_id || data.bookingId || "");
           if (bookingId) {
-            const {data:booking} = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("id",bookingId).maybeSingle();
+            const {data:booking} = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,final_fare,payment_amount,distance_km,status,created_at,booking_details").eq("id",bookingId).maybeSingle();
             if (booking && active) {
               const item=booking as Booking;
               if (!seenBookingAlerts.current.has(item.id)) {
@@ -284,7 +284,7 @@ export default function PartnerPage() {
           const bookingId = String(action.notification.data?.booking_id || action.notification.data?.bookingId || "");
           if (bookingId) {
             setTab("home");
-            const {data:booking} = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("id",bookingId).maybeSingle();
+            const {data:booking} = await supabase.from("bookings").select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,final_fare,payment_amount,distance_km,status,created_at,booking_details").eq("id",bookingId).maybeSingle();
             if (booking && active) {
             seenBookingAlerts.current.add(booking.id);
             setUnreadNotificationCount(0);
@@ -397,7 +397,7 @@ export default function PartnerPage() {
         const pending = await PartnerBackground.consumeBookingAction();
         if (!pending.bookingId || !["accept","reject"].includes(String(pending.action))) return;
         await PartnerBackground.stopBookingAlert();
-        const {data,error:readError}=await supabase.from("bookings").select("id,user_id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,status,created_at,booking_details").eq("id",pending.bookingId).maybeSingle();
+        const {data,error:readError}=await supabase.from("bookings").select("id,user_id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,final_fare,payment_amount,distance_km,status,created_at,booking_details").eq("id",pending.bookingId).maybeSingle();
         if(readError||!data){setError(readError?.message||"This booking is no longer available.");return;}
         if(pending.action==="accept") await acceptNearbyBooking(data as Booking);
         else {
