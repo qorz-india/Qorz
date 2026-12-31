@@ -109,6 +109,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<Map<String, dynamic>> savedLocations = [];
   List<LatLng> routePoints = [];
   bool locationBusy = false;
+  bool _locationPermissionPrompted = false;
   bool _profilePromptChecked = false;
 
   @override
@@ -336,10 +337,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() => locationBusy = true);
     try {
       var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) throw Exception('Allow location permission to use your current location.');
+      if (permission == LocationPermission.denied && !_locationPermissionPrompted) {
+        _locationPermissionPrompted = true;
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        throw Exception('Allow location permission in Settings to use your current location.');
+      }
       if (!await Geolocator.isLocationServiceEnabled()) throw Exception('Turn on device location and try again.');
-      final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
+      Position? pos = _cachedSearchPosition;
+      final isFresh = (Position? value) => value != null &&
+          DateTime.now().difference(value.timestamp).inMinutes.abs() <= 5;
+      if (!isFresh(pos)) pos = await Geolocator.getLastKnownPosition();
+      if (!isFresh(pos)) {
+        pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 8),
+        ));
+      }
+      if (pos == null) throw Exception('Current location is unavailable. Please try again.');
+      _cachedSearchPosition = pos;
       final place = await _reverseGeocode(pos.latitude, pos.longitude);
       if (!mounted) return;
       if (automatic && !_autoPickupLocation) return;
