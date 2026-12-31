@@ -38,6 +38,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final scaffoldKey = GlobalKey<ScaffoldState>();
   final pickup = TextEditingController();
   final destination = TextEditingController();
+  final pickupNote = TextEditingController();
   final ScrollController _homeScrollController = ScrollController();
   final FocusNode _pickupFocus = FocusNode();
   final FocusNode _dropFocus = FocusNode();
@@ -1165,6 +1166,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _locationField('Pickup location', Icons.my_location_rounded, pickup, true),
       const SizedBox(height: 8),
       _locationField(!city && roundTrip ? 'Where are you travelling?' : 'Drop location', Icons.location_on_rounded, destination, false),
+      const SizedBox(height: 8),
+      TextField(
+        controller: pickupNote,
+        maxLength: 120,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(
+          labelText: 'Pickup note / landmark (optional)',
+          hintText: 'Add a nearby landmark or pickup instruction',
+          prefixIcon: const Icon(Icons.place_outlined),
+          counterText: '',
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+      ),
       if (!city && roundTrip) const Padding(padding: EdgeInsets.only(top: 4), child: Text('Your return drop will be the same as your pickup location.', style: TextStyle(fontSize: 10, color: Color(0xFF786F66)))),
       const SizedBox(height: 12),
     ]);
@@ -1517,6 +1533,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         'pickup_lng': origin['lon'],
         'drop_lat': target['lat'],
         'drop_lng': target['lon'],
+        if (pickupNote.text.trim().isNotEmpty) 'pickup_note': pickupNote.text.trim(),
         'route_points': routePoints.map((p) => {'lat': p.latitude, 'lng': p.longitude}).toList(),
         'vehicle_type': serviceKey == 'driver' ? 'Driver (' + driverVehicleType + ')' : selectedVehicle,
         'ac_preference': serviceKey == 'driver' ? null : acPreference,
@@ -1577,6 +1594,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       pickup.clear();
       destination.clear();
       _autoPickupLocation = true;
+      pickupNote.clear();
       _currentLocationRefreshTimer?.cancel();
       selectedPickup = null;
       selectedDrop = null;
@@ -2673,6 +2691,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _dropFocus.dispose();
     pickup.dispose();
     destination.dispose();
+    pickupNote.dispose();
     _promotionTimer?.cancel();
     for (final watch in _activeBookingWatches.values) {
       unawaited(watch.close());
