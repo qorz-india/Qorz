@@ -64,6 +64,18 @@ class CustomerDataService {
   static const _storage = FlutterSecureStorage();
 
   static Future<String?>? _refreshing;
+  static Future<void>? _startupPreload;
+  static List<CustomerBooking>? _preloadedBookings;
+  static List<Map<String, dynamic>>? _preloadedSavedLocations;
+
+  Future<void> preloadForStartup() => _startupPreload ??= _runStartupPreload();
+
+  Future<void> _runStartupPreload() async {
+    await Future.wait([
+      _fetchMyBookings().then((rows) { _preloadedBookings = rows; }).catchError((_) {}),
+      _fetchSavedLocations().then((rows) { _preloadedSavedLocations = rows; }).catchError((_) {}),
+    ]);
+  }
 
   /// Booking-scoped Supabase Realtime; REST refresh remains the fallback.
   Future<BookingRealtimeWatch> watchBooking(String bookingId, void Function() onChange) async {
@@ -359,6 +371,17 @@ class CustomerDataService {
   }
 
   Future<List<Map<String, dynamic>>> loadSavedLocations() async {
+    final pending = _startupPreload;
+    if (pending != null) await pending;
+    final cached = _preloadedSavedLocations;
+    if (cached != null) {
+      _preloadedSavedLocations = null;
+      return cached;
+    }
+    return _fetchSavedLocations();
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchSavedLocations() async {
     final uid = await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
     final uri = Uri.parse('$_url/rest/v1/customer_saved_locations').replace(queryParameters: {
@@ -484,6 +507,17 @@ class CustomerDataService {
   }
 
   Future<List<CustomerBooking>> loadMyBookings() async {
+    final pending = _startupPreload;
+    if (pending != null) await pending;
+    final cached = _preloadedBookings;
+    if (cached != null) {
+      _preloadedBookings = null;
+      return cached;
+    }
+    return _fetchMyBookings();
+  }
+
+  Future<List<CustomerBooking>> _fetchMyBookings() async {
     final uid = await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
     final uri = Uri.parse('$_url/rest/v1/bookings').replace(queryParameters: {
