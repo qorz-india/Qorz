@@ -22,7 +22,7 @@ async function context(request: NextRequest) {
   return { user: data.user, admin };
 }
 
-async function eligibleBooking(admin: ReturnType<typeof createClient>, userId: string, bookingId: string) {
+async function eligibleBooking(admin: any, userId: string, bookingId: string) {
   const { data: booking, error } = await admin.from("bookings")
     .select("id,user_id,assigned_driver_id,status,payment_status")
     .eq("id", bookingId).maybeSingle();
