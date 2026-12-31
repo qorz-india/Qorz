@@ -900,7 +900,7 @@ export default function Home() {
       const base=Math.round(Number(details.base_fare||0)),kmFare=Math.round(Number(details.km_fare||0)),waiting=Math.round(Number(details.waiting_charge||0));
       // Use the same canonical completed fare as the booking history and receipt.
       const total=Math.round(Number(booking.final_fare??booking.payment_amount??details.total_fare??booking.estimated_fare??(base+kmFare+waiting)));
-      const rate=Number(details.per_km_rate||0),billable=Number(details.billable_km??actual);
+      const rate=Number(details.per_km_rate||0),storedBillable=Number(details.billable_km??0),billable=storedBillable>0?storedBillable:actual;
       const doc=new jsPDF({unit:"mm",format:"a4"});
       doc.setTextColor(238,105,14);doc.setFont("helvetica","bold");doc.setFontSize(25);doc.text("QORZ",16,20);
       try{const response=await fetch("/qorz_main_logo.png");if(response.ok){const blob=await response.blob();const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Logo read failed"));reader.readAsDataURL(blob);});doc.addImage(data,"PNG",16,7,28,12);}}catch{}
