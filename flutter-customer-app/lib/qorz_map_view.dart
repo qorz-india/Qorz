@@ -78,10 +78,11 @@ class _QorzMapViewState extends State<QorzMapView> {
   void didUpdateWidget(covariant QorzMapView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_styleReady) _syncAnnotations();
-    if (_styleReady && oldWidget.zoomDelta != widget.zoomDelta && widget.zoomDelta != 0) {
+    final zoomChange = widget.zoomDelta - oldWidget.zoomDelta;
+    if (_styleReady && zoomChange != 0) {
       final controller = _controller;
       if (controller != null && !controller.isDisposed) {
-        controller.animateCamera(ml.CameraUpdate.zoomBy(widget.zoomDelta), duration: const Duration(milliseconds: 220));
+        controller.animateCamera(ml.CameraUpdate.zoomBy(zoomChange), duration: const Duration(milliseconds: 220));
       }
     }
     if (_styleReady && oldWidget.recenterToken != widget.recenterToken) {
