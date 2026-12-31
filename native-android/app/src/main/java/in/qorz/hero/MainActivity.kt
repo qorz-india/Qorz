@@ -3214,32 +3214,69 @@ private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainAct
         if (activeBooking != null) {
             val status = activeBooking.optString("status")
             val details = activeBooking.optJSONObject("booking_details") ?: JSONObject()
-            val pickupLat = details.optDouble("pickup_lat", Double.NaN)
-            val pickupLng = details.optDouble("pickup_lng", Double.NaN)
-            val dropLat = details.optDouble("drop_lat", details.optDouble("dropoff_lat", Double.NaN))
-            val dropLng = details.optDouble("drop_lng", details.optDouble("dropoff_lng", Double.NaN))
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1E8)),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Orange)) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            val pickup = activeBooking.optString("pickup").ifBlank { details.optString("pickup", "—") }
+            val drop = activeBooking.optString("dropoff").ifBlank { details.optString("dropoff", "—") }
+            val customerName = activeBooking.optString("customer_name").ifBlank {
+                details.optString("customer_name").ifBlank { details.optString("full_name").ifBlank { "Customer" } }
+            }
+            val vehicle = details.optString("vehicle_number").ifBlank { details.optString("vehicle_type").ifBlank { "Vehicle details updating" } }
+            HeroSurfaceCard(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(QorzI18n.t("ACTIVE TRIP"), Modifier.weight(1f), color = Orange, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(status.replace("_", " ").uppercase(), color = Color(0xFF168A50), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Column(Modifier.weight(1f)) {
+                            Text(QorzI18n.t("ACTIVE TRIP"), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(activeBooking.optString("booking_code", "QORZ Booking"), color = Muted, fontSize = 10.sp)
+                        }
+                        HeroStatusPill(label = status.replace("_", " ").uppercase(), color = HeroDesign.Success)
                     }
-                    Text(activeBooking.optString("booking_code", "QORZ Booking"), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text(QorzI18n.t("Pickup: ") + activeBooking.optString("pickup", "—"), color = Ink, fontSize = 12.sp)
-                    Text(QorzI18n.t("Drop: ") + activeBooking.optString("dropoff", "—"), color = Ink, fontSize = 12.sp)
-                    Text(QorzI18n.t("₹") + qorzRoundedFare(activeBooking.optDouble("estimated_fare", 0.0)), color = Orange, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(shape = androidx.compose.foundation.shape.CircleShape, color = Color(0xFFFFE8D4), modifier = Modifier.size(42.dp)) {
+                            Box(contentAlignment = Alignment.Center) { Text("●", color = Orange, fontSize = 19.sp) }
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(QorzI18n.t("CUSTOMER"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text(customerName, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                        Text(QorzI18n.t(vehicle), color = Muted, fontSize = 10.sp, maxLines = 2)
+                    }
+                    HeroSurfaceCard {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.Top) {
+                                Text("●", color = HeroDesign.Success, fontSize = 17.sp)
+                                Spacer(Modifier.width(9.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(QorzI18n.t("PICKUP LOCATION"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Text(pickup, color = Ink, fontSize = 12.sp, lineHeight = 16.sp)
+                                }
+                            }
+                            HorizontalDivider(color = HeroDesign.Line)
+                            Row(verticalAlignment = Alignment.Top) {
+                                Text("●", color = Orange, fontSize = 17.sp)
+                                Spacer(Modifier.width(9.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(QorzI18n.t("DROP LOCATION"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Text(drop, color = Ink, fontSize = 12.sp, lineHeight = 16.sp)
+                                }
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(QorzI18n.t("₹") + qorzRoundedFare(activeBooking.optDouble("estimated_fare", 0.0)), color = Orange, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.weight(1f))
+                        HeroTripProgress(status)
+                    }
                     if (status == "accepted") {
-                        Button(onClick = { onTripAction("arrived") }, enabled = !tripActionBusy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text(QorzI18n.t("ARRIVED")) }
+                        Button(onClick = { onTripAction("arrived") }, enabled = !tripActionBusy, modifier = Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text(QorzI18n.t("REACHED LOCATION"), fontWeight = FontWeight.Bold) }
                     }
                     if (status == "driver_arrived") {
-                        OutlinedTextField(value = tripOtp, onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) onOtpChange(it) }, label = { Text(QorzI18n.t("Customer 4-digit OTP")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                        Button(onClick = { onTripAction("start") }, enabled = !tripActionBusy && tripOtp.length == 4, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168A50))) { Text(QorzI18n.t("VERIFY OTP & START TRIP")) }
+                        Text(QorzI18n.t("CUSTOMER OTP"), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                        OutlinedTextField(value = tripOtp, onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) onOtpChange(it) }, label = { Text(QorzI18n.t("Enter 4-digit OTP")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                        Button(onClick = { onTripAction("start") }, enabled = !tripActionBusy && tripOtp.length == 4, modifier = Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text(QorzI18n.t("VERIFY OTP & START TRIP"), fontWeight = FontWeight.Bold) }
                     }
                     if (status == "in_progress") {
                         Text(QorzI18n.t("In-app navigation is active. Follow the orange route and turn guidance above."), color = Muted, fontSize = 12.sp)
-                        Button(onClick = { onTripAction("complete") }, enabled = !tripActionBusy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168A50))) { Text(QorzI18n.t(if (tripActionBusy) "CALCULATING FARE…" else "COMPLETE TRIP & GENERATE BILL")) }
+                        Button(onClick = { onTripAction("complete") }, enabled = !tripActionBusy, modifier = Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = HeroDesign.Success)) { Text(QorzI18n.t(if (tripActionBusy) "CALCULATING FARE…" else "COMPLETE TRIP"), fontWeight = FontWeight.Bold) }
                     }
                     if (status in listOf("accepted", "driver_arrived", "in_progress")) {
                         OutlinedButton(onClick = { onTripAction("cancel") }, enabled = !tripActionBusy, modifier = Modifier.fillMaxWidth()) {
