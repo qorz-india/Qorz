@@ -2464,6 +2464,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return labels[billLanguage]?[key] ?? key;
     }
     var latest = b;
+    var donePressed = false;
     Timer? paymentPoll;
     var pollBusy = false;
     try {
@@ -2553,7 +2554,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   disabledBackgroundColor: const Color(0xFFE5DED7),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                onPressed: paid ? () => Navigator.pop(ctx) : null,
+                onPressed: paid && !donePressed ? () { if (donePressed) return; donePressed = true; Navigator.pop(ctx); } : null,
                 child: Text(paid ? bt('DONE') : bt('WAITING FOR PAYMENT'), style: const TextStyle(fontWeight: FontWeight.w900)),
               )),
             ],
