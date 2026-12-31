@@ -74,8 +74,8 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST required" }, 405);
 
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const authorization = req.headers.get("Authorization") || "";
-  if (!serviceRoleKey || authorization !== "Bearer " + serviceRoleKey) {
+  const internalApiKey = req.headers.get("apikey") || "";
+  if (!serviceRoleKey || internalApiKey !== serviceRoleKey) {
     return json({ error: "Internal service authentication required." }, 401);
   }
 
