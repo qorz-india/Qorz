@@ -1951,12 +1951,107 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 10),
                 if (arrived) const Text('Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.', style: TextStyle(fontSize: 11, color: qorzRed, fontWeight: FontWeight.w700)),
-                Row(children: [
-                  if (!arrived && _bookingCanCancel(current)) Expanded(child: Padding(padding: const EdgeInsets.only(right: 4), child: OutlinedButton(onPressed: () { Navigator.pop(ctx); _cancelBooking(current); }, child: const Text('CANCEL BOOKING')))),
-                  if (arrived) Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: FilledButton(onPressed: () => _callNumber('8147004744'), style: FilledButton.styleFrom(backgroundColor: qorzOrange, minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))), child: Text('SUPPORT', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10.5))))),
-                  if ((d['phone'] ?? d['driver_phone']) != null) Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: FilledButton.icon(onPressed: () => _callNumber((d['phone'] ?? d['driver_phone']).toString()), icon: const Icon(Icons.call_rounded, size: 17), label: Text('CALL', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10.5)), style: FilledButton.styleFrom(backgroundColor: qorzOrange, minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))))),
-                  if (current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty && isCustomerChatActive(current.status)) Expanded(child: Padding(padding: const EdgeInsets.only(left: 4), child: Stack(clipBehavior: Clip.none, children: [OutlinedButton.icon(onPressed: () async { await showModalBottomSheet<void>(context: ctx, useRootNavigator: true, isScrollControlled: true, builder: (_) => BookingChatSheet(bookingId: current.id)); await _refreshChatUnreadCounts(); final chat = ChatUnreadService(); try { liveUnreadCount = await chat.unreadCount(current.id, bookingCreatedAt: current.createdAt); } catch (_) {} finally { chat.dispose(); } if (!trackingClosed) refreshDialog(() {}); }, icon: const Icon(Icons.chat_bubble_outline, size: 17), label: const Text('CHAT', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 10.5)), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)))), if (liveUnreadCount > 0) Positioned(right: -4, top: -7, child: Container(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2), decoration: BoxDecoration(color: qorzRed, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white, width: 1.5)), child: Text(liveUnreadCount > 99 ? '99+' : '$liveUnreadCount', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900))))]))),
-                ]),
+                Row(
+                  children: [
+                    if (!arrived && _bookingCanCancel(current))
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: OutlinedButton(
+                            onPressed: () { Navigator.pop(ctx); _cancelBooking(current); },
+                            child: const Text('CANCEL BOOKING'),
+                          ),
+                        ),
+                      ),
+                    if (arrived)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: FilledButton(
+                            onPressed: () => _callNumber('8147004744'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: qorzOrange,
+                              minimumSize: const Size(0, 44),
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                            child: const Text('SUPPORT', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 10.5)),
+                          ),
+                        ),
+                      ),
+                    if ((d['phone'] ?? d['driver_phone']) != null)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: FilledButton.icon(
+                            onPressed: () => _callNumber((d['phone'] ?? d['driver_phone']).toString()),
+                            icon: const Icon(Icons.call_rounded, size: 17),
+                            label: const Text('CALL', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 10.5)),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: qorzOrange,
+                              minimumSize: const Size(0, 44),
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty && isCustomerChatActive(current.status))
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 4),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  await showModalBottomSheet<void>(
+                                    context: ctx,
+                                    useRootNavigator: true,
+                                    isScrollControlled: true,
+                                    builder: (_) => BookingChatSheet(bookingId: current.id),
+                                  );
+                                  await _refreshChatUnreadCounts();
+                                  final chat = ChatUnreadService();
+                                  try {
+                                    liveUnreadCount = await chat.unreadCount(current.id, bookingCreatedAt: current.createdAt);
+                                  } catch (_) {
+                                  } finally {
+                                    chat.dispose();
+                                  }
+                                  if (!trackingClosed) refreshDialog(() {});
+                                },
+                                icon: const Icon(Icons.chat_bubble_outline, size: 17),
+                                label: const Text('CHAT', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 10.5)),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 44),
+                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                ),
+                              ),
+                              if (liveUnreadCount > 0)
+                                Positioned(
+                                  right: -4,
+                                  top: -7,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: qorzRed,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: Colors.white, width: 1.5),
+                                    ),
+                                    child: Text(
+                                      liveUnreadCount > 99 ? '99+' : '$liveUnreadCount',
+                                      style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ]),
             ),
           ]))),
