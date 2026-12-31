@@ -29,6 +29,7 @@ class QorzMapView extends StatefulWidget {
     this.followMarkerId,
     this.onTap,
     this.interactive = true,
+    this.recenterToken = 0,
   });
 
   final LatLng center;
@@ -38,6 +39,7 @@ class QorzMapView extends StatefulWidget {
   final String? followMarkerId;
   final ValueChanged<LatLng>? onTap;
   final bool interactive;
+  final int recenterToken;
 
   static const styleUrl = 'https://tiles.openfreemap.org/styles/liberty';
 
@@ -70,6 +72,15 @@ class _QorzMapViewState extends State<QorzMapView> {
   void didUpdateWidget(covariant QorzMapView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_styleReady) _syncAnnotations();
+    if (_styleReady && oldWidget.recenterToken != widget.recenterToken) {
+      final controller = _controller;
+      if (controller != null && !controller.isDisposed) {
+        controller.animateCamera(
+          ml.CameraUpdate.newLatLngZoom(_toMapLibre(widget.center), widget.zoom),
+          duration: const Duration(milliseconds: 450),
+        );
+      }
+    }
   }
 
   Future<void> _syncAnnotations() async {
