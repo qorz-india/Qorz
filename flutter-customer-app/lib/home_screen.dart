@@ -4080,8 +4080,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final cached = _locationSearchCache[cacheKey];
     if (cached != null && cached.isNotEmpty) {
       setState(() {
-        if (isPickup && _pickupFocus.hasFocus && pickup.text.trim().toLowerCase() == search) pickupSuggestions = cached;
-        if (!isPickup && _dropFocus.hasFocus && destination.text.trim().toLowerCase() == search) dropSuggestions = cached;
+        if (isPickup && _pickupFocus.hasFocus && pickup.text.trim().toLowerCase() == search) {
+          pickupSuggestions = cached;
+          pickupSearchBusy = false;
+        }
+        if (!isPickup && _dropFocus.hasFocus && destination.text.trim().toLowerCase() == search) {
+          dropSuggestions = cached;
+          dropSearchBusy = false;
+        }
       });
       return;
     }
