@@ -55,7 +55,6 @@ class FloatingBubbleService : Service() {
         const val ACTION_DISMISS_ALERT = "in.qorz.hero.DISMISS_BOOKING_ALERT"
         const val ACTION_PUSH_BOOKING = "in.qorz.hero.PUSH_BOOKING"
         private const val CHANNEL_ID = "qorz_booking_reminder"
-        private const val ALERT_CHANNEL_ID = "qorz_booking_alerts_v4"
         private const val NOTIFICATION_ID = 2401
         private const val SOCKET_URL = "wss://hero.qorz.in/ws/partner"
         private const val TAG = "BOOKING"
@@ -158,7 +157,6 @@ class FloatingBubbleService : Service() {
         locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
         vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
         createNotificationChannel()
-        createAlertNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -474,55 +472,20 @@ class FloatingBubbleService : Service() {
     }
 
     private fun showBookingAlert(data: JSONObject) {
-        createAlertNotificationChannel()
         val bookingId = data.optString("booking_id")
         if (bookingId.isBlank() || activeBookingId == bookingId) return
         if (activeBookingId != null) stopAlertNow()
         activeBookingId = bookingId
         QorzBookingEvents.current.value = JSONObject(data.toString())
-        if (!appForeground) startBookingToneAndVibration()
-        if (!appForeground) handler.post { if (activeBookingId == bookingId) invitationOverlay.show(data) }
-        // Foreground Hero receives the shared in-app booking event; only background Hero
-        // posts an OS notification, preventing two Accept/Ignore surfaces for one booking.
-        if (appForeground) return
-
-        val payload = data.toString()
-        val openIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra("qorz_booking_payload", payload)
+        if (!appForeground) {
+            startBookingToneAndVibration()
+            handler.post { if (activeBookingId == bookingId) invitationOverlay.show(data) }
         }
-        val contentPending = PendingIntent.getActivity(
-            this, bookingId.hashCode(), openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val accept = PendingIntent.getBroadcast(this, bookingId.hashCode() xor 0x51,
-            Intent(this, BookingActionReceiver::class.java).apply {
-                action = BookingActionReceiver.ACTION_ACCEPT
-                putExtra("booking_id", bookingId)
-            }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val reject = PendingIntent.getBroadcast(this, bookingId.hashCode() xor 0x52,
-            Intent(this, BookingActionReceiver::class.java).apply {
-                action = BookingActionReceiver.ACTION_REJECT
-                putExtra("booking_id", bookingId)
-            }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-
-        val details = HeroAlertText.details(this, data)
-        val notification = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
-            .setSmallIcon(R.mipmap.qorz_hero_app_icon)
-            .setContentTitle(HeroAlertText.t(this,"NEW BOOKING") + " · " + data.optString("booking_code", bookingId.take(8)))
-            .setContentText(HeroAlertText.t(this,"PICKUP") + ": " + HeroAlertText.value(data,"pickup","pickup_address"))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(details))
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setOngoing(true)
-            .setAutoCancel(false)
-            .setOnlyAlertOnce(true)
-            .setContentIntent(contentPending)
-            .addAction(0, HeroAlertText.t(this,"IGNORE"), reject)
-            .addAction(0, HeroAlertText.t(this,"ACCEPT"), accept)
-            .build()
-        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(bookingId.hashCode(), notification)
+        // Booking invitations are delivered through the authenticated WebSocket.
+        // Foreground: render the in-app booking card. Background: render the overlay.
+        // Do not create a booking notification; the online-service notification remains
+        // separate because Android requires it for the foreground service.
+        Log.i(TAG, "Booking invitation displayed without an OS booking notification")
     }
 
     private fun startBookingToneAndVibration() {
@@ -608,18 +571,6 @@ class FloatingBubbleService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(CHANNEL_ID, "QORZ booking reminder", NotificationManager.IMPORTANCE_LOW)
             channel.description = "Keeps the QORZ Hero live connection and booking reminder active while online."
-            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
-        }
-    }
-
-    private fun createAlertNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(ALERT_CHANNEL_ID, "QORZ Instant Booking Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "High-priority booking alerts for online QORZ Heroes."
-                setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-                    enableVibration(true)
-                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
-            }
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
     }

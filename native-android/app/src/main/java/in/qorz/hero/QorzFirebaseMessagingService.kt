@@ -22,18 +22,9 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
         val data = message.data
         when (data["type"]) {
             "new_booking" -> {
-                if (data["booking_id"].isNullOrBlank()) return
-                // High-priority booking data push wakes the existing online service.
-                val payload = org.json.JSONObject(data).toString()
-                val intent = Intent(this, FloatingBubbleService::class.java)
-                    .setAction(FloatingBubbleService.ACTION_PUSH_BOOKING)
-                    .putExtra("payload", payload)
-                try {
-                    androidx.core.content.ContextCompat.startForegroundService(this, intent)
-                } catch (e: Exception) {
-                    Log.e("QORZ-FCM", "Unable to start online booking alert service", e)
-                    showBookingFallback(data)
-                }
+                // Temporarily disabled: booking invitations use the authenticated WebSocket
+                // and in-app/overlay card. Chat notifications remain enabled.
+                Log.i("QORZ-FCM", "Ignoring legacy booking push; WebSocket is the active channel.")
             }
             "customer_chat_message" -> showCustomerChatNotification(data)
         }
@@ -78,36 +69,4 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
         }
     }
 
-    private fun showBookingFallback(data: Map<String, String>) {
-        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = "qorz_booking_alerts_v4"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(channelId) == null) {
-            manager.createNotificationChannel(NotificationChannel(channelId, "QORZ Instant Booking Alerts", NotificationManager.IMPORTANCE_HIGH))
-        }
-        val id = data["booking_id"].orEmpty()
-        val payload = org.json.JSONObject(data)
-        val open = PendingIntent.getActivity(this, id.hashCode(),
-            Intent(this, MainActivity::class.java).putExtra("qorz_booking_id", id),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        fun action(kind: String, request: Int) = PendingIntent.getBroadcast(
-            this, id.hashCode() xor request,
-            Intent(this, BookingActionReceiver::class.java).setAction(kind).putExtra("booking_id", id),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val notification = NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(R.mipmap.qorz_hero_app_icon)
-            .setContentTitle(HeroAlertText.t(this, "NEW BOOKING"))
-            .setContentText(HeroAlertText.t(this, "PICKUP") + ": " + HeroAlertText.value(payload, "pickup", "pickup_address"))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(HeroAlertText.details(this, payload)))
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setContentIntent(open)
-            .addAction(0, HeroAlertText.t(this, "ACCEPT"), action(BookingActionReceiver.ACTION_ACCEPT, 0x51))
-            .addAction(0, HeroAlertText.t(this, "IGNORE"), action(BookingActionReceiver.ACTION_REJECT, 0x52))
-            .setDeleteIntent(action(BookingActionReceiver.ACTION_DISMISS, 0x53))
-            .setAutoCancel(true).build()
-        try { NotificationManagerCompat.from(this).notify(id.hashCode(), notification) }
-        catch (_: SecurityException) { }
-    }
 }
