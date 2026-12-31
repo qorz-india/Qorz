@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
         .eq("user_id", user.id).maybeSingle(),
       admin.from("recharge_wallet").select("balance,currency,updated_at")
         .eq("hero_user_id", user.id).maybeSingle(),
-      admin.from("driver_wallets").select("balance,is_online_blocked")
+      admin.from("driver_wallets").select("balance,currency,is_online_blocked")
         .eq("driver_user_id", user.id).maybeSingle(),
       admin.from("bookings")
         .select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,payment_amount,status,created_at,booking_details")
