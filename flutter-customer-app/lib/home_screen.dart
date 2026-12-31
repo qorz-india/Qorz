@@ -1860,6 +1860,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     int liveUnreadCount = _chatUnreadCounts[booking.id] ?? 0;
     var lastChatUnreadRefresh = DateTime.fromMillisecondsSinceEpoch(0);
     var chatUnreadRefreshing = false;
+    var mapRecenterToken = 0;
     late StateSetter refreshDialog;
     final dialogFuture = showDialog<void>(
       context: context,
@@ -1900,29 +1901,55 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             width: MediaQuery.of(ctx).size.width,
             height: MediaQuery.of(ctx).size.height,
               child: SafeArea(child: Column(children: [
-            Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 8), child: Row(children: [
-              IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.arrow_back_rounded)),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('LIVE HERO TRACKING', style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
-                Text(current.code.isEmpty ? current.id : current.code, style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
-              ])),
-              Icon(Icons.circle, color: driverLocationFresh ? const Color(0xFF23834A) : const Color(0xFF9A8F85), size: 9),
-              const SizedBox(width: 5),
-              Text(driverLocationFresh ? 'LIVE GPS' : driverLat != null && driverLng != null ? 'LAST GPS' : 'WAITING FOR GPS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: driverLocationFresh ? const Color(0xFF23834A) : const Color(0xFF81766D))),
+            Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: Row(children: [
+              const Text('QORZ', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.2, color: qorzInk)),
+              const Spacer(),
+              OutlinedButton.icon(
+                onPressed: () => showModalBottomSheet<void>(
+                  context: ctx,
+                  isScrollControlled: true,
+                  builder: (supportContext) => SafeArea(child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Booking Support', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 8),
+                      const Text('Booking ID'),
+                      SelectableText(current.code.isEmpty ? current.id : current.code, style: const TextStyle(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 12),
+                      SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                        onPressed: () => Clipboard.setData(ClipboardData(text: current.code.isEmpty ? current.id : current.code)),
+                        icon: const Icon(Icons.copy_rounded), label: const Text('Copy Booking ID'),
+                      )),
+                      SizedBox(width: double.infinity, child: FilledButton.icon(
+                        onPressed: () => launchUrl(Uri.parse('https://wa.me/918147004744?text=' + Uri.encodeComponent('I need help with booking ' + (current.code.isEmpty ? current.id : current.code))), mode: LaunchMode.externalApplication),
+                        icon: const Icon(Icons.support_agent_rounded), label: const Text('Contact QORZ Support'),
+                      )),
+                    ]),
+                  )),
+                ),
+                icon: const Icon(Icons.support_agent_rounded, size: 18),
+                label: const Text('Support'),
+              ),
             ])),
             SizedBox(
               height: MediaQuery.of(ctx).size.height * .36,
               width: double.infinity,
-              child: QorzMapView(
-                center: center, zoom: 14.5,
-                followMarkerId: driverLat != null && driverLng != null ? 'hero' : null,
-                route: route.length > 1 ? route : (pickupLat != null && pickupLng != null && dropLat != null && dropLng != null ? [LatLng(pickupLat, pickupLng), LatLng(dropLat, dropLng)] : const []),
-                markers: [
-                  if (pickupLat != null && pickupLng != null) QorzMapMarker(id: 'pickup', position: LatLng(pickupLat, pickupLng), color: const Color(0xFF23834A)),
-                  if (dropLat != null && dropLng != null) QorzMapMarker(id: 'drop', position: LatLng(dropLat, dropLng), color: qorzRed),
-                  if (driverLat != null && driverLng != null) QorzMapMarker(id: 'hero', position: LatLng(driverLat, driverLng), color: driverLocationFresh ? const Color(0xFFE76523) : const Color(0xFF8A8179), isHero: true),
-                ],
-              ),
+              child: Stack(children: [
+                Positioned.fill(child: QorzMapView(
+                  center: center, zoom: 14.5, recenterToken: mapRecenterToken,
+                  followMarkerId: driverLat != null && driverLng != null ? 'hero' : null,
+                  route: route.length > 1 ? route : (pickupLat != null && pickupLng != null && dropLat != null && dropLng != null ? [LatLng(pickupLat, pickupLng), LatLng(dropLat, dropLng)] : const []),
+                  markers: [
+                    if (pickupLat != null && pickupLng != null) QorzMapMarker(id: 'pickup', position: LatLng(pickupLat, pickupLng), color: const Color(0xFF23834A)),
+                    if (dropLat != null && dropLng != null) QorzMapMarker(id: 'drop', position: LatLng(dropLat, dropLng), color: qorzRed),
+                    if (driverLat != null && driverLng != null) QorzMapMarker(id: 'hero', position: LatLng(driverLat, driverLng), color: driverLocationFresh ? const Color(0xFFE76523) : const Color(0xFF8A8179), isHero: true),
+                  ],
+                )),
+                Positioned(right: 14, bottom: 14, child: Material(
+                  color: Colors.white, elevation: 4, shape: const CircleBorder(),
+                  child: IconButton(tooltip: 'Recenter map', onPressed: () => setDialogState(() => mapRecenterToken++), icon: const Icon(Icons.my_location_rounded, color: qorzInk)),
+                )),
+              ]),
             ),
             Container(
               width: double.infinity,
