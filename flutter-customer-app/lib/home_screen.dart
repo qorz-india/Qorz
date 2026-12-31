@@ -1914,6 +1914,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         double? number(dynamic value) => value == null ? null : double.tryParse(value.toString());
         final driverLat = number(d['current_lat'] ?? d['driver_latitude']);
         final driverLng = number(d['current_lng'] ?? d['driver_longitude']);
+        final driverBearing = number(d['current_bearing'] ?? d['bearing']) ?? 0;
         final pickupLat = current.pickupLat ?? number(d['pickup_lat']);
         final pickupLng = current.pickupLng ?? number(d['pickup_lng']);
         final dropLat = current.dropLat ?? number(d['drop_lat'] ?? d['dropoff_lat']);
@@ -2009,7 +2010,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   markers: [
                     if (pickupLat != null && pickupLng != null) QorzMapMarker(id: 'pickup', position: LatLng(pickupLat, pickupLng), color: const Color(0xFF23834A)),
                     if (dropLat != null && dropLng != null) QorzMapMarker(id: 'drop', position: LatLng(dropLat, dropLng), color: qorzRed),
-                    if (driverLat != null && driverLng != null) QorzMapMarker(id: 'hero', position: LatLng(driverLat, driverLng), color: driverLocationFresh ? const Color(0xFFE76523) : const Color(0xFF8A8179), isHero: true),
+                    if (driverLat != null && driverLng != null) QorzMapMarker(id: 'hero', position: LatLng(driverLat, driverLng), color: driverLocationFresh ? const Color(0xFFE76523) : const Color(0xFF8A8179), isHero: true, bearing: driverBearing),
                   ],
                 ) : Container(color: const Color(0xFFF4F1ED), alignment: Alignment.center,
                   child: const Padding(padding: EdgeInsets.all(20), child: Text('Pickup location is unavailable. Map tracking will appear when valid booking coordinates are available.', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF786F66)))))),
