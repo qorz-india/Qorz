@@ -2601,7 +2601,7 @@ private fun TripBillCollectionScreen(
                                 collecting = true
                                 scope.launch {
                                     try {
-                                        val result = activity.nativeTripAction(bookingId, "cash_collected")
+                                        val result = activity.authenticatedPost("/api/partner/cash-collected", JSONObject().put("booking_id", bookingId))
                                         if (result.ok) {
                                             collected = true
                                             onCollected()
