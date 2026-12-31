@@ -2165,7 +2165,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           padding: const EdgeInsets.only(right: 4),
                           child: OutlinedButton(
                             onPressed: () { Navigator.pop(ctx); _cancelBooking(current); },
-                            child: FittedBox(fit: BoxFit.scaleDown, child: Text(searchText('CANCEL BOOKING'))),
+                            child: FittedBox(fit: BoxFit.scaleDown, child: Text(tx('CANCEL BOOKING'))),
                           ),
                         ),
                       ),
