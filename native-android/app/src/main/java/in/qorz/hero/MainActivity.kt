@@ -899,8 +899,9 @@ private fun QorzHeroApp() {
     val firstRunComplete = remember { prefs.getBoolean("setup_completed", false) }
     var permissionStage by remember { mutableStateOf(if (firstRunComplete) "done" else "location") }
     var permissionFlowComplete by remember { mutableStateOf(firstRunComplete) }
-    var showSplash by remember { mutableStateOf(false) }
-    var showDashboard by remember { mutableStateOf(activity.partnerAccessToken().isNotBlank()) }
+    val hasPartnerSession = remember { activity.partnerAccessToken().isNotBlank() }
+    var showSplash by remember { mutableStateOf(hasPartnerSession) }
+    var showDashboard by remember { mutableStateOf(hasPartnerSession) }
 
     val locationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -943,7 +944,7 @@ private fun QorzHeroApp() {
 
     LaunchedEffect(showSplash) {
         if (showSplash) {
-            kotlinx.coroutines.delay(1800)
+            kotlinx.coroutines.delay(2200)
             showSplash = false
         }
     }
@@ -1018,6 +1019,12 @@ private fun QorzHeroApp() {
                         }
                     }
                 } else Box(Modifier.fillMaxSize().background(QorzSoftBackground))
+                showSplash && showDashboard -> Box(Modifier.fillMaxSize()) {
+                    // Keep the authenticated dashboard and MapLibre view alive beneath the splash.
+                    // Wallet, trips, rewards and map data preload before the first visible frame.
+                    PartnerDashboardScreen(onLogout = { activity.clearPartnerSession(); showDashboard = false })
+                    SplashScreen()
+                }
                 showSplash -> SplashScreen()
                 showDashboard -> PartnerDashboardScreen(
                     onLogout = { activity.clearPartnerSession(); showDashboard = false }
