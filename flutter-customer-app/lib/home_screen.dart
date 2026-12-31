@@ -2014,6 +2014,72 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ],
       ),
     );
+    if (mounted && amount > 0) await _showCustomerRating(b);
+  }
+
+  Future<void> _showCustomerRating(CustomerBooking booking) async {
+    try {
+      final state = await data.loadBookingRating(booking.id);
+      if (!mounted || state['eligible'] != true || state['rating'] != null) return;
+    } catch (_) {
+      return;
+    }
+    var selectedStars = 5;
+    var saving = false;
+    var error = '';
+    final comment = TextEditingController();
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, refresh) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+          title: const Text('Rate your Hero', style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('How was your trip experience?', textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xFF786F66), fontSize: 13)),
+            const SizedBox(height: 12),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: List.generate(5, (index) => IconButton(
+              onPressed: saving ? null : () => refresh(() => selectedStars = index + 1),
+              icon: Icon(index < selectedStars ? Icons.star_rounded : Icons.star_outline_rounded,
+                color: qorzOrange, size: 31),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 38, minHeight: 42),
+            ))),
+            Text('$selectedStars / 5', style: const TextStyle(fontWeight: FontWeight.w800, color: qorzInk)),
+            const SizedBox(height: 12),
+            TextField(controller: comment, enabled: !saving, maxLength: 500, maxLines: 2,
+              decoration: const InputDecoration(hintText: 'Add a comment (optional)', border: OutlineInputBorder())),
+            if (error.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8),
+              child: Text(error, style: const TextStyle(color: qorzRed, fontSize: 12))),
+          ]),
+          actions: [
+            TextButton(onPressed: saving ? null : () => Navigator.pop(dialogContext), child: const Text('LATER')),
+            FilledButton(
+              onPressed: saving ? null : () async {
+                refresh(() { saving = true; error = ''; });
+                try {
+                  await data.submitBookingRating(bookingId: booking.id, rating: selectedStars, comment: comment.text);
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  if (mounted) _notice('Thank you for rating your Hero.');
+                } catch (e) {
+                  if (dialogContext.mounted) refresh(() {
+                    saving = false;
+                    error = e.toString().replaceFirst('Exception: ', '');
+                  });
+                }
+              },
+              style: FilledButton.styleFrom(backgroundColor: qorzOrange),
+              child: saving
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Text('SUBMIT RATING'),
+            ),
+          ],
+        )),
+      );
+    } finally {
+      comment.dispose();
+    }
   }
 
   Future<void> _showSavedLocations() async {
