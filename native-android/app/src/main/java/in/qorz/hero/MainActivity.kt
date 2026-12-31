@@ -698,7 +698,7 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
     }
 
     override fun onStop() {
-        if (isPartnerOnline()) startService(Intent(this, FloatingBubbleService::class.java).setAction(FloatingBubbleService.ACTION_APP_BACKGROUND))
+        if (isPartnerOnline()) startForegroundService(Intent(this, FloatingBubbleService::class.java).setAction(FloatingBubbleService.ACTION_APP_BACKGROUND))
         super.onStop()
     }
 
