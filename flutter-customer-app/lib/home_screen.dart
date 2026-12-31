@@ -66,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool rentalPackage = false;
   String bookingMode = 'instant';
   String acPreference = 'Non-AC';
-  String selectedVehicle = 'Sedan';
+  String selectedVehicle = 'Hatchback';
   int rentalPackageIndex = 1;
   int rentalDays = 1;
   String driverTripArea = 'city';
@@ -857,9 +857,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ...vehicles.map((vehicle) {
         final active = selectedVehicle == vehicle;
         final fare = _fareForVehicle(vehicle);
+        final unavailable = vehicle == 'Auto' && routeKm != null && fare <= 0 && !_autoTariffsLoading;
         final subtitle = vehicle == 'Auto' ? 'Auto rickshaw • 3 seats' : vehicle == 'Hatchback' ? 'Compact • 4 seats' : vehicle == 'Sedan' ? 'Comfort • 4 seats' : vehicle == 'Ertiga' ? 'Family • 6 seats' : 'Premium • 6 seats';
         return GestureDetector(
-          onTap: () {
+          onTap: unavailable ? null : () {
             HapticFeedback.selectionClick();
             setState(() { selectedVehicle = vehicle; if (vehicle == 'Auto') rentalPackage = false; });
           },
@@ -876,8 +877,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Text(subtitle, style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
               ])),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(fare > 0 ? '₹' + (vehicle == 'Auto' ? fare.toStringAsFixed(2) : fare.round().toString()) : vehicle == 'Auto' ? (_autoTariffsLoading ? 'LOADING' : 'UNAVAILABLE') : '—', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: qorzOrange)),
-                Text(active ? 'SELECTED' : 'SELECT', style: TextStyle(fontSize: 8, letterSpacing: .7, fontWeight: FontWeight.w800, color: active ? qorzOrange : QorzDesign.muted)),
+                Text(fare > 0 ? '₹' + (vehicle == 'Auto' ? fare.toStringAsFixed(2) : fare.round().toString()) : vehicle == 'Auto' ? (routeKm == null ? 'CALCULATE ROUTE' : _autoTariffsLoading ? 'LOADING' : 'UNAVAILABLE') : '—', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: qorzOrange)),
+                Text(active ? 'SELECTED' : unavailable ? 'UNAVAILABLE' : 'SELECT', style: TextStyle(fontSize: 8, letterSpacing: .7, fontWeight: FontWeight.w800, color: active ? qorzOrange : unavailable ? const Color(0xFFB24B3B) : QorzDesign.muted)),
               ]),
               const SizedBox(width: 4),
               Icon(active ? Icons.radio_button_checked : Icons.radio_button_off, color: active ? qorzOrange : const Color(0xFFB9AA9C), size: 19),
@@ -4323,7 +4324,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (!mounted || requestId != _routeRequestId || !identical(from, selectedPickup) || !identical(to, selectedDrop)) return;
       final points = _decodeRoute(route['geometry'] as String);
       if (points.length < 2) throw Exception('Road geometry unavailable');
-      setState(() { routeKm = (route['distance'] as num).toDouble() / 1000; routeMinutes = (route['duration'] as num).toDouble() / 60; routePoints = points; _routeError = null; if (service == 'Cab') driverTripArea = _isCityTrip(from, to) ? 'city' : 'outstation'; });
+      setState(() {
+        routeKm = (route['distance'] as num).toDouble() / 1000;
+        routeMinutes = (route['duration'] as num).toDouble() / 60;
+        routePoints = points;
+        _routeError = null;
+        if (service == 'Cab') {
+          driverTripArea = _isCityTrip(from, to) ? 'city' : 'outstation';
+          if (selectedVehicle == 'Auto' && !_autoTariffsLoading && _autoFare() <= 0) {
+            selectedVehicle = 'Hatchback';
+          }
+        }
+      });
       _scrollToBookingNextStep();
     } catch (e) {
       if (mounted && requestId == _routeRequestId) { setState(() => _routeError = e.toString().replaceFirst('Exception: ', '')); _notice('Road route unavailable. Tap BOOK NOW to retry. $_routeError', error: true); }
