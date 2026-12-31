@@ -2066,15 +2066,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       try {
         if (DateTime.now().difference(lastChatUnreadRefresh) >= const Duration(seconds: 8)) {
           lastChatUnreadRefresh = DateTime.now();
-          final chat = ChatUnreadService();
-          try {
-            liveUnreadCount = await chat.unreadCount(booking.id, bookingCreatedAt: booking.createdAt);
-            if (!trackingClosed) refreshDialog(() {});
-          } catch (_) {
-            // Keep the last visible unread count when the chat endpoint is unavailable.
-          } finally {
-            chat.dispose();
-          }
+          unawaited(() async {
+            final chat = ChatUnreadService();
+            try {
+              final count = await chat.unreadCount(booking.id, bookingCreatedAt: booking.createdAt);
+              if (!trackingClosed) {
+                liveUnreadCount = count;
+                refreshDialog(() {});
+              }
+            } catch (_) {
+              // Keep the last visible unread count when the chat endpoint is unavailable.
+            } finally {
+              chat.dispose();
+            }
+          }());
         }
         if (refreshBooking) {
           final rows = await data.loadMyBookings();
