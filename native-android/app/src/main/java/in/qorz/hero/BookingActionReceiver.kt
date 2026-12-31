@@ -72,8 +72,11 @@ class BookingActionReceiver : BroadcastReceiver() {
                 } finally { connection.disconnect() }
 
                 if (code !in 200..299) {
-                    FloatingBubbleService.sendActionResult(action, bookingId, false, "REST backup failed ($code): $responseBody")
-                    throw IllegalStateException("Booking $action failed. " + responseBody.take(180))
+                    val serverMessage = runCatching {
+                        JSONObject(responseBody).optString("error").takeIf { it.isNotBlank() }
+                    }.getOrNull() ?: "Please refresh your booking list and try again."
+                    FloatingBubbleService.sendActionResult(action, bookingId, false, serverMessage)
+                    throw IllegalStateException(serverMessage)
                 }
                 val responseJson = try { JSONObject(responseBody) } catch (_: Exception) { JSONObject() }
                 if (responseJson.optBoolean("ok") != true) {
