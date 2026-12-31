@@ -1140,10 +1140,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     val scope = rememberCoroutineScope()
     val liveConfig = activity.heroLiveConfig
     LaunchedEffect(Unit) {
-        while (true) {
-            activity.refreshHeroLiveConfig()
-            kotlinx.coroutines.delay(30_000)
-        }
+        // Load remote feature configuration once at startup; do not poll every screen.
+        activity.refreshHeroLiveConfig()
     }
     var loading by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf("") }
@@ -1249,7 +1247,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         containerColor = Color.White
     )
     suspend fun refreshWallet(force: Boolean = false) = walletRefreshMutex.withLock {
-        if (!force && walletData != null && walletError.isBlank() && System.currentTimeMillis() - walletLastLoadedAt < 30_000L) return@withLock
+        if (!force && walletData != null) return@withLock
         // Keep cached balances visible while a refresh is in flight.
         walletLoading = walletData == null
         try {
@@ -1271,7 +1269,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         } finally { walletLoading = false }
     }
     suspend fun refreshTrips(force: Boolean = false) = tripsRefreshMutex.withLock {
-        if (!force && tripsData != null && tripsError.isBlank() && System.currentTimeMillis() - tripsLastLoadedAt < 30_000L) return@withLock
+        if (!force && tripsData != null) return@withLock
         tripsLoading = tripsData == null
         try {
             val result = kotlinx.coroutines.withTimeout(12_000) { activity.authenticatedGet("/api/partner/native-trips") }
@@ -1323,8 +1321,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     }
     LaunchedEffect(Unit) {
         refresh(showLoader = pendingAcceptedBookingId.isBlank())
-        // If an accepted booking was persisted before the app closed, keep Home hidden
-        // until the server has had a chance to confirm its authoritative active status.
+        // Reconcile a previously accepted trip once on startup. No periodic dashboard polling:
+        // booking actions and explicit app events update the dashboard when they occur.
         if (pendingAcceptedBookingId.isNotBlank() && activeBooking == null) {
             loading = true
             var serverConfirmed = false
@@ -1342,15 +1340,9 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             }
             // If every server request failed, do not show Home based on an unknown booking state.
         }
-        while (true) {
-            kotlinx.coroutines.delay(20_000)
-            val ok = refresh(showLoader = false)
-            if (ok && pendingAcceptedBookingId.isNotBlank() && activeBooking == null) {
-                pendingAcceptedBookingId = ""
-                activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit().remove("active_booking_id").apply()
-                loading = false
-            }
-        }
+    }
+    LaunchedEffect(liveBooking?.optString("booking_id"), liveBooking?.optString("status")) {
+        if (liveBooking != null) refresh(showLoader = false)
     }
     LaunchedEffect(activity.walletRefreshVersion) {
         if (activity.walletRefreshVersion > 0) refreshWallet(force = true)
@@ -1425,15 +1417,10 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         } finally { tripActionBusy = false }
     }
     LaunchedEffect(selected) {
-        if (selected == PartnerTab.EARNINGS) {
-            refreshWallet()
-            while (true) { kotlinx.coroutines.delay(30_000); refreshWallet() }
-        }
-    }
-    LaunchedEffect(selected) {
-        if (selected == PartnerTab.TRIPS || selected == PartnerTab.REWARDS) {
-            refreshTrips()
-            while (true) { kotlinx.coroutines.delay(30_000); refreshTrips() }
+        when (selected) {
+            PartnerTab.EARNINGS -> refreshWallet()
+            PartnerTab.TRIPS, PartnerTab.REWARDS -> refreshTrips()
+            else -> Unit
         }
     }
     val p = partner
@@ -1626,8 +1613,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                         } else when (animatedTab) {
                             PartnerTab.HOME -> PartnerHomeContent(p, online, activity, ::toggleOnline, null, tripOtp, { tripOtp = it }, tripActionBusy, { action -> scope.launch { performTripAction(action) } })
                             PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet(force = true) } })
-                            PartnerTab.REWARDS -> PartnerRewardsContent(tripsData?.optInt("completedTrips", 0) ?: 0, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
-                            PartnerTab.TRIPS -> PartnerTripsContent(tripsData, tripsLoading, tripsError, { scope.launch { refreshTrips() } })
+                            PartnerTab.REWARDS -> PartnerRewardsContent(tripsData?.optInt("completedTrips", 0) ?: 0, tripsLoading, tripsError, { scope.launch { refreshTrips(force = true) } })
+                            PartnerTab.TRIPS -> PartnerTripsContent(tripsData, tripsLoading, tripsError, { scope.launch { refreshTrips(force = true) } })
                             PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout, { name -> activity.updateHeroProfile(name) }, { scope.launch { refresh(showLoader = false) } })
                         }
                     }
@@ -2192,8 +2179,12 @@ private fun ActiveTripScreen(
             map.style?.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>("qorz-trip-poi-source")?.setGeoJson(places)
         }
     }
-    Column(Modifier.fillMaxSize().background(QorzSoftBackground).imePadding()) {
-        Box(Modifier.fillMaxWidth().weight(if (compactScreen) 0.54f else 0.56f).padding(horizontal = 0.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))) {
+    Column(
+        Modifier.fillMaxSize().background(QorzSoftBackground)
+            .verticalScroll(androidx.compose.foundation.rememberScrollState()).imePadding()
+            .padding(bottom = 12.dp)
+    ) {
+        Box(Modifier.fillMaxWidth().height((screenHeightDp * 0.36f).coerceIn(210f, 300f).dp).padding(horizontal = 0.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { mapView.apply {
@@ -2383,7 +2374,7 @@ private fun ActiveTripScreen(
                 ) { Box(contentAlignment = Alignment.Center) { Text(QorzI18n.t("MAP"), color = Orange, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold) } }
             }
         }
-        Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.24f else 0.25f).padding(horizontal = 16.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(booking.optString("booking_code", "QORZ TRIP"), Modifier.weight(1f), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                 Text(status.replace("_", " ").uppercase(), color = Color(0xFF168A50), fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -2414,20 +2405,22 @@ private fun ActiveTripScreen(
             Text(QorzI18n.t("DROP"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             Text(drop, color = Ink, fontSize = 12.sp, maxLines = 2, lineHeight = 15.sp)
         }
-        Column(Modifier.fillMaxWidth().weight(if (compactScreen) 0.22f else 0.19f).padding(horizontal = 0.dp, vertical = 4.dp), verticalArrangement = Arrangement.Center) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             when (status) {
                 "accepted" -> SwipeTripAction(label = "REACHED PICKUP", busy = busy, modifier = Modifier.fillMaxWidth(), onComplete = { onAction("arrived") })
                 "driver_arrived" -> {
                     Text(QorzI18n.t("Ask the customer for their 4-digit trip OTP. Enter it below, then tap Verify to start the trip."),
                         color = Muted, fontSize = 11.sp, lineHeight = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(value = otp,
-                        onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) onOtpChange(it) },
-                        modifier = Modifier.fillMaxWidth().height(58.dp),
-                        placeholder = { Text(QorzI18n.t("ENTER CUSTOMER OTP"), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), maxLines = 1, fontSize = 13.sp) },
-                        textStyle = androidx.compose.ui.text.TextStyle(textAlign = TextAlign.Center, fontSize = 20.sp),
-                        shape = RoundedCornerShape(14.dp), singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        OutlinedTextField(value = otp,
+                            onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) onOtpChange(it) },
+                            modifier = Modifier.width(220.dp).height(56.dp),
+                            placeholder = { Text(QorzI18n.t("ENTER CUSTOMER OTP"), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), maxLines = 1, fontSize = 12.sp) },
+                            textStyle = androidx.compose.ui.text.TextStyle(textAlign = TextAlign.Center, fontSize = 20.sp, letterSpacing = 5.sp, fontWeight = FontWeight.Bold),
+                            shape = RoundedCornerShape(14.dp), singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    }
                     Spacer(Modifier.height(6.dp))
                     Button(onClick = { onAction("start") }, enabled = !busy && otp.length == 4,
                         modifier = Modifier.fillMaxWidth().height(50.dp),
