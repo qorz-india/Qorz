@@ -13,7 +13,7 @@ class ChatMessage {
 
   // Prefer the server-provided English translation for incoming Hero text.
   // Quick replies have no english_text, so they continue using the local label map.
-  String get text => englishText ?? originalText ?? customerChatQuickReplies[quickReplyId] ?? (quickReplyId == null ? '' : 'Your Hero sent a quick message.');
+  String get text => customerChatQuickReplies[quickReplyId] ?? englishText ?? originalText ?? (quickReplyId == null ? '' : 'Your Hero sent a quick message.');
 }
 
 const customerChatQuickReplies = <String,String>{
