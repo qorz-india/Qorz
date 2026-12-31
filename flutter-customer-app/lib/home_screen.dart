@@ -1766,10 +1766,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }
       }
     }
-    // The timer updates only the countdown UI. Booking status comes from realtime events.
+    // Keep checking the server even when realtime delivery is unavailable.
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       elapsed++;
       if (elapsed >= 60 && acceptedBooking == null && terminalBooking == null) timedOut = true;
+      if (elapsed % 3 == 0) unawaited(pollSearch());
       try { updateDialog(() {}); } catch (_) {}
     });
     unawaited(pollSearch());
@@ -1787,9 +1788,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await _loadBookings();
     if (!mounted) return;
     if (acceptedBooking != null) {
-      final status = acceptedBooking!.status.toLowerCase();
-      if (status == 'completed' || status == 'trip_completed') { await _showBill(acceptedBooking!); }
-      else { await _showBookingDetails(acceptedBooking!); }
+      final accepted = acceptedBooking!;
+      final status = accepted.status.toLowerCase();
+      if (status == 'completed' || status == 'trip_completed') {
+        await _showBill(accepted);
+      } else {
+        setState(() => bookings = [...bookings.where((row) => row.id != accepted.id), accepted]);
+        await _showLiveTracking(accepted);
+      }
     } else if (terminalBooking != null) {
       _notice('Booking status: ' + _bookingStatus(terminalBooking!.status), error: true);
     } else if (timedOut) {
@@ -1851,6 +1857,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     bool? routingToDrop;
     bool trackingClosed = false, pollingTracking = false;
     final trackingStartedAt = DateTime.now();
+    int liveUnreadCount = _chatUnreadCounts[booking.id] ?? 0;
+    var lastChatUnreadRefresh = DateTime.fromMillisecondsSinceEpoch(0);
     late StateSetter refreshDialog;
     final dialogFuture = showDialog<void>(
       context: context,
@@ -1944,10 +1952,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 10),
                 if (arrived) const Text('Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.', style: TextStyle(fontSize: 11, color: qorzRed, fontWeight: FontWeight.w700)),
                 Row(children: [
-                  if (!arrived && _bookingCanCancel(current)) Expanded(child: OutlinedButton(onPressed: () { Navigator.pop(ctx); _cancelBooking(current); }, child: const Text('CANCEL BOOKING'))),
-                  if (arrived) Expanded(child: FilledButton(onPressed: () => _callNumber('8147004744'), style: FilledButton.styleFrom(backgroundColor: qorzOrange, minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))), child: Text('SUPPORT', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10.5)))),
-                  if ((d['phone'] ?? d['driver_phone']) != null) Expanded(child: FilledButton.icon(onPressed: () => _callNumber((d['phone'] ?? d['driver_phone']).toString()), icon: const Icon(Icons.call_rounded, size: 17), label: Text('CALL', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10.5)), style: FilledButton.styleFrom(backgroundColor: qorzOrange, minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))))),
-                  if (current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty && isCustomerChatActive(current.status)) Expanded(child: OutlinedButton.icon(onPressed: () async { await showModalBottomSheet<void>(context: ctx, useRootNavigator: true, isScrollControlled: true, builder: (_) => BookingChatSheet(bookingId: current.id)); await _refreshChatUnreadCounts(); }, icon: const Icon(Icons.chat_bubble_outline, size: 17), label: Text('CHAT', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10.5)), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))))),
+                  if (!arrived && _bookingCanCancel(current)) Expanded(child: Padding(padding: const EdgeInsets.only(right: 4), child: OutlinedButton(onPressed: () { Navigator.pop(ctx); _cancelBooking(current); }, child: const Text('CANCEL BOOKING')))),
+                  if (arrived) Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: FilledButton(onPressed: () => _callNumber('8147004744'), style: FilledButton.styleFrom(backgroundColor: qorzOrange, minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))), child: Text('SUPPORT', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10.5))))),
+                  if ((d['phone'] ?? d['driver_phone']) != null) Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: FilledButton.icon(onPressed: () => _callNumber((d['phone'] ?? d['driver_phone']).toString()), icon: const Icon(Icons.call_rounded, size: 17), label: Text('CALL', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10.5)), style: FilledButton.styleFrom(backgroundColor: qorzOrange, minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))))),
+                  if (current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty && isCustomerChatActive(current.status)) Expanded(child: Padding(padding: const EdgeInsets.only(left: 4), child: Stack(clipBehavior: Clip.none, children: [OutlinedButton.icon(onPressed: () async { await showModalBottomSheet<void>(context: ctx, useRootNavigator: true, isScrollControlled: true, builder: (_) => BookingChatSheet(bookingId: current.id)); await _refreshChatUnreadCounts(); final chat = ChatUnreadService(); try { liveUnreadCount = await chat.unreadCount(current.id, bookingCreatedAt: current.createdAt); } catch (_) {} finally { chat.dispose(); } if (!trackingClosed) refreshDialog(() {}); }, icon: const Icon(Icons.chat_bubble_outline, size: 17), label: const Text('CHAT', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 10.5)), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)))), if (liveUnreadCount > 0) Positioned(right: -4, top: -7, child: Container(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2), decoration: BoxDecoration(color: qorzRed, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white, width: 1.5)), child: Text(liveUnreadCount > 99 ? '99+' : '$liveUnreadCount', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900))))]))),
                 ]),
               ]),
             ),
@@ -1961,6 +1969,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (trackingClosed || pollingTracking) return;
       pollingTracking = true;
       try {
+        if (DateTime.now().difference(lastChatUnreadRefresh) >= const Duration(seconds: 8)) {
+          lastChatUnreadRefresh = DateTime.now();
+          final chat = ChatUnreadService();
+          try {
+            liveUnreadCount = await chat.unreadCount(booking.id, bookingCreatedAt: booking.createdAt);
+            if (!trackingClosed) refreshDialog(() {});
+          } catch (_) {
+            // Keep the last visible unread count when the chat endpoint is unavailable.
+          } finally {
+            chat.dispose();
+          }
+        }
         if (refreshBooking) {
           final rows = await data.loadMyBookings();
           CustomerBooking? latest;
