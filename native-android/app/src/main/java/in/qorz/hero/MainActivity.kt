@@ -943,7 +943,7 @@ private fun QorzHeroApp() {
 
     LaunchedEffect(showSplash) {
         if (showSplash) {
-            kotlinx.coroutines.delay(1000)
+            kotlinx.coroutines.delay(1800)
             showSplash = false
         }
     }
@@ -1399,6 +1399,9 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             }
             // If every server request failed, do not show Home based on an unknown booking state.
         }
+        // Warm wallet and trip/reward snapshots while Home and the MapLibre view are becoming ready.
+        scope.launch { refreshWallet() }
+        scope.launch { refreshTrips() }
     }
     LaunchedEffect(liveBooking?.optString("booking_id"), liveBooking?.optString("status")) {
         if (liveBooking != null) refresh(showLoader = false)
