@@ -2344,7 +2344,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           ),
                         ),
                       ),
-                    if (!searching && current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty && isCustomerChatActive(current.status))
+                    if (!searching && current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty)
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.only(left: 4),
