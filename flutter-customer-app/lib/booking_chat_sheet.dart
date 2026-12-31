@@ -21,23 +21,38 @@ class _BookingChatSheetState extends State<BookingChatSheet>{
   final _pushClient=http.Client();
   final _readState=ChatUnreadService();
   final _text=TextEditingController();
+  final _scrollController=ScrollController();
   List<ChatMessage> _messages=[];
   Timer? _poll;
-  bool _loading=true,_sending=false,_refreshing=false;
+  bool _loading=true,_sending=false,_refreshing=false,_refreshQueued=false;
   String? _error;
   @override void initState(){super.initState();_refresh();_service.watch(widget.bookingId,_refresh).catchError((_){});_poll=Timer.periodic(const Duration(seconds:5),(_){if(mounted&&!_sending)_refresh();});}
   Future<void> _refresh() async {
-    if (_refreshing || !mounted) return;
+    if (!mounted) return;
+    if (_refreshing) { _refreshQueued = true; return; }
     _refreshing = true;
     try {
       final rows = await _service.load(widget.bookingId);
+      final shouldRevealLatest = _messages.isEmpty || (rows.isNotEmpty && _messages.last.id != rows.last.id);
       if (mounted) setState(() { _messages = rows; _loading = false; _error = null; });
+      if (shouldRevealLatest) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _scrollController.hasClients) {
+            _scrollController.animateTo(_scrollController.position.maxScrollExtent,
+              duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+          }
+        });
+      }
       final lastMessageAt = rows.isEmpty ? DateTime.now() : rows.map((message) => message.createdAt).reduce((a, b) => a.isAfter(b) ? a : b);
       try { await _readState.markRead(widget.bookingId, through: lastMessageAt); } catch (_) { /* Keep chat readable if local read-state storage is unavailable. */ }
     } catch (_) {
       if (mounted) setState(() { _loading = false; _error = 'Unable to load chat. Please try again.'; });
     } finally {
       _refreshing = false;
+      if (mounted && _refreshQueued) {
+        _refreshQueued = false;
+        unawaited(_refresh());
+      }
     }
   }
   Future<void> _send({String? quickId}) async {
@@ -68,7 +83,7 @@ class _BookingChatSheetState extends State<BookingChatSheet>{
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Message not sent. Please try again.')));
     } finally {if(mounted)setState(()=>_sending=false);}
   }
-  @override void dispose(){_poll?.cancel();_service.dispose();_readState.dispose();_text.dispose();_pushClient.close();super.dispose();}
+  @override void dispose(){_poll?.cancel();_service.dispose();_readState.dispose();_text.dispose();_scrollController.dispose();_pushClient.close();super.dispose();}
   @override Widget build(BuildContext context)=>SafeArea(child:Container(decoration:const BoxDecoration(color:QorzDesign.canvas,borderRadius:BorderRadius.vertical(top:Radius.circular(24))),child:Padding(padding:EdgeInsets.only(bottom:MediaQuery.of(context).viewInsets.bottom),child:SizedBox(height:MediaQuery.of(context).size.height*.76,child:Column(children:[
     Padding(padding:const EdgeInsets.fromLTRB(18,16,12,12),child:Row(children:[
       const Icon(Icons.support_agent_rounded,color:Color(0xFFE76523),size:27),
@@ -107,7 +122,7 @@ class _BookingChatSheetState extends State<BookingChatSheet>{
                 icon: Icons.forum_outlined,
               ),
             ))
-          : ListView.builder(padding:const EdgeInsets.symmetric(vertical:10),itemCount:_messages.length,itemBuilder:(context,i){
+          : ListView.builder(controller:_scrollController,padding:const EdgeInsets.symmetric(vertical:10),itemCount:_messages.length,itemBuilder:(context,i){
       final m=_messages[i];final mine=m.senderId==_service.userId;
       return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(
         constraints:BoxConstraints(maxWidth:MediaQuery.of(context).size.width*.78),

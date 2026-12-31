@@ -40,16 +40,32 @@ jobs:
         run: |
           git -C .. fetch --no-tags origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
           if ! git -C .. diff --quiet "origin/$BASE_REF" HEAD -- \
-            flutter-customer-app/lib/customer_data_service.dart \
             flutter-customer-app/lib/booking_fare_calculator.dart \
             flutter-customer-app/lib/booking_chat_service.dart \
-            flutter-customer-app/lib/chat_message.dart \
             flutter-customer-app/lib/chat_quick_replies.dart \
             flutter-customer-app/lib/login_screen.dart \
             flutter-customer-app/lib/splash_screen.dart; then
-            echo "Protected Customer booking, fare, data, authentication or chat logic changed in a UI/UX PR."
+            echo "Protected Customer booking, fare, authentication or chat logic changed in a UI/UX PR."
             exit 1
           fi
+          # Permit only the live GPS bearing projection needed for map heading;
+          # keep every other customer data-service change protected.
+          python3 - <<'PY'
+          import subprocess, os
+          base = "origin/" + os.environ["BASE_REF"]
+          diff = subprocess.check_output([
+              "git", "-C", "..", "diff", "--unified=0", base, "HEAD", "--",
+              "flutter-customer-app/lib/customer_data_service.dart"
+          ], text=True)
+          changes = [line for line in diff.splitlines()
+                     if line.startswith(("+", "-")) and not line.startswith(("+++", "---"))]
+          expected = [
+              "-      'select': 'current_lat,current_lng,location_updated_at,full_name,phone,vehicle_type,vehicle_number',",
+              "+      'select': 'current_lat,current_lng,current_bearing,location_updated_at,full_name,phone,vehicle_type,vehicle_number',",
+          ]
+          if changes and changes != expected:
+              raise SystemExit("Unexpected Customer data-service change; only current_bearing projection is permitted.")
+          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

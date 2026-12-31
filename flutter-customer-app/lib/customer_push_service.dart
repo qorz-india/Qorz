@@ -5,6 +5,27 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+int _qorzStableNotificationId(RemoteMessage message) {
+  final data = message.data;
+  final type = (data['type'] ?? data['event_type'] ?? '').toString().toLowerCase();
+  final bookingId = (data['booking_id'] ?? data['bookingId'] ?? '').toString();
+  final status = (data['status'] ?? data['booking_status'] ?? '').toString().toLowerCase();
+  final messageId = (data['message_id'] ?? data['chat_message_id'] ?? '').toString();
+  final isChat = type.contains('chat');
+  final keys = data.keys.toList()..sort();
+  final fallback = keys.map((key) => '$key=${data[key]}').join('&');
+  final stableKey = isChat && messageId.isNotEmpty
+      ? 'chat:$messageId'
+      : bookingId.isNotEmpty
+          ? 'booking:$bookingId:$type:$status'
+          : (message.messageId ?? fallback);
+  var hash = 0x811c9dc5;
+  for (final unit in stableKey.codeUnits) {
+    hash = ((hash ^ unit) * 0x01000193) & 0x7fffffff;
+  }
+  return hash == 0 ? 1 : hash;
+}
+
 @pragma('vm:entry-point')
 Future<void> qorzFirebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
@@ -20,7 +41,7 @@ Future<void> qorzFirebaseMessagingBackgroundHandler(RemoteMessage message) async
       message.data['message']?.toString() ??
       'You have a new update.';
   await plugin.show(
-    id: message.messageId?.hashCode ?? DateTime.now().millisecondsSinceEpoch ~/ 1000,
+    id: _qorzStableNotificationId(message),
     title: title,
     body: body,
     notificationDetails: const NotificationDetails(
@@ -141,9 +162,13 @@ class CustomerPushService {
     }
 
     final messaging = FirebaseMessaging.instance;
-    final settings = await messaging.requestPermission(
-      alert: true, badge: true, sound: true, provisional: false,
-    );
+    var settings = await messaging.getNotificationSettings();
+    if (settings.authorizationStatus == AuthorizationStatus.notDetermined) {
+      settings = await messaging.requestPermission(
+        alert: true, badge: true, sound: true, provisional: false,
+      );
+    }
+    // Do not repeatedly prompt after a user has denied notifications.
     if (settings.authorizationStatus == AuthorizationStatus.denied) return;
 
     final token = await messaging.getToken();
@@ -167,7 +192,7 @@ class CustomerPushService {
         message.data['message']?.toString() ??
         'You have a new update.';
     await _local.show(
-      id: message.messageId?.hashCode ?? DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      id: _qorzStableNotificationId(message),
       title: title,
       body: body,
       notificationDetails: const NotificationDetails(

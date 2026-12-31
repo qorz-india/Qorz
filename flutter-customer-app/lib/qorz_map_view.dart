@@ -10,6 +10,7 @@ class QorzMapMarker {
     required this.color,
     this.radius = 8,
     this.isHero = false,
+    this.bearing = 0,
   });
 
   final String id;
@@ -17,6 +18,7 @@ class QorzMapMarker {
   final Color color;
   final double radius;
   final bool isHero;
+  final double bearing;
 }
 
 class QorzMapView extends StatefulWidget {
@@ -29,6 +31,7 @@ class QorzMapView extends StatefulWidget {
     this.followMarkerId,
     this.onTap,
     this.interactive = true,
+    this.recenterToken = 0,
   });
 
   final LatLng center;
@@ -38,6 +41,7 @@ class QorzMapView extends StatefulWidget {
   final String? followMarkerId;
   final ValueChanged<LatLng>? onTap;
   final bool interactive;
+  final int recenterToken;
 
   static const styleUrl = 'https://tiles.openfreemap.org/styles/liberty';
 
@@ -70,6 +74,15 @@ class _QorzMapViewState extends State<QorzMapView> {
   void didUpdateWidget(covariant QorzMapView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_styleReady) _syncAnnotations();
+    if (_styleReady && oldWidget.recenterToken != widget.recenterToken) {
+      final controller = _controller;
+      if (controller != null && !controller.isDisposed) {
+        controller.animateCamera(
+          ml.CameraUpdate.newLatLngZoom(_toMapLibre(widget.center), widget.zoom),
+          duration: const Duration(milliseconds: 450),
+        );
+      }
+    }
   }
 
   Future<void> _syncAnnotations() async {
@@ -121,11 +134,15 @@ class _QorzMapViewState extends State<QorzMapView> {
               textField: '🚕',
               textSize: 22,
               textAnchor: 'center',
+              textRotate: marker.bearing,
             ));
             await controller.setSymbolTextAllowOverlap(true);
             await controller.setSymbolTextIgnorePlacement(true);
           } else {
-            await controller.updateSymbol(symbol, ml.SymbolOptions(geometry: geometry));
+            await controller.updateSymbol(symbol, ml.SymbolOptions(
+              geometry: geometry,
+              textRotate: marker.bearing,
+            ));
           }
           if (widget.followMarkerId == marker.id &&
               (_lastFollowPosition == null ||
