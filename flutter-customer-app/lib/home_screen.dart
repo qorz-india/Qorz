@@ -126,15 +126,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             if (booking.id == bookingId) { target = booking; break; }
           }
           if (target == null) return;
+          final bookingTarget = target;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
-            _showLiveTracking(target);
-            if (isChatMessage && target.assignedDriverId != null && target!.assignedDriverId!.isNotEmpty) {
+            _showLiveTracking(bookingTarget);
+            if (isChatMessage && bookingTarget.assignedDriverId != null && bookingTarget.assignedDriverId!.isNotEmpty) {
               Future<void>.delayed(const Duration(milliseconds: 500), () {
                 if (!mounted) return;
                 showModalBottomSheet<void>(
                   context: context, useRootNavigator: true, isScrollControlled: true,
-                  builder: (_) => BookingChatSheet(bookingId: target.id),
+                  builder: (_) => BookingChatSheet(bookingId: bookingTarget.id),
                 ).then((_) => _refreshChatUnreadCounts());
               });
             }
