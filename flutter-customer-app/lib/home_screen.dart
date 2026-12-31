@@ -57,6 +57,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final Map<String, List<Map<String, dynamic>>> _locationSearchCache = {};
   Position? _cachedSearchPosition;
   List<Map<String, dynamic>> pickupSuggestions = [], dropSuggestions = [];
+  bool pickupSearchBusy = false, dropSearchBusy = false;
   Map<String, dynamic>? selectedPickup, selectedDrop;
   double? routeKm, routeMinutes;
   bool routeLoading = false;
@@ -3991,7 +3992,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           });
         },
         decoration: InputDecoration(
-          labelText: label, prefixIcon: Icon(icon, color: qorzOrange, size: 20),
+          labelText: label,
+          prefixIcon: Icon(icon, color: qorzOrange, size: 20),
+          suffixIcon: (isPickup ? pickupSearchBusy : dropSearchBusy)
+              ? const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: qorzOrange)))
+              : null,
           filled: true, fillColor: Colors.white,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xFFECE2D7))),
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xFFECE2D7))),
@@ -4083,6 +4088,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     bool isCurrent() => mounted &&
         (isPickup ? requestId == _pickupSearchRequestId && _pickupFocus.hasFocus && pickup.text.trim().toLowerCase() == search
                    : requestId == _dropSearchRequestId && _dropFocus.hasFocus && destination.text.trim().toLowerCase() == search);
+    setState(() {
+      if (isPickup) pickupSearchBusy = true;
+      else dropSearchBusy = true;
+    });
     try {
       // Reuse the last known device position; do not reverse-geocode on every keystroke.
       _cachedSearchPosition ??= await Geolocator.getLastKnownPosition();
@@ -4141,8 +4150,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (_locationSearchCache.length > 80) _locationSearchCache.remove(_locationSearchCache.keys.first);
       setState(() { if (isPickup) pickupSuggestions = places; else dropSuggestions = places; });
     } catch (_) {
-      if (!isCurrent()) return;
-      setState(() { if (isPickup) pickupSuggestions = []; else dropSuggestions = []; });
+      if (isCurrent()) {
+        setState(() { if (isPickup) pickupSuggestions = []; else dropSuggestions = []; });
+      }
+    } finally {
+      if (mounted && (isPickup ? requestId == _pickupSearchRequestId : requestId == _dropSearchRequestId)) {
+        setState(() {
+          if (isPickup) pickupSearchBusy = false;
+          else dropSearchBusy = false;
+        });
+      }
     }
   }
 
