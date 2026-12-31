@@ -1203,9 +1203,14 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     }
     fun requestBatteryOptimizationOrStart() {
         val power = activity.getSystemService(Context.POWER_SERVICE) as PowerManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !power.isIgnoringBatteryOptimizations(activity.packageName)) {
+        val preferences = activity.getSharedPreferences("qorz_partner_preferences", Context.MODE_PRIVATE)
+        val alreadyExplained = preferences.getBoolean("battery_optimization_prompted", false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            !power.isIgnoringBatteryOptimizations(activity.packageName) && !alreadyExplained) {
+            preferences.edit().putBoolean("battery_optimization_prompted", true).apply()
             showBatteryOptimizationDialog = true
         } else {
+            // Do not repeat the same battery-optimization prompt every time Hero goes online.
             scope.launch { activateNativePresence() }
         }
     }
@@ -1217,11 +1222,15 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         requestBatteryOptimizationOrStart()
     }
     fun beginOnlineActivation() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED
-        ) {
+        val preferences = activity.getSharedPreferences("qorz_partner_preferences", Context.MODE_PRIVATE)
+        val backgroundLocationGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val alreadyAsked = preferences.getBoolean("background_location_prompted", false)
+        if (!backgroundLocationGranted && !alreadyAsked) {
+            preferences.edit().putBoolean("background_location_prompted", true).apply()
             backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         } else {
+            // A denied optional background permission must not trigger another prompt on every Online tap.
             requestBatteryOptimizationOrStart()
         }
     }
