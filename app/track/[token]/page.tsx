@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 
 type Trip = {
   bookingCode: string;
@@ -10,7 +10,8 @@ type Trip = {
   location: { lat: number; lng: number; updatedAt?: string | null } | null;
 };
 
-export default function SharedTripPage({ params }: { params: { token: string } }) {
+export default function SharedTripPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = use(params);
   const [trip, setTrip] = useState<Trip | null>(null);
   const [error, setError] = useState("");
   const [updated, setUpdated] = useState("");
@@ -18,7 +19,7 @@ export default function SharedTripPage({ params }: { params: { token: string } }
     let active = true;
     const load = async () => {
       try {
-        const response = await fetch("/api/public/trip-share?token=" + encodeURIComponent(params.token), { cache: "no-store" });
+        const response = await fetch("/api/public/trip-share?token=" + encodeURIComponent(token), { cache: "no-store" });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Live trip unavailable.");
         if (active) { setTrip(data); setError(""); setUpdated(new Date().toLocaleTimeString()); }
@@ -29,7 +30,7 @@ export default function SharedTripPage({ params }: { params: { token: string } }
     void load();
     const timer = window.setInterval(load, 5000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [params.token]);
+  }, [token]);
 
   return <main style={{ minHeight: "100vh", background: "#fff8f0", color: "#24201d", fontFamily: "Arial,sans-serif", padding: "24px 16px" }}>
     <section style={{ maxWidth: 760, margin: "0 auto" }}>
