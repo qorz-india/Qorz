@@ -1643,96 +1643,111 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     CustomerBooking? acceptedBooking;
     CustomerBooking? terminalBooking;
     late StateSetter updateDialog;
+    var searchRecenterToken = 0;
     final dialogFuture = Navigator.of(context).push<void>(MaterialPageRoute<void>(
       fullscreenDialog: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) {
         updateDialog = setDialogState;
+        final pickupLat = booking.pickupLat ?? double.tryParse(booking.details['pickup_lat']?.toString() ?? '');
+        final pickupLng = booking.pickupLng ?? double.tryParse(booking.details['pickup_lng']?.toString() ?? '');
+        final dropLat = booking.dropLat ?? double.tryParse(booking.details['drop_lat']?.toString() ?? '');
+        final dropLng = booking.dropLng ?? double.tryParse(booking.details['drop_lng']?.toString() ?? '');
+        final hasSearchMap = pickupLat != null && pickupLng != null;
+        final searchCenter = hasSearchMap ? LatLng(pickupLat!, pickupLng!) : const LatLng(0, 0);
+        final searchFare = booking.estimatedFare > 0 ? booking.estimatedFare : booking.paymentAmount;
         return Scaffold(
-          backgroundColor: qorzCream,
-          body: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.all(20),
-                  padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(28),
-                    boxShadow: [BoxShadow(color: qorzOrange.withValues(alpha: .12), blurRadius: 24, offset: const Offset(0, 10))],
-                  ),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: .75, end: 1),
-                duration: const Duration(milliseconds: 850),
-                curve: Curves.elasticOut,
-                builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
-                child: SizedBox(width: 132, height: 132, child: Stack(alignment: Alignment.center, children: [
-                  Container(width: 128, height: 128, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: qorzOrange.withValues(alpha: .22), width: 2))),
-                  Container(width: 92, height: 92, decoration: BoxDecoration(shape: BoxShape.circle, color: qorzOrange.withValues(alpha: .10))),
-                  Container(width: 58, height: 58, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFFFFA23A), Color(0xFFE95B18)]), boxShadow: [BoxShadow(color: Color(0x55F47716), blurRadius: 20)]), child: const Icon(Icons.local_taxi_rounded, color: Colors.white, size: 30)),
-                  const Positioned(top: 8, right: 15, child: Icon(Icons.radar_rounded, color: qorzOrange, size: 22)),
-                ])),
+          backgroundColor: Colors.white,
+          body: SafeArea(child: Column(children: [
+            Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: Row(children: [
+              const Text('QORZ', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.2, color: qorzInk)),
+              const Spacer(),
+              OutlinedButton.icon(
+                onPressed: () => showModalBottomSheet<void>(context: ctx, builder: (supportContext) => SafeArea(child: Padding(
+                  padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Booking Support', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 8), const Text('Booking ID'),
+                    SelectableText(booking.code.isEmpty ? booking.id : booking.code),
+                    const SizedBox(height: 12),
+                    SizedBox(width: double.infinity, child: FilledButton.icon(
+                      onPressed: () => launchUrl(Uri.parse('https://wa.me/918147004744?text=' + Uri.encodeComponent('I need help with booking ' + (booking.code.isEmpty ? booking.id : booking.code))), mode: LaunchMode.externalApplication),
+                      icon: const Icon(Icons.support_agent_rounded), label: const Text('Contact QORZ Support'),
+                    )),
+                  ]),
+                ))),
+                icon: const Icon(Icons.support_agent_rounded, size: 18), label: const Text('Support'),
               ),
-              const SizedBox(height: 18),
-              const Text('SEARCHING FOR NEARBY HEROES', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: qorzInk)),
-              const SizedBox(height: 7),
-              Text(elapsed.toString() + ' sec', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: qorzOrange)),
-              const SizedBox(height: 8),
-              if (timedOut)
-                QorzFeedbackPanel(
+            ])),
+            Expanded(flex: 5, child: Stack(children: [
+              Positioned.fill(child: hasSearchMap ? QorzMapView(
+                center: searchCenter, zoom: 14.5, recenterToken: searchRecenterToken,
+                route: dropLat != null && dropLng != null ? [searchCenter, LatLng(dropLat, dropLng)] : const [],
+                markers: [
+                  QorzMapMarker(id: 'pickup', position: searchCenter, color: const Color(0xFF23834A)),
+                  if (dropLat != null && dropLng != null) QorzMapMarker(id: 'drop', position: LatLng(dropLat, dropLng), color: qorzRed),
+                ],
+              ) : Container(color: const Color(0xFFF4F1ED), alignment: Alignment.center,
+                child: const Padding(padding: EdgeInsets.all(20), child: Text('Pickup coordinates are unavailable. Your booking details and cancellation remain available below.', textAlign: TextAlign.center)))),
+              Positioned(right: 14, bottom: 14, child: Material(color: Colors.white, elevation: 4, shape: const CircleBorder(),
+                child: IconButton(tooltip: 'Recenter map', onPressed: () => setDialogState(() => searchRecenterToken++), icon: const Icon(Icons.my_location_rounded)))),
+            ])),
+            Expanded(flex: 5, child: SingleChildScrollView(child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Searching for your Hero', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: qorzInk)),
+                const SizedBox(height: 8),
+                const LinearProgressIndicator(minHeight: 4),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(child: Text('Searching for $elapsed sec', style: const TextStyle(fontWeight: FontWeight.w800, color: qorzOrange))),
+                  if (!timedOut) const Text('Finding nearby Heroes', style: TextStyle(fontSize: 11, color: Color(0xFF786F66))),
+                ]),
+                const SizedBox(height: 12),
+                Wrap(spacing: 12, runSpacing: 6, children: [
+                  Text('Booking ID  ' + (booking.code.isEmpty ? booking.id : booking.code), style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
+                  if ((booking.paymentMethod ?? '').isNotEmpty) Text(booking.paymentMethod!, style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
+                  if (searchFare > 0) Text('₹' + searchFare.toStringAsFixed(0), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: qorzInk)),
+                ]),
+                const SizedBox(height: 10),
+                if ((booking.details['vehicle_type'] ?? booking.details['selected_vehicle']) != null)
+                  Text((booking.details['vehicle_type'] ?? booking.details['selected_vehicle']).toString(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                Text('PICKUP  ' + booking.pickup, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 5),
+                Text('DROP  ' + booking.dropoff, style: const TextStyle(fontSize: 12, color: Color(0xFF786F66))),
+                if (timedOut) Padding(padding: const EdgeInsets.only(top: 10), child: QorzFeedbackPanel(
                   title: dispatchFailed ? 'Search could not be confirmed' : 'No Hero has accepted yet',
                   message: dispatchFailed
-                      ? 'We could not confirm that the Hero search started. Retry to reconnect to the dispatch service, or cancel this booking.'
-                      : 'No eligible Hero has accepted yet. Retry the search or cancel this booking.',
-                  icon: Icons.search_off_rounded,
-                  isError: true,
-                )
-              else
-                const Text(
-                  'Checking eligible Heroes within 5 km of your selected pickup location.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, height: 1.45, color: Color(0xFF786F66)),
-                ),
-              const SizedBox(height: 10),
-              Text(booking.code.isEmpty ? booking.id : 'Booking ' + booking.code, style: const TextStyle(fontSize: 10, color: Color(0xFF8B8178))),
-              const SizedBox(height: 16),
-              if (!timedOut) SizedBox(width: double.infinity, child: OutlinedButton(
-                onPressed: () { Navigator.pop(ctx); _cancelBooking(booking); },
-                child: const Text('CANCEL SEARCH'),
-              )) else Row(children: [
-                Expanded(child: OutlinedButton(
-                  onPressed: () async {
-                    setDialogState(() { elapsed = 0; timedOut = false; dispatchFailed = false; });
-                    try {
-                      await data.restartCustomerSearch(booking);
-                      final ok = await data.dispatchCustomerBooking(booking.id);
-                      if (!ok && mounted) {
-                        setDialogState(() { elapsed = 60; timedOut = true; dispatchFailed = true; });
-                        _notice('Search retry could not reach the dispatch service. Please try again.', error: true);
-                      }
-                    } catch (e) {
-                      if (mounted) {
-                        setDialogState(() { elapsed = 60; timedOut = true; dispatchFailed = true; });
-                        _notice(e.toString().replaceFirst('Exception: ', ''), error: true);
-                      }
-                    }
-                  },
-                  child: const Text('RETRY'),
+                    ? 'We could not confirm that the Hero search started. Retry to reconnect to dispatch, or cancel this booking.'
+                    : 'We are still looking, but no Hero has accepted yet. You can retry or cancel.',
+                  icon: Icons.search_off_rounded, isError: true,
                 )),
-                const SizedBox(width: 8),
-                Expanded(child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: qorzOrange),
+                const SizedBox(height: 14),
+                if (!timedOut) SizedBox(width: double.infinity, child: OutlinedButton(
                   onPressed: () { Navigator.pop(ctx); _cancelBooking(booking); },
-                  child: const Text('CANCEL'),
-                )),
+                  child: const Text('CANCEL BOOKING'),
+                )) else Row(children: [
+                  Expanded(child: OutlinedButton(
+                    onPressed: () async {
+                      setDialogState(() { elapsed = 0; timedOut = false; dispatchFailed = false; });
+                      try {
+                        await data.restartCustomerSearch(booking);
+                        final ok = await data.dispatchCustomerBooking(booking.id);
+                        if (!ok && mounted) setDialogState(() { elapsed = 60; timedOut = true; dispatchFailed = true; });
+                      } catch (e) {
+                        if (mounted) setDialogState(() { elapsed = 60; timedOut = true; dispatchFailed = true; });
+                      }
+                    },
+                    child: const Text('RETRY'),
+                  )),
+                  const SizedBox(width: 8),
+                  Expanded(child: FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: qorzOrange),
+                    onPressed: () { Navigator.pop(ctx); _cancelBooking(booking); },
+                    child: const Text('CANCEL BOOKING'),
+                  )),
+                ]),
               ]),
-                  ]),
-                ),
-              ),
-            ),
-          ),
+            ))),
+          ])),
         );
       }),
     ));
