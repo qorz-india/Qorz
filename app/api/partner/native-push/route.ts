@@ -17,9 +17,6 @@ export async function GET(request: NextRequest) {
     const { data: authData, error: authError } = await auth.auth.getUser(token);
     const user = authData?.user ?? null;
     if (authError || !user) return NextResponse.json({ error: "Session expired. Please log in again." }, { status: 401 });
-    if (user.app_metadata?.account_type !== "partner" && user.user_metadata?.account_type !== "partner") {
-      return NextResponse.json({ error: "This account is not a QORZ Partner account." }, { status: 403 });
-    }
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const [profile, application] = await Promise.all([
