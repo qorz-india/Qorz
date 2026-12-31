@@ -1770,7 +1770,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       elapsed++;
       if (elapsed >= 60 && acceptedBooking == null && terminalBooking == null) timedOut = true;
-      if (elapsed % 3 == 0) unawaited(pollSearch());
+      unawaited(pollSearch());
       try { updateDialog(() {}); } catch (_) {}
     });
     unawaited(pollSearch());
