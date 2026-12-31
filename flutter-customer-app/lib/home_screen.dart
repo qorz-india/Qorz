@@ -1974,7 +1974,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final arrived = ['driver_arrived', 'arrived', 'trip_started', 'in_progress', 'trip_completed', 'completed'].contains(current.status.toLowerCase());
         final normalizedStatus = current.status.toLowerCase();
         final searching = normalizedStatus == 'requested' || normalizedStatus == 'searching';
-        final arrivingSoon = normalizedStatus == 'arriving_soon' || normalizedStatus == 'near_pickup' || d['arriving_soon'] == true;
+        // Use the existing live road ETA to pickup; switch the display when five minutes or less remain.
+        final arrivingSoon = normalizedStatus == 'arriving_soon' || normalizedStatus == 'near_pickup' || d['arriving_soon'] == true || (liveEtaMinutes != null && liveEtaMinutes! <= 5);
         final stageIndex = normalizedStatus == 'trip_started' || normalizedStatus == 'in_progress' ? 3
             : normalizedStatus == 'driver_arrived' || normalizedStatus == 'arrived' ? 2
             : arrivingSoon || normalizedStatus == 'accepted' || normalizedStatus == 'assigned' || normalizedStatus == 'driver_assigned' ? 1 : 0;
