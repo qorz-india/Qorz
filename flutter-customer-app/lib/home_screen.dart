@@ -1951,7 +1951,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 )),
               ]),
             ),
-            Container(
+            Expanded(child: SingleChildScrollView(child: Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
               decoration: const BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: Color(0x16000000), blurRadius: 12, offset: Offset(0, -4))]),
@@ -2081,7 +2081,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ],
                 ),
               ]),
-            ),
+            ))),
           ]))),
         );
       }),
