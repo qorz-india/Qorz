@@ -29,6 +29,7 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.ImageView
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import okhttp3.Callback
 import okhttp3.Call
@@ -192,10 +193,15 @@ class FloatingBubbleService : Service() {
         }
 
         startForeground(NOTIFICATION_ID, buildNotification(if (socketConnected) "Live booking connection active." else "Connecting to live booking server…"))
+        manuallyStopping = false
+        when (intent?.action) {
+            ACTION_APP_FOREGROUND, ACTION_ENABLE -> appForeground = true
+            ACTION_APP_BACKGROUND -> appForeground = false
+            ACTION_RECOVER, null -> appForeground = !shouldShowBubble()
+        }
         restorePersistedBooking()
         handler.removeCallbacks(pendingRecoveryRunnable)
         handler.postDelayed(pendingRecoveryRunnable, 500L)
-        manuallyStopping = false
         if (intent?.action == ACTION_PUSH_BOOKING) intent.getStringExtra("payload")?.let { raw -> runCatching { showBookingAlert(JSONObject(raw)) } }
         ensureConnected()
         startLocationUpdates()
@@ -691,7 +697,9 @@ class FloatingBubbleService : Service() {
             .addAction(0, "ACCEPT", actionIntent(BookingActionReceiver.ACTION_ACCEPT, bookingId.hashCode() xor 1))
             .addAction(0, "IGNORE", actionIntent(BookingActionReceiver.ACTION_REJECT, bookingId.hashCode() xor 2))
             .build()
-        NotificationManagerCompat.from(this).notify(bookingId.hashCode(), notification)
+        val notifications = NotificationManagerCompat.from(this)
+        if (notifications.areNotificationsEnabled()) notifications.notify(bookingId.hashCode(), notification)
+        else Log.w(TAG, "Booking remains persisted; Android notifications are disabled by the user")
     }
 
     private fun createNotificationChannel() {
