@@ -4274,7 +4274,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           prefixIcon: Icon(icon, color: qorzOrange, size: 20),
           suffixIcon: (isPickup ? pickupSearchBusy : dropSearchBusy)
               ? const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: qorzOrange)))
-              : null,
+              : IconButton(
+                  tooltip: 'Choose location on map',
+                  onPressed: () => _chooseMapPin(isPickup),
+                  icon: const Icon(Icons.map_outlined, color: qorzOrange, size: 20),
+                ),
           filled: true, fillColor: Colors.white,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xFFECE2D7))),
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xFFECE2D7))),
