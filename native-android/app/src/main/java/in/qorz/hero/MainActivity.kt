@@ -1019,16 +1019,13 @@ private fun QorzHeroApp() {
                         }
                     }
                 } else Box(Modifier.fillMaxSize().background(QorzSoftBackground))
-                showSplash && showDashboard -> Box(Modifier.fillMaxSize()) {
-                    // Keep the authenticated dashboard and MapLibre view alive beneath the splash.
-                    // Wallet, trips, rewards and map data preload before the first visible frame.
+                showDashboard -> Box(Modifier.fillMaxSize()) {
+                    // Keep the authenticated dashboard and MapLibre view mounted beneath the splash.
+                    // This prevents a second initialization when the splash overlay disappears.
                     PartnerDashboardScreen(onLogout = { activity.clearPartnerSession(); showDashboard = false })
-                    SplashScreen()
+                    if (showSplash) SplashScreen()
                 }
                 showSplash -> SplashScreen()
-                showDashboard -> PartnerDashboardScreen(
-                    onLogout = { activity.clearPartnerSession(); showDashboard = false }
-                )
                 else -> PartnerLoginScreen(onLoginSuccess = { showDashboard = true })
             }
         }
