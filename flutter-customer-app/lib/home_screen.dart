@@ -1875,9 +1875,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final pickupLng = current.pickupLng ?? number(d['pickup_lng']);
         final dropLat = current.dropLat ?? number(d['drop_lat'] ?? d['dropoff_lat']);
         final dropLng = current.dropLng ?? number(d['drop_lng'] ?? d['dropoff_lng']);
+        final hasMapCenter = (driverLat != null && driverLng != null) || (pickupLat != null && pickupLng != null);
         final center = driverLat != null && driverLng != null
             ? LatLng(driverLat, driverLng)
-            : pickupLat != null && pickupLng != null ? LatLng(pickupLat, pickupLng) : const LatLng(12.9716, 77.5946);
+            : pickupLat != null && pickupLng != null ? LatLng(pickupLat, pickupLng) : const LatLng(0, 0);
         final rawRoute = d['route_points'];
         final route = List<LatLng>.from(tripRoute);
         if (route.isEmpty && rawRoute is List) {
@@ -1944,7 +1945,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               height: MediaQuery.of(ctx).size.height * .36,
               width: double.infinity,
               child: Stack(children: [
-                Positioned.fill(child: QorzMapView(
+                Positioned.fill(child: hasMapCenter ? QorzMapView(
                   center: center, zoom: 14.5, recenterToken: mapRecenterToken,
                   followMarkerId: driverLat != null && driverLng != null ? 'hero' : null,
                   route: route.length > 1 ? route : (pickupLat != null && pickupLng != null && dropLat != null && dropLng != null ? [LatLng(pickupLat, pickupLng), LatLng(dropLat, dropLng)] : const []),
@@ -1953,7 +1954,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     if (dropLat != null && dropLng != null) QorzMapMarker(id: 'drop', position: LatLng(dropLat, dropLng), color: qorzRed),
                     if (driverLat != null && driverLng != null) QorzMapMarker(id: 'hero', position: LatLng(driverLat, driverLng), color: driverLocationFresh ? const Color(0xFFE76523) : const Color(0xFF8A8179), isHero: true),
                   ],
-                )),
+                ) : Container(color: const Color(0xFFF4F1ED), alignment: Alignment.center,
+                  child: const Padding(padding: EdgeInsets.all(20), child: Text('Pickup location is unavailable. Map tracking will appear when valid booking coordinates are available.', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF786F66))))),
                 Positioned(right: 14, bottom: 14, child: Material(
                   color: Colors.white, elevation: 4, shape: const CircleBorder(),
                   child: IconButton(tooltip: 'Recenter map', onPressed: () => setDialogState(() => mapRecenterToken++), icon: const Icon(Icons.my_location_rounded, color: qorzInk)),
