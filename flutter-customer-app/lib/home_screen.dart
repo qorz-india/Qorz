@@ -1720,9 +1720,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }
       }
     }
+    // The timer updates only the countdown UI. Booking status comes from realtime events.
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       elapsed++;
-      if (elapsed % 2 == 0) unawaited(pollSearch());
       if (elapsed >= 60 && acceptedBooking == null && terminalBooking == null) timedOut = true;
       try { updateDialog(() {}); } catch (_) {}
     });
@@ -1730,7 +1730,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       final watch = await data.watchBooking(booking.id, () => unawaited(pollSearch()));
       realtimeWatch = watch;
-    } catch (_) { /* REST polling remains active */ }
+      // Close the small race between the initial status read and realtime subscription.
+      unawaited(pollSearch());
+    } catch (_) { /* The countdown remains active; retry is available if realtime is unavailable. */ }
 
     await dialogFuture;
     dialogOpen = false;
@@ -2009,7 +2011,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       final watch = await data.watchBooking(booking.id, () => unawaited(refreshTracking(refreshBooking: true)));
       if (!trackingClosed) realtimeWatch = watch; else await watch.close();
-    } catch (_) { /* REST polling remains active */ }
+    } catch (_) { /* Map refresh continues; booking state relies on realtime and the next app resume. */ }
     await dialogFuture;
     trackingClosed = true;
     timer.cancel();
