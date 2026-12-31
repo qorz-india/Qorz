@@ -54,7 +54,10 @@ export async function POST(request: NextRequest) {
       if (pointsError) throw pointsError;
       const gps = points || [];
       const d = (booking.booking_details && typeof booking.booking_details === "object" ? booking.booking_details : {}) as Record<string, any>;
-      // The booking row is the canonical fallback when older clients omitted distance from booking_details.\n      // Prefer the first positive persisted estimate; never let a stale zero mask it.\n      const estimatedCandidates = [d.estimated_km_at_booking, d.distance_km, d.distance, booking.distance_km];\n      const estimatedKm = estimatedCandidates.map((value) => Number(value)).find((value) => Number.isFinite(value) && value > 0) ?? 0;
+      // The booking row is the canonical fallback when older clients omitted distance from booking_details.
+      // Prefer the first positive persisted estimate; never let a stale zero mask it.
+      const estimatedCandidates = [d.estimated_km_at_booking, d.distance_km, d.distance, booking.distance_km];
+      const estimatedKm = estimatedCandidates.map((value) => Number(value)).find((value) => Number.isFinite(value) && value > 0) ?? 0;
       // GPS traces are preferred, but a missing/short trace must not trap a Hero
       // on the completion screen. Use the booking's quoted distance as a clearly
       // recorded fallback; never invent a zero-distance fare.
