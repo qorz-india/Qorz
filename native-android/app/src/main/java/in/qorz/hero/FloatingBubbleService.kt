@@ -86,6 +86,7 @@ class FloatingBubbleService : Service() {
         }
     }
 
+    private val handler = Handler(Looper.getMainLooper())
     private var windowManager: WindowManager? = null
     private var bubbleView: ImageView? = null
     private val invitationOverlay by lazy { HeroInvitationOverlay(this) }
@@ -123,7 +124,6 @@ class FloatingBubbleService : Service() {
     }
     private val pendingBookingPrefs by lazy { getSharedPreferences("qorz_pending_booking", MODE_PRIVATE) }
 
-    private val handler = Handler(Looper.getMainLooper())
     private val client by lazy {
         OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
