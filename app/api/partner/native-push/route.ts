@@ -1,3 +1,48 @@
+
+export async function GET(request: NextRequest) {
+  try {
+    const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+    if (!token) return NextResponse.json({ error: "Partner sign-in required." }, { status: 401 });
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !anonKey || !serviceKey) return NextResponse.json({ error: "Partner service is not configured." }, { status: 503 });
+
+    const auth = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const { data: authData, error: authError } = await auth.auth.getUser(token);
+    const user = authData?.user ?? null;
+    if (authError || !user) return NextResponse.json({ error: "Session expired. Please log in again." }, { status: 401 });
+    if (user.app_metadata?.account_type !== "partner" && user.user_metadata?.account_type !== "partner") {
+      return NextResponse.json({ error: "This account is not a QORZ Partner account." }, { status: 403 });
+    }
+
+    const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const [profile, application] = await Promise.all([
+      admin.from("driver_profiles").select("user_id,is_online,is_active,is_blocked,approval_status").eq("user_id", user.id).maybeSingle(),
+      admin.from("partner_applications").select("user_id").eq("user_id", user.id).maybeSingle()
+    ]);
+    if (profile.error) throw profile.error;
+    if (application.error) throw application.error;
+    if (!profile.data && !application.data) return NextResponse.json({ error: "This account is not a QORZ Partner account." }, { status: 403 });
+    if (profile.data?.is_online !== true || profile.data?.is_active === false || profile.data?.is_blocked === true) {
+      return NextResponse.json({ bookings: [] }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    const userClient = createClient(url, anonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+      global: { headers: { Authorization: "Bearer " + token } }
+    });
+    const { data, error } = await userClient.rpc("yrel_partner_open_bookings");
+    if (error) throw error;
+    return NextResponse.json({ bookings: Array.isArray(data) ? data : [] }, {
+      headers: { "Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache" }
+    });
+  } catch (error) {
+    console.error("QORZ pending Hero bookings recovery failed", error instanceof Error ? error.message : "Unknown error");
+    return NextResponse.json({ error: "Could not recover pending bookings. Please retry." }, { status: 500 });
+  }
+}
+
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
