@@ -1971,7 +1971,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     if (driverLat != null && driverLng != null) QorzMapMarker(id: 'hero', position: LatLng(driverLat, driverLng), color: driverLocationFresh ? const Color(0xFFE76523) : const Color(0xFF8A8179), isHero: true),
                   ],
                 ) : Container(color: const Color(0xFFF4F1ED), alignment: Alignment.center,
-                  child: const Padding(padding: EdgeInsets.all(20), child: Text('Pickup location is unavailable. Map tracking will appear when valid booking coordinates are available.', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF786F66))))),
+                  child: const Padding(padding: EdgeInsets.all(20), child: Text('Pickup location is unavailable. Map tracking will appear when valid booking coordinates are available.', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF786F66)))))),
                 Positioned(right: 14, bottom: 14, child: Material(
                   color: Colors.white, elevation: 4, shape: const CircleBorder(),
                   child: IconButton(tooltip: 'Recenter map', onPressed: () => setDialogState(() => mapRecenterToken++), icon: const Icon(Icons.my_location_rounded, color: qorzInk)),
