@@ -4237,6 +4237,20 @@ private fun rememberSmsOtpRetriever(onOtpReceived: (String) -> Unit): () -> Unit
 }
 
 @Composable
+private fun parseMsg91SdkResponse(value: Any?): JSONObject {
+    return when (value) {
+        is JSONObject -> value
+        is Map<*, *> -> JSONObject().apply {
+            value.forEach { (key, item) ->
+                if (key != null) put(key.toString(), item)
+            }
+        }
+        is String -> runCatching { JSONObject(value) }
+            .getOrElse { JSONObject().put("message", value) }
+        else -> JSONObject().put("message", value?.toString().orEmpty())
+    }
+}
+
 private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     val activity = androidx.compose.ui.platform.LocalContext.current as MainActivity
     val scope = rememberCoroutineScope()
@@ -4326,8 +4340,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                 otpStage = "calling MSG91 SDK sendOTP"
                 Log.i("QORZ_HERO_AUTH", "Calling MSG91 sendOTP (phone masked)")
                 val sent = withContext(Dispatchers.IO) { OTPWidget.sendOTP(widgetId, tokenAuth, "91$phone") }
-                val rawSent = sent.toString()
-                val parsed = try { JSONObject(rawSent) } catch (_: Exception) { JSONObject().put("message", rawSent) }
+                val parsed = parseMsg91SdkResponse(sent)
                 Log.i("QORZ_HERO_AUTH", "MSG91 sendOTP returned; type=${parsed.optString("type")}, responseKeys=${parsed.keys().asSequence().toList()}")
                 msg91ReqId = parsed.optString("message").ifBlank { parsed.optString("reqId") }.ifBlank { parsed.optString("request_id") }
                 if (parsed.optString("type").equals("error", true) || msg91ReqId.isBlank()) {
@@ -4349,7 +4362,6 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     fun verifyOtp() {
         if (busy || otp.length != 4 || (otpChannel == "sms" && msg91ReqId.isBlank())) return
         autoVerifyAttempted = true
-        autoVerifyAttempted = true
         scope.launch {
             busy = true
             error = ""
@@ -4360,12 +4372,26 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     val widgetId = config.body.optString("widgetId")
                     val tokenAuth = config.body.optString("tokenAuth")
                     val verified = withContext(Dispatchers.IO) { OTPWidget.verifyOTP(widgetId, tokenAuth, msg91ReqId, otp) }
-                    val parsed = try { JSONObject(verified.toString()) } catch (_: Exception) { JSONObject().put("message", verified.toString()) }
-                    val accessToken = listOf(parsed.optString("access-token"), parsed.optString("accessToken"), parsed.optString("token"), parsed.optString("message")).firstOrNull { candidate ->
+                    val parsed = parseMsg91SdkResponse(verified)
+                    val accessToken = listOf(
+                        parsed.optString("access-token"),
+                        parsed.optString("accessToken"),
+                        parsed.optString("access_token"),
+                        parsed.optString("token"),
+                        parsed.optString("message")
+                    ).firstOrNull { candidate ->
                         val parts = candidate.split(".")
                         candidate.length in 20..4096 && parts.size == 3 && parts.all { it.isNotBlank() }
                     }.orEmpty()
-                    if (!parsed.optString("type").equals("success", true) || accessToken.isBlank()) { error = QorzI18n.t("OTP is invalid or expired."); return@launch }
+                    Log.i("QORZ_HERO_AUTH", "MSG91 verifyOTP parsed; type=${parsed.optString("type")}, responseKeys=${parsed.keys().asSequence().toList()}, accessTokenPresent=${accessToken.isNotBlank()}")
+                    if (!parsed.optString("type").equals("success", true) || accessToken.isBlank()) {
+                        error = if (parsed.optString("type").equals("success", true)) {
+                            "MSG91 accepted the OTP but returned no access token. Please request a new OTP."
+                        } else {
+                            parsed.optString("message").ifBlank { QorzI18n.t("OTP is invalid or expired.") }
+                        }
+                        return@launch
+                    }
                     if (registerMode) {
                         pendingRegistrationAccessToken = accessToken
                         registrationOtpVerified = true
