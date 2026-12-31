@@ -1,7 +1,12 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+export const runtime = "nodejs";
+export const preferredRegion = "bom1";
 
 export async function GET(request: NextRequest) {
   try {
-    const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+    const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
     if (!token) return NextResponse.json({ error: "Partner sign-in required." }, { status: 401 });
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -42,12 +47,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Could not recover pending bookings. Please retry." }, { status: 500 });
   }
 }
-
-import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-
-export const runtime = "nodejs";
-export const preferredRegion = "bom1";
 
 export async function POST(request: NextRequest) {
   let action = "unknown";
