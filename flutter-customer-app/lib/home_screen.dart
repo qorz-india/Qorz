@@ -2157,7 +2157,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   )),
               ]),
             ),
-            Expanded(child: SingleChildScrollView(child: Container(
+            Expanded(child: Column(children: [
+              Expanded(child: SingleChildScrollView(child: Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
               decoration: const BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: Color(0x16000000), blurRadius: 12, offset: Offset(0, -4))]),
@@ -2227,7 +2228,59 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
                 const SizedBox(height: 10),
                 if (normalizedStatus == 'driver_arrived' || normalizedStatus == 'arrived') Text(tx('Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.'), style: TextStyle(fontSize: 11, color: qorzRed, fontWeight: FontWeight.w700)),
-                Row(
+                if (!searching && current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: SizedBox(width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: sharingTrip ? null : () async {
+                      if (sharingTrip) return;
+                      sharingTrip = true; refreshDialog(() {});
+                      try {
+                        final token = await storage.read(key: 'customer_access_token');
+                        if (token == null || token.isEmpty) throw Exception('Please sign in again to share this trip.');
+                        final response = await http.post(Uri.parse('https://customer.qorz.in/api/public/trip-share'), headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'}, body: jsonEncode({'bookingId': current.id})).timeout(const Duration(seconds: 15));
+                        final payload = jsonDecode(response.body) as Map<String, dynamic>;
+                        if (response.statusCode < 200 || response.statusCode >= 300 || payload['url'] == null) throw Exception(payload['error']?.toString() ?? 'Could not create a live trip link.');
+                        await Share.share(payload['url'].toString(), subject: 'QORZ live trip');
+                      } catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
+                      finally { sharingTrip = false; if (!trackingClosed) refreshDialog(() {}); }
+                    },
+                    icon: sharingTrip ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.share_rounded),
+                    label: Text(tx('SHARE TRIP')),
+                  ),
+                )),
+                if (!searching) Padding(padding: const EdgeInsets.only(top: 8), child: SizedBox(width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => showModalBottomSheet<void>(
+                      context: ctx,
+                      builder: (safetyContext) => SafeArea(child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(tx('Trip Safety'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 8),
+                          const Text('Booking ID'),
+                          SelectableText(current.code.isEmpty ? current.id : current.code),
+                          const SizedBox(height: 12),
+                          SizedBox(width: double.infinity, child: FilledButton.icon(
+                            onPressed: () => _callNumber('112'),
+                            icon: const Icon(Icons.emergency_rounded), label: Text(tx('Call Emergency 112')),
+                            style: FilledButton.styleFrom(backgroundColor: qorzRed),
+                          )),
+                          SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                            onPressed: () => launchUrl(Uri.parse('https://wa.me/918147004744?text=' + Uri.encodeComponent('Safety help needed for booking ' + (current.code.isEmpty ? current.id : current.code))), mode: LaunchMode.externalApplication),
+                            icon: const Icon(Icons.support_agent_rounded), label: Text(tx('Contact QORZ Support')),
+                          )),
+                        ]),
+                      )),
+                    ),
+                    icon: const Icon(Icons.shield_outlined), label: Text(tx('SAFETY')),
+                  ),
+                )),
+              ]),
+            ))),
+            SafeArea(top: false, child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
+              decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFECE2DC)))),
+              child:                 Row(
                   children: [
                     if (!arrived && _bookingCanCancel(current))
                       Expanded(
@@ -2313,54 +2366,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ),
                   ],
                 ),
-                if (!searching && current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: SizedBox(width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: sharingTrip ? null : () async {
-                      if (sharingTrip) return;
-                      sharingTrip = true; refreshDialog(() {});
-                      try {
-                        final token = await storage.read(key: 'customer_access_token');
-                        if (token == null || token.isEmpty) throw Exception('Please sign in again to share this trip.');
-                        final response = await http.post(Uri.parse('https://customer.qorz.in/api/public/trip-share'), headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'}, body: jsonEncode({'bookingId': current.id})).timeout(const Duration(seconds: 15));
-                        final payload = jsonDecode(response.body) as Map<String, dynamic>;
-                        if (response.statusCode < 200 || response.statusCode >= 300 || payload['url'] == null) throw Exception(payload['error']?.toString() ?? 'Could not create a live trip link.');
-                        await Share.share(payload['url'].toString(), subject: 'QORZ live trip');
-                      } catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
-                      finally { sharingTrip = false; if (!trackingClosed) refreshDialog(() {}); }
-                    },
-                    icon: sharingTrip ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.share_rounded),
-                    label: Text(tx('SHARE TRIP')),
-                  ),
-                )),
-                if (!searching) Padding(padding: const EdgeInsets.only(top: 8), child: SizedBox(width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () => showModalBottomSheet<void>(
-                      context: ctx,
-                      builder: (safetyContext) => SafeArea(child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(tx('Trip Safety'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-                          const SizedBox(height: 8),
-                          const Text('Booking ID'),
-                          SelectableText(current.code.isEmpty ? current.id : current.code),
-                          const SizedBox(height: 12),
-                          SizedBox(width: double.infinity, child: FilledButton.icon(
-                            onPressed: () => _callNumber('112'),
-                            icon: const Icon(Icons.emergency_rounded), label: Text(tx('Call Emergency 112')),
-                            style: FilledButton.styleFrom(backgroundColor: qorzRed),
-                          )),
-                          SizedBox(width: double.infinity, child: OutlinedButton.icon(
-                            onPressed: () => launchUrl(Uri.parse('https://wa.me/918147004744?text=' + Uri.encodeComponent('Safety help needed for booking ' + (current.code.isEmpty ? current.id : current.code))), mode: LaunchMode.externalApplication),
-                            icon: const Icon(Icons.support_agent_rounded), label: Text(tx('Contact QORZ Support')),
-                          )),
-                        ]),
-                      )),
-                    ),
-                    icon: const Icon(Icons.shield_outlined), label: Text(tx('SAFETY')),
-                  ),
-                )),
-              ]),
-            ))),
+            )),
           ]))),
         );
       }),
