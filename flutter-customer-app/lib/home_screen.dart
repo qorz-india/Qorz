@@ -66,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool rentalPackage = false;
   String bookingMode = 'instant';
   String acPreference = 'Non-AC';
-  String selectedVehicle = 'Hatchback';
+  String selectedVehicle = 'Sedan';
   int rentalPackageIndex = 1;
   int rentalDays = 1;
   String driverTripArea = 'city';
@@ -579,18 +579,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _loadAutoTariffs() async {
     try {
       final rows = await data.loadGovernmentAutoTariffs();
-      if (mounted) setState(() {
-        _autoTariffs = rows;
-        _autoTariffsLoading = false;
-        if (service == 'Cab' && selectedVehicle == 'Auto' && routeKm != null && _autoFare() <= 0) {
-          selectedVehicle = 'Hatchback';
-        }
-      });
+      if (mounted) setState(() { _autoTariffs = rows; _autoTariffsLoading = false; });
     } catch (_) {
-      if (mounted) setState(() {
-        _autoTariffsLoading = false;
-        if (service == 'Cab' && selectedVehicle == 'Auto' && routeKm != null) selectedVehicle = 'Hatchback';
-      });
+      if (mounted) setState(() => _autoTariffsLoading = false);
     }
   }
 
@@ -886,10 +877,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ...vehicles.map((vehicle) {
         final active = selectedVehicle == vehicle;
         final fare = _fareForVehicle(vehicle);
-        final unavailable = vehicle == 'Auto' && routeKm != null && fare <= 0 && !_autoTariffsLoading;
         final subtitle = vehicle == 'Auto' ? 'Auto rickshaw • 3 seats' : vehicle == 'Hatchback' ? 'Compact • 4 seats' : vehicle == 'Sedan' ? 'Comfort • 4 seats' : vehicle == 'Ertiga' ? 'Family • 6 seats' : 'Premium • 6 seats';
         return GestureDetector(
-          onTap: unavailable ? null : () {
+          onTap: () {
             HapticFeedback.selectionClick();
             setState(() { selectedVehicle = vehicle; if (vehicle == 'Auto') rentalPackage = false; });
           },
@@ -4360,10 +4350,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _routeError = null;
         if (service == 'Cab') {
           driverTripArea = _isCityTrip(from, to) ? 'city' : 'outstation';
-          if (selectedVehicle == 'Auto' && !_autoTariffsLoading && _autoFare() <= 0) {
-            selectedVehicle = 'Hatchback';
           }
-        }
       });
       _scrollToBookingNextStep();
     } catch (e) {
