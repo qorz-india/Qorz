@@ -651,7 +651,6 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
                     } else {
                         Toast.makeText(this@MainActivity, "Recharge successful. Wallet updated.", Toast.LENGTH_LONG).show()
                     }
-                    if (activation) signalWalletDataChanged()
                 } else if (result.ok && result.body.optString("status") == "PENDING") {
                     Toast.makeText(this@MainActivity, "Payment is processing. Check again shortly.", Toast.LENGTH_LONG).show()
                 } else {
