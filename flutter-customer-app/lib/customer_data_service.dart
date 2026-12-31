@@ -495,6 +495,23 @@ class CustomerDataService {
     return (jsonDecode(response.body) as List<dynamic>).map((e) => CustomerBooking.fromJson(Map<String, dynamic>.from(e as Map))).toList();
   }
 
+  Future<Map<String, dynamic>> loadBookingRating(String bookingId) async {
+    final uri = Uri.parse('https://customer.qorz.in/api/booking-rating').replace(queryParameters: {'bookingId': bookingId});
+    final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+    return Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+  }
+
+  Future<void> submitBookingRating({required String bookingId, required int rating, String comment = ''}) async {
+    if (rating < 1 || rating > 5) throw Exception('Choose a rating from 1 to 5 stars.');
+    final response = await _qorzHttp.post(
+      Uri.parse('https://customer.qorz.in/api/booking-rating'),
+      headers: await _headers(),
+      body: jsonEncode({'bookingId': bookingId, 'rating': rating, 'comment': comment.trim()}),
+    ).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+  }
+
   String _error(http.Response response) {
     try {
       final data = jsonDecode(response.body);
