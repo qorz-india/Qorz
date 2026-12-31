@@ -1902,14 +1902,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text(searchText('Cancel booking?')),
-        content: Text(searchText('Are you sure you want to cancel this booking?')),
+        title: Text(cancelText('Cancel booking?')),
+        content: Text(cancelText('Are you sure you want to cancel this booking?')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('NO')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(cancelText('NO'))),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(backgroundColor: qorzRed),
-            child: Text(searchText('YES, CANCEL')),
+            child: Text(cancelText('YES, CANCEL')),
           ),
         ],
       ),
