@@ -4237,6 +4237,17 @@ private fun rememberSmsOtpRetriever(onOtpReceived: (String) -> Unit): () -> Unit
 }
 
 @Composable
+private fun parseMsg91SdkResponse(value: Any?): JSONObject {
+    return when (value) {
+        is JSONObject -> value
+        is Map<*, *> -> JSONObject().apply {
+            value.forEach { (key, item) -> if (key != null) put(key.toString(), item) }
+        }
+        is String -> runCatching { JSONObject(value) }.getOrElse { JSONObject().put("message", value) }
+        else -> JSONObject().put("message", value?.toString().orEmpty())
+    }
+}
+
 private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
     val activity = androidx.compose.ui.platform.LocalContext.current as MainActivity
     val scope = rememberCoroutineScope()
@@ -4353,6 +4364,7 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
         scope.launch {
             busy = true
             error = ""
+            var authStage = "MSG91 OTP verification"
             try {
                 val result = run {
                     val config = postQorzAuth("/api/auth/msg91/widget-config", JSONObject())
@@ -4360,12 +4372,13 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                     val widgetId = config.body.optString("widgetId")
                     val tokenAuth = config.body.optString("tokenAuth")
                     val verified = withContext(Dispatchers.IO) { OTPWidget.verifyOTP(widgetId, tokenAuth, msg91ReqId, otp) }
-                    val parsed = try { JSONObject(verified.toString()) } catch (_: Exception) { JSONObject().put("message", verified.toString()) }
-                    val accessToken = listOf(parsed.optString("access-token"), parsed.optString("accessToken"), parsed.optString("token"), parsed.optString("message")).firstOrNull { candidate ->
+                    val parsed = parseMsg91SdkResponse(verified)
+                    val accessToken = listOf(parsed.optString("access-token"), parsed.optString("accessToken"), parsed.optString("access_token"), parsed.optString("token"), parsed.optString("message")).firstOrNull { candidate ->
                         val parts = candidate.split(".")
                         candidate.length in 20..4096 && parts.size == 3 && parts.all { it.isNotBlank() }
                     }.orEmpty()
-                    if (!parsed.optString("type").equals("success", true) || accessToken.isBlank()) { error = QorzI18n.t("OTP is invalid or expired."); return@launch }
+                    Log.i("QORZ_HERO_AUTH", "MSG91 verifyOTP result; type=${parsed.optString("type")}, keys=${parsed.keys().asSequence().toList()}, accessTokenPresent=${accessToken.isNotBlank()}")
+                    if (!parsed.optString("type").equals("success", true) || accessToken.isBlank()) { error = "MSG91 OTP verification failed. Please request a new OTP."; return@launch }
                     if (registerMode) {
                         pendingRegistrationAccessToken = accessToken
                         registrationOtpVerified = true
@@ -4375,10 +4388,11 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                         keyboardController?.hide()
                         return@launch
                     }
+                    authStage = "QORZ server sign-in"
                     postQorzAuth("/api/auth/msg91-widget/verify", JSONObject().put("phone", phone).put("accessToken", accessToken).put("accountType", "partner"))
                 }
                 if (!result.ok) {
-                    error = result.message.ifBlank { "Unable to create the Hero session." }
+                    error = "MSG91 OTP verified successfully, but QORZ server sign-in failed. Please try again."
                     return@launch
                 }
                 val session = result.body.optJSONObject("session")
@@ -4400,8 +4414,8 @@ private fun PartnerLoginScreen(onLoginSuccess: () -> Unit) {
                 statusMessage = ""
                 onLoginSuccess()
             } catch (e: Exception) {
-                Log.e("QORZ_HERO_AUTH", "MSG91 Widget verifyOTP failed", e)
-                error = e.message ?: "Unable to verify SMS OTP."
+                Log.e("QORZ_HERO_AUTH", "$authStage failed; exception=${e.javaClass.simpleName}")
+                error = if (authStage == "QORZ server sign-in") "MSG91 OTP verified successfully, but QORZ server sign-in failed. Please try again." else "MSG91 OTP verification failed (${e.javaClass.simpleName}). Please request a new OTP."
             } finally { busy = false }
         }
     }
