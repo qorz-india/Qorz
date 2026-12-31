@@ -1680,10 +1680,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!const ['en', 'kn', 'ta', 'te', 'hi'].contains(searchLanguage)) searchLanguage = 'en';
     String searchText(String key) {
       const labels = <String, Map<String, String>>{
-        'kn': {'Searching for your Hero':'ನಿಮ್ಮ ಹೀರೋ ಹುಡುಕಲಾಗುತ್ತಿದೆ','Booking ID':'ಬುಕಿಂಗ್ ಐಡಿ','Pickup':'ಪಿಕಪ್','Drop':'ಗಮ್ಯಸ್ಥಾನ','CANCEL BOOKING':'ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಿ','Finding nearby Heroes':'ಹತ್ತಿರದ ಹೀರೋಗಳನ್ನು ಹುಡುಕುತ್ತಿದ್ದೇವೆ','Choose language':'ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ'},
-        'ta': {'Searching for your Hero':'உங்கள் ஹீரோவைத் தேடுகிறது','Booking ID':'முன்பதிவு எண்','Pickup':'பிக்கப்','Drop':'இறங்கும் இடம்','CANCEL BOOKING':'முன்பதிவை ரத்து செய்','Finding nearby Heroes':'அருகிலுள்ள ஹீரோக்களைத் தேடுகிறது','Choose language':'மொழியைத் தேர்ந்தெடுக்கவும்'},
-        'te': {'Searching for your Hero':'మీ హీరో కోసం వెతుకుతున్నాం','Booking ID':'బుకింగ్ ఐడి','Pickup':'పికప్','Drop':'గమ్యస్థానం','CANCEL BOOKING':'బుకింగ్ రద్దు','Finding nearby Heroes':'సమీపంలోని హీరోల కోసం వెతుకుతున్నాం','Choose language':'భాషను ఎంచుకోండి'},
-        'hi': {'Searching for your Hero':'आपके हीरो को खोज रहे हैं','Booking ID':'बुकिंग आईडी','Pickup':'पिकअप','Drop':'गंतव्य','CANCEL BOOKING':'बुकिंग रद्द करें','Finding nearby Heroes':'आस-पास के हीरो खोज रहे हैं','Choose language':'भाषा चुनें'}
+        'kn': {'Searching for your Hero':'ನಿಮ್ಮ ಹೀರೋ ಹುಡುಕಲಾಗುತ್ತಿದೆ','Booking ID':'ಬುಕಿಂಗ್ ಐಡಿ','Pickup':'ಪಿಕಪ್','Drop':'ಗಮ್ಯಸ್ಥಾನ','CANCEL BOOKING':'ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಿ','Finding nearby Heroes':'ಹತ್ತಿರದ ಹೀರೋಗಳನ್ನು ಹುಡುಕುತ್ತಿದ್ದೇವೆ','Support':'ಸಹಾಯ','Booking Support':'ಬುಕಿಂಗ್ ಸಹಾಯ','Contact QORZ Support':'QORZ ಸಹಾಯ ಸಂಪರ್ಕಿಸಿ','Pickup coordinates are unavailable. Your booking details and cancellation remain available below.':'ಪಿಕಪ್ ಸ್ಥಳದ ನಿರ್ದೇಶಾಂಕಗಳು ಲಭ್ಯವಿಲ್ಲ. ಬುಕಿಂಗ್ ವಿವರಗಳು ಮತ್ತು ರದ್ದತಿ ಆಯ್ಕೆ ಕೆಳಗೆ ಲಭ್ಯವಿದೆ.','Recenter map':'ನಕ್ಷೆಯನ್ನು ಮರುಕೇಂದ್ರಗೊಳಿಸಿ','Searching for seconds':'ಸೆಕೆಂಡುಗಳಿಂದ ಹುಡುಕಲಾಗುತ್ತಿದೆ','Search could not be confirmed':'ಹುಡುಕಾಟವನ್ನು ದೃಢಪಡಿಸಲಾಗಲಿಲ್ಲ','No Hero has accepted yet':'ಇನ್ನೂ ಯಾವುದೇ ಹೀರೋ ಸ್ವೀಕರಿಸಿಲ್ಲ','RETRY':'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ','Cancel booking?':'ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಬೇಕೇ?','Are you sure you want to cancel this booking?':'ಈ ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಲು ಖಚಿತವೇ?','YES, CANCEL':'ಹೌದು, ರದ್ದುಮಾಡಿ','Choose language':'ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ'},
+        'ta': {'Searching for your Hero':'உங்கள் ஹீரோவைத் தேடுகிறது','Booking ID':'முன்பதிவு எண்','Pickup':'பிக்கப்','Drop':'இறங்கும் இடம்','CANCEL BOOKING':'முன்பதிவை ரத்து செய்','Finding nearby Heroes':'அருகிலுள்ள ஹீரோக்களைத் தேடுகிறது','Support':'உதவி','Booking Support':'முன்பதிவு உதவி','Contact QORZ Support':'QORZ உதவியைத் தொடர்புகொள்','Pickup coordinates are unavailable. Your booking details and cancellation remain available below.':'பிக்கப் இடத்தின் ஆயத்தொலைவுகள் கிடைக்கவில்லை. உங்கள் முன்பதிவு விவரங்களும் ரத்துசெய்யும் விருப்பமும் கீழே உள்ளன.','Recenter map':'வரைபடத்தை மையப்படுத்து','Searching for seconds':'விநாடிகளாகத் தேடுகிறது','Search could not be confirmed':'தேடலை உறுதிப்படுத்த முடியவில்லை','No Hero has accepted yet':'இன்னும் எந்த ஹீரோவும் ஏற்கவில்லை','RETRY':'மீண்டும் முயற்சி','Cancel booking?':'முன்பதிவை ரத்து செய்யவா?','Are you sure you want to cancel this booking?':'இந்த முன்பதிவை ரத்து செய்ய விரும்புகிறீர்களா?','YES, CANCEL':'ஆம், ரத்து செய்','Choose language':'மொழியைத் தேர்ந்தெடுக்கவும்'},
+        'te': {'Searching for your Hero':'మీ హీరో కోసం వెతుకుతున్నాం','Booking ID':'బుకింగ్ ఐడి','Pickup':'పికప్','Drop':'గమ్యస్థానం','CANCEL BOOKING':'బుకింగ్ రద్దు','Finding nearby Heroes':'సమీపంలోని హీరోల కోసం వెతుకుతున్నాం','Support':'సహాయం','Booking Support':'బుకింగ్ సహాయం','Contact QORZ Support':'QORZ సహాయాన్ని సంప్రదించండి','Pickup coordinates are unavailable. Your booking details and cancellation remain available below.':'పికప్ స్థాన కోఆర్డినేట్లు అందుబాటులో లేవు. మీ బుకింగ్ వివరాలు, రద్దు ఎంపిక క్రింద ఉన్నాయి.','Recenter map':'మ్యాప్‌ను మళ్లీ మధ్యలో ఉంచు','Searching for seconds':'సెకన్లుగా వెతుకుతోంది','Search could not be confirmed':'శోధనను నిర్ధారించలేకపోయాం','No Hero has accepted yet':'ఇంకా ఏ హీరో అంగీకరించలేదు','RETRY':'మళ్లీ ప్రయత్నించండి','Cancel booking?':'బుకింగ్ రద్దు చేయాలా?','Are you sure you want to cancel this booking?':'ఈ బుకింగ్‌ను రద్దు చేయాలనుకుంటున్నారా?','YES, CANCEL':'అవును, రద్దు చేయండి','Choose language':'భాషను ఎంచుకోండి'},
+        'hi': {'Searching for your Hero':'आपके हीरो को खोज रहे हैं','Booking ID':'बुकिंग आईडी','Pickup':'पिकअप','Drop':'गंतव्य','CANCEL BOOKING':'बुकिंग रद्द करें','Finding nearby Heroes':'आस-पास के हीरो खोज रहे हैं','Support':'सहायता','Booking Support':'बुकिंग सहायता','Contact QORZ Support':'QORZ सहायता से संपर्क करें','Pickup coordinates are unavailable. Your booking details and cancellation remain available below.':'पिकअप के निर्देशांक उपलब्ध नहीं हैं। बुकिंग विवरण और रद्द करने का विकल्प नीचे उपलब्ध है।','Recenter map':'मैप फिर से केंद्रित करें','Searching for seconds':'सेकंड से खोज जारी','Search could not be confirmed':'खोज की पुष्टि नहीं हो सकी','No Hero has accepted yet':'अभी तक किसी हीरो ने स्वीकार नहीं किया','RETRY':'फिर कोशिश करें','Cancel booking?':'बुकिंग रद्द करें?','Are you sure you want to cancel this booking?':'क्या आप यह बुकिंग रद्द करना चाहते हैं?','YES, CANCEL':'हाँ, रद्द करें','Choose language':'भाषा चुनें'}
       };
       return labels[searchLanguage]?[key] ?? key;
     }
@@ -1719,17 +1719,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               OutlinedButton.icon(
                 onPressed: () => showModalBottomSheet<void>(context: ctx, builder: (supportContext) => SafeArea(child: Padding(
                   padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Booking Support', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 8), const Text('Booking ID'),
+                    Text(searchText('Booking Support'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 8), Text(searchText('Booking ID')),
                     SelectableText(booking.code.isEmpty ? booking.id : booking.code),
                     const SizedBox(height: 12),
                     SizedBox(width: double.infinity, child: FilledButton.icon(
                       onPressed: () => launchUrl(Uri.parse('https://wa.me/918147004744?text=' + Uri.encodeComponent('I need help with booking ' + (booking.code.isEmpty ? booking.id : booking.code))), mode: LaunchMode.externalApplication),
-                      icon: const Icon(Icons.support_agent_rounded), label: const Text('Contact QORZ Support'),
+                      icon: const Icon(Icons.support_agent_rounded), label: Text(searchText('Contact QORZ Support')),
                     )),
                   ]),
                 ))),
-                icon: const Icon(Icons.support_agent_rounded, size: 18), label: const Text('Support'),
+                icon: const Icon(Icons.support_agent_rounded, size: 18), label: Text(searchText('Support')),
               ),
             ])),
             Expanded(flex: 5, child: Stack(children: [
@@ -1741,9 +1741,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   if (dropLat != null && dropLng != null) QorzMapMarker(id: 'drop', position: LatLng(dropLat, dropLng), color: qorzRed),
                 ],
               ) : Container(color: const Color(0xFFF4F1ED), alignment: Alignment.center,
-                child: const Padding(padding: EdgeInsets.all(20), child: Text('Pickup coordinates are unavailable. Your booking details and cancellation remain available below.', textAlign: TextAlign.center)))),
+                child: Padding(padding: const EdgeInsets.all(20), child: Text(searchText('Pickup coordinates are unavailable. Your booking details and cancellation remain available below.'), textAlign: TextAlign.center)))),
               Positioned(right: 14, bottom: 14, child: Material(color: Colors.white, elevation: 4, shape: const CircleBorder(),
-                child: IconButton(tooltip: 'Recenter map', onPressed: () => setDialogState(() => searchRecenterToken++), icon: const Icon(Icons.my_location_rounded)))),
+                child: IconButton(tooltip: searchText('Recenter map'), onPressed: () => setDialogState(() => searchRecenterToken++), icon: const Icon(Icons.my_location_rounded)))),
             ])),
             Expanded(flex: 5, child: SingleChildScrollView(child: Padding(
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
@@ -1753,7 +1753,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 const LinearProgressIndicator(minHeight: 4),
                 const SizedBox(height: 8),
                 Row(children: [
-                  Expanded(child: Text('Searching for $elapsed sec', style: const TextStyle(fontWeight: FontWeight.w800, color: qorzOrange))),
+                  Expanded(child: Text(searchText('Searching for seconds') + ' $elapsed sec', style: const TextStyle(fontWeight: FontWeight.w800, color: qorzOrange))),
                   if (!timedOut) Text(searchText('Finding nearby Heroes'), style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
                 ]),
                 const SizedBox(height: 12),
@@ -1769,7 +1769,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 5),
                 Text(searchText('Drop').toUpperCase() + '  ' + booking.dropoff, style: const TextStyle(fontSize: 12, color: Color(0xFF786F66))),
                 if (timedOut) Padding(padding: const EdgeInsets.only(top: 10), child: QorzFeedbackPanel(
-                  title: dispatchFailed ? 'Search could not be confirmed' : 'No Hero has accepted yet',
+                  title: dispatchFailed ? searchText('Search could not be confirmed') : searchText('No Hero has accepted yet'),
                   message: dispatchFailed
                     ? 'We could not confirm that the Hero search started. Retry to reconnect to dispatch, or cancel this booking.'
                     : 'We are still looking, but no Hero has accepted yet. You can retry or cancel.',
@@ -1791,7 +1791,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         if (mounted) setDialogState(() { elapsed = 60; timedOut = true; dispatchFailed = true; });
                       }
                     },
-                    child: const Text('RETRY'),
+                    child: Text(searchText('RETRY')),
                   )),
                   const SizedBox(width: 8),
                   Expanded(child: FilledButton(
@@ -1892,14 +1892,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text('Cancel booking?'),
-        content: const Text('Are you sure you want to cancel this booking?'),
+        title: Text(searchText('Cancel booking?')),
+        content: Text(searchText('Are you sure you want to cancel this booking?')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('NO')),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(backgroundColor: qorzRed),
-            child: const Text('YES, CANCEL'),
+            child: Text(searchText('YES, CANCEL')),
           ),
         ],
       ),
