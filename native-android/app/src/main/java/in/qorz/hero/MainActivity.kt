@@ -1715,7 +1715,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                                 }
                                 Surface(
                                     onClick = { selected = tab },
-                                    modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 2.dp, vertical = 5.dp),
+                                    modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 2.dp, vertical = 5.dp).physicalButtonFeedback(),
                                     shape = RoundedCornerShape(24.dp),
                                     color = if (selected == tab) Color(0xFFFFF1E8) else Color.Transparent
                                 ) {
@@ -2491,7 +2491,7 @@ private fun ActiveTripScreen(
                     }
                     Spacer(Modifier.height(6.dp))
                     Button(onClick = { onAction("start") }, enabled = !busy && otp.length == 4,
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        modifier = Modifier.fillMaxWidth().height(50.dp).physicalButtonFeedback(),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168A50))) {
                         Text(QorzI18n.t(if (busy) "VERIFYING OTP AND STARTING TRIP…" else "VERIFY OTP & START TRIP"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
@@ -2514,7 +2514,7 @@ private fun TripBillCollectionScreen(
     bill: JSONObject,
     booking: JSONObject?,
     onCollected: () -> Unit
- ) {
+) {
     val context = LocalContext.current
     val activity = context as? MainActivity
     val scope = rememberCoroutineScope()
