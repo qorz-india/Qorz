@@ -42,7 +42,6 @@ async function handle(req: NextRequest) {
         const pushResponse = await fetch(supabaseUrl + "/functions/v1/notify-customer-chat", {
           method: "POST",
           headers: {
-            Authorization: "Bearer " + serviceRoleKey,
             apikey: serviceRoleKey,
             "Content-Type": "application/json"
           },
