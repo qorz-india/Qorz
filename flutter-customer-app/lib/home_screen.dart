@@ -1701,6 +1701,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: Row(children: [
               const Text('QORZ', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.2, color: qorzInk)),
               const Spacer(),
+              PopupMenuButton<String>(
+                tooltip: tx('Choose language'), icon: const Icon(Icons.language_rounded),
+                onSelected: (value) async { trackingLanguage = value; await storage.write(key: 'customer_language', value: value); refreshDialog(() {}); },
+                itemBuilder: (_) => const [PopupMenuItem(value: 'en', child: Text('English')), PopupMenuItem(value: 'kn', child: Text('ಕನ್ನಡ')), PopupMenuItem(value: 'ta', child: Text('தமிழ்')), PopupMenuItem(value: 'te', child: Text('తెలుగు')), PopupMenuItem(value: 'hi', child: Text('हिन्दी'))],
+              ),
               OutlinedButton.icon(
                 onPressed: () => showModalBottomSheet<void>(context: ctx, builder: (supportContext) => SafeArea(child: Padding(
                   padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1763,7 +1768,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 14),
                 if (!timedOut) SizedBox(width: double.infinity, child: OutlinedButton(
                   onPressed: () { Navigator.pop(ctx); _cancelBooking(booking); },
-                  child: const FittedBox(fit: BoxFit.scaleDown, child: Text('CANCEL BOOKING')),
+                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(tx('CANCEL BOOKING'))),
                 )) else Row(children: [
                   Expanded(child: OutlinedButton(
                     onPressed: () async {
@@ -1913,6 +1918,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _showLiveTracking(CustomerBooking booking) async {
     var current = booking;
+    var trackingLanguage = (await storage.read(key: 'customer_language') ?? 'en').toLowerCase();
+    if (!const ['en', 'kn', 'ta', 'te', 'hi'].contains(trackingLanguage)) trackingLanguage = 'en';
+    String tx(String key) {
+      const values = <String, Map<String, String>>{
+        'kn': {'Searching for your Hero':'ನಿಮ್ಮ ಹೀರೋ ಹುಡುಕಲಾಗುತ್ತಿದೆ','Hero is on the way':'ಹೀರೋ ನಿಮ್ಮ ಕಡೆ ಬರುತ್ತಿದ್ದಾರೆ','Arriving Soon':'ಶೀಘ್ರದಲ್ಲೇ ಆಗಮಿಸುತ್ತಾರೆ','Hero has arrived':'ಹೀರೋ ಬಂದಿದ್ದಾರೆ','On Trip':'ಪ್ರಯಾಣದಲ್ಲಿದ್ದೀರಿ','Trip Complete':'ಪ್ರಯಾಣ ಪೂರ್ಣಗೊಂಡಿದೆ','Searching':'ಹುಡುಕಾಟ','On the Way':'ದಾರಿಯಲ್ಲಿ','Arrived':'ಆಗಮಿಸಿದ್ದಾರೆ','Booking ID':'ಬುಕಿಂಗ್ ಐಡಿ','Pickup':'ಪಿಕಪ್','Drop':'ಗಮ್ಯಸ್ಥಾನ','Support':'ಸಹಾಯ','CHAT':'ಚಾಟ್','SAFETY':'ಸುರಕ್ಷತೆ','CANCEL BOOKING':'ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಿ','EXAMPLE OTP':'ಒಟಿಪಿ','Waiting time':'ಕಾಯುವ ಸಮಯ','Pickup note':'ಪಿಕಪ್ ಸೂಚನೆ','Distance':'ದೂರ','ETA':'ತಲುಪುವ ಸಮಯ','Choose language':'ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ'},
+        'ta': {'Searching for your Hero':'உங்கள் ஹீரோவைத் தேடுகிறது','Hero is on the way':'ஹீரோ வந்து கொண்டிருக்கிறார்','Arriving Soon':'விரைவில் வந்தடைவார்','Hero has arrived':'ஹீரோ வந்துவிட்டார்','On Trip':'பயணத்தில்','Trip Complete':'பயணம் முடிந்தது','Searching':'தேடுகிறது','On the Way':'வழியில்','Arrived':'வந்துவிட்டார்','Booking ID':'முன்பதிவு எண்','Pickup':'பிக்கப்','Drop':'இறங்கும் இடம்','Support':'உதவி','CHAT':'அரட்டை','SAFETY':'பாதுகாப்பு','CANCEL BOOKING':'முன்பதிவை ரத்து செய்','EXAMPLE OTP':'OTP','Waiting time':'காத்திருக்கும் நேரம்','Pickup note':'பிக்கப் குறிப்பு','Distance':'தூரம்','ETA':'வருகை நேரம்','Choose language':'மொழியைத் தேர்ந்தெடுக்கவும்'},
+        'te': {'Searching for your Hero':'మీ హీరో కోసం వెతుకుతున్నాం','Hero is on the way':'హీరో మీవైపు వస్తున్నారు','Arriving Soon':'త్వరలో చేరుకుంటారు','Hero has arrived':'హీరో వచ్చారు','On Trip':'ప్రయాణంలో ఉన్నారు','Trip Complete':'ప్రయాణం పూర్తయింది','Searching':'వెతుకుతోంది','On the Way':'దారిలో ఉన్నారు','Arrived':'చేరుకున్నారు','Booking ID':'బుకింగ్ ఐడి','Pickup':'పికప్','Drop':'గమ్యస్థానం','Support':'సహాయం','CHAT':'చాట్','SAFETY':'భద్రత','CANCEL BOOKING':'బుకింగ్ రద్దు','EXAMPLE OTP':'OTP','Waiting time':'వేచి ఉన్న సమయం','Pickup note':'పికప్ గమనిక','Distance':'దూరం','ETA':'చేరుకునే సమయం','Choose language':'భాషను ఎంచుకోండి'},
+        'hi': {'Searching for your Hero':'आपके हीरो को खोज रहे हैं','Hero is on the way':'हीरो रास्ते में हैं','Arriving Soon':'जल्द पहुँचेंगे','Hero has arrived':'हीरो पहुँच गए हैं','On Trip':'यात्रा जारी है','Trip Complete':'यात्रा पूरी हुई','Searching':'खोज जारी','On the Way':'रास्ते में','Arrived':'पहुँच गए','Booking ID':'बुकिंग आईडी','Pickup':'पिकअप','Drop':'गंतव्य','Support':'सहायता','CHAT':'चैट','SAFETY':'सुरक्षा','CANCEL BOOKING':'बुकिंग रद्द करें','EXAMPLE OTP':'ओटीपी','Waiting time':'प्रतीक्षा समय','Pickup note':'पिकअप नोट','Distance':'दूरी','ETA':'पहुँचने का समय','Choose language':'भाषा चुनें'}
+      };
+      return values[trackingLanguage]?.[key] ?? key;
+    }
     String? tripOtp;
     var liveDriver = <String, dynamic>{};
     var tripRoute = <LatLng>[];
@@ -1958,10 +1974,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final arrived = ['driver_arrived', 'arrived', 'trip_started', 'in_progress', 'trip_completed', 'completed'].contains(current.status.toLowerCase());
         final normalizedStatus = current.status.toLowerCase();
         final searching = normalizedStatus == 'requested' || normalizedStatus == 'searching';
+        final arrivingSoon = normalizedStatus == 'arriving_soon' || normalizedStatus == 'near_pickup' || d['arriving_soon'] == true;
         final stageIndex = normalizedStatus == 'trip_started' || normalizedStatus == 'in_progress' ? 3
             : normalizedStatus == 'driver_arrived' || normalizedStatus == 'arrived' ? 2
-            : normalizedStatus == 'accepted' || normalizedStatus == 'assigned' || normalizedStatus == 'driver_assigned' ? 1 : 0;
-        final stageLabels = ['Searching', 'On the Way', 'Arrived', 'On Trip'];
+            : arrivingSoon || normalizedStatus == 'accepted' || normalizedStatus == 'assigned' || normalizedStatus == 'driver_assigned' ? 1 : 0;
+        final stageLabels = [tx('Searching'), tx('On the Way'), tx('Arrived'), tx('On Trip')];
         final originalFare = current.estimatedFare > 0 ? current.estimatedFare : current.paymentAmount;
         final serviceType = (d['service_type'] ?? d['service'] ?? current.details['service_type'] ?? '').toString();
         final bookedVehicle = (d['vehicle_type'] ?? d['selected_vehicle'] ?? d['driver_vehicle_type'] ?? '').toString();
@@ -2017,7 +2034,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   )),
                 ),
                 icon: const Icon(Icons.support_agent_rounded, size: 18),
-                label: const Text('Support'),
+                label: Text(tx('Support')),
               ),
             ])),
             SizedBox(
@@ -2046,7 +2063,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     decoration: BoxDecoration(color: const Color(0xFFFFF0E2), borderRadius: BorderRadius.circular(15),
                       border: Border.all(color: const Color(0xFFFFD5B0)), boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 10)]),
                     child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('EXAMPLE OTP', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8, color: qorzOrange)),
+                      Text(tx('EXAMPLE OTP'), style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8, color: qorzOrange)),
                       Text(tripOtp!, style: const TextStyle(fontSize: 26, letterSpacing: 5, fontWeight: FontWeight.w900, color: qorzRed)),
                     ]),
                   )),
@@ -2057,7 +2074,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
               decoration: const BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: Color(0x16000000), blurRadius: 12, offset: Offset(0, -4))]),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(searching ? 'Searching for your Hero' : _bookingDisplayStatus(current), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzOrange, fontSize: 17)),
+                Text(searching ? tx('Searching for your Hero') : arrivingSoon ? tx('Arriving Soon') : tx(_bookingDisplayStatus(current)), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzOrange, fontSize: 17)),
                 if (searching) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Searching for ${DateTime.now().difference(current.createdAt ?? trackingStartedAt).inMinutes} min • Still looking for an available Hero', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
                 if (searching) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 4)),
                 const SizedBox(height: 9),
@@ -2074,15 +2091,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 )))),
                 const SizedBox(height: 10),
                 Wrap(spacing: 12, runSpacing: 6, children: [
-                  Text('Booking ID  ' + (current.code.isEmpty ? current.id : current.code), style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
+                  Text(tx('Booking ID') + '  ' + (current.code.isEmpty ? current.id : current.code), style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
                   if (paymentLabel.isNotEmpty) Text(paymentLabel, style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
                   if (originalFare > 0) Text('₹' + originalFare.toStringAsFixed(0), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: qorzInk)),
                 ]),
                 const SizedBox(height: 10),
-                if (current.pickup.isNotEmpty) Text('PICKUP  ' + current.pickup, maxLines: 3, overflow: TextOverflow.visible,
+                if (current.pickup.isNotEmpty) Text(tx('Pickup').toUpperCase() + '  ' + current.pickup, maxLines: 3, overflow: TextOverflow.visible,
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk)),
                 if (current.dropoff.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5),
-                  child: Text('DROP  ' + current.dropoff, maxLines: 3, overflow: TextOverflow.visible,
+                  child: Text(tx('Drop').toUpperCase() + '  ' + current.dropoff, maxLines: 3, overflow: TextOverflow.visible,
                     style: const TextStyle(fontSize: 12, color: Color(0xFF786F66)))),
                 if (serviceType.isNotEmpty || bookedVehicle.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8),
                   child: Text([serviceType, bookedVehicle].where((v) => v.isNotEmpty).join(' • '),
@@ -2104,7 +2121,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     [bookedVehicleName, bookedVehicleModel, bookedVehicleColor, bookedVehiclePlate].where((v) => v != null && v.trim().isNotEmpty).join(' • '),
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
                 if (pickupNote.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8),
-                  child: Text('Pickup note: ' + pickupNote, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))),
+                  child: Text(tx('Pickup note') + ': ' + pickupNote, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))),
                 const SizedBox(height: 7),
                 if (!searching) Row(children: [
                   Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? 'ETA  Calculating…' : 'ETA  Location unavailable') : 'ETA  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontWeight: FontWeight.w800))),
@@ -2189,7 +2206,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   if (!trackingClosed) refreshDialog(() {});
                                 },
                                 icon: const Icon(Icons.chat_bubble_outline, size: 17),
-                                label: const Text('CHAT', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 10.5)),
+                                label: Text(tx('CHAT'), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10.5)),
                                 style: OutlinedButton.styleFrom(
                                   minimumSize: const Size(0, 44),
                                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -2262,7 +2279,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         ]),
                       )),
                     ),
-                    icon: const Icon(Icons.shield_outlined), label: const Text('SAFETY'),
+                    icon: const Icon(Icons.shield_outlined), label: Text(tx('SAFETY')),
                   ),
                 )),
               ]),
