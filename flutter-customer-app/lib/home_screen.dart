@@ -2030,6 +2030,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final heroPhoto = (d['profile_photo_url'] ?? d['avatar_url'] ?? d['driver_photo_url'])?.toString();
         final heroRating = d['rating'] ?? profileDetails['rating'] ?? profileDetails['average_rating'] ?? profileDetails['hero_rating'];
         final heroTrips = d['total_trips'] ?? profileDetails['total_trips'] ?? profileDetails['rating_count'];
+        final displayVehicleName = (bookedVehicleName?.trim().isNotEmpty == true ? bookedVehicleName : bookedVehicle).trim();
+        final displayVehicleModel = bookedVehicleModel?.trim().isNotEmpty == true && bookedVehicleModel!.trim().toLowerCase() != displayVehicleName.toLowerCase() ? bookedVehicleModel : null;
         final locationPending = DateTime.now().difference(trackingStartedAt) < const Duration(seconds: 10);
         final locationUpdatedAt = DateTime.tryParse(d['location_updated_at']?.toString() ?? '')?.toLocal();
         final driverLocationFresh = locationUpdatedAt != null && DateTime.now().difference(locationUpdatedAt).abs() <= const Duration(seconds: 45);
@@ -2139,8 +2141,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 if (current.dropoff.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5),
                   child: Text(tx('Drop').toUpperCase() + '  ' + current.dropoff, maxLines: 3, overflow: TextOverflow.visible,
                     style: const TextStyle(fontSize: 12, color: Color(0xFF786F66)))),
-                final displayVehicleName = (bookedVehicleName?.trim().isNotEmpty == true ? bookedVehicleName : bookedVehicle).trim();
-        final displayVehicleModel = bookedVehicleModel?.trim().isNotEmpty == true && bookedVehicleModel!.trim().toLowerCase() != displayVehicleName.toLowerCase() ? bookedVehicleModel : null;
         if (!searching && ((heroPhoto != null && heroPhoto.startsWith('http')) || (d['full_name'] ?? d['driver_name']) != null || heroRating != null))
           Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [
             ClipOval(child: heroPhoto != null && heroPhoto.startsWith('http')
