@@ -2237,8 +2237,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             liveDistanceKm = (route['distance'] as num).toDouble() / 1000;
             liveEtaMinutes = (route['duration'] as num).toDouble() / 60;
           } catch (_) {
-            liveDistanceKm = const Distance().as(LengthUnit.Kilometer, latestPoint, LatLng(targetLat, targetLng));
-            liveEtaMinutes = liveDistanceKm! / 25 * 60;
+            // Do not present straight-line estimates as a live road ETA when routing is offline.
+            liveDistanceKm = null;
+            liveEtaMinutes = null;
           }
         } else {
           liveDistanceKm = null;
