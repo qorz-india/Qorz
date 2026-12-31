@@ -1322,28 +1322,34 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         succeeded
     }
     LaunchedEffect(Unit) {
-        refresh()
+        refresh(showLoader = pendingAcceptedBookingId.isBlank())
         // If an accepted booking was persisted before the app closed, keep Home hidden
         // until the server has had a chance to confirm its authoritative active status.
         if (pendingAcceptedBookingId.isNotBlank() && activeBooking == null) {
             loading = true
             var serverConfirmed = false
-            repeat(8) {
+            for (attempt in 0 until 8) {
                 kotlinx.coroutines.delay(750)
                 val ok = refresh(showLoader = false)
                 if (ok) serverConfirmed = true
-                if (activeBooking != null) return@repeat
+                if (activeBooking != null) break
             }
             if (activeBooking != null || serverConfirmed) {
                 pendingAcceptedBookingId = ""
                 activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit().remove("active_booking_id").apply()
                 if (activeBooking != null) activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit().putString("active_booking_id", activeBooking?.optString("id").orEmpty()).apply()
+                loading = false
             }
-            loading = false
+            // If every server request failed, do not show Home based on an unknown booking state.
         }
         while (true) {
             kotlinx.coroutines.delay(20_000)
-            refresh(showLoader = false)
+            val ok = refresh(showLoader = false)
+            if (ok && pendingAcceptedBookingId.isNotBlank() && activeBooking == null) {
+                pendingAcceptedBookingId = ""
+                activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit().remove("active_booking_id").apply()
+                loading = false
+            }
         }
     }
     LaunchedEffect(activity.walletRefreshVersion) {
@@ -1501,18 +1507,20 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                                 scope.launch {
                                     // The receiver commits the accept; poll only the read endpoint.
                                     // Do not expose Home ONLINE while the server confirms the trip.
-                                    repeat(8) {
+                                    var serverConfirmed = false
+                                    for (attempt in 0 until 8) {
                                         kotlinx.coroutines.delay(750)
                                         val ok = refresh(showLoader = false)
-                                        if (activeBooking != null) return@launch
-                                        if (!ok) return@repeat
+                                        if (ok) serverConfirmed = true
+                                        if (activeBooking != null) break
                                     }
-                                    if (activeBooking == null) {
+                                    if (activeBooking == null && serverConfirmed) {
                                         pendingAcceptedBookingId = ""
                                         activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE)
                                             .edit().remove("active_booking_id").apply()
                                     }
-                                    loading = false
+                                    if (activeBooking != null || serverConfirmed) loading = false
+                                    // On network failure keep the restore state instead of flashing Home.
                                 }
                             }
                             QorzBookingEvents.current.value = null
