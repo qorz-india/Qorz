@@ -231,8 +231,8 @@ class FloatingBubbleService : Service() {
             ACTION_RECOVER, null -> {
                 // START_STICKY restarts the service with a null intent after process death.
                 // Restore the bubble only if Hero was online and the app was backgrounded.
-                appForeground = !shouldShowBubble()
-        if (shouldShowBubble()) showBubble()
+                appForeground = false
+                if (shouldShowBubble()) showBubble()
             }
         }
         return START_STICKY
