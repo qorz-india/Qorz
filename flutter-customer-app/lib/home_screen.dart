@@ -17,6 +17,8 @@ import 'main.dart';
 import 'design_system.dart';
 import 'login_screen.dart';
 import 'customer_data_service.dart';
+import 'customer_startup_cache.dart';
+import 'customer_rating_service.dart';
 import 'booking_chat_sheet.dart';
 import 'chat_unread_service.dart';
 import 'chat_quick_replies.dart';
@@ -43,7 +45,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final PageController _promotionController = PageController(viewportFraction: 1);
   Timer? _promotionTimer;
   Timer? _currentLocationRefreshTimer;
-  BookingRealtimeWatch? _bookingsRealtimeWatch;
   bool _bookingRefreshQueued = false;
   Future<void> Function()? _activeTrackingRefresh;
   bool _autoPickupLocation = true;
@@ -162,21 +163,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     });
     _loadBookings();
-    // Booking history and status are event-driven. Keep map/location updates separate.
-    unawaited(() async {
-      try {
-        final watch = await data.watchCustomerBookings(() {
-          if (mounted) unawaited(_loadBookings());
-        });
-        if (!mounted) {
-          await watch.close();
-        } else {
-          _bookingsRealtimeWatch = watch;
-        }
-      } catch (_) {
-        // Reconnect on the next app resume; do not poll every few seconds.
-      }
-    }());
     _loadSavedLocations();
     _loadAutoTariffs();
     _loadProfileAvatar();
@@ -313,7 +299,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _loadSavedLocations() async {
     try {
-      final rows = await data.loadSavedLocations();
+      final cached = await CustomerStartupCache.takeSavedLocations();
+      final rows = cached ?? await data.loadSavedLocations();
       if (mounted) setState(() => savedLocations = rows);
     } catch (_) {
       // Saved locations are optional; booking remains available without them.
@@ -425,7 +412,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final previous = List<CustomerBooking>.from(bookings);
     if (mounted) setState(() { tripsBusy = true; tripsError = null; });
     try {
-      final rows = await data.loadMyBookings();
+      final cached = await CustomerStartupCache.takeBookings();
+      final rows = cached ?? await data.loadMyBookings();
       if (!mounted) return;
       setState(() => bookings = rows);
       unawaited(_refreshChatUnreadCounts(rows));
@@ -2057,7 +2045,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _showCustomerRating(CustomerBooking booking) async {
     try {
-      final state = await data.loadBookingRating(booking.id);
+      final state = await CustomerRatingService().loadBookingRating(booking.id);
       if (!mounted || state['eligible'] != true || state['rating'] != null) return;
     } catch (_) {
       return;
@@ -2097,7 +2085,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               onPressed: saving ? null : () async {
                 refresh(() { saving = true; error = ''; });
                 try {
-                  await data.submitBookingRating(bookingId: booking.id, rating: selectedStars, comment: comment.text);
+                  await CustomerRatingService().submitBookingRating(bookingId: booking.id, rating: selectedStars, comment: comment.text);
                   if (dialogContext.mounted) Navigator.pop(dialogContext);
                   if (mounted) _notice('Thank you for rating your Hero.');
                 } catch (e) {
@@ -2381,8 +2369,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     pickup.dispose();
     destination.dispose();
     _promotionTimer?.cancel();
-    final bookingWatch = _bookingsRealtimeWatch;
-    if (bookingWatch != null) unawaited(bookingWatch.close());
     _currentLocationRefreshTimer?.cancel();
     _pickupSearchTimer?.cancel();
     _dropSearchTimer?.cancel();
