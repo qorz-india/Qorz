@@ -637,11 +637,11 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
                 val endpoint = if (activation) "/api/partner/activation-deposit" else "/api/partner/cashfree/recharge"
                 val result = authenticatedPost(endpoint, JSONObject().put("action", "verify").put("orderId", orderID))
                 if (result.ok && result.body.optString("status") == "SUCCESS") {
+                    signalWalletDataChanged()
                     if (activation) {
                         QorzActivationEvents.verifiedOrder.value = orderID
                         Toast.makeText(this@MainActivity, "₹350 first recharge successful. Wallet credited.", Toast.LENGTH_LONG).show()
                     } else {
-                        signalWalletDataChanged()
                         Toast.makeText(this@MainActivity, "Recharge successful. Wallet updated.", Toast.LENGTH_LONG).show()
                     }
                     if (activation) signalWalletDataChanged()
