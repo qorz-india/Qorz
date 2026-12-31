@@ -207,7 +207,10 @@ class FloatingBubbleService : Service() {
                 // A booking received while foregrounded must still become the
                 // 40% invitation overlay when the Hero app is backgrounded.
                 QorzBookingEvents.current.value?.let { booking ->
-                    if (booking.optString("booking_id") == activeBookingId) invitationOverlay.show(booking)
+                    if (booking.optString("booking_id") == activeBookingId) {
+                        if (Settings.canDrawOverlays(this)) invitationOverlay.show(booking)
+                        else showBookingNotification(booking)
+                    }
                 }
             }
             ACTION_APP_FOREGROUND, ACTION_ENABLE -> {
@@ -567,11 +570,7 @@ class FloatingBubbleService : Service() {
                 else showBookingNotification(data)
             }
         }
-        // Booking invitations are delivered through the authenticated WebSocket.
-        // Foreground: render the in-app booking card. Background: render the overlay.
-        // Do not create a booking notification; the online-service notification remains
-        // separate because Android requires it for the foreground service.
-        Log.i(TAG, "Booking invitation displayed without an OS booking notification")
+        Log.i(TAG, if (appForeground) "Pending invitation restored to foreground app" else "Pending invitation delivered to background overlay or notification fallback")
     }
 
     private fun startBookingToneAndVibration() {
