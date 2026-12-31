@@ -561,8 +561,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _loadAutoTariffs() async {
-    try { final rows = await data.loadGovernmentAutoTariffs(); if (mounted) setState(() { _autoTariffs = rows; _autoTariffsLoading = false; }); }
-    catch (_) { if (mounted) setState(() => _autoTariffsLoading = false); }
+    try {
+      final rows = await data.loadGovernmentAutoTariffs();
+      if (mounted) setState(() {
+        _autoTariffs = rows;
+        _autoTariffsLoading = false;
+        if (service == 'Cab' && selectedVehicle == 'Auto' && routeKm != null && _autoFare() <= 0) {
+          selectedVehicle = 'Hatchback';
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _autoTariffsLoading = false;
+        if (service == 'Cab' && selectedVehicle == 'Auto' && routeKm != null) selectedVehicle = 'Hatchback';
+      });
+    }
   }
 
   // Conservative service envelope; replace with authoritative city boundary before production.
