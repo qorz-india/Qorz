@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
       auth: { autoRefreshToken: false, persistSession: false },
       global: { headers: { Authorization: "Bearer " + token } }
     });
-    const { data, error } = await userClient.rpc("yrel_partner_open_bookings");
+    const { data, error } = await userClient.rpc("qorz_partner_open_bookings");
     if (error) throw error;
     return NextResponse.json({ bookings: Array.isArray(data) ? data : [] }, {
       headers: { "Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache" }
