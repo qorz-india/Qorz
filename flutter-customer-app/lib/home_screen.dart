@@ -1899,87 +1899,104 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
 
     late Timer timer;
-    Future<void> refreshTracking() async {
+    Future<void> refreshTracking({bool refreshBooking = false}) async {
       if (trackingClosed || pollingTracking) return;
       pollingTracking = true;
       try {
-        final rows = await data.loadMyBookings();
-        for (final row in rows) {
-          if (row.id == booking.id) {
-            current = row;
-            final status = row.status.toLowerCase();
-            final routingPhase = status == 'trip_started' || status == 'in_progress';
-            if (routingToDrop != routingPhase) {
-              routingToDrop = routingPhase;
-              liveEtaMinutes = null;
-              liveDistanceKm = null;
-            }
-            try { refreshDialog(() {}); } catch (_) {}
-            if (row.isCancelled || row.isCompleted || status == 'trip_completed' || status == 'completed') {
-              trackingClosed = true;
-              timer.cancel();
-              if (mounted) Navigator.of(context, rootNavigator: true).pop();
-              unawaited(() async {
-                await dialogFuture;
-                if (!row.isCancelled && mounted) await _showBill(row);
-                if (mounted) {
-                  await _loadBookings();
-                  if (mounted) _resetBookingHome();
-                }
-              }());
-              break;
-            }
-            if (row.assignedDriverId != null && row.assignedDriverId!.isNotEmpty) {
-              try { liveDriver = await data.loadAssignedDriverLocation(row.assignedDriverId!) ?? <String, dynamic>{}; } catch (_) {}
-            }
-            if (['trip_started', 'in_progress'].contains(row.status.toLowerCase())) {
-              try {
-                final points = await data.loadTripLocations(row.id);
-                tripRoute = points.map((point) {
-                  final lat = double.tryParse(point['lat']?.toString() ?? '');
-                  final lng = double.tryParse(point['lng']?.toString() ?? '');
-                  return lat == null || lng == null ? null : LatLng(lat, lng);
-                }).whereType<LatLng>().toList();
-              } catch (_) {}
-            } else {
-              tripRoute = [];
-            }
-            final lat = double.tryParse((liveDriver['current_lat'] ?? row.details['driver_latitude'])?.toString() ?? '');
-            final lng = double.tryParse((liveDriver['current_lng'] ?? row.details['driver_longitude'])?.toString() ?? '');
-            final latestPoint = tripRoute.isNotEmpty ? tripRoute.last : (lat != null && lng != null ? LatLng(lat, lng) : null);
-            final started = ['trip_started', 'in_progress'].contains(status);
-            final targetLat = started ? (row.dropLat ?? double.tryParse((row.details['drop_lat'] ?? row.details['dropoff_lat'])?.toString() ?? '')) : (row.pickupLat ?? double.tryParse(row.details['pickup_lat']?.toString() ?? ''));
-            final targetLng = started ? (row.dropLng ?? double.tryParse((row.details['drop_lng'] ?? row.details['dropoff_lng'])?.toString() ?? '')) : (row.pickupLng ?? double.tryParse(row.details['pickup_lng']?.toString() ?? ''));
-            if (latestPoint != null && targetLat != null && targetLng != null) {
-              try {
-                final coordinates = '${latestPoint.longitude},${latestPoint.latitude};$targetLng,$targetLat';
-                final params = {'overview':'false','steps':'false'};
-                final uri = Uri.https('router.project-osrm.org','/route/v1/driving/$coordinates',params);
-                final response = await http.get(uri).timeout(const Duration(seconds: 6));
-                final route = (jsonDecode(response.body)['routes'] as List).first as Map;
-                liveDistanceKm = (route['distance'] as num).toDouble()/1000;
-                liveEtaMinutes = (route['duration'] as num).toDouble()/60;
-              } catch (_) {
-                liveDistanceKm = const Distance().as(LengthUnit.Kilometer, latestPoint, LatLng(targetLat,targetLng));
-                liveEtaMinutes = liveDistanceKm! / 25 * 60;
+        if (refreshBooking) {
+          final rows = await data.loadMyBookings();
+          CustomerBooking? latest;
+          for (final row in rows) {
+            if (row.id == booking.id) { latest = row; break; }
+          }
+          if (latest == null) return;
+          current = latest;
+          final status = latest.status.toLowerCase();
+          final routingPhase = status == 'trip_started' || status == 'in_progress';
+          if (routingToDrop != routingPhase) {
+            routingToDrop = routingPhase;
+            liveEtaMinutes = null;
+            liveDistanceKm = null;
+          }
+          try { refreshDialog(() {}); } catch (_) {}
+          if (latest.isCancelled || latest.isCompleted || status == 'trip_completed' || status == 'completed') {
+            trackingClosed = true;
+            timer.cancel();
+            if (mounted) Navigator.of(context, rootNavigator: true).pop();
+            unawaited(() async {
+              await dialogFuture;
+              if (!latest!.isCancelled && mounted) await _showBill(latest);
+              if (mounted) {
+                await _loadBookings();
+                if (mounted) _resetBookingHome();
               }
-            } else { liveDistanceKm = null; liveEtaMinutes = null; }
-            if (status == 'driver_arrived' || status == 'arrived') {
-              try { tripOtp = await data.loadTripStartOtp(row.id); } catch (_) {}
-            } else {
-              tripOtp = null;
-            }
-            try { refreshDialog(() {}); } catch (_) {}
-            break;
+            }());
+            return;
+          }
+          if (status == 'driver_arrived' || status == 'arrived') {
+            try { tripOtp = await data.loadTripStartOtp(latest.id); } catch (_) {}
+          } else {
+            tripOtp = null;
           }
         }
-      } catch (_) {} finally { pollingTracking = false; }
+        if (trackingClosed) return;
+        final status = current.status.toLowerCase();
+        if (current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty) {
+          try {
+            liveDriver = await data.loadAssignedDriverLocation(current.assignedDriverId!) ?? <String, dynamic>{};
+          } catch (_) {}
+        }
+        if (status == 'trip_started' || status == 'in_progress') {
+          try {
+            final points = await data.loadTripLocations(current.id);
+            tripRoute = points.map((point) {
+              final lat = double.tryParse(point['lat']?.toString() ?? '');
+              final lng = double.tryParse(point['lng']?.toString() ?? '');
+              return lat == null || lng == null ? null : LatLng(lat, lng);
+            }).whereType<LatLng>().toList();
+          } catch (_) {}
+        } else {
+          tripRoute = [];
+        }
+        final lat = double.tryParse((liveDriver['current_lat'] ?? current.details['driver_latitude'])?.toString() ?? '');
+        final lng = double.tryParse((liveDriver['current_lng'] ?? current.details['driver_longitude'])?.toString() ?? '');
+        final latestPoint = tripRoute.isNotEmpty ? tripRoute.last : (lat != null && lng != null ? LatLng(lat, lng) : null);
+        final started = status == 'trip_started' || status == 'in_progress';
+        final targetLat = started
+            ? (current.dropLat ?? double.tryParse((current.details['drop_lat'] ?? current.details['dropoff_lat'])?.toString() ?? ''))
+            : (current.pickupLat ?? double.tryParse(current.details['pickup_lat']?.toString() ?? ''));
+        final targetLng = started
+            ? (current.dropLng ?? double.tryParse((current.details['drop_lng'] ?? current.details['dropoff_lng'])?.toString() ?? ''))
+            : (current.pickupLng ?? double.tryParse(current.details['pickup_lng']?.toString() ?? ''));
+        if (latestPoint != null && targetLat != null && targetLng != null) {
+          try {
+            final coordinates = '${latestPoint.longitude},${latestPoint.latitude};$targetLng,$targetLat';
+            final uri = Uri.https('router.project-osrm.org', '/route/v1/driving/$coordinates', {'overview': 'false', 'steps': 'false'});
+            final response = await http.get(uri).timeout(const Duration(seconds: 6));
+            final route = (jsonDecode(response.body)['routes'] as List).first as Map;
+            liveDistanceKm = (route['distance'] as num).toDouble() / 1000;
+            liveEtaMinutes = (route['duration'] as num).toDouble() / 60;
+          } catch (_) {
+            liveDistanceKm = const Distance().as(LengthUnit.Kilometer, latestPoint, LatLng(targetLat, targetLng));
+            liveEtaMinutes = liveDistanceKm! / 25 * 60;
+          }
+        } else {
+          liveDistanceKm = null;
+          liveEtaMinutes = null;
+        }
+        try { refreshDialog(() {}); } catch (_) {}
+      } catch (_) {
+        // Keep the last known trip and map snapshot on transient network errors.
+      } finally {
+        pollingTracking = false;
+      }
     }
     BookingRealtimeWatch? realtimeWatch;
-    timer = Timer.periodic(const Duration(seconds: 2), (_) => refreshTracking());
-    unawaited(refreshTracking());
+    // Only live map/ETA data refreshes on a short interval. Booking state is event-driven.
+    timer = Timer.periodic(const Duration(seconds: 3), (_) => refreshTracking());
+    unawaited(refreshTracking(refreshBooking: true));
     try {
-      final watch = await data.watchBooking(booking.id, () => unawaited(refreshTracking()));
+      final watch = await data.watchBooking(booking.id, () => unawaited(refreshTracking(refreshBooking: true)));
       if (!trackingClosed) realtimeWatch = watch; else await watch.close();
     } catch (_) { /* REST polling remains active */ }
     await dialogFuture;
