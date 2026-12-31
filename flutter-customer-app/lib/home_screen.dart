@@ -2093,7 +2093,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   child: Text('Waiting time  ${waitingFor.inMinutes} min ${waitingFor.inSeconds.remainder(60)} sec', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: qorzOrange))),
 
                 const SizedBox(height: 10),
-                if (arrived) const Text('Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.', style: TextStyle(fontSize: 11, color: qorzRed, fontWeight: FontWeight.w700)),
+                if (normalizedStatus == 'driver_arrived' || normalizedStatus == 'arrived') const Text('Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.', style: TextStyle(fontSize: 11, color: qorzRed, fontWeight: FontWeight.w700)),
                 Row(
                   children: [
                     if (!arrived && _bookingCanCancel(current))
@@ -3612,10 +3612,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   String _bookingDisplayStatus(CustomerBooking booking) {
-    if (booking.details['booking_mode'] == 'advance' && ['requested', 'searching'].contains(booking.status.toLowerCase())) {
+    final status = booking.status.toLowerCase();
+    if (booking.details['booking_mode'] == 'advance' && ['requested', 'searching'].contains(status)) {
       return 'ADVANCE • ARRANGING HERO';
     }
-    return _bookingStatus(booking.status);
+    switch (status) {
+      case 'accepted':
+      case 'assigned':
+      case 'driver_assigned':
+        return 'Hero is on the way';
+      case 'driver_arrived':
+      case 'arrived':
+        return 'Hero has arrived';
+      case 'trip_started':
+      case 'in_progress':
+        return 'On Trip';
+      case 'trip_completed':
+      case 'completed':
+        return 'Trip Complete';
+      default:
+        return _bookingStatus(booking.status);
+    }
   }
 
   Future<void> _showTrips() async {
