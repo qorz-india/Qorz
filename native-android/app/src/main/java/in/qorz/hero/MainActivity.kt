@@ -1475,9 +1475,11 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit().remove("active_booking_id").apply()
                 // Completion changes earnings and wallet deductions: force those snapshots to reconcile.
                 scope.launch {
-                    refresh(showLoader = false)
-                    refreshTrips(force = true)
-                    refreshWallet(force = true)
+                    kotlinx.coroutines.coroutineScope {
+                        launch { refresh(showLoader = false) }
+                        launch { refreshTrips(force = true) }
+                        launch { refreshWallet(force = true) }
+                    }
                 }
             } else {
                 tripOtp = ""
@@ -1670,7 +1672,6 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                                     tripBill = null
                                     lastCompletedBooking = null
                                     scope.launch {
-                                        refresh(showLoader = false)
                                         if (completed != null) {
                                             val shouldAskForRating = try {
                                                 val ratingState = activity.authenticatedGet("/api/booking-rating?bookingId=${completed.optString("id")}")
