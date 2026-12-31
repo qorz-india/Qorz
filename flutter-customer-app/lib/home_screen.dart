@@ -1757,7 +1757,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 14),
                 if (!timedOut) SizedBox(width: double.infinity, child: OutlinedButton(
                   onPressed: () { Navigator.pop(ctx); _cancelBooking(booking); },
-                  child: const Text('CANCEL BOOKING'),
+                  child: const FittedBox(fit: BoxFit.scaleDown, child: Text('CANCEL BOOKING')),
                 )) else Row(children: [
                   Expanded(child: OutlinedButton(
                     onPressed: () async {
@@ -1776,7 +1776,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   Expanded(child: FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: qorzOrange),
                     onPressed: () { Navigator.pop(ctx); _cancelBooking(booking); },
-                    child: const Text('CANCEL BOOKING'),
+                    child: const FittedBox(fit: BoxFit.scaleDown, child: Text('CANCEL BOOKING')),
                   )),
                 ]),
               ]),
@@ -2118,7 +2118,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           padding: const EdgeInsets.only(right: 4),
                           child: OutlinedButton(
                             onPressed: () { Navigator.pop(ctx); _cancelBooking(current); },
-                            child: const Text('CANCEL BOOKING'),
+                            child: const FittedBox(fit: BoxFit.scaleDown, child: Text('CANCEL BOOKING')),
                           ),
                         ),
                       ),
