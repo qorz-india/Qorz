@@ -1918,6 +1918,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     var tripRoute = <LatLng>[];
     double? liveEtaMinutes, liveDistanceKm;
     bool? routingToDrop;
+    bool sharingTrip = false;
     bool trackingClosed = false, pollingTracking = false;
     final trackingStartedAt = DateTime.now();
     int liveUnreadCount = _chatUnreadCounts[booking.id] ?? 0;
@@ -2149,18 +2150,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           child: FilledButton.icon(
-                            // Use the existing in-app direct-call flow until a verified
-                            // booking-scoped private call relay is available.
-                            onPressed: () {
-                              final heroPhone = (d['phone'] ?? d['driver_phone'] ?? '').toString().trim();
-                              if (heroPhone.isEmpty) {
-                                _notice('Hero call number is not available for this booking.', error: true);
-                                return;
-                              }
-                              _callNumber(heroPhone);
-                            },
+                            // A masked Hero-call relay is not configured; never expose the private number.
+                            onPressed: () => _callNumber('8147004744'),
                             icon: const Icon(Icons.call_rounded, size: 17),
-                            label: const Text('CALL HERO', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 10.5)),
+                            label: const Text('CALL SUPPORT', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 10.5)),
                             style: FilledButton.styleFrom(
                               backgroundColor: qorzOrange,
                               minimumSize: const Size(0, 44),
@@ -2226,6 +2219,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ),
                   ],
                 ),
+                if (!searching && current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: SizedBox(width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: sharingTrip ? null : () async {
+                      if (sharingTrip) return;
+                      sharingTrip = true; refreshDialog(() {});
+                      try {
+                        final token = await storage.read(key: 'customer_access_token');
+                        if (token == null || token.isEmpty) throw Exception('Please sign in again to share this trip.');
+                        final response = await http.post(Uri.parse('https://customer.qorz.in/api/public/trip-share'), headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'}, body: jsonEncode({'bookingId': current.id})).timeout(const Duration(seconds: 15));
+                        final payload = jsonDecode(response.body) as Map<String, dynamic>;
+                        if (response.statusCode < 200 || response.statusCode >= 300 || payload['url'] == null) throw Exception(payload['error']?.toString() ?? 'Could not create a live trip link.');
+                        await Share.share(payload['url'].toString(), subject: 'QORZ live trip');
+                      } catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
+                      finally { sharingTrip = false; if (!trackingClosed) refreshDialog(() {}); }
+                    },
+                    icon: sharingTrip ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.share_rounded),
+                    label: const Text('SHARE TRIP'),
+                  ),
+                )),
                 if (!searching) Padding(padding: const EdgeInsets.only(top: 8), child: SizedBox(width: double.infinity,
                   child: OutlinedButton.icon(
                     onPressed: () => showModalBottomSheet<void>(
