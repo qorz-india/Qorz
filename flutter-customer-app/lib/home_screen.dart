@@ -45,6 +45,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Timer? _currentLocationRefreshTimer;
   BookingRealtimeWatch? _bookingsRealtimeWatch;
   bool _bookingRefreshQueued = false;
+  Future<void> Function()? _activeTrackingRefresh;
   bool _autoPickupLocation = true;
   int _promotionIndex = 0;
   Timer? _pickupSearchTimer, _dropSearchTimer;
@@ -190,7 +191,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed || !mounted) return;
-    if (!tripsBusy) _loadBookings();
+    final refreshActiveTracking = _activeTrackingRefresh;
+    if (refreshActiveTracking != null) {
+      unawaited(refreshActiveTracking());
+    } else if (!tripsBusy) {
+      _loadBookings();
+    }
     if (selectedPickup != null && selectedDrop != null && routeKm == null && !routeLoading) {
       _calculateRoadRoute();
     }
@@ -2004,6 +2010,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         pollingTracking = false;
       }
     }
+    _activeTrackingRefresh = () => refreshTracking(refreshBooking: true);
     BookingRealtimeWatch? realtimeWatch;
     // Only live map/ETA data refreshes on a short interval. Booking state is event-driven.
     timer = Timer.periodic(const Duration(seconds: 3), (_) => refreshTracking());
@@ -2014,6 +2021,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     } catch (_) { /* Map refresh continues; booking state relies on realtime and the next app resume. */ }
     await dialogFuture;
     trackingClosed = true;
+    _activeTrackingRefresh = null;
     timer.cancel();
     if (realtimeWatch != null) unawaited(realtimeWatch.close());
   }
