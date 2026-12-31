@@ -197,7 +197,9 @@ class FloatingBubbleService : Service() {
         when (intent?.action) {
             ACTION_APP_FOREGROUND, ACTION_ENABLE -> appForeground = true
             ACTION_APP_BACKGROUND -> appForeground = false
-            ACTION_RECOVER, null -> appForeground = !shouldShowBubble()
+            // A sticky-service process restart means the Activity process died too.
+            // Treat the app as backgrounded so a restored invitation is surfaced.
+            ACTION_RECOVER, null -> appForeground = false
         }
         restorePersistedBooking()
         handler.removeCallbacks(pendingRecoveryRunnable)
