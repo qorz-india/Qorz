@@ -998,9 +998,9 @@ export default function PartnerPage() {
       const deviated=estimatedKm>0&&actualKm>estimatedKm*1.2;
       const finishedAt=new Date().toISOString();
       const finalDetails={...d,estimated_km_at_booking:estimatedKm,actual_travelled_km:actualKm,billable_km:billableKm,base_fare:baseFare,per_km_rate:rate,km_fare:kmFare,waiting_minutes:waitingMinutes,waiting_charge:waitingFare,total_fare:totalFare,payment_mode:d.payment_mode||"Cash",route_deviated:deviated,trip_finished_at:finishedAt,gps_points_count:gps.length};
-      const {error:updateError}=await supabase.from("bookings").update({status:"completed",payment_amount:totalFare,payment_method:finalDetails.payment_mode,payment_status:"pending",booking_details:finalDetails}).eq("id",b.id).eq("assigned_driver_id",session.user.id);
+      const {error:updateError}=await supabase.from("bookings").update({status:"completed",payment_amount:totalFare,final_fare:totalFare,distance_km:actualKm,payment_method:finalDetails.payment_mode,payment_status:"pending",booking_details:finalDetails}).eq("id",b.id).eq("assigned_driver_id",session.user.id);
       if(updateError)throw updateError;
-      setBookings(rows=>rows.map(row=>row.id===b.id?{...row,status:"completed",payment_amount:totalFare,booking_details:finalDetails}:row));
+      setBookings(rows=>rows.map(row=>row.id===b.id?{...row,status:"completed",payment_amount:totalFare,final_fare:totalFare,distance_km:actualKm,booking_details:finalDetails}:row));
       setActiveTrip(null);setTripGpsPath([]);setTripEta(null);setTripDistance(null);
       await supabase.from("driver_profiles").update({is_online:true,last_seen_at:finishedAt}).eq("user_id",session.user.id);
       setProfile(current=>current?{...current,is_online:true}:current);
@@ -1107,7 +1107,7 @@ export default function PartnerPage() {
   const active = bookings.filter(b => !["completed","cancelled"].includes(b.status));
   const history = bookings.filter(b => ["completed","cancelled"].includes(b.status));
   const completed = bookings.filter(b => b.status === "completed");
-  const completedFare = completed.reduce((s,b)=>s+Number(b.estimated_fare||0),0);
+  const completedFare = completed.reduce((s,b)=>s+Number(b.final_fare??b.payment_amount??b.booking_details?.total_fare??b.estimated_fare??0),0);
   const today = new Date();
   const monthFare = completed.filter(b=>{const d=new Date(b.created_at);return d.getMonth()===today.getMonth()&&d.getFullYear()===today.getFullYear();}).reduce((s,b)=>s+Number(b.estimated_fare||0),0);
   const visibleTrips = tripFilter==="active"?active:tripFilter==="completed"?history:bookings;
