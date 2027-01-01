@@ -21,7 +21,6 @@ import 'customer_startup_cache.dart';
 import 'customer_rating_service.dart';
 import 'booking_chat_sheet.dart';
 import 'chat_unread_service.dart';
-import 'chat_quick_replies.dart';
 import 'customer_push_service.dart';
 import 'booking_fare_calculator.dart';
 import 'qorz_map_view.dart';
@@ -122,9 +121,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (!mounted) return;
         final bookingId = payload['booking_id']?.toString();
         final isChatMessage = payload['type']?.toString() == 'chat_message';
+        // Announcements/offers/coupons have no booking ID; show their message directly.
+        if (bookingId == null || bookingId.isEmpty) {
+          final title = payload['title']?.toString() ?? 'QORZ update';
+          final body = payload['body']?.toString() ?? payload['message']?.toString() ?? '';
+          showDialog<void>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: Text(title),
+              content: Text(body),
+              actions: [TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('OK'),
+              )],
+            ),
+          );
+          return;
+        }
         setState(() => tab = 1);
         _loadBookings().then((_) {
-          if (!mounted || bookingId == null || bookingId.isEmpty) return;
+          if (!mounted) return;
           CustomerBooking? target;
           for (final booking in bookings) {
             if (booking.id == bookingId) { target = booking; break; }
@@ -394,9 +410,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _chooseMapPin(bool isPickup) async {
     final current = isPickup ? selectedPickup : selectedDrop;
     LatLng point = current == null ? const LatLng(12.9716, 77.5946) : LatLng((current['lat'] as num).toDouble(), (current['lon'] as num).toDouble());
-    final chosen = await showModalBottomSheet<LatLng>(context: context, useRootNavigator: true, isScrollControlled: true, backgroundColor: Colors.white, builder: (ctx) => SizedBox(height: MediaQuery.of(ctx).size.height * .78, child: Column(children: [
-      const Padding(padding: EdgeInsets.all(12), child: Text('Tap the map to pin your location', style: TextStyle(fontWeight: FontWeight.w800))),
-      Expanded(child: StatefulBuilder(builder: (ctx, refresh) => QorzMapView(center: point, zoom: 13, markers: [QorzMapMarker(id: 'pin', position: point, color: qorzRed, radius: 10)], onTap: (position) { point = position; refresh(() {}); }))),
+    var zoomDelta = 0.0;
+    var recenterToken = 0;
+    final chosen = await showModalBottomSheet<LatLng>(context: context, useRootNavigator: true, isScrollControlled: true, backgroundColor: Colors.white, builder: (ctx) => SizedBox(height: MediaQuery.of(ctx).size.height * .82, child: Column(children: [
+      Padding(padding: const EdgeInsets.all(12), child: Text(isPickup ? 'Pin your pickup location' : 'Pin your drop location', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+      Expanded(child: StatefulBuilder(builder: (ctx, refresh) => Stack(children: [
+        Positioned.fill(child: QorzMapView(center: point, zoom: 14, zoomDelta: zoomDelta, recenterToken: recenterToken,
+          onCameraMove: (position) { point = position; },
+        )),
+        const IgnorePointer(child: Center(child: Icon(Icons.location_pin, size: 46, color: qorzRed))),
+        Positioned(right: 12, top: 12, child: Column(children: [
+          FloatingActionButton.small(heroTag: 'pin-zoom-in', onPressed: () => refresh(() => zoomDelta += 1), child: const Icon(Icons.add)),
+          const SizedBox(height: 8),
+          FloatingActionButton.small(heroTag: 'pin-zoom-out', onPressed: () => refresh(() => zoomDelta -= 1), child: const Icon(Icons.remove)),
+          const SizedBox(height: 8),
+          FloatingActionButton.small(heroTag: 'pin-recenter', onPressed: () async {
+            try {
+              final position = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 8)));
+              point = LatLng(position.latitude, position.longitude);
+              refresh(() => recenterToken++);
+            } catch (_) { _notice('Current location is unavailable. Move the map to choose a pin.', error: true); }
+          }, child: const Icon(Icons.my_location_rounded)),
+        ])),
+        Positioned(left: 12, bottom: 12, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)), child: const Text('Drag map • Pin stays centred', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)))),
+      ]))),
       SafeArea(child: Padding(padding: const EdgeInsets.all(12), child: SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.of(ctx).pop(point), child: const Text('USE THIS LOCATION'))))),
     ])));
     if (chosen == null || !mounted) return;
@@ -1680,10 +1717,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!const ['en', 'kn', 'ta', 'te', 'hi'].contains(searchLanguage)) searchLanguage = 'en';
     String searchText(String key) {
       const labels = <String, Map<String, String>>{
-        'kn': {'Searching for your Hero':'ನಿಮ್ಮ ಹೀರೋ ಹುಡುಕಲಾಗುತ್ತಿದೆ','Booking ID':'ಬುಕಿಂಗ್ ಐಡಿ','Pickup':'ಪಿಕಪ್','Drop':'ಗಮ್ಯಸ್ಥಾನ','CANCEL BOOKING':'ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಿ','Finding nearby Heroes':'ಹತ್ತಿರದ ಹೀರೋಗಳನ್ನು ಹುಡುಕುತ್ತಿದ್ದೇವೆ','Support':'ಸಹಾಯ','Booking Support':'ಬುಕಿಂಗ್ ಸಹಾಯ','Contact QORZ Support':'QORZ ಸಹಾಯ ಸಂಪರ್ಕಿಸಿ','Pickup coordinates are unavailable. Your booking details and cancellation remain available below.':'ಪಿಕಪ್ ಸ್ಥಳದ ನಿರ್ದೇಶಾಂಕಗಳು ಲಭ್ಯವಿಲ್ಲ. ಬುಕಿಂಗ್ ವಿವರಗಳು ಮತ್ತು ರದ್ದತಿ ಆಯ್ಕೆ ಕೆಳಗೆ ಲಭ್ಯವಿದೆ.','Recenter map':'ನಕ್ಷೆಯನ್ನು ಮರುಕೇಂದ್ರಗೊಳಿಸಿ','Searching for seconds':'ಸೆಕೆಂಡುಗಳಿಂದ ಹುಡುಕಲಾಗುತ್ತಿದೆ','Search could not be confirmed':'ಹುಡುಕಾಟವನ್ನು ದೃಢಪಡಿಸಲಾಗಲಿಲ್ಲ','No Hero has accepted yet':'ಇನ್ನೂ ಯಾವುದೇ ಹೀರೋ ಸ್ವೀಕರಿಸಿಲ್ಲ','RETRY':'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ','Cancel booking?':'ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಬೇಕೇ?','Are you sure you want to cancel this booking?':'ಈ ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಲು ಖಚಿತವೇ?','YES, CANCEL':'ಹೌದು, ರದ್ದುಮಾಡಿ','Choose language':'ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ'},
-        'ta': {'Searching for your Hero':'உங்கள் ஹீரோவைத் தேடுகிறது','Booking ID':'முன்பதிவு எண்','Pickup':'பிக்கப்','Drop':'இறங்கும் இடம்','CANCEL BOOKING':'முன்பதிவை ரத்து செய்','Finding nearby Heroes':'அருகிலுள்ள ஹீரோக்களைத் தேடுகிறது','Support':'உதவி','Booking Support':'முன்பதிவு உதவி','Contact QORZ Support':'QORZ உதவியைத் தொடர்புகொள்','Pickup coordinates are unavailable. Your booking details and cancellation remain available below.':'பிக்கப் இடத்தின் ஆயத்தொலைவுகள் கிடைக்கவில்லை. உங்கள் முன்பதிவு விவரங்களும் ரத்துசெய்யும் விருப்பமும் கீழே உள்ளன.','Recenter map':'வரைபடத்தை மையப்படுத்து','Searching for seconds':'விநாடிகளாகத் தேடுகிறது','Search could not be confirmed':'தேடலை உறுதிப்படுத்த முடியவில்லை','No Hero has accepted yet':'இன்னும் எந்த ஹீரோவும் ஏற்கவில்லை','RETRY':'மீண்டும் முயற்சி','Cancel booking?':'முன்பதிவை ரத்து செய்யவா?','Are you sure you want to cancel this booking?':'இந்த முன்பதிவை ரத்து செய்ய விரும்புகிறீர்களா?','YES, CANCEL':'ஆம், ரத்து செய்','Choose language':'மொழியைத் தேர்ந்தெடுக்கவும்'},
-        'te': {'Searching for your Hero':'మీ హీరో కోసం వెతుకుతున్నాం','Booking ID':'బుకింగ్ ఐడి','Pickup':'పికప్','Drop':'గమ్యస్థానం','CANCEL BOOKING':'బుకింగ్ రద్దు','Finding nearby Heroes':'సమీపంలోని హీరోల కోసం వెతుకుతున్నాం','Support':'సహాయం','Booking Support':'బుకింగ్ సహాయం','Contact QORZ Support':'QORZ సహాయాన్ని సంప్రదించండి','Pickup coordinates are unavailable. Your booking details and cancellation remain available below.':'పికప్ స్థాన కోఆర్డినేట్లు అందుబాటులో లేవు. మీ బుకింగ్ వివరాలు, రద్దు ఎంపిక క్రింద ఉన్నాయి.','Recenter map':'మ్యాప్‌ను మళ్లీ మధ్యలో ఉంచు','Searching for seconds':'సెకన్లుగా వెతుకుతోంది','Search could not be confirmed':'శోధనను నిర్ధారించలేకపోయాం','No Hero has accepted yet':'ఇంకా ఏ హీరో అంగీకరించలేదు','RETRY':'మళ్లీ ప్రయత్నించండి','Cancel booking?':'బుకింగ్ రద్దు చేయాలా?','Are you sure you want to cancel this booking?':'ఈ బుకింగ్‌ను రద్దు చేయాలనుకుంటున్నారా?','YES, CANCEL':'అవును, రద్దు చేయండి','Choose language':'భాషను ఎంచుకోండి'},
-        'hi': {'Searching for your Hero':'आपके हीरो को खोज रहे हैं','Booking ID':'बुकिंग आईडी','Pickup':'पिकअप','Drop':'गंतव्य','CANCEL BOOKING':'बुकिंग रद्द करें','Finding nearby Heroes':'आस-पास के हीरो खोज रहे हैं','Support':'सहायता','Booking Support':'बुकिंग सहायता','Contact QORZ Support':'QORZ सहायता से संपर्क करें','Pickup coordinates are unavailable. Your booking details and cancellation remain available below.':'पिकअप के निर्देशांक उपलब्ध नहीं हैं। बुकिंग विवरण और रद्द करने का विकल्प नीचे उपलब्ध है।','Recenter map':'मैप फिर से केंद्रित करें','Searching for seconds':'सेकंड से खोज जारी','Search could not be confirmed':'खोज की पुष्टि नहीं हो सकी','No Hero has accepted yet':'अभी तक किसी हीरो ने स्वीकार नहीं किया','RETRY':'फिर कोशिश करें','Cancel booking?':'बुकिंग रद्द करें?','Are you sure you want to cancel this booking?':'क्या आप यह बुकिंग रद्द करना चाहते हैं?','YES, CANCEL':'हाँ, रद्द करें','Choose language':'भाषा चुनें'}
+        'kn': {'Searching for your Hero':'ನಿಮ್ಮ ಹೀರೋ ಹುಡುಕಲಾಗುತ್ತಿದೆ','Searching for nearby Heroes':'ಹತ್ತಿರದ ಹೀರೋಗಳನ್ನು ಹುಡುಕಲಾಗುತ್ತಿದೆ','Booking ID':'ಬುಕಿಂಗ್ ಐಡಿ','Pickup':'ಪಿಕಪ್','Drop':'ಗಮ್ಯಸ್ಥಾನ','CANCEL BOOKING':'ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಿ','Finding nearby Heroes':'ಹತ್ತಿರದ ಹೀರೋಗಳನ್ನು ಹುಡುಕುತ್ತಿದ್ದೇವೆ','Support':'ಸಹಾಯ','Booking Support':'ಬುಕಿಂಗ್ ಸಹಾಯ','Contact QORZ Support':'QORZ ಸಹಾಯ ಸಂಪರ್ಕಿಸಿ','Pickup coordinates are unavailable. Your booking details and cancellation remain available below.':'ಪಿಕಪ್ ಸ್ಥಳದ ನಿರ್ದೇಶಾಂಕಗಳು ಲಭ್ಯವಿಲ್ಲ. ಬುಕಿಂಗ್ ವಿವರಗಳು ಮತ್ತು ರದ್ದತಿ ಆಯ್ಕೆ ಕೆಳಗೆ ಲಭ್ಯವಿದೆ.','Recenter map':'ನಕ್ಷೆಯನ್ನು ಮರುಕೇಂದ್ರಗೊಳಿಸಿ','Searching for':'ಸೆಕೆಂಡುಗಳಿಂದ ಹುಡುಕಲಾಗುತ್ತಿದೆ','Search could not be confirmed':'ಹುಡುಕಾಟವನ್ನು ದೃಢಪಡಿಸಲಾಗಲಿಲ್ಲ','No Hero has accepted yet':'ಇನ್ನೂ ಯಾವುದೇ ಹೀರೋ ಸ್ವೀಕರಿಸಿಲ್ಲ','RETRY':'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ','Cancel booking?':'ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಬೇಕೇ?','Are you sure you want to cancel this booking?':'ಈ ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಲು ಖಚಿತವೇ?','YES, CANCEL':'ಹೌದು, ರದ್ದುಮಾಡಿ','Choose language':'ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ'},
+        'ta': {'Searching for your Hero':'உங்கள் ஹீரோவைத் தேடுகிறது','Searching for nearby Heroes':'அருகிலுள்ள ஹீரோக்களைத் தேடுகிறது','Booking ID':'முன்பதிவு எண்','Pickup':'பிக்கப்','Drop':'இறங்கும் இடம்','CANCEL BOOKING':'முன்பதிவை ரத்து செய்','Finding nearby Heroes':'அருகிலுள்ள ஹீரோக்களைத் தேடுகிறது','Support':'உதவி','Booking Support':'முன்பதிவு உதவி','Contact QORZ Support':'QORZ உதவியைத் தொடர்புகொள்','Pickup coordinates are unavailable. Your booking details and cancellation remain available below.':'பிக்கப் இடத்தின் ஆயத்தொலைவுகள் கிடைக்கவில்லை. உங்கள் முன்பதிவு விவரங்களும் ரத்துசெய்யும் விருப்பமும் கீழே உள்ளன.','Recenter map':'வரைபடத்தை மையப்படுத்து','Searching for':'விநாடிகளாகத் தேடுகிறது','Search could not be confirmed':'தேடலை உறுதிப்படுத்த முடியவில்லை','No Hero has accepted yet':'இன்னும் எந்த ஹீரோவும் ஏற்கவில்லை','RETRY':'மீண்டும் முயற்சி','Cancel booking?':'முன்பதிவை ரத்து செய்யவா?','Are you sure you want to cancel this booking?':'இந்த முன்பதிவை ரத்து செய்ய விரும்புகிறீர்களா?','YES, CANCEL':'ஆம், ரத்து செய்','Choose language':'மொழியைத் தேர்ந்தெடுக்கவும்'},
+        'te': {'Searching for your Hero':'మీ హీరో కోసం వెతుకుతున్నాం','Searching for nearby Heroes':'సమీపంలోని హీరోల కోసం వెతుకుతున్నాం','Booking ID':'బుకింగ్ ఐడి','Pickup':'పికప్','Drop':'గమ్యస్థానం','CANCEL BOOKING':'బుకింగ్ రద్దు','Finding nearby Heroes':'సమీపంలోని హీరోల కోసం వెతుకుతున్నాం','Support':'సహాయం','Booking Support':'బుకింగ్ సహాయం','Contact QORZ Support':'QORZ సహాయాన్ని సంప్రదించండి','Pickup coordinates are unavailable. Your booking details and cancellation remain available below.':'పికప్ స్థాన కోఆర్డినేట్లు అందుబాటులో లేవు. మీ బుకింగ్ వివరాలు, రద్దు ఎంపిక క్రింద ఉన్నాయి.','Recenter map':'మ్యాప్‌ను మళ్లీ మధ్యలో ఉంచు','Searching for':'సెకన్లుగా వెతుకుతోంది','Search could not be confirmed':'శోధనను నిర్ధారించలేకపోయాం','No Hero has accepted yet':'ఇంకా ఏ హీరో అంగీకరించలేదు','RETRY':'మళ్లీ ప్రయత్నించండి','Cancel booking?':'బుకింగ్ రద్దు చేయాలా?','Are you sure you want to cancel this booking?':'ఈ బుకింగ్‌ను రద్దు చేయాలనుకుంటున్నారా?','YES, CANCEL':'అవును, రద్దు చేయండి','Choose language':'భాషను ఎంచుకోండి'},
+        'hi': {'Searching for your Hero':'आपके हीरो को खोज रहे हैं','Searching for nearby Heroes':'आस-पास के हीरो खोज रहे हैं','Booking ID':'बुकिंग आईडी','Pickup':'पिकअप','Drop':'गंतव्य','CANCEL BOOKING':'बुकिंग रद्द करें','Finding nearby Heroes':'आस-पास के हीरो खोज रहे हैं','Support':'सहायता','Booking Support':'बुकिंग सहायता','Contact QORZ Support':'QORZ सहायता से संपर्क करें','Pickup coordinates are unavailable. Your booking details and cancellation remain available below.':'पिकअप के निर्देशांक उपलब्ध नहीं हैं। बुकिंग विवरण और रद्द करने का विकल्प नीचे उपलब्ध है।','Recenter map':'मैप फिर से केंद्रित करें','Searching for':'सेकंड से खोज जारी','Search could not be confirmed':'खोज की पुष्टि नहीं हो सकी','No Hero has accepted yet':'अभी तक किसी हीरो ने स्वीकार नहीं किया','RETRY':'फिर कोशिश करें','Cancel booking?':'बुकिंग रद्द करें?','Are you sure you want to cancel this booking?':'क्या आप यह बुकिंग रद्द करना चाहते हैं?','YES, CANCEL':'हाँ, रद्द करें','Choose language':'भाषा चुनें'}
       };
       return labels[searchLanguage]?[key] ?? key;
     }
@@ -1711,7 +1748,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           backgroundColor: Colors.white,
           body: SafeArea(child: Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: Row(children: [
-              const Text('QORZ', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.2, color: qorzInk)),
+              Image.asset('assets/qorz_tm_only_logo.png', width: 132, height: 44, fit: BoxFit.contain),
               const Spacer(),
               PopupMenuButton<String>(tooltip: searchText('Choose language'), icon: const Icon(Icons.language_rounded),
                 onSelected: (value) async { searchLanguage = value; await storage.write(key: 'customer_language', value: value); updateDialog(() {}); },
@@ -1748,26 +1785,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             Expanded(flex: 5, child: SingleChildScrollView(child: Padding(
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(searchText('Searching for your Hero'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: qorzInk)),
+                Text(searchText('Searching for nearby Heroes'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: qorzInk)),
                 const SizedBox(height: 8),
-                const LinearProgressIndicator(minHeight: 4),
+                LinearProgressIndicator(value: (elapsed / 60).clamp(0.0, 1.0), minHeight: 4),
+                const SizedBox(height: 7),
+                Row(children: List.generate(4, (index) => Expanded(child: Container(
+                  height: 4, margin: EdgeInsets.only(right: index == 3 ? 0 : 4),
+                  decoration: BoxDecoration(color: index == 0 ? qorzOrange : const Color(0xFFE8E2DC), borderRadius: BorderRadius.circular(8)),
+                )))),
                 const SizedBox(height: 8),
                 Row(children: [
-                  Expanded(child: Text(searchText('Searching for seconds') + ' $elapsed sec', style: const TextStyle(fontWeight: FontWeight.w800, color: qorzOrange))),
+                  Expanded(child: Text('${math.max(0, 60 - elapsed)} sec remaining', style: const TextStyle(fontWeight: FontWeight.w800, color: qorzOrange))),
                   if (!timedOut) Text(searchText('Finding nearby Heroes'), style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
                 ]),
                 const SizedBox(height: 12),
-                Wrap(spacing: 12, runSpacing: 6, children: [
-                  Text(searchText('Booking ID') + '  ' + (booking.code.isEmpty ? booking.id : booking.code), style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
-                  if ((booking.paymentMethod ?? '').isNotEmpty) Text(booking.paymentMethod ?? '', style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
-                  if (searchFare > 0) Text('₹' + searchFare.toStringAsFixed(0), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: qorzInk)),
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                  Flexible(child: Text(searchText('Booking ID') + '  ' + (booking.code.isEmpty ? booking.id : booking.code), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Color(0xFF786F66)))),
+                  if (searchFare > 0) Text('₹' + searchFare.toStringAsFixed(0), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: qorzInk)),
                 ]),
                 const SizedBox(height: 10),
                 if ((booking.details['vehicle_type'] ?? booking.details['selected_vehicle']) != null)
                   Text((booking.details['vehicle_type'] ?? booking.details['selected_vehicle']).toString(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-                Text(searchText('Pickup').toUpperCase() + '  ' + booking.pickup, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                RichText(text: TextSpan(style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk), children: [TextSpan(text: searchText('Pickup').toUpperCase() + '  ', style: const TextStyle(color: Color(0xFF23834A))), TextSpan(text: booking.pickup)])),
                 const SizedBox(height: 5),
-                Text(searchText('Drop').toUpperCase() + '  ' + booking.dropoff, style: const TextStyle(fontSize: 12, color: Color(0xFF786F66))),
+                RichText(text: TextSpan(style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk), children: [TextSpan(text: searchText('Drop').toUpperCase() + '  ', style: const TextStyle(color: qorzRed)), TextSpan(text: booking.dropoff)])),
                 if (timedOut) Padding(padding: const EdgeInsets.only(top: 10), child: QorzFeedbackPanel(
                   title: dispatchFailed ? searchText('Search could not be confirmed') : searchText('No Hero has accepted yet'),
                   message: dispatchFailed
@@ -1820,11 +1861,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (!polling && dialogOpen && acceptedBooking == null && terminalBooking == null) {
         polling = true;
         try {
-          final rows = await data.loadMyBookings();
-          CustomerBooking? latest;
-          for (final row in rows) {
-            if (row.id == booking.id) { latest = row; break; }
-          }
+          // Fetch only this booking; loading the customer's full 50-booking history
+          // on every search tick adds avoidable database/network work.
+          final latest = await data.loadBookingById(booking.id);
           if (latest != null) {
             final status = latest.status.toLowerCase();
             if (['accepted', 'assigned', 'driver_assigned', 'driver_arrived', 'arrived', 'trip_started', 'in_progress', 'trip_completed', 'completed'].contains(status)) {
@@ -1848,22 +1887,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       elapsed++;
       if (elapsed >= 60 && acceptedBooking == null && terminalBooking == null) timedOut = true;
-      unawaited(pollSearch());
+      // Keep the visual countdown at one-second precision, but use a targeted
+      // booking read every two seconds instead of repeatedly loading all bookings.
+      if (elapsed % 2 == 0) unawaited(pollSearch());
       try { updateDialog(() {}); } catch (_) {}
     });
     unawaited(pollSearch());
-    try {
-      final watch = await data.watchBooking(booking.id, () => unawaited(pollSearch()));
-      realtimeWatch = watch;
-      // Close the small race between the initial status read and realtime subscription.
-      unawaited(pollSearch());
-    } catch (_) { /* The countdown remains active; retry is available if realtime is unavailable. */ }
+    // Do not block the accepted-booking navigation on WebSocket connection setup.
+    // Supabase socket setup can take several seconds; REST polling is already active.
+    unawaited(() async {
+      try {
+        final watch = await data.watchBooking(booking.id, () => unawaited(pollSearch()));
+        if (!dialogOpen) {
+          await watch.close();
+          return;
+        }
+        realtimeWatch = watch;
+        // Close the small race between the initial status read and realtime subscription.
+        unawaited(pollSearch());
+      } catch (_) { /* Targeted REST polling remains the fallback. */ }
+    }());
 
     await dialogFuture;
     dialogOpen = false;
     timer.cancel();
-    if (realtimeWatch != null) unawaited(realtimeWatch.close());
-    await _loadBookings();
+    if (realtimeWatch != null) unawaited(realtimeWatch!.close());
     if (!mounted) return;
     if (acceptedBooking != null) {
       final accepted = acceptedBooking!;
@@ -1871,11 +1919,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (status == 'completed' || status == 'trip_completed') {
         await _showBill(accepted);
       } else {
+        // Navigate using the accepted row immediately. Do not wait for a second
+        // full-history REST query before opening live tracking.
         setState(() => bookings = [...bookings.where((row) => row.id != accepted.id), accepted]);
         await _showLiveTracking(accepted);
+        unawaited(_loadBookings());
       }
     } else if (terminalBooking != null) {
       _notice('Booking status: ' + _bookingStatus(terminalBooking!.status), error: true);
+      unawaited(_loadBookings());
     } else if (timedOut) {
       _notice('No Hero accepted within 60 seconds. Retry from My Bookings or cancel this booking.', error: true);
     }
@@ -1946,15 +1998,65 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!const ['en', 'kn', 'ta', 'te', 'hi'].contains(trackingLanguage)) trackingLanguage = 'en';
     String tx(String key) {
       const values = <String, Map<String, String>>{
-        'kn': {'Searching for your Hero':'ನಿಮ್ಮ ಹೀರೋ ಹುಡುಕಲಾಗುತ್ತಿದೆ','Hero is on the way':'ಹೀರೋ ನಿಮ್ಮ ಕಡೆ ಬರುತ್ತಿದ್ದಾರೆ','Arriving Soon':'ಶೀಘ್ರದಲ್ಲೇ ಆಗಮಿಸುತ್ತಾರೆ','Hero has arrived':'ಹೀರೋ ಬಂದಿದ್ದಾರೆ','On Trip':'ಪ್ರಯಾಣದಲ್ಲಿದ್ದೀರಿ','Trip Complete':'ಪ್ರಯಾಣ ಪೂರ್ಣಗೊಂಡಿದೆ','Searching':'ಹುಡುಕಾಟ','On the Way':'ದಾರಿಯಲ್ಲಿ','Arrived':'ಆಗಮಿಸಿದ್ದಾರೆ','Booking ID':'ಬುಕಿಂಗ್ ಐಡಿ','Pickup':'ಪಿಕಪ್','Drop':'ಗಮ್ಯಸ್ಥಾನ','Support':'ಸಹಾಯ','CHAT':'ಚಾಟ್','SHARE TRIP':'ಪ್ರಯಾಣ ಹಂಚಿಕೊಳ್ಳಿ','CALL SUPPORT':'ಸಹಾಯ ಕೇಂದ್ರಕ್ಕೆ ಕರೆ','Expected arrival':'ನಿರೀಕ್ಷಿತ ಆಗಮನ','SAFETY':'ಸುರಕ್ಷತೆ','CANCEL BOOKING':'ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಿ','EXAMPLE OTP':'ಒಟಿಪಿ','Waiting time':'ಕಾಯುವ ಸಮಯ','Pickup note':'ಪಿಕಪ್ ಸೂಚನೆ','Distance':'ದೂರ','ETA':'ತಲುಪುವ ಸಮಯ','Internet connection lost. ETA and distance are temporarily hidden until live updates return.':'ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಕಡಿತಗೊಂಡಿದೆ. ಲೈವ್ ಮಾಹಿತಿ ಮರಳುವವರೆಗೆ ETA ಮತ್ತು ದೂರವನ್ನು ಮರೆಮಾಡಲಾಗಿದೆ.','Choose language':'ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ','Booking Support':'ಬುಕಿಂಗ್ ಸಹಾಯ','Copy Booking ID':'ಬುಕಿಂಗ್ ಐಡಿ ನಕಲಿಸಿ','Contact QORZ Support':'QORZ ಸಹಾಯ ಸಂಪರ್ಕಿಸಿ','Recenter map':'ನಕ್ಷೆಯನ್ನು ಮರುಕೇಂದ್ರಗೊಳಿಸಿ','Trip Safety':'ಪ್ರಯಾಣ ಸುರಕ್ಷತೆ','Call Emergency 112':'ತುರ್ತು ಸಹಾಯ 112','SUPPORT':'ಸಹಾಯ','Calculating…':'ಲೆಕ್ಕ ಹಾಕಲಾಗುತ್ತಿದೆ…','Location unavailable':'ಸ್ಥಳ ಲಭ್ಯವಿಲ್ಲ','Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.':'ಹೀರೋ ಆಗಮನ ದೃಢಪಡಿಸಿದ್ದಾರೆ. ರದ್ದತಿಗೆ QORZ ಸಹಾಯ ಸಂಪರ್ಕಿಸಿ.','Pickup location is unavailable. Map tracking will appear when valid booking coordinates are available.':'ಪಿಕಪ್ ಸ್ಥಳ ಲಭ್ಯವಿಲ್ಲ. ಸರಿಯಾದ ಸ್ಥಳದ ಮಾಹಿತಿ ಬಂದಾಗ ನಕ್ಷೆ ಕಾಣಿಸುತ್ತದೆ.','Searching for':'ಹುಡುಕಲಾಗುತ್ತಿದೆ','min • Still looking for an available Hero':'ನಿಮಿಷ • ಲಭ್ಯವಿರುವ ಹೀರೋಗಾಗಿ ಹುಡುಕುತ್ತಿದ್ದೇವೆ'},
-        'ta': {'Searching for your Hero':'உங்கள் ஹீரோவைத் தேடுகிறது','Hero is on the way':'ஹீரோ வந்து கொண்டிருக்கிறார்','Arriving Soon':'விரைவில் வந்தடைவார்','Hero has arrived':'ஹீரோ வந்துவிட்டார்','On Trip':'பயணத்தில்','Trip Complete':'பயணம் முடிந்தது','Searching':'தேடுகிறது','On the Way':'வழியில்','Arrived':'வந்துவிட்டார்','Booking ID':'முன்பதிவு எண்','Pickup':'பிக்கப்','Drop':'இறங்கும் இடம்','Support':'உதவி','CHAT':'அரட்டை','SHARE TRIP':'பயணத்தைப் பகிர்','CALL SUPPORT':'உதவி மையத்தை அழைக்க','Expected arrival':'எதிர்பார்க்கும் வருகை','SAFETY':'பாதுகாப்பு','CANCEL BOOKING':'முன்பதிவை ரத்து செய்','EXAMPLE OTP':'OTP','Waiting time':'காத்திருக்கும் நேரம்','Pickup note':'பிக்கப் குறிப்பு','Distance':'தூரம்','ETA':'வருகை நேரம்','Internet connection lost. ETA and distance are temporarily hidden until live updates return.':'இணைய இணைப்பு துண்டிக்கப்பட்டது. நேரடி தகவல் திரும்பும் வரை ETA மற்றும் தூரம் மறைக்கப்படும்.','Choose language':'மொழியைத் தேர்ந்தெடுக்கவும்','Booking Support':'முன்பதிவு உதவி','Copy Booking ID':'முன்பதிவு எண்ணை நகலெடு','Contact QORZ Support':'QORZ உதவியைத் தொடர்புகொள்','Recenter map':'வரைபடத்தை மையப்படுத்து','Trip Safety':'பயண பாதுகாப்பு','Call Emergency 112':'அவசர உதவி 112','SUPPORT':'உதவி','Calculating…':'கணக்கிடப்படுகிறது…','Location unavailable':'இடம் கிடைக்கவில்லை','Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.':'ஹீரோ வந்துவிட்டதாக உறுதிப்படுத்தியுள்ளார். ரத்துசெய்ய QORZ உதவியைத் தொடர்புகொள்ளவும்.','Pickup location is unavailable. Map tracking will appear when valid booking coordinates are available.':'பிக்கப் இடம் கிடைக்கவில்லை. சரியான இடத் தகவல் கிடைத்ததும் வரைபடம் தோன்றும்.','Searching for':'தேடுகிறது','min • Still looking for an available Hero':'நிமிடம் • கிடைக்கும் ஹீரோவைத் தேடுகிறோம்'},
-        'te': {'Searching for your Hero':'మీ హీరో కోసం వెతుకుతున్నాం','Hero is on the way':'హీరో మీవైపు వస్తున్నారు','Arriving Soon':'త్వరలో చేరుకుంటారు','Hero has arrived':'హీరో వచ్చారు','On Trip':'ప్రయాణంలో ఉన్నారు','Trip Complete':'ప్రయాణం పూర్తయింది','Searching':'వెతుకుతోంది','On the Way':'దారిలో ఉన్నారు','Arrived':'చేరుకున్నారు','Booking ID':'బుకింగ్ ఐడి','Pickup':'పికప్','Drop':'గమ్యస్థానం','Support':'సహాయం','CHAT':'చాట్','SHARE TRIP':'ప్రయాణాన్ని పంచుకోండి','CALL SUPPORT':'సహాయ కేంద్రానికి కాల్','Expected arrival':'అంచనా రాక సమయం','SAFETY':'భద్రత','CANCEL BOOKING':'బుకింగ్ రద్దు','EXAMPLE OTP':'OTP','Waiting time':'వేచి ఉన్న సమయం','Pickup note':'పికప్ గమనిక','Distance':'దూరం','ETA':'చేరుకునే సమయం','Internet connection lost. ETA and distance are temporarily hidden until live updates return.':'ఇంటర్నెట్ కనెక్షన్ పోయింది. ప్రత్యక్ష సమాచారం తిరిగి వచ్చే వరకు ETA మరియు దూరం దాచబడతాయి.','Choose language':'భాషను ఎంచుకోండి','Booking Support':'బుకింగ్ సహాయం','Copy Booking ID':'బుకింగ్ ఐడిని కాపీ చేయండి','Contact QORZ Support':'QORZ సహాయాన్ని సంప్రదించండి','Recenter map':'మ్యాప్‌ను మళ్లీ మధ్యలో ఉంచు','Trip Safety':'ప్రయాణ భద్రత','Call Emergency 112':'అత్యవసర సహాయం 112','SUPPORT':'సహాయం','Calculating…':'లెక్కిస్తోంది…','Location unavailable':'స్థానం అందుబాటులో లేదు','Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.':'హీరో చేరుకున్నట్లు నిర్ధారించారు. రద్దు సహాయం కోసం QORZను సంప్రదించండి.','Pickup location is unavailable. Map tracking will appear when valid booking coordinates are available.':'పికప్ స్థానం అందుబాటులో లేదు. సరైన స్థాన వివరాలు వచ్చినప్పుడు మ్యాప్ కనిపిస్తుంది.','Searching for':'వెతుకుతోంది','min • Still looking for an available Hero':'నిమిషాలు • అందుబాటులో ఉన్న హీరో కోసం వెతుకుతున్నాం'},
-        'hi': {'Searching for your Hero':'आपके हीरो को खोज रहे हैं','Hero is on the way':'हीरो रास्ते में हैं','Arriving Soon':'जल्द पहुँचेंगे','Hero has arrived':'हीरो पहुँच गए हैं','On Trip':'यात्रा जारी है','Trip Complete':'यात्रा पूरी हुई','Searching':'खोज जारी','On the Way':'रास्ते में','Arrived':'पहुँच गए','Booking ID':'बुकिंग आईडी','Pickup':'पिकअप','Drop':'गंतव्य','Support':'सहायता','CHAT':'चैट','SHARE TRIP':'यात्रा साझा करें','CALL SUPPORT':'सहायता केंद्र को कॉल','Expected arrival':'अनुमानित आगमन','SAFETY':'सुरक्षा','CANCEL BOOKING':'बुकिंग रद्द करें','EXAMPLE OTP':'ओटीपी','Waiting time':'प्रतीक्षा समय','Pickup note':'पिकअप नोट','Distance':'दूरी','ETA':'पहुँचने का समय','Internet connection lost. ETA and distance are temporarily hidden until live updates return.':'इंटरनेट कनेक्शन टूट गया है। लाइव अपडेट लौटने तक ETA और दूरी छिपाई गई है.','Choose language':'भाषा चुनें','Booking Support':'बुकिंग सहायता','Copy Booking ID':'बुकिंग आईडी कॉपी करें','Contact QORZ Support':'QORZ सहायता से संपर्क करें','Recenter map':'मैप फिर से केंद्रित करें','Trip Safety':'यात्रा सुरक्षा','Call Emergency 112':'आपातकालीन सहायता 112','SUPPORT':'सहायता','Calculating…':'गणना हो रही है…','Location unavailable':'स्थान उपलब्ध नहीं','Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.':'हीरो ने पहुँचने की पुष्टि की है। रद्द करने के लिए QORZ सहायता से संपर्क करें।','Pickup location is unavailable. Map tracking will appear when valid booking coordinates are available.':'पिकअप स्थान उपलब्ध नहीं है। सही स्थान मिलने पर नक्शा दिखाई देगा।','Searching for':'खोज रहे हैं','min • Still looking for an available Hero':'मिनट • उपलब्ध हीरो खोज रहे हैं'}
+        'kn': {'Searching for your Hero':'ನಿಮ್ಮ ಹೀರೋ ಹುಡುಕಲಾಗುತ್ತಿದೆ','Searching for nearby Heroes':'ಹತ್ತಿರದ ಹೀರೋಗಳನ್ನು ಹುಡುಕಲಾಗುತ್ತಿದೆ','Hero is on the way':'ಹೀರೋ ನಿಮ್ಮ ಕಡೆ ಬರುತ್ತಿದ್ದಾರೆ','Arriving Soon':'ಶೀಘ್ರದಲ್ಲೇ ಆಗಮಿಸುತ್ತಾರೆ','Arriving':'ಆಗಮಿಸುತ್ತಿದ್ದಾರೆ','Hero Arrived':'ಹೀರೋ ಬಂದಿದ್ದಾರೆ','No ratings yet':'ಇನ್ನೂ ರೇಟಿಂಗ್ ಇಲ್ಲ','Hero has arrived':'ಹೀರೋ ಬಂದಿದ್ದಾರೆ','On Trip':'ಪ್ರಯಾಣದಲ್ಲಿದ್ದೀರಿ','Trip Complete':'ಪ್ರಯಾಣ ಪೂರ್ಣಗೊಂಡಿದೆ','Searching':'ಹುಡುಕಾಟ','On the Way':'ದಾರಿಯಲ್ಲಿ','Arrived':'ಆಗಮಿಸಿದ್ದಾರೆ','Booking ID':'ಬುಕಿಂಗ್ ಐಡಿ','Pickup':'ಪಿಕಪ್','Drop':'ಗಮ್ಯಸ್ಥಾನ','Support':'ಸಹಾಯ','CHAT':'ಚಾಟ್','SHARE TRIP':'ಪ್ರಯಾಣ ಹಂಚಿಕೊಳ್ಳಿ','CALL SUPPORT':'ಸಹಾಯ ಕೇಂದ್ರಕ್ಕೆ ಕರೆ','Expected arrival':'ನಿರೀಕ್ಷಿತ ಆಗಮನ','SAFETY':'ಸುರಕ್ಷತೆ','CANCEL BOOKING':'ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಿ','Share this OTP':'ಈ OTP ಹಂಚಿಕೊಳ್ಳಿ','Waiting time':'ಕಾಯುವ ಸಮಯ','Pickup note':'ಪಿಕಪ್ ಸೂಚನೆ','Distance':'ದೂರ','ETA':'ತಲುಪುವ ಸಮಯ','Internet connection lost. ETA and distance are temporarily hidden until live updates return.':'ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಕಡಿತಗೊಂಡಿದೆ. ಲೈವ್ ಮಾಹಿತಿ ಮರಳುವವರೆಗೆ ETA ಮತ್ತು ದೂರವನ್ನು ಮರೆಮಾಡಲಾಗಿದೆ.','Choose language':'ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ','Booking Support':'ಬುಕಿಂಗ್ ಸಹಾಯ','Copy Booking ID':'ಬುಕಿಂಗ್ ಐಡಿ ನಕಲಿಸಿ','Contact QORZ Support':'QORZ ಸಹಾಯ ಸಂಪರ್ಕಿಸಿ','Recenter map':'ನಕ್ಷೆಯನ್ನು ಮರುಕೇಂದ್ರಗೊಳಿಸಿ','Trip Safety':'ಪ್ರಯಾಣ ಸುರಕ್ಷತೆ','Call Emergency 112':'ತುರ್ತು ಸಹಾಯ 112','SUPPORT':'ಸಹಾಯ','Calculating…':'ಲೆಕ್ಕ ಹಾಕಲಾಗುತ್ತಿದೆ…','Location unavailable':'ಸ್ಥಳ ಲಭ್ಯವಿಲ್ಲ','Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.':'ಹೀರೋ ಆಗಮನ ದೃಢಪಡಿಸಿದ್ದಾರೆ. ರದ್ದತಿಗೆ QORZ ಸಹಾಯ ಸಂಪರ್ಕಿಸಿ.','Pickup location is unavailable. Map tracking will appear when valid booking coordinates are available.':'ಪಿಕಪ್ ಸ್ಥಳ ಲಭ್ಯವಿಲ್ಲ. ಸರಿಯಾದ ಸ್ಥಳದ ಮಾಹಿತಿ ಬಂದಾಗ ನಕ್ಷೆ ಕಾಣಿಸುತ್ತದೆ.','Searching for':'ಹುಡುಕಲಾಗುತ್ತಿದೆ','min • Still looking for an available Hero':'ನಿಮಿಷ • ಲಭ್ಯವಿರುವ ಹೀರೋಗಾಗಿ ಹುಡುಕುತ್ತಿದ್ದೇವೆ'},
+        'ta': {'Searching for your Hero':'உங்கள் ஹீரோவைத் தேடுகிறது','Searching for nearby Heroes':'அருகிலுள்ள ஹீரோக்களைத் தேடுகிறது','Hero is on the way':'ஹீரோ வந்து கொண்டிருக்கிறார்','Arriving Soon':'விரைவில் வந்தடைவார்','Arriving':'வந்து கொண்டிருக்கிறார்','Hero Arrived':'ஹீரோ வந்துவிட்டார்','No ratings yet':'இன்னும் மதிப்பீடுகள் இல்லை','Hero has arrived':'ஹீரோ வந்துவிட்டார்','On Trip':'பயணத்தில்','Trip Complete':'பயணம் முடிந்தது','Searching':'தேடுகிறது','On the Way':'வழியில்','Arrived':'வந்துவிட்டார்','Booking ID':'முன்பதிவு எண்','Pickup':'பிக்கப்','Drop':'இறங்கும் இடம்','Support':'உதவி','CHAT':'அரட்டை','SHARE TRIP':'பயணத்தைப் பகிர்','CALL SUPPORT':'உதவி மையத்தை அழைக்க','Expected arrival':'எதிர்பார்க்கும் வருகை','SAFETY':'பாதுகாப்பு','CANCEL BOOKING':'முன்பதிவை ரத்து செய்','Share this OTP':'இந்த OTP-ஐ பகிரவும்','Waiting time':'காத்திருக்கும் நேரம்','Pickup note':'பிக்கப் குறிப்பு','Distance':'தூரம்','ETA':'வருகை நேரம்','Internet connection lost. ETA and distance are temporarily hidden until live updates return.':'இணைய இணைப்பு துண்டிக்கப்பட்டது. நேரடி தகவல் திரும்பும் வரை ETA மற்றும் தூரம் மறைக்கப்படும்.','Choose language':'மொழியைத் தேர்ந்தெடுக்கவும்','Booking Support':'முன்பதிவு உதவி','Copy Booking ID':'முன்பதிவு எண்ணை நகலெடு','Contact QORZ Support':'QORZ உதவியைத் தொடர்புகொள்','Recenter map':'வரைபடத்தை மையப்படுத்து','Trip Safety':'பயண பாதுகாப்பு','Call Emergency 112':'அவசர உதவி 112','SUPPORT':'உதவி','Calculating…':'கணக்கிடப்படுகிறது…','Location unavailable':'இடம் கிடைக்கவில்லை','Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.':'ஹீரோ வந்துவிட்டதாக உறுதிப்படுத்தியுள்ளார். ரத்துசெய்ய QORZ உதவியைத் தொடர்புகொள்ளவும்.','Pickup location is unavailable. Map tracking will appear when valid booking coordinates are available.':'பிக்கப் இடம் கிடைக்கவில்லை. சரியான இடத் தகவல் கிடைத்ததும் வரைபடம் தோன்றும்.','Searching for':'தேடுகிறது','min • Still looking for an available Hero':'நிமிடம் • கிடைக்கும் ஹீரோவைத் தேடுகிறோம்'},
+        'te': {'Searching for your Hero':'మీ హీరో కోసం వెతుకుతున్నాం','Searching for nearby Heroes':'సమీపంలోని హీరోల కోసం వెతుకుతున్నాం','Hero is on the way':'హీరో మీవైపు వస్తున్నారు','Arriving Soon':'త్వరలో చేరుకుంటారు','Arriving':'చేరుకుంటున్నారు','Hero Arrived':'హీరో వచ్చారు','No ratings yet':'ఇంకా రేటింగ్‌లు లేవు','Hero has arrived':'హీరో వచ్చారు','On Trip':'ప్రయాణంలో ఉన్నారు','Trip Complete':'ప్రయాణం పూర్తయింది','Searching':'వెతుకుతోంది','On the Way':'దారిలో ఉన్నారు','Arrived':'చేరుకున్నారు','Booking ID':'బుకింగ్ ఐడి','Pickup':'పికప్','Drop':'గమ్యస్థానం','Support':'సహాయం','CHAT':'చాట్','SHARE TRIP':'ప్రయాణాన్ని పంచుకోండి','CALL SUPPORT':'సహాయ కేంద్రానికి కాల్','Expected arrival':'అంచనా రాక సమయం','SAFETY':'భద్రత','CANCEL BOOKING':'బుకింగ్ రద్దు','Share this OTP':'இந்த OTP-ஐ பகிரவும்','Waiting time':'వేచి ఉన్న సమయం','Pickup note':'పికప్ గమనిక','Distance':'దూరం','ETA':'చేరుకునే సమయం','Internet connection lost. ETA and distance are temporarily hidden until live updates return.':'ఇంటర్నెట్ కనెక్షన్ పోయింది. ప్రత్యక్ష సమాచారం తిరిగి వచ్చే వరకు ETA మరియు దూరం దాచబడతాయి.','Choose language':'భాషను ఎంచుకోండి','Booking Support':'బుకింగ్ సహాయం','Copy Booking ID':'బుకింగ్ ఐడిని కాపీ చేయండి','Contact QORZ Support':'QORZ సహాయాన్ని సంప్రదించండి','Recenter map':'మ్యాప్‌ను మళ్లీ మధ్యలో ఉంచు','Trip Safety':'ప్రయాణ భద్రత','Call Emergency 112':'అత్యవసర సహాయం 112','SUPPORT':'సహాయం','Calculating…':'లెక్కిస్తోంది…','Location unavailable':'స్థానం అందుబాటులో లేదు','Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.':'హీరో చేరుకున్నట్లు నిర్ధారించారు. రద్దు సహాయం కోసం QORZను సంప్రదించండి.','Pickup location is unavailable. Map tracking will appear when valid booking coordinates are available.':'పికప్ స్థానం అందుబాటులో లేదు. సరైన స్థాన వివరాలు వచ్చినప్పుడు మ్యాప్ కనిపిస్తుంది.','Searching for':'వెతుకుతోంది','min • Still looking for an available Hero':'నిమిషాలు • అందుబాటులో ఉన్న హీరో కోసం వెతుకుతున్నాం'},
+        'hi': {'Searching for your Hero':'आपके हीरो को खोज रहे हैं','Searching for nearby Heroes':'आस-पास के हीरो खोज रहे हैं','Hero is on the way':'हीरो रास्ते में हैं','Arriving Soon':'जल्द पहुँचेंगे','Arriving':'पहुँच रहे हैं','Hero Arrived':'हीरो पहुँच गए','No ratings yet':'अभी तक कोई रेटिंग नहीं','Hero has arrived':'हीरो पहुँच गए हैं','On Trip':'यात्रा जारी है','Trip Complete':'यात्रा पूरी हुई','Searching':'खोज जारी','On the Way':'रास्ते में','Arrived':'पहुँच गए','Booking ID':'बुकिंग आईडी','Pickup':'पिकअप','Drop':'गंतव्य','Support':'सहायता','CHAT':'चैट','SHARE TRIP':'यात्रा साझा करें','CALL SUPPORT':'सहायता केंद्र को कॉल','Expected arrival':'अनुमानित आगमन','SAFETY':'सुरक्षा','CANCEL BOOKING':'बुकिंग रद्द करें','Share this OTP':'यह OTP साझा करें','Waiting time':'प्रतीक्षा समय','Pickup note':'पिकअप नोट','Distance':'दूरी','ETA':'पहुँचने का समय','Internet connection lost. ETA and distance are temporarily hidden until live updates return.':'इंटरनेट कनेक्शन टूट गया है। लाइव अपडेट लौटने तक ETA और दूरी छिपाई गई है.','Choose language':'भाषा चुनें','Booking Support':'बुकिंग सहायता','Copy Booking ID':'बुकिंग आईडी कॉपी करें','Contact QORZ Support':'QORZ सहायता से संपर्क करें','Recenter map':'मैप फिर से केंद्रित करें','Trip Safety':'यात्रा सुरक्षा','Call Emergency 112':'आपातकालीन सहायता 112','SUPPORT':'सहायता','Calculating…':'गणना हो रही है…','Location unavailable':'स्थान उपलब्ध नहीं','Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.':'हीरो ने पहुँचने की पुष्टि की है। रद्द करने के लिए QORZ सहायता से संपर्क करें।','Pickup location is unavailable. Map tracking will appear when valid booking coordinates are available.':'पिकअप स्थान उपलब्ध नहीं है। सही स्थान मिलने पर नक्शा दिखाई देगा।','Searching for':'खोज रहे हैं','min • Still looking for an available Hero':'मिनट • उपलब्ध हीरो खोज रहे हैं'}
       };
       return values[trackingLanguage]?[key] ?? key;
     }
     String? tripOtp;
     var liveDriver = <String, dynamic>{};
+    String? heroPresentationLoadedFor;
+    var heroPresentation = <String, dynamic>{};
+    var heroRatingLoadedForBooking = false;
+    Future<void> loadHeroPresentation(String driverId) async {
+      if (heroPresentationLoadedFor == driverId) return;
+      try {
+        const supabaseUrl = 'https://wuoxlqhjguyvbehfhlot.supabase.co';
+        const supabaseKey = 'sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-';
+        final token = await storage.read(key: 'customer_access_token');
+        if (token == null || token.isEmpty) return;
+        final headers = {'apikey': supabaseKey, 'Authorization': 'Bearer $token', 'Accept': 'application/json'};
+        final uri = Uri.parse('$supabaseUrl/rest/v1/driver_profiles').replace(queryParameters: {
+          'select': 'profile_photo_path',
+          'user_id': 'eq.$driverId',
+          'limit': '1',
+        });
+        final response = await http.get(uri, headers: headers).timeout(const Duration(seconds: 10));
+        if (response.statusCode < 200 || response.statusCode >= 300) return;
+        final rows = jsonDecode(response.body) as List<dynamic>;
+        if (rows.isEmpty) return;
+        final profile = Map<String, dynamic>.from(rows.first as Map);
+        final photoPath = profile['profile_photo_path']?.toString().trim() ?? '';
+        String? photoUrl;
+        if (photoPath.startsWith('https://') || photoPath.startsWith('http://')) {
+          photoUrl = photoPath;
+        } else if (photoPath.isNotEmpty) {
+          final encodedPath = photoPath.split('/').map(Uri.encodeComponent).join('/');
+          final signed = await http.post(
+            Uri.parse('$supabaseUrl/storage/v1/object/sign/partner-photos/$encodedPath'),
+            headers: {...headers, 'Content-Type': 'application/json'},
+            body: jsonEncode({'expiresIn': 3600}),
+          ).timeout(const Duration(seconds: 10));
+          if (signed.statusCode >= 200 && signed.statusCode < 300) {
+            final payload = jsonDecode(signed.body) as Map<String, dynamic>;
+            final signedUrl = payload['signedURL']?.toString() ?? payload['signedUrl']?.toString();
+            if (signedUrl != null && signedUrl.isNotEmpty) {
+              photoUrl = signedUrl.startsWith('http')
+                  ? signedUrl
+                  : '$supabaseUrl/storage/v1${signedUrl.startsWith('/') ? signedUrl : '/$signedUrl'}';
+            }
+          }
+        }
+        heroPresentation = {
+          if (photoUrl != null) 'profile_photo_url': photoUrl,
+        };
+        heroPresentationLoadedFor = driverId;
+      } catch (_) {
+        // Do not block live GPS updates if optional Hero presentation data is unavailable.
+      }
+    }
     var tripRoute = <LatLng>[];
     double? liveEtaMinutes, liveDistanceKm;
     bool? routingToDrop;
@@ -1998,30 +2100,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }
         final arrived = ['driver_arrived', 'arrived', 'trip_started', 'in_progress', 'trip_completed', 'completed'].contains(current.status.toLowerCase());
         final normalizedStatus = current.status.toLowerCase();
+        final onTrip = normalizedStatus == 'trip_started' || normalizedStatus == 'in_progress';
         final searching = normalizedStatus == 'requested' || normalizedStatus == 'searching';
         // Use the existing live road ETA to pickup; switch the display when five minutes or less remain.
         final arrivingSoon = normalizedStatus == 'arriving_soon' || normalizedStatus == 'near_pickup' || d['arriving_soon'] == true || (liveEtaMinutes != null && liveEtaMinutes! <= 5);
         final stageIndex = normalizedStatus == 'trip_started' || normalizedStatus == 'in_progress' ? 3
             : normalizedStatus == 'driver_arrived' || normalizedStatus == 'arrived' ? 2
             : arrivingSoon || normalizedStatus == 'accepted' || normalizedStatus == 'assigned' || normalizedStatus == 'driver_assigned' ? 1 : 0;
-        final stageLabels = [tx('Searching'), tx('On the Way'), tx('Arrived'), tx('On Trip')];
+        final stageLabels = [tx('Searching'), tx(arrivingSoon ? 'Arriving' : 'On the Way'), tx('Arrived'), tx('On Trip')];
         final originalFare = current.estimatedFare > 0 ? current.estimatedFare : current.paymentAmount;
         final serviceType = (d['service_type'] ?? d['service'] ?? current.details['service_type'] ?? '').toString();
         final bookedVehicle = (d['vehicle_type'] ?? d['selected_vehicle'] ?? d['driver_vehicle_type'] ?? '').toString();
-        final paymentLabel = (current.paymentMethod ?? '').trim();
+        
         final isDriverBooking = serviceType.toLowerCase().contains('driver');
         final bookedVehicleName = (isDriverBooking ? d['customer_vehicle_type'] : (d['driver_vehicle_type'] ?? d['vehicle_type']))?.toString();
-        final bookedVehicleModel = (isDriverBooking ? d['customer_vehicle_model'] : (d['vehicle_model'] ?? d['model']))?.toString();
-        final bookedVehicleColor = (isDriverBooking ? d['customer_vehicle_color'] : (d['vehicle_color'] ?? d['color']))?.toString();
         final bookedVehiclePlate = (isDriverBooking ? d['customer_vehicle_number'] : (d['vehicle_number'] ?? d['driver_vehicle_number']))?.toString();
         final pickupNote = (d['pickup_note'] ?? d['landmark'] ?? '').toString().trim();
         final etaAt = liveEtaMinutes == null ? null : DateTime.now().add(Duration(minutes: liveEtaMinutes!.ceil()));
         final arrivedAt = DateTime.tryParse(d['driver_arrived_at']?.toString() ?? '')?.toLocal();
         final waitingFor = arrivedAt == null ? null : DateTime.now().difference(arrivedAt);
-        final vehiclePhoto = (serviceType.toLowerCase().contains('driver')
-            ? (d['customer_vehicle_image_url'] ?? d['customer_vehicle_photo_url'])
-            : (d['vehicle_image_url'] ?? d['vehicle_photo_url']))?.toString();
-        final heroPhoto = (d['avatar_url'] ?? d['profile_photo_url'] ?? d['driver_photo_url'])?.toString();
+        final profileDetails = d['profile_details'] is Map ? Map<String, dynamic>.from(d['profile_details'] as Map) : <String, dynamic>{};
+        final heroPhoto = (d['profile_photo_url'] ?? d['avatar_url'] ?? d['driver_photo_url'])?.toString();
+        final heroRating = d['rating'] ?? profileDetails['rating'] ?? profileDetails['average_rating'] ?? profileDetails['hero_rating'] ?? 5.0;
+        final heroTrips = d['total_trips'] ?? profileDetails['total_trips'] ?? profileDetails['rating_count'];
+        final displayVehicleName = ((bookedVehicleName?.trim().isNotEmpty == true ? bookedVehicleName : bookedVehicle) ?? '').trim();
         final locationPending = DateTime.now().difference(trackingStartedAt) < const Duration(seconds: 10);
         final locationUpdatedAt = DateTime.tryParse(d['location_updated_at']?.toString() ?? '')?.toLocal();
         final driverLocationFresh = locationUpdatedAt != null && DateTime.now().difference(locationUpdatedAt).abs() <= const Duration(seconds: 45);
@@ -2034,7 +2136,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             height: MediaQuery.of(ctx).size.height,
               child: SafeArea(child: Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: Row(children: [
-              const Text('QORZ', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.2, color: qorzInk)),
+              Image.asset('assets/qorz_customer_icon_v3.png', width: 40, height: 40, fit: BoxFit.contain),
               const Spacer(),
               PopupMenuButton<String>(tooltip: tx('Choose language'), icon: const Icon(Icons.language_rounded),
                 onSelected: (value) async { trackingLanguage = value; await storage.write(key: 'customer_language', value: value); refreshDialog(() {}); },
@@ -2067,7 +2169,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ])),
             SizedBox(
-              height: MediaQuery.of(ctx).size.height * .36,
+              height: MediaQuery.of(ctx).size.height * .27,
               width: double.infinity,
               child: Stack(children: [
                 Positioned.fill(child: hasMapCenter ? QorzMapView(
@@ -2081,6 +2183,56 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ],
                 ) : Container(color: const Color(0xFFF4F1ED), alignment: Alignment.center,
                   child: Padding(padding: const EdgeInsets.all(20), child: Text(tx('Pickup location is unavailable. Map tracking will appear when valid booking coordinates are available.'), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF786F66)))))),
+                if (!searching)
+                  Positioned(left: 14, top: 14, child: Row(children: [
+                    Material(
+                      color: qorzOrange, elevation: 4, shape: const CircleBorder(),
+                      child: IconButton(
+                        tooltip: tx('CALL SUPPORT'),
+                        onPressed: () => _callNumber('8147004744'),
+                        icon: const Icon(Icons.call_rounded, color: Colors.white, size: 21),
+                        constraints: const BoxConstraints.tightFor(width: 46, height: 46),
+                        padding: EdgeInsets.zero,
+                      ),
+                    ),
+                    if (current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty) ...[
+                      const SizedBox(width: 10),
+                      Material(
+                        color: Colors.white, elevation: 4, shape: const CircleBorder(),
+                        child: Stack(clipBehavior: Clip.none, children: [
+                          IconButton(
+                            tooltip: tx('CHAT'),
+                            onPressed: () async {
+                              await showModalBottomSheet<void>(
+                                context: ctx, useRootNavigator: true, isScrollControlled: true,
+                                builder: (_) => BookingChatSheet(bookingId: current.id),
+                              );
+                              await _refreshChatUnreadCounts();
+                              final chat = ChatUnreadService();
+                              try {
+                                liveUnreadCount = await chat.unreadCount(current.id, bookingCreatedAt: current.createdAt);
+                              } catch (_) {
+                              } finally {
+                                chat.dispose();
+                              }
+                              if (!trackingClosed) refreshDialog(() {});
+                            },
+                            icon: const Icon(Icons.chat_bubble_outline_rounded, color: qorzOrange, size: 21),
+                            constraints: const BoxConstraints.tightFor(width: 46, height: 46),
+                            padding: EdgeInsets.zero,
+                          ),
+                          if (liveUnreadCount > 0)
+                            Positioned(right: -3, top: -3, child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                              decoration: BoxDecoration(color: qorzRed, borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: Colors.white, width: 1.5)),
+                              child: Text(liveUnreadCount > 99 ? '99+' : '$liveUnreadCount',
+                                style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+                            )),
+                        ]),
+                      ),
+                    ],
+                  ])),
                 Positioned(right: 14, bottom: 14, child: Material(
                   color: Colors.white, elevation: 4, shape: const CircleBorder(),
                   child: IconButton(tooltip: tx('Recenter map'), onPressed: () => setDialogState(() => mapRecenterToken++), icon: const Icon(Icons.my_location_rounded, color: qorzInk)),
@@ -2092,19 +2244,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     decoration: BoxDecoration(color: const Color(0xFFFFF0E2), borderRadius: BorderRadius.circular(15),
                       border: Border.all(color: const Color(0xFFFFD5B0)), boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 10)]),
                     child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(tx('EXAMPLE OTP'), style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8, color: qorzOrange)),
+                      Text(tx('Share this OTP'), style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8, color: qorzOrange)),
                       Text(tripOtp!, style: const TextStyle(fontSize: 26, letterSpacing: 5, fontWeight: FontWeight.w900, color: qorzRed)),
                     ]),
                   )),
               ]),
             ),
-            Expanded(child: SingleChildScrollView(child: Container(
+            Expanded(child: Column(children: [
+              Expanded(child: SingleChildScrollView(child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
               decoration: const BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: Color(0x16000000), blurRadius: 12, offset: Offset(0, -4))]),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(searching ? tx('Searching for your Hero') : arrivingSoon ? tx('Arriving Soon') : tx(_bookingDisplayStatus(current)), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzOrange, fontSize: 17)),
-                if (searching) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${tx('Searching for')} ${DateTime.now().difference(current.createdAt ?? trackingStartedAt).inMinutes} ${tx('min • Still looking for an available Hero')}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
+                Text(searching ? tx('Searching for nearby Heroes') : (normalizedStatus == 'driver_arrived' || normalizedStatus == 'arrived') ? tx('Hero Arrived') : arrivingSoon ? tx('Arriving Soon') : tx(_bookingDisplayStatus(current)), style: const TextStyle(fontWeight: FontWeight.w900, color: qorzOrange, fontSize: 17)),
                 if (searching) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 4)),
                 if (trackingOffline) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tx('Internet connection lost. ETA and distance are temporarily hidden until live updates return.'), style: const TextStyle(fontSize: 11, color: qorzRed, fontWeight: FontWeight.w700))),
                 const SizedBox(height: 9),
@@ -2120,54 +2272,140 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ]),
                 )))),
                 const SizedBox(height: 10),
-                Wrap(spacing: 12, runSpacing: 6, children: [
-                  Text(tx('Booking ID') + '  ' + (current.code.isEmpty ? current.id : current.code), style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
-                  if (paymentLabel.isNotEmpty) Text(paymentLabel, style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
-                  if (originalFare > 0) Text('₹' + originalFare.toStringAsFixed(0), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: qorzInk)),
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                  Flexible(child: Text(tx('Booking ID') + '  ' + (current.code.isEmpty ? current.id : current.code), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Color(0xFF786F66)))),
+                  if (originalFare > 0) Text('₹' + originalFare.toStringAsFixed(0), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: qorzInk)),
                 ]),
                 const SizedBox(height: 10),
-                if (current.pickup.isNotEmpty) Text(tx('Pickup').toUpperCase() + '  ' + current.pickup, maxLines: 3, overflow: TextOverflow.visible,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk)),
-                if (current.dropoff.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5),
-                  child: Text(tx('Drop').toUpperCase() + '  ' + current.dropoff, maxLines: 3, overflow: TextOverflow.visible,
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF786F66)))),
-                if (serviceType.isNotEmpty || bookedVehicle.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8),
-                  child: Text([serviceType, bookedVehicle].where((v) => v.isNotEmpty).join(' • '),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))),
-                const SizedBox(height: 8),
-                if (!searching && heroPhoto != null && heroPhoto.startsWith('http'))
-                  Padding(padding: const EdgeInsets.only(top: 8), child: ClipRRect(borderRadius: BorderRadius.circular(30),
-                    child: Image.network(heroPhoto, width: 56, height: 56, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const CircleAvatar(radius: 28, child: Icon(Icons.person_rounded))))),
-                if (!searching && (d['full_name'] ?? d['driver_name']) != null)
-                  Text((d['full_name'] ?? d['driver_name']).toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: qorzInk)),
-                if (!searching && d['rating'] != null) Text('★ ${d['rating']}  •  ${d['total_trips'] ?? ''} trips', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzOrange)),
-                if (!searching && vehiclePhoto != null && vehiclePhoto.startsWith('http'))
-                  Padding(padding: const EdgeInsets.only(top: 8), child: ClipRRect(borderRadius: BorderRadius.circular(14),
-                    child: Image.network(vehiclePhoto, width: 176, height: 104, fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
-                if (!searching && [bookedVehicleName, bookedVehicleModel, bookedVehicleColor, bookedVehiclePlate].any((v) => v != null && v.trim().isNotEmpty))
-                  Padding(padding: const EdgeInsets.only(top: 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if (bookedVehicleName != null && bookedVehicleName.trim().isNotEmpty) Text(bookedVehicleName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: qorzInk)),
-                    if (bookedVehicleModel != null && bookedVehicleModel.trim().isNotEmpty) Text(bookedVehicleModel, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: qorzInk)),
-                    if (bookedVehicleColor != null && bookedVehicleColor.trim().isNotEmpty) Text(bookedVehicleColor, style: const TextStyle(fontSize: 12, color: Color(0xFF786F66))),
-                    if (bookedVehiclePlate != null && bookedVehiclePlate.trim().isNotEmpty) Container(margin: const EdgeInsets.only(top: 7), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7), decoration: BoxDecoration(color: const Color(0xFFF7F5F2), border: Border.all(color: const Color(0xFFB7B1A9), width: 1.5), borderRadius: BorderRadius.circular(7)), child: Text(bookedVehiclePlate, style: const TextStyle(fontSize: 18, letterSpacing: 1.5, fontWeight: FontWeight.w900, color: qorzInk))),
+        if (!searching)
+          Padding(padding: const EdgeInsets.only(top: 7), child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Expanded(flex: 6, child: Row(children: [
+              ClipOval(child: heroPhoto != null && heroPhoto.startsWith('http')
+                ? Image.network(heroPhoto, width: 42, height: 42, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const CircleAvatar(radius: 21, child: Icon(Icons.person_rounded, size: 20)))
+                : const CircleAvatar(radius: 21, child: Icon(Icons.person_rounded, size: 20))),
+              const SizedBox(width: 8),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text((d['full_name'] ?? d['driver_name'] ?? 'Hero').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: qorzInk)),
+                Text('★ ${heroRating ?? '0.0'}${heroTrips == null ? '' : '  •  $heroTrips trips'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: qorzOrange)),
+              ])),
+            ])),
+            const SizedBox(width: 8),
+            Expanded(flex: 5, child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(displayVehicleName.isEmpty ? bookedVehicle : displayVehicleName, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: qorzInk)),
+              if (bookedVehiclePlate != null && bookedVehiclePlate.trim().isNotEmpty)
+                Container(margin: const EdgeInsets.only(top: 3), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5), decoration: BoxDecoration(color: const Color(0xFFF7F5F2), border: Border.all(color: const Color(0xFFB7B1A9), width: 1.2), borderRadius: BorderRadius.circular(6)), child: FittedBox(fit: BoxFit.scaleDown, child: Text(bookedVehiclePlate, maxLines: 1, style: const TextStyle(fontSize: 14, letterSpacing: 1.1, fontWeight: FontWeight.w900, color: qorzInk)))),
+            ])),
+          ])),
+
+                if (current.pickup.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [
+                  const Icon(Icons.trip_origin_rounded, color: Color(0xFF23834A), size: 17),
+                  const SizedBox(width: 7),
+                  Expanded(child: Text(current.pickup, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk))),
+                ])),
+                if (normalizedStatus == 'driver_arrived' && waitingFor != null) Padding(padding: const EdgeInsets.only(top: 5),
+                  child: Row(children: [
+                    const Icon(Icons.timer_outlined, size: 16, color: qorzOrange),
+                    const SizedBox(width: 5),
+                    Text(tx('Waiting time'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: qorzInk)),
+                    const Spacer(),
+                    Text('${waitingFor.inMinutes.toString().padLeft(2, '0')}:${waitingFor.inSeconds.remainder(60).toString().padLeft(2, '0')}',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: qorzOrange, fontFeatures: [FontFeature.tabularFigures()])),
                   ])),
+                if (!searching && !onTrip && !arrived) Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [
+                  Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? tx('ETA') + '  ' + tx('Calculating…') : tx('ETA') + '  ' + tx('Location unavailable')) : tx('ETA') + '  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+                  Expanded(child: Text(liveDistanceKm == null ? (locationPending ? tx('Distance') + '  ' + tx('Calculating…') : tx('Distance') + '  ' + tx('Location unavailable')) : tx('Distance') + '  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+                ])),
+                if (!searching && !onTrip && !arrived && etaAt != null) Padding(padding: const EdgeInsets.only(top: 2),
+                  child: Text(tx('Expected arrival') + '  ${TimeOfDay.fromDateTime(etaAt).format(ctx)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
+
+                if (current.dropoff.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Row(children: [
+                  const Icon(Icons.location_on_rounded, color: qorzRed, size: 18),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(current.dropoff, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk))),
+                ])),
+                if (!searching && onTrip) Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [
+                  Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? tx('ETA') + '  ' + tx('Calculating…') : tx('ETA') + '  ' + tx('Location unavailable')) : tx('ETA') + '  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+                  Expanded(child: Text(liveDistanceKm == null ? (locationPending ? tx('Distance') + '  ' + tx('Calculating…') : tx('Distance') + '  ' + tx('Location unavailable')) : tx('Distance') + '  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+                ])),
+                if (!searching && onTrip && etaAt != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(tx('Expected arrival') + '  ${TimeOfDay.fromDateTime(etaAt).format(ctx)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
+
                 if (pickupNote.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8),
                   child: Text(tx('Pickup note') + ': ' + pickupNote, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))),
                 const SizedBox(height: 7),
-                if (!searching) Row(children: [
-                  Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? tx('ETA') + '  ' + tx('Calculating…') : tx('ETA') + '  ' + tx('Location unavailable')) : tx('ETA') + '  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontWeight: FontWeight.w800))),
-                  Expanded(child: Text(liveDistanceKm == null ? (locationPending ? tx('Distance') + '  ' + tx('Calculating…') : tx('Distance') + '  ' + tx('Location unavailable')) : tx('Distance') + '  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800))),
-                ]),
-                if (!searching && etaAt != null) Padding(padding: const EdgeInsets.only(top: 4),
-                  child: Text(tx('Expected arrival') + '  ${TimeOfDay.fromDateTime(etaAt).format(ctx)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
-                if (normalizedStatus == 'driver_arrived' && waitingFor != null) Padding(padding: const EdgeInsets.only(top: 4),
-                  child: Text(tx('Waiting time') + '  ${waitingFor.inMinutes} min ${waitingFor.inSeconds.remainder(60)} sec', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: qorzOrange))),
-
-                const SizedBox(height: 10),
+const SizedBox(height: 10),
                 if (normalizedStatus == 'driver_arrived' || normalizedStatus == 'arrived') Text(tx('Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.'), style: TextStyle(fontSize: 11, color: qorzRed, fontWeight: FontWeight.w700)),
-                Row(
+                Row(children: [
+                  if (!searching && current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty)
+                    Expanded(child: OutlinedButton.icon(
+                      onPressed: sharingTrip ? null : () async {
+                        if (sharingTrip) return;
+                        sharingTrip = true;
+                        refreshDialog(() {});
+                        try {
+                          final token = await storage.read(key: 'customer_access_token');
+                          if (token == null || token.isEmpty) throw Exception('Please sign in again to share this trip.');
+                          final response = await http.post(
+                            Uri.parse('https://customer.qorz.in/api/public/trip-share'),
+                            headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+                            body: jsonEncode({'bookingId': current.id}),
+                          ).timeout(const Duration(seconds: 15));
+                          final payload = jsonDecode(response.body) as Map<String, dynamic>;
+                          if (response.statusCode < 200 || response.statusCode >= 300 || payload['url'] == null) {
+                            throw Exception(payload['error']?.toString() ?? 'Could not create a live trip link.');
+                          }
+                          await Share.share(payload['url'].toString(), subject: 'QORZ live trip');
+                        } catch (e) {
+                          _notice(e.toString().replaceFirst('Exception: ', ''), error: true);
+                        } finally {
+                          sharingTrip = false;
+                          if (!trackingClosed) refreshDialog(() {});
+                        }
+                      },
+                      icon: sharingTrip ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.share_rounded, size: 17),
+                      label: FittedBox(fit: BoxFit.scaleDown, child: Text(tx('SHARE TRIP'), maxLines: 1)),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 5)),
+                    )),
+                  const SizedBox(width: 8),
+                  if (!searching)
+                    Expanded(child: OutlinedButton.icon(
+                      onPressed: () => showModalBottomSheet<void>(
+                        context: ctx,
+                        builder: (safetyContext) => SafeArea(child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(tx('Trip Safety'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                            const SizedBox(height: 8),
+                            const Text('Booking ID'),
+                            SelectableText(current.code.isEmpty ? current.id : current.code),
+                            const SizedBox(height: 12),
+                            SizedBox(width: double.infinity, child: FilledButton.icon(
+                              onPressed: () => _callNumber('112'),
+                              icon: const Icon(Icons.emergency_rounded), label: Text(tx('Call Emergency 112')),
+                              style: FilledButton.styleFrom(backgroundColor: qorzRed),
+                            )),
+                            SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                              onPressed: () => launchUrl(
+                                Uri.parse('https://wa.me/918147004744?text=' + Uri.encodeComponent('Safety help needed for booking ' + (current.code.isEmpty ? current.id : current.code))),
+                                mode: LaunchMode.externalApplication,
+                              ),
+                              icon: const Icon(Icons.support_agent_rounded), label: Text(tx('Contact QORZ Support')),
+                            )),
+                          ]),
+                        )),
+                      ),
+                      icon: const Icon(Icons.shield_outlined, size: 17),
+                      label: FittedBox(fit: BoxFit.scaleDown, child: Text(tx('SAFETY'), maxLines: 1)),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 5)),
+                    )),
+                ]),
+              ]),
+            ))),
+            SafeArea(top: false, child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
+              decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFECE2DC)))),
+              child:                 Row(
                   children: [
                     if (!arrived && _bookingCanCancel(current))
                       Expanded(
@@ -2175,149 +2413,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           padding: const EdgeInsets.only(right: 4),
                           child: OutlinedButton(
                             onPressed: () { Navigator.pop(ctx); _cancelBooking(current); },
-                            child: FittedBox(fit: BoxFit.scaleDown, child: Text(tx('CANCEL BOOKING'))),
-                          ),
-                        ),
-                      ),
-                    if (arrived)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: FilledButton(
-                            onPressed: () => _callNumber('8147004744'),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: qorzOrange,
-                              minimumSize: const Size(0, 44),
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            ),
-                            child: Text(tx('SUPPORT'), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 10.5)),
-                          ),
-                        ),
-                      ),
-                    if (!searching)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: FilledButton.icon(
-                            // A masked Hero-call relay is not configured; never expose the private number.
-                            onPressed: () => _callNumber('8147004744'),
-                            icon: const Icon(Icons.call_rounded, size: 17),
-                            label: Text(tx('CALL SUPPORT'), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 10.5)),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: qorzOrange,
-                              minimumSize: const Size(0, 44),
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (!searching && current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty && isCustomerChatActive(current.status))
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 4),
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: () async {
-                                  await showModalBottomSheet<void>(
-                                    context: ctx,
-                                    useRootNavigator: true,
-                                    isScrollControlled: true,
-                                    builder: (_) => BookingChatSheet(bookingId: current.id),
-                                  );
-                                  await _refreshChatUnreadCounts();
-                                  final chat = ChatUnreadService();
-                                  try {
-                                    liveUnreadCount = await chat.unreadCount(current.id, bookingCreatedAt: current.createdAt);
-                                  } catch (_) {
-                                  } finally {
-                                    chat.dispose();
-                                  }
-                                  if (!trackingClosed) refreshDialog(() {});
-                                },
-                                icon: const Icon(Icons.chat_bubble_outline, size: 17),
-                                label: Text(tx('CHAT'), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10.5)),
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(0, 44),
-                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                ),
-                              ),
-                              if (liveUnreadCount > 0)
-                                Positioned(
-                                  right: -4,
-                                  top: -7,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: qorzRed,
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: Colors.white, width: 1.5),
-                                    ),
-                                    child: Text(
-                                      liveUnreadCount > 99 ? '99+' : '$liveUnreadCount',
-                                      style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900),
-                                    ),
-                                  ),
-                                ),
-                            ],
+                            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 4)),
+                            child: FittedBox(fit: BoxFit.scaleDown, child: Text(tx('CANCEL BOOKING'), maxLines: 1, softWrap: false)),
                           ),
                         ),
                       ),
                   ],
                 ),
-                if (!searching && current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: SizedBox(width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: sharingTrip ? null : () async {
-                      if (sharingTrip) return;
-                      sharingTrip = true; refreshDialog(() {});
-                      try {
-                        final token = await storage.read(key: 'customer_access_token');
-                        if (token == null || token.isEmpty) throw Exception('Please sign in again to share this trip.');
-                        final response = await http.post(Uri.parse('https://customer.qorz.in/api/public/trip-share'), headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'}, body: jsonEncode({'bookingId': current.id})).timeout(const Duration(seconds: 15));
-                        final payload = jsonDecode(response.body) as Map<String, dynamic>;
-                        if (response.statusCode < 200 || response.statusCode >= 300 || payload['url'] == null) throw Exception(payload['error']?.toString() ?? 'Could not create a live trip link.');
-                        await Share.share(payload['url'].toString(), subject: 'QORZ live trip');
-                      } catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
-                      finally { sharingTrip = false; if (!trackingClosed) refreshDialog(() {}); }
-                    },
-                    icon: sharingTrip ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.share_rounded),
-                    label: Text(tx('SHARE TRIP')),
-                  ),
-                )),
-                if (!searching) Padding(padding: const EdgeInsets.only(top: 8), child: SizedBox(width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () => showModalBottomSheet<void>(
-                      context: ctx,
-                      builder: (safetyContext) => SafeArea(child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(tx('Trip Safety'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-                          const SizedBox(height: 8),
-                          const Text('Booking ID'),
-                          SelectableText(current.code.isEmpty ? current.id : current.code),
-                          const SizedBox(height: 12),
-                          SizedBox(width: double.infinity, child: FilledButton.icon(
-                            onPressed: () => _callNumber('112'),
-                            icon: const Icon(Icons.emergency_rounded), label: Text(tx('Call Emergency 112')),
-                            style: FilledButton.styleFrom(backgroundColor: qorzRed),
-                          )),
-                          SizedBox(width: double.infinity, child: OutlinedButton.icon(
-                            onPressed: () => launchUrl(Uri.parse('https://wa.me/918147004744?text=' + Uri.encodeComponent('Safety help needed for booking ' + (current.code.isEmpty ? current.id : current.code))), mode: LaunchMode.externalApplication),
-                            icon: const Icon(Icons.support_agent_rounded), label: Text(tx('Contact QORZ Support')),
-                          )),
-                        ]),
-                      )),
-                    ),
-                    icon: const Icon(Icons.shield_outlined), label: Text(tx('SAFETY')),
-                  ),
-                )),
-              ]),
-            ))),
-          ]))),
+            )),
+          ])),
+        ]))),
         );
       }),
     );
@@ -2389,6 +2494,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty) {
           try {
             liveDriver = await data.loadAssignedDriverLocation(current.assignedDriverId!) ?? <String, dynamic>{};
+            await loadHeroPresentation(current.assignedDriverId!);
+            liveDriver = {...liveDriver, ...heroPresentation};
+            if (!heroRatingLoadedForBooking) {
+              try {
+                final ratingState = await CustomerRatingService().loadBookingRating(current.id);
+                liveDriver = {
+                  ...liveDriver,
+                  'rating': ratingState['rateeAverageRating'] ?? liveDriver['rating'] ?? 5.0,
+                  'rating_count': ratingState['rateeRatingCount'] ?? liveDriver['rating_count'] ?? 0,
+                };
+                heroRatingLoadedForBooking = true;
+              } catch (_) {
+                heroRatingLoadedForBooking = true;
+                liveDriver = {...liveDriver, 'rating': liveDriver['rating'] ?? 5.0};
+              }
+            }
           } catch (_) {}
         }
         if (status == 'trip_started' || status == 'in_progress') {
@@ -2448,6 +2569,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // Poll the persisted booking state as well as GPS so every booking stage advances automatically,
     // including when a realtime event is missed or the socket reconnects.
     timer = Timer.periodic(const Duration(seconds: 3), (_) => refreshTracking(refreshBooking: true));
+    // UI-only one-second tick; the backend arrival timestamp remains authoritative.
+    final waitingUiTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!trackingClosed && current.status.toLowerCase() == 'driver_arrived') {
+        try { refreshDialog(() {}); } catch (_) {}
+      }
+    });
     unawaited(refreshTracking(refreshBooking: true));
     try {
       final watch = await data.watchBooking(booking.id, () => unawaited(refreshTracking(refreshBooking: true)));
@@ -2457,6 +2584,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     trackingClosed = true;
     _activeTrackingRefresh = null;
     timer.cancel();
+    waitingUiTimer.cancel();
     if (realtimeWatch != null) unawaited(realtimeWatch.close());
   }
 
@@ -2480,6 +2608,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       await showDialog<void>(
         context: context,
+        useRootNavigator: true,
         barrierDismissible: false,
         builder: (ctx) => StatefulBuilder(builder: (ctx, refreshBill) {
           paymentPoll ??= Timer.periodic(const Duration(seconds: 3), (_) {
@@ -2517,10 +2646,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
             title: Text(bt('Trip Completed'), style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
             content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Center(child: Text(bt('Total Fare'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF786F66)))),
-              const SizedBox(height: 3),
-              Center(child: Text(amount > 0 ? '₹' + amount.toStringAsFixed(0) : bt('Fare updating'),
-                style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w900, color: qorzInk))),
+              Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Expanded(child: Text(bt('Booking ID') + '  ·  ${latest.code.isEmpty ? latest.id : latest.code}', maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10, color: Color(0xFF786F66)))),
+                const SizedBox(width: 8),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text(bt('Total Fare'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF786F66))),
+                  Text(amount > 0 ? '₹' + amount.toStringAsFixed(0) : bt('Fare updating'),
+                    style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: qorzInk)),
+                ]),
+              ]),
               const SizedBox(height: 10),
               Text(bt('Payment method') + '  ·  $paymentMethod', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
@@ -2534,17 +2669,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       : bt('Cash of') + ' ₹${amount.toStringAsFixed(0)} ' + bt('is payable to your Hero. This screen updates after the Hero confirms collection.'),
                 style: const TextStyle(fontSize: 12, color: Color(0xFF786F66), height: 1.35)),
               const Divider(height: 22),
-              Text(bt('Pickup') + '  ·  ${latest.pickup}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.trip_origin_rounded, color: Color(0xFF23834A), size: 16),
+                const SizedBox(width: 7),
+                Expanded(child: Text(latest.pickup, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: qorzInk))),
+              ]),
               const SizedBox(height: 5),
-              Text(bt('Drop') + '  ·  ${latest.dropoff}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.location_on_rounded, color: qorzRed, size: 17),
+                const SizedBox(width: 6),
+                Expanded(child: Text(latest.dropoff, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: qorzInk))),
+              ]),
               const SizedBox(height: 8),
               Text(actualKm > 0 ? bt('Actual distance') + '  ·  ${actualKm.toStringAsFixed(2)} km' : bt('Actual distance') + '  ·  ' + bt('Not recorded'),
                 style: const TextStyle(fontSize: 11, color: Color(0xFF786F66))),
               if (durationMinutes > 0) Padding(padding: const EdgeInsets.only(top: 4),
                 child: Text(bt('Trip duration') + '  ·  $durationMinutes min', style: const TextStyle(fontSize: 11, color: Color(0xFF786F66)))),
-              const SizedBox(height: 5),
-              Text(bt('Booking ID') + '  ·  ${latest.code.isEmpty ? latest.id : latest.code}',
-                style: const TextStyle(fontSize: 10, color: Color(0xFF786F66))),
+
             ])),
             actions: [
               TextButton.icon(
@@ -2566,7 +2707,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   disabledBackgroundColor: const Color(0xFFE5DED7),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                onPressed: paid && !donePressed ? () { if (donePressed) return; donePressed = true; Navigator.pop(ctx); } : null,
+                onPressed: paid && !donePressed ? () { if (donePressed) return; donePressed = true; Navigator.of(ctx, rootNavigator: true).pop(); } : null,
                 child: Text(paid ? bt('DONE') : bt('WAITING FOR PAYMENT'), style: const TextStyle(fontWeight: FontWeight.w900)),
               )),
             ],
@@ -2595,6 +2736,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       await showDialog<void>(
         context: context,
+        useRootNavigator: true,
         barrierDismissible: true,
         builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, refresh) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
@@ -2618,13 +2760,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               child: Text(error, style: const TextStyle(color: qorzRed, fontSize: 12))),
           ]),
           actions: [
-            TextButton(onPressed: saving ? null : () => Navigator.pop(dialogContext), child: const Text('LATER')),
+            TextButton(onPressed: saving ? null : () => Navigator.of(dialogContext, rootNavigator: true).pop(), child: const Text('LATER')),
             FilledButton(
               onPressed: saving ? null : () async {
                 refresh(() { saving = true; error = ''; });
                 try {
                   await CustomerRatingService().submitBookingRating(bookingId: booking.id, rating: selectedStars, comment: comment.text);
-                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  if (dialogContext.mounted) Navigator.of(dialogContext, rootNavigator: true).pop();
                   if (mounted) _notice('Thank you for rating your Hero.');
                 } catch (e) {
                   if (dialogContext.mounted) refresh(() {
@@ -4173,7 +4315,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           prefixIcon: Icon(icon, color: qorzOrange, size: 20),
           suffixIcon: (isPickup ? pickupSearchBusy : dropSearchBusy)
               ? const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: qorzOrange)))
-              : null,
+              : IconButton(
+                  tooltip: 'Choose location on map',
+                  onPressed: () => _chooseMapPin(isPickup),
+                  icon: const Icon(Icons.map_outlined, color: qorzOrange, size: 20),
+                ),
           filled: true, fillColor: Colors.white,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xFFECE2D7))),
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xFFECE2D7))),

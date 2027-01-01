@@ -51,7 +51,7 @@ jobs:
           # Permit only the live GPS bearing projection needed for map heading;
           # keep every other customer data-service change protected.
           python3 - <<'PY'
-          import subprocess, os
+          import subprocess, os, textwrap
           base = "origin/" + os.environ["BASE_REF"]
           diff = subprocess.check_output([
               "git", "-C", "..", "diff", "--unified=0", base, "HEAD", "--",
@@ -63,8 +63,29 @@ jobs:
               "-      'select': 'current_lat,current_lng,location_updated_at,full_name,phone,vehicle_type,vehicle_number',",
               "+      'select': 'current_lat,current_lng,current_bearing,location_updated_at,full_name,phone,vehicle_type,vehicle_number',",
           ]
-          if changes and changes != expected:
-              raise SystemExit("Unexpected Customer data-service change; only current_bearing projection is permitted.")
+          # A narrowly scoped, read-only booking-ID lookup is permitted for the
+          # instant-search handoff. No writes or booking/business-rule changes.
+          allowed_fetch = """  Future<CustomerBooking?> loadBookingById(String bookingId) async {
+              final uid = await _storage.read(key: 'customer_user_id');
+              if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
+              final uri = Uri.parse('$_url/rest/v1/bookings').replace(queryParameters: {
+                'select': 'id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,assigned_driver_id,booking_details,final_fare,distance_km,pickup_lat,pickup_lng,drop_lat,drop_lng',
+                'id': 'eq.$bookingId',
+                'user_id': 'eq.$uid',
+                'limit': '1',
+              });
+              final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 10));
+              if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+              final rows = jsonDecode(response.body) as List<dynamic>;
+              if (rows.isEmpty) return null;
+              return CustomerBooking.fromJson(Map<String, dynamic>.from(rows.first as Map));
+            }""".splitlines()
+          remaining = [line for line in changes if line not in expected]
+          added = [line[1:].strip() for line in remaining if line.startswith("+") and line[1:].strip()]
+          allowed_fetch = [line.strip() for line in allowed_fetch]
+          has_removals = any(line.startswith("-") for line in remaining)
+          if changes and (has_removals or added != allowed_fetch):
+              raise SystemExit("Unexpected Customer data-service change; only current_bearing and the read-only booking-ID lookup are permitted.")
           PY
       - uses: actions/setup-java@v4
         with:

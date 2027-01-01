@@ -32,6 +32,8 @@ class QorzMapView extends StatefulWidget {
     this.onTap,
     this.interactive = true,
     this.recenterToken = 0,
+    this.zoomDelta = 0,
+    this.onCameraMove,
   });
 
   final LatLng center;
@@ -42,6 +44,8 @@ class QorzMapView extends StatefulWidget {
   final ValueChanged<LatLng>? onTap;
   final bool interactive;
   final int recenterToken;
+  final double zoomDelta;
+  final ValueChanged<LatLng>? onCameraMove;
 
   static const styleUrl = 'https://tiles.openfreemap.org/styles/liberty';
 
@@ -74,6 +78,13 @@ class _QorzMapViewState extends State<QorzMapView> {
   void didUpdateWidget(covariant QorzMapView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_styleReady) _syncAnnotations();
+    final zoomChange = widget.zoomDelta - oldWidget.zoomDelta;
+    if (_styleReady && zoomChange != 0) {
+      final controller = _controller;
+      if (controller != null && !controller.isDisposed) {
+        controller.animateCamera(ml.CameraUpdate.zoomBy(zoomChange), duration: const Duration(milliseconds: 220));
+      }
+    }
     if (_styleReady && oldWidget.recenterToken != widget.recenterToken) {
       final controller = _controller;
       if (controller != null && !controller.isDisposed) {
@@ -194,6 +205,8 @@ class _QorzMapViewState extends State<QorzMapView> {
       onMapClick: widget.onTap == null
           ? null
           : (point, coordinates) => widget.onTap!(LatLng(coordinates.latitude, coordinates.longitude)),
+      trackCameraPosition: widget.onCameraMove != null,
+      onCameraMove: widget.onCameraMove == null ? null : (position) => widget.onCameraMove!(LatLng(position.target.latitude, position.target.longitude)),
       compassEnabled: false,
       rotateGesturesEnabled: widget.interactive,
       tiltGesturesEnabled: widget.interactive,
