@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'customer_push_notifications.dart';
 
 const qorzOrange = Color(0xFFFF6B00);
 const qorzCream = Color(0xFFFFF8F0);
@@ -12,7 +14,11 @@ const apiBase = 'https://qorz.in';
 const supabaseUrl = 'https://wuoxlqhjguyvbehfhlot.supabase.co';
 const supabaseKey = 'sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-';
 
-void main() => runApp(const QorzCustomerApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await CustomerPushNotifications.initialize();
+  runApp(const QorzCustomerApp());
+}
 
 class QorzCustomerApp extends StatelessWidget {
   const QorzCustomerApp({super.key});
@@ -115,6 +121,33 @@ class QorzApi {
     return [];
   }
 
+  static Future<void> _updateCustomerPushToken(String action, String fcmToken) async {
+    final access = await CustomerSession.accessToken();
+    if (access == null || access.isEmpty) {
+      throw Exception('Customer session is unavailable for push registration.');
+    }
+    final response = await http.post(
+      Uri.parse('$apiBase/api/customer/native-push'),
+      headers: {
+        'Authorization': 'Bearer $access',
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode({'action': action, 'fcm_token': fcmToken}),
+    ).timeout(const Duration(seconds: 20));
+    final decoded = _decode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(decoded['error']?.toString() ??
+          'Customer push token update failed (${response.statusCode}).');
+    }
+  }
+
+  static Future<void> upsertCustomerPushToken(String fcmToken) =>
+      _updateCustomerPushToken('register', fcmToken);
+
+  static Future<void> removeCustomerPushToken(String fcmToken) =>
+      _updateCustomerPushToken('unregister', fcmToken);
+
   static Map<String, dynamic> _decode(String raw) {
     try {
       final value = jsonDecode(raw);
@@ -144,9 +177,15 @@ class _SessionGateState extends State<SessionGate> {
 
   Future<void> _check() async {
     final token = await CustomerSession.accessToken();
+    final hasSession = token != null && token.isNotEmpty;
+    if (hasSession) {
+      unawaited(CustomerPushNotifications.registerForUser(
+        saveToken: QorzApi.upsertCustomerPushToken,
+      ));
+    }
     if (!mounted) return;
     setState(() {
-      signedIn = token != null && token.isNotEmpty;
+      signedIn = hasSession;
       loading = false;
     });
   }
@@ -160,6 +199,9 @@ class _SessionGateState extends State<SessionGate> {
     }
     return signedIn
         ? CustomerShell(onLogout: () async {
+            await CustomerPushNotifications.unregisterForUser(
+              removeToken: QorzApi.removeCustomerPushToken,
+            );
             await CustomerSession.clear();
             if (mounted) setState(() => signedIn = false);
           })
@@ -226,6 +268,9 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
       final userId = result['userId']?.toString() ?? '';
       final saved = await CustomerSession.save(session, userId);
       if (!saved) throw Exception('Secure sign-in session could not be saved.');
+      unawaited(CustomerPushNotifications.registerForUser(
+        saveToken: QorzApi.upsertCustomerPushToken,
+      ));
       widget.onSuccess();
     } catch (e) {
       if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', ''));
