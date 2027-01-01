@@ -430,6 +430,7 @@ class CustomerDataService {
   Future<bool> dispatchCustomerBooking(String bookingId) async {
     final token = await _validAccessToken();
     try {
+      // New-booking notifications must pass through Supabase so both live WebSocket and FCM delivery run.
       // The authenticated Edge Function performs both live WebSocket dispatch
       // and FCM delivery, so Heroes still receive new-booking pushes when the
       // app is backgrounded or closed. Do not bypass it with /ws/dispatch.
