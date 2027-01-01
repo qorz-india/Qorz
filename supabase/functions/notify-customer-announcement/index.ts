@@ -25,6 +25,7 @@ Deno.serve(async req => {
  let payload:any; try{payload=await req.json()}catch{return json({error:"Invalid JSON"},400)}
  const row=payload?.record || {}, id=String(row.id || "");
  if(payload?.table!=="qorz_notifications" || !id) return json({error:"Notification record is required"},400);
+ if(String(row.recipient_group || "").toLowerCase()==="driver") return json({ok:true,sent:0,reason:"Driver-only announcement"});
  let account:any; try{account=JSON.parse(firebaseRaw)}catch{return json({error:"Firebase service-account JSON is invalid"},500)}
  const access=await firebaseAccessToken(account);
  let userIds:string[]=[];
