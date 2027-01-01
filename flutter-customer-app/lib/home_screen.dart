@@ -4551,10 +4551,27 @@ const SizedBox(height: 10),
     ])));
   }
   Future<void> _calculateRoadRoute() async {
-    final from = selectedPickup; final to = selectedDrop;
-    if (from == null || to == null) { if (mounted) setState(() { routeKm = null; routeMinutes = null; routePoints = []; routeLoading = false; }); return; }
-    if ((from['lat'] as num?) == null || (from['lon'] as num?) == null || (to['lat'] as num?) == null || (to['lon'] as num?) == null) return;
+    // Invalidate any older route request before validating the current locations.
+    // Otherwise an invalid replacement location can leave the previous spinner
+    // active until the older network request eventually times out.
     final requestId = ++_routeRequestId;
+    final from = selectedPickup; final to = selectedDrop;
+    if (from == null || to == null) {
+      if (mounted) setState(() {
+        routeKm = null; routeMinutes = null; routePoints = [];
+        routeLoading = false; _routeError = null;
+      });
+      return;
+    }
+    if ((from['lat'] as num?) == null || (from['lon'] as num?) == null ||
+        (to['lat'] as num?) == null || (to['lon'] as num?) == null) {
+      if (mounted && requestId == _routeRequestId) setState(() {
+        routeKm = null; routeMinutes = null; routePoints = [];
+        routeLoading = false;
+        _routeError = 'Pickup and drop must both have valid map coordinates.';
+      });
+      return;
+    }
     setState(() { routeLoading = true; routeKm = null; routeMinutes = null; routePoints = []; _routeError = null; });
     try {
       final coordinates = '${from['lon']},${from['lat']};${to['lon']},${to['lat']}';
