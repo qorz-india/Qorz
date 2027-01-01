@@ -834,20 +834,26 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
 
     fun logoutPartner(onComplete: () -> Unit) {
         val wasOnline = isPartnerOnline()
-        // Flip local state and stop the overlay service immediately. This removes the
-        // floating bubble and closes the live socket before the logout network call.
+        val tokenForOfflineSync = partnerAccessToken()
+        // Close the local account state, foreground service, bubble and socket now.
+        // Use the captured token for a best-effort server Offline update after logout;
+        // the UI does not wait for network availability before returning to Login.
         setPartnerOnline(false)
-        lifecycleScope.launch {
-            if (wasOnline && partnerAccessToken().isNotBlank()) {
+        clearPartnerSession()
+        onComplete()
+        if (wasOnline && tokenForOfflineSync.isNotBlank()) {
+            lifecycleScope.launch {
                 try {
-                    val result = syncPartnerPresence(false)
+                    val result = postQorz(
+                        "/api/partner/native-push",
+                        JSONObject().put("action", "presence").put("online", false),
+                        tokenForOfflineSync
+                    )
                     if (!result.ok) Log.w("QORZ_AUTH", "Hero logout presence sync failed: ${result.message}")
                 } catch (error: Exception) {
-                    Log.w("QORZ_AUTH", "Hero logout presence sync failed; local session will still close", error)
+                    Log.w("QORZ_AUTH", "Hero logout presence sync failed; local session is already closed", error)
                 }
             }
-            clearPartnerSession()
-            onComplete()
         }
     }
 }
