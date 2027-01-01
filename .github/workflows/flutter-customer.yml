@@ -2,11 +2,19 @@ name: QORZ Customer Flutter Build
 
 on:
   workflow_dispatch:
-  push:
+  pull_request:
     branches:
-      - native-android-customer
+      - flutter-customer-app
     paths:
       - 'flutter-customer/**'
+      - 'tooling/prepare_flutter_firebase.py'
+      - '.github/workflows/flutter-customer.yml'
+  push:
+    branches:
+      - flutter-customer-fcm-work
+    paths:
+      - 'flutter-customer/**'
+      - 'tooling/prepare_flutter_firebase.py'
       - '.github/workflows/flutter-customer.yml'
 
 concurrency:
