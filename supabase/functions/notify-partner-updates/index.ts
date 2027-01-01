@@ -81,6 +81,14 @@ Deno.serve(async (req) => {
       return { token, ok: response.ok, result };
     }));
     const sent = results.filter((r) => r.ok).length;
+    const failedDetails = results.filter((r) => !r.ok).slice(0, 5).map((r) => ({
+      status: String(r.result?.error?.status || "UNKNOWN"),
+      message: String(r.result?.error?.message || "FCM send failed").slice(0, 180),
+      errorCodes: Array.isArray(r.result?.error?.details)
+        ? r.result.error.details.map((detail: any) => String(detail?.errorCode || "")).filter(Boolean).slice(0, 4)
+        : [],
+    }));
+    console.log("QORZ Hero push delivery", { type: data.type || "unknown", event_key: key, registered_tokens: tokens.length, sent, failed: tokens.length - sent, failed_details: failedDetails });
     const invalid = results.filter((r) => r.result?.error?.details?.some((d: any) => d?.errorCode === "UNREGISTERED")).map((r) => r.token);
     if (invalid.length) await admin.from("partner_push_tokens").delete().in("token", invalid);
     if (!sent) await admin.from("qorz_push_notification_events").delete().eq("event_key", key);
