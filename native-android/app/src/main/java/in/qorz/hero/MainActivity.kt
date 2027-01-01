@@ -2276,7 +2276,7 @@ private fun ActiveTripScreen(
     DisposableEffect(context) {
         val engine = TextToSpeech(context) { result ->
             if (result == TextToSpeech.SUCCESS) {
-                voiceGuidance?.language = java.util.Locale.getDefault()
+                voiceGuidance?.setLanguage(java.util.Locale.getDefault())
             }
         }
         voiceGuidance = engine
