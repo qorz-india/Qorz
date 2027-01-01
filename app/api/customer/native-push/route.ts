@@ -40,11 +40,44 @@ export async function POST(request: NextRequest) {
     const admin = createClient(url, serviceKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
-    const { data: customer, error: customerError } = await admin
+    const userClient = createClient(url, anonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+      global: { headers: { Authorization: "Bearer " + accessToken } },
+    });
+
+    let { data: customer, error: customerError } = await admin
       .from("customers")
       .select("id,is_blocked")
       .eq("id", user.id)
       .maybeSingle();
+    if (customerError) throw customerError;
+
+    // Match the existing Customer web sign-in flow: first-time authenticated
+    // Customers create their own profile under the customers.id = auth.uid()
+    // RLS policy before any push-token operation is accepted.
+    if (!customer) {
+      const metadata = user.user_metadata || {};
+      const email = user.email || null;
+      const displayName = String(
+        metadata.full_name || metadata.name || email?.split("@")[0] || "QORZ Customer"
+      ).trim() || "QORZ Customer";
+      const phone = String(user.phone || metadata.phone || "").trim();
+      const { error: createError } = await userClient.from("customers").upsert({
+        id: user.id,
+        full_name: displayName,
+        phone: phone || null,
+        phone_verified: Boolean(user.phone_confirmed_at || metadata.phone_verified),
+        email,
+      }, { onConflict: "id" });
+      if (createError) throw createError;
+
+      const created = await admin.from("customers")
+        .select("id,is_blocked")
+        .eq("id", user.id)
+        .maybeSingle();
+      customer = created.data;
+      customerError = created.error;
+    }
     if (customerError) throw customerError;
     if (!customer) {
       return NextResponse.json({ error: "This account is not a QORZ Customer account." }, { status: 403 });
