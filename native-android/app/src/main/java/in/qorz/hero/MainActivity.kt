@@ -1470,27 +1470,34 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             .edit().putString("active_booking_id", bookingId).apply()
         acceptedBookingRecoveryJob = scope.launch {
             var confirmed = false
-            // A successful dashboard HTTP response is NOT proof that this specific booking
-            // has been accepted. Keep the pending ID until the exact trip appears.
-            for (attempt in 0 until 12) {
-                refresh(showLoader = false)
-                if (activeBooking?.optString("id") == bookingId) {
-                    confirmed = true
-                    break
+            try {
+                // A successful dashboard HTTP response is NOT proof that this specific booking
+                // has been accepted. Keep the pending ID until the exact trip appears.
+                // Bound the entire recovery to about 16 seconds: twelve 12-second requests
+                // could otherwise leave the dashboard spinner visible for minutes.
+                for (attempt in 0 until 3) {
+                    kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                        refresh(showLoader = false)
+                    }
+                    if (activeBooking?.optString("id") == bookingId) {
+                        confirmed = true
+                        break
+                    }
+                    if (attempt < 2) kotlinx.coroutines.delay(500)
                 }
-                kotlinx.coroutines.delay(750)
-            }
-            if (confirmed || activeBooking?.optString("id") == bookingId) {
-                pendingAcceptedBookingId = ""
-                loading = false
-                message = ""
-                activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE)
-                    .edit().remove("active_booking_id").putString("active_booking_id", bookingId).apply()
-            } else {
-                // Keep the accepted ID persisted and show a retry state instead of silently
-                // exposing the normal dashboard with no booking card.
-                loading = false
-                message = QorzI18n.t("Booking accepted. Trip details are still syncing. Tap RETRY to reconnect.")
+                if (confirmed || activeBooking?.optString("id") == bookingId) {
+                    pendingAcceptedBookingId = ""
+                    message = ""
+                    activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE)
+                        .edit().remove("active_booking_id").putString("active_booking_id", bookingId).apply()
+                } else {
+                    // Keep the accepted ID persisted and show a retry state instead of silently
+                    // exposing the normal dashboard with no booking card.
+                    message = QorzI18n.t("Booking accepted. Trip details are still syncing. Tap RETRY to reconnect.")
+                }
+            } finally {
+                // Even cancellation or a failed recovery must not strand the dashboard spinner.
+                if (pendingAcceptedBookingId == bookingId) loading = false
             }
         }
     }
