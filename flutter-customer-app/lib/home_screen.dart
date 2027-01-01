@@ -121,9 +121,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (!mounted) return;
         final bookingId = payload['booking_id']?.toString();
         final isChatMessage = payload['type']?.toString() == 'chat_message';
-        // Announcements/offers/coupons have no booking ID; open the notifications inbox.
+        // Announcements/offers/coupons have no booking ID; show their message directly.
         if (bookingId == null || bookingId.isEmpty) {
-          _showNotifications();
+          final title = payload['title']?.toString() ?? tx('QORZ UPDATE');
+          final body = payload['body']?.toString() ?? payload['message']?.toString() ?? '';
+          showDialog<void>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: Text(title),
+              content: Text(body),
+              actions: [TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(tx('CLOSE')),
+              )],
+            ),
+          );
           return;
         }
         setState(() => tab = 1);
