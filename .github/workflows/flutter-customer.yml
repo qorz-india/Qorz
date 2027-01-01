@@ -53,6 +53,10 @@ jobs:
         working-directory: flutter-customer
         run: flutter analyze --no-fatal-infos
 
+      - name: Run Flutter tests
+        working-directory: flutter-customer
+        run: flutter test
+
       - name: Build ARM64 release APK
         working-directory: flutter-customer
         run: flutter build apk --release --target-platform android-arm64
