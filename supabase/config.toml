@@ -5,5 +5,8 @@ verify_jwt = false
 
 [functions.notify-customer-booking]
 verify_jwt = false
+[functions.notify-customer-announcement]
+verify_jwt = false
+
 [functions.notify-partner-updates]
 verify_jwt = false
