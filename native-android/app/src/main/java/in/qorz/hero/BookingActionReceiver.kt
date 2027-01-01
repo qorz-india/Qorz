@@ -87,7 +87,9 @@ class BookingActionReceiver : BroadcastReceiver() {
                     context.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE)
                         .edit().putString("active_booking_id", bookingId).apply()
                 }
-                if (action == "accept") {
+                if (action == "accept" && !intent.getBooleanExtra("qorz_activity_opened", false)) {
+                    // Notification actions and in-app actions may not have opened the Activity
+                    // before reaching this receiver. Preserve that fallback for those paths.
                     val launch = Intent(context, MainActivity::class.java).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                         putExtra("qorz_open_trip_booking_id", bookingId)
