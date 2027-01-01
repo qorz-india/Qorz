@@ -28,6 +28,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
+import android.speech.tts.TextToSpeech
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.content.ContextCompat
@@ -2266,9 +2267,34 @@ private fun ActiveTripScreen(
     val mapView = remember { org.maplibre.android.MapLibre.getInstance(context); MapView(context) }
     var mapReady by remember { mutableStateOf(false) }
     var activeRouteSummary by remember { mutableStateOf("Getting live route…") }
+    var nextTurnInstruction by remember(chatBookingId, isStarted) { mutableStateOf("") }
+    var lastSpokenInstruction by remember(chatBookingId, isStarted) { mutableStateOf("") }
+    var voiceGuidance by remember { mutableStateOf<TextToSpeech?>(null) }
     var manualRouteRefresh by remember { mutableIntStateOf(0) }
     val activeLocationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
     var heroLocation by remember { mutableStateOf<Location?>(null) }
+    DisposableEffect(context) {
+        val engine = TextToSpeech(context) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                voiceGuidance?.language = java.util.Locale.getDefault()
+            }
+        }
+        voiceGuidance = engine
+        engine.setSpeechRate(0.96f)
+        onDispose {
+            engine.stop()
+            engine.shutdown()
+            voiceGuidance = null
+        }
+    }
+    LaunchedEffect(nextTurnInstruction, voiceGuidance) {
+        val instruction = nextTurnInstruction.trim()
+        val engine = voiceGuidance
+        if (instruction.isNotBlank() && instruction != lastSpokenInstruction && engine != null) {
+            engine.speak(instruction, TextToSpeech.QUEUE_FLUSH, null, "qorz-turn-$chatBookingId")
+            lastSpokenInstruction = instruction
+        }
+    }
     DisposableEffect(isStarted) {
         var listener: LocationListener? = null
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -2312,6 +2338,7 @@ private fun ActiveTripScreen(
                         }
                         val stepMeters = nextStep?.optDouble("distance", 0.0) ?: 0.0
                         val stepText = if (stepMeters >= 1000) "%.1f km".format(java.util.Locale.US, stepMeters / 1000.0) else "${stepMeters.toInt()} m"
+                        nextTurnInstruction = turn
                         activeRouteSummary = "TO ${if (isStarted) "DROP" else "PICKUP"} · %.1f km · %d min\n%s · %s".format(
                             java.util.Locale.US, route.optDouble("distance", 0.0) / 1000.0,
                             kotlin.math.ceil(route.optDouble("duration", 0.0) / 60.0).toInt(), turn, stepText)
@@ -2326,7 +2353,7 @@ private fun ActiveTripScreen(
                 Log.w("QORZ_TRIP_NAV", "Live route refresh failed", e)
                 activeRouteSummary = "Waiting for GPS/network…"
             }
-            kotlinx.coroutines.delay(10000)
+            kotlinx.coroutines.delay(20000)
         }
     }
     DisposableEffect(lifecycleOwner) {
@@ -2362,7 +2389,7 @@ private fun ActiveTripScreen(
             Modifier.weight(1f).fillMaxWidth()
                 .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(bottom = 8.dp)
         ) {
-        Box(Modifier.fillMaxWidth().height((screenHeightDp * 0.30f).coerceIn(175f, 260f).dp).padding(horizontal = 0.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))) {
+        Box(Modifier.fillMaxWidth().height((screenHeightDp * 0.46f).coerceIn(260f, 390f).dp).padding(horizontal = 0.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { mapView.apply {
@@ -2532,7 +2559,8 @@ private fun ActiveTripScreen(
                         if (!lat.isFinite() || !lng.isFinite()) {
                             Toast.makeText(context, QorzI18n.t("Destination coordinates are unavailable."), Toast.LENGTH_SHORT).show()
                         } else {
-                            val external = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$lat,$lng&mode=d"))
+                            val mapsUrl = "https://www.google.com/maps/dir/?api=1&destination=$lat%2C$lng&travelmode=two-wheeler&dir_action=navigate"
+                            val external = Intent(Intent.ACTION_VIEW, Uri.parse(mapsUrl))
                                 .addCategory(Intent.CATEGORY_DEFAULT)
                             try {
                                 context.startActivity(Intent.createChooser(external, QorzI18n.t("Open navigation in external map")))
@@ -2549,7 +2577,7 @@ private fun ActiveTripScreen(
                     shape = androidx.compose.foundation.shape.CircleShape,
                     color = Color.White,
                     shadowElevation = 3.dp
-                ) { Box(contentAlignment = Alignment.Center) { Text(QorzI18n.t("MAP"), color = Orange, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold) } }
+                ) { Box(contentAlignment = Alignment.Center) { Text(QorzI18n.t("MAPS"), color = Orange, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold) } }
             }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
