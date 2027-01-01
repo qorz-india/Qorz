@@ -20,6 +20,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.Settings
@@ -61,6 +62,7 @@ class FloatingBubbleService : Service() {
         private const val BOOKING_ALERT_CHANNEL_ID = "qorz_booking_alert"
         private const val SOCKET_URL = "wss://hero.qorz.in/ws/partner"
         private const val TAG = "BOOKING"
+        private const val BOOKING_RECOVERY_GRACE_MS = 10_000L
 
         @Volatile private var activeSocket: WebSocket? = null
 
@@ -109,6 +111,8 @@ class FloatingBubbleService : Service() {
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var activeBookingId: String? = null
+    private var activeBookingShownAtMs = 0L
+    private var consecutiveMissingRecoveryChecks = 0
     @Volatile private var appForeground = false
     private var reconnectDelayMs = 2000L
     private var reconnectScheduled = false
@@ -543,7 +547,24 @@ class FloatingBubbleService : Service() {
                     handler.post {
                         val currentId = activeBookingId
                         val currentStillOpen = (0 until bookings.length()).any { bookings.optJSONObject(it)?.optString("id") == currentId }
-                        if (!currentId.isNullOrBlank() && !currentStillOpen) stopAlertNow()
+                        if (!currentId.isNullOrBlank()) {
+                            if (currentStillOpen) {
+                                consecutiveMissingRecoveryChecks = 0
+                            } else {
+                                val shownForMs = SystemClock.elapsedRealtime() - activeBookingShownAtMs
+                                if (shownForMs < BOOKING_RECOVERY_GRACE_MS) {
+                                    consecutiveMissingRecoveryChecks = 0
+                                    Log.d(TAG, "Keeping new booking visible during recovery grace period")
+                                } else {
+                                    consecutiveMissingRecoveryChecks += 1
+                                    Log.w(TAG, "Active booking missing from recovery check " +
+                                        "$consecutiveMissingRecoveryChecks/2")
+                                    if (consecutiveMissingRecoveryChecks >= 2) stopAlertNow()
+                                }
+                            }
+                        } else {
+                            consecutiveMissingRecoveryChecks = 0
+                        }
                         if (activeBookingId.isNullOrBlank() && bookings.length() > 0) {
                             val next = bookings.optJSONObject(0) ?: return@post
                             val normalized = JSONObject(next.toString())
@@ -563,6 +584,8 @@ class FloatingBubbleService : Service() {
         if (bookingId.isBlank() || activeBookingId == bookingId) return
         if (activeBookingId != null) stopAlertNow()
         activeBookingId = bookingId
+        activeBookingShownAtMs = SystemClock.elapsedRealtime()
+        consecutiveMissingRecoveryChecks = 0
         if (persist) {
             val saved = JSONObject(data.toString()).put("booking_id", bookingId).toString()
             val stored = pendingBookingPrefs.edit().putString("payload", saved)
@@ -636,6 +659,8 @@ class FloatingBubbleService : Service() {
     private fun stopAlertNow() {
         val bookingId = activeBookingId
         activeBookingId = null
+        activeBookingShownAtMs = 0L
+        consecutiveMissingRecoveryChecks = 0
         invitationOverlay.hide()
         stopToneAndVibration()
         if (!bookingId.isNullOrBlank()) {
