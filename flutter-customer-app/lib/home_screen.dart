@@ -2198,30 +2198,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   if (originalFare > 0) Text('₹' + originalFare.toStringAsFixed(0), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: qorzInk)),
                 ]),
                 const SizedBox(height: 10),
-                if (current.pickup.isNotEmpty) RichText(text: TextSpan(style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk), children: [TextSpan(text: tx('Pickup').toUpperCase() + '  ', style: const TextStyle(color: Color(0xFF23834A))), TextSpan(text: current.pickup)])),
-                if (normalizedStatus == 'driver_arrived' && waitingFor != null) Padding(padding: const EdgeInsets.only(top: 5),
-                  child: Row(children: [
-                    const Icon(Icons.timer_outlined, size: 16, color: qorzOrange),
-                    const SizedBox(width: 5),
-                    Text(tx('Waiting time'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: qorzInk)),
-                    const Spacer(),
-                    Text('\${waitingFor.inMinutes.toString().padLeft(2, '0')}:\${waitingFor.inSeconds.remainder(60).toString().padLeft(2, '0')}',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: qorzOrange, fontFeatures: [FontFeature.tabularFigures()])),
-                  ])),
-                if (!searching && !onTrip && !arrived) Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [
-                  Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? tx('ETA') + '  ' + tx('Calculating…') : tx('ETA') + '  ' + tx('Location unavailable')) : tx('ETA') + '  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
-                  Expanded(child: Text(liveDistanceKm == null ? (locationPending ? tx('Distance') + '  ' + tx('Calculating…') : tx('Distance') + '  ' + tx('Location unavailable')) : tx('Distance') + '  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
-                ])),
-                if (!searching && !onTrip && !arrived && etaAt != null) Padding(padding: const EdgeInsets.only(top: 2),
-                  child: Text(tx('Expected arrival') + '  ${TimeOfDay.fromDateTime(etaAt).format(ctx)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
-
-                if (current.dropoff.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5), child: RichText(text: TextSpan(style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk), children: [TextSpan(text: tx('Drop').toUpperCase() + '  ', style: const TextStyle(color: qorzRed)), TextSpan(text: current.dropoff)]))),
-                if (!searching && onTrip) Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [
-                  Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? tx('ETA') + '  ' + tx('Calculating…') : tx('ETA') + '  ' + tx('Location unavailable')) : tx('ETA') + '  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
-                  Expanded(child: Text(liveDistanceKm == null ? (locationPending ? tx('Distance') + '  ' + tx('Calculating…') : tx('Distance') + '  ' + tx('Location unavailable')) : tx('Distance') + '  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
-                ])),
-                if (!searching && onTrip && etaAt != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(tx('Expected arrival') + '  ${TimeOfDay.fromDateTime(etaAt).format(ctx)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
-
         if (!searching)
           Padding(padding: const EdgeInsets.only(top: 7), child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             Expanded(flex: 6, child: Row(children: [
@@ -2242,6 +2218,39 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Container(margin: const EdgeInsets.only(top: 3), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5), decoration: BoxDecoration(color: const Color(0xFFF7F5F2), border: Border.all(color: const Color(0xFFB7B1A9), width: 1.2), borderRadius: BorderRadius.circular(6)), child: FittedBox(fit: BoxFit.scaleDown, child: Text(bookedVehiclePlate, maxLines: 1, style: const TextStyle(fontSize: 14, letterSpacing: 1.1, fontWeight: FontWeight.w900, color: qorzInk)))),
             ])),
           ])),
+
+                if (current.pickup.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [
+                  const Icon(Icons.trip_origin_rounded, color: Color(0xFF23834A), size: 17),
+                  const SizedBox(width: 7),
+                  Expanded(child: Text(current.pickup, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk))),
+                ])),
+                if (normalizedStatus == 'driver_arrived' && waitingFor != null) Padding(padding: const EdgeInsets.only(top: 5),
+                  child: Row(children: [
+                    const Icon(Icons.timer_outlined, size: 16, color: qorzOrange),
+                    const SizedBox(width: 5),
+                    Text(tx('Waiting time'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: qorzInk)),
+                    const Spacer(),
+                    Text('${waitingFor.inMinutes.toString().padLeft(2, '0')}:${waitingFor.inSeconds.remainder(60).toString().padLeft(2, '0')}',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: qorzOrange, fontFeatures: [FontFeature.tabularFigures()])),
+                  ])),
+                if (!searching && !onTrip && !arrived) Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [
+                  Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? tx('ETA') + '  ' + tx('Calculating…') : tx('ETA') + '  ' + tx('Location unavailable')) : tx('ETA') + '  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+                  Expanded(child: Text(liveDistanceKm == null ? (locationPending ? tx('Distance') + '  ' + tx('Calculating…') : tx('Distance') + '  ' + tx('Location unavailable')) : tx('Distance') + '  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+                ])),
+                if (!searching && !onTrip && !arrived && etaAt != null) Padding(padding: const EdgeInsets.only(top: 2),
+                  child: Text(tx('Expected arrival') + '  ${TimeOfDay.fromDateTime(etaAt).format(ctx)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
+
+                if (current.dropoff.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Row(children: [
+                  const Icon(Icons.location_on_rounded, color: qorzRed, size: 18),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(current.dropoff, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk))),
+                ])),
+                if (!searching && onTrip) Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [
+                  Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? tx('ETA') + '  ' + tx('Calculating…') : tx('ETA') + '  ' + tx('Location unavailable')) : tx('ETA') + '  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+                  Expanded(child: Text(liveDistanceKm == null ? (locationPending ? tx('Distance') + '  ' + tx('Calculating…') : tx('Distance') + '  ' + tx('Location unavailable')) : tx('Distance') + '  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+                ])),
+                if (!searching && onTrip && etaAt != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(tx('Expected arrival') + '  ${TimeOfDay.fromDateTime(etaAt).format(ctx)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
+
                 if (pickupNote.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8),
                   child: Text(tx('Pickup note') + ': ' + pickupNote, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))),
                 const SizedBox(height: 7),
