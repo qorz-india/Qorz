@@ -91,7 +91,30 @@ class FloatingBubbleService : Service() {
     private var windowManager: WindowManager? = null
     private var bubbleView: ImageView? = null
     private val invitationOverlay by lazy { HeroInvitationOverlay(this) }
-    internal fun handleInvitationAction(action:String, id:String) { invitationOverlay.hide(); sendBroadcast(Intent(this,BookingActionReceiver::class.java).setAction(action).putExtra("booking_id",id)) }
+    internal fun handleInvitationAction(action: String, id: String) {
+        invitationOverlay.hide()
+        var activityOpened = false
+        if (action == BookingActionReceiver.ACTION_ACCEPT && id.isNotBlank()) {
+            // The overlay tap is a direct user interaction. Open Hero immediately instead
+            // of relying on a BroadcastReceiver to launch an Activity from the background.
+            getSharedPreferences("qorz_partner_trip_state", MODE_PRIVATE)
+                .edit().putString("active_booking_id", id).apply()
+            val launch = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra("qorz_open_trip_booking_id", id)
+            }
+            activityOpened = try {
+                startActivity(launch)
+                true
+            } catch (error: Exception) {
+                Log.e(TAG, "Could not open Hero after invitation accept tap", error)
+                false
+            }
+        }
+        sendBroadcast(Intent(this, BookingActionReceiver::class.java).setAction(action)
+            .putExtra("booking_id", id)
+            .putExtra("qorz_activity_opened", activityOpened))
+    }
     private var locationManager: LocationManager? = null
     private var currentLocation: Location? = null
     private var socket: WebSocket? = null
@@ -184,6 +207,7 @@ class FloatingBubbleService : Service() {
         }
         if (intent?.action == ACTION_STOP || !online) {
             manuallyStopping = true
+            setBubbleShouldShow(false)
             sendOfflineAndClose()
             removeBubble()
             stopAlertNow()
@@ -223,10 +247,11 @@ class FloatingBubbleService : Service() {
             }
             ACTION_APP_FOREGROUND, ACTION_ENABLE -> {
                 appForeground = true
-                // Foreground uses only the in-app invitation card.
+                // Keep the required floating shortcut visible for the entire Online session.
+                // Booking invitations themselves use the in-app card while foregrounded.
                 invitationOverlay.hide()
-                setBubbleShouldShow(false)
-                removeBubble()
+                setBubbleShouldShow(true)
+                showBubble()
             }
             ACTION_RECOVER, null -> {
                 // START_STICKY restarts the service with a null intent after process death.
