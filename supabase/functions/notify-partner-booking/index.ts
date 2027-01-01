@@ -146,148 +146,27 @@ Deno.serve(async (req) => {
   
   }
 
-  const { data: targets, error: targetsError } = await admin.rpc("qorz_partner_dispatch_targets", { p_booking_id: bookingId });
-  if (targetsError) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, error: "Could not calculate eligible Partner targets: " + targetsError.message }, realtimeOk ? 200 : 500);
-  const calculatedTargetIds = Array.from(new Set<string>((targets || []).flatMap((row: any) => typeof row?.user_id === "string" && row.user_id.length > 0 ? [row.user_id] : [])));
-  if (!calculatedTargetIds.length) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, message: "No eligible online Partner within 5 km; nearest matching Partner not available", sent: 0 });
-  // A Partner who manually rejected or timed out this booking must not be notified again.
-  const { data: declines, error: declineLookupError } = await admin
-    .from("partner_booking_responses")
-    .select("partner_user_id")
-    .eq("booking_id", bookingId)
-    .in("partner_user_id", calculatedTargetIds);
-  if (declineLookupError) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, error: "Could not filter previously declined Partners: " + declineLookupError.message }, realtimeOk ? 200 : 500);
-  const declinedIds = new Set((declines || []).map((row: any) => String(row.partner_user_id)));
-  const targetIds = calculatedTargetIds.filter((id: string) => !declinedIds.has(String(id)));
-  if (!targetIds.length) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, message: "All eligible Partners have already declined this booking", eligible_partners: 0, sent: 0 });
-
-  const { data: tokens, error: tokenError } = await admin
-    .from("partner_push_tokens")
-    .select("user_id,token")
-    .in("user_id", targetIds);
-  if (tokenError) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, error: "Could not load Partner push tokens: " + tokenError.message }, realtimeOk ? 200 : 500);
-  const distanceByUser = new Map((targets || []).map((row: any) => [row.user_id, Number(row.distance_km)]));
-  const tokenRows = (tokens || []).map((row: any) => ({ user_id: row.user_id, token: String(row.token || "") })).filter((row: any) => row.token);
-  const uniqueTokens = Array.from(new Map(tokenRows.map((row: any) => [row.token, row])).values());
-  if (!uniqueTokens.length) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, message: "Eligible Partners are online but have not registered an FCM token", targets: targetIds.length, sent: 0 });
-
-  if (!serviceAccountRaw) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, error: "FIREBASE_SERVICE_ACCOUNT_JSON secret is not configured" }, realtimeOk ? 200 : 503);
-  let serviceAccount: any;
-  try { serviceAccount = JSON.parse(serviceAccountRaw); } catch { return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, error: "FIREBASE_SERVICE_ACCOUNT_JSON must contain valid service-account JSON" }, realtimeOk ? 200 : 500); }
-  if (!serviceAccount.project_id || !serviceAccount.client_email || !serviceAccount.private_key) {
-    return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, error: "Firebase service account is missing project_id, client_email or private_key" }, realtimeOk ? 200 : 500);
-  }
-
-  try {
-    const accessToken = await firebaseAccessToken(serviceAccount);
-    let deliveryTokens = uniqueTokens;
-    if (internalScheduledDispatch) {
-      const candidateUsers = Array.from(new Set(uniqueTokens.map((row: any) => String(row.user_id))));
-      const { data: claimed, error: claimError } = await admin.rpc("qorz_claim_scheduled_dispatch_targets", {
-        p_booking_id: bookingId,
-        p_partner_user_ids: candidateUsers,
-        p_cooldown_seconds: 300,
-      });
-      if (claimError) return json({ error: "Could not safely claim scheduled Hero notifications" }, 500);
-      const claimedUsers = new Set((claimed || []).map((row: any) => String(row.partner_user_id)));
-      deliveryTokens = uniqueTokens.filter((row: any) => claimedUsers.has(String(row.user_id)));
-      if (!deliveryTokens.length) {
-        return json({ booking_id: bookingId, scheduled: true, eligible_partners: targetIds.length,
-          registered_tokens: uniqueTokens.length, attempted_tokens: 0, sent: 0, failed: 0,
-          skipped_recently_notified: candidateUsers.length });
-      }
-    }
-    const km = Number(booking.booking_details?.distance_km ?? booking.booking_details?.distance ?? 0);
-    const data = {
-      type: "new_booking",
-      qorz_booking: "true",
-      booking_id: booking.id,
-      booking_code: booking.booking_code || "",
-      title: "New QORZ Booking",
-      pickup: booking.pickup || "Pickup",
-      drop: booking.dropoff || "Drop",
-      fare: String(booking.estimated_fare || 0),
-      km: Number.isFinite(km) ? km.toFixed(1) : "—",
-      vehicle_type: booking.vehicle_type || "",
-    };
-    const results = await Promise.all(deliveryTokens.map(async (tokenRow: any) => {
-      const response = await fetch(`https://fcm.googleapis.com/v1/projects/${serviceAccount.project_id}/messages:send`, {
-        method: "POST",
-        headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: {
-            token: tokenRow.token,
-            data: { ...data, pickup_distance_km: Number.isFinite(distanceByUser.get(tokenRow.user_id)) ? Number(distanceByUser.get(tokenRow.user_id)).toFixed(1) : "—" },
-            android: { priority: "HIGH", ttl: internalScheduledDispatch ? "3600s" : "60s" },
-          },
-        }),
-      });
-      const result = await response.json().catch(() => ({}));
-      return { user_id: String(tokenRow.user_id), ok: response.ok, result, token: tokenRow.token };
-    }));
-    if (internalScheduledDispatch) {
-      const successfulUsers = new Set(results.filter((result) => result.ok).map((result) => result.user_id));
-      const claimedUsers = Array.from(new Set(deliveryTokens.map((row: any) => String(row.user_id))));
-      const retryUsers = claimedUsers.filter((userId) => !successfulUsers.has(userId));
-      if (retryUsers.length) {
-        const { error: releaseError } = await admin.from("scheduled_booking_dispatch_attempts")
-          .delete().eq("booking_id", bookingId).in("partner_user_id", retryUsers);
-        if (releaseError) return json({ error: "FCM delivery failed and retry claims could not be released" }, 502);
-      }
-    }
-    const sent = results.filter((result) => result.ok).length;
-    const failedRows = results.filter((result) => !result.ok);
-    const failures = failedRows.slice(0, 5).map(({ result }: any) => ({
-      status: result?.error?.status || "UNKNOWN",
-      code: result?.error?.details?.find((item: any) => item?.errorCode)?.errorCode || null,
-      message: result?.error?.message || "FCM send failed",
-    }));
-    console.error("QORZ FCM booking dispatch", {
-      booking_id: bookingId,
-      realtime_ok: realtimeOk,
-      realtime_status: realtimeStatus,
-      eligible_partners: targetIds.length,
-      registered_tokens: uniqueTokens.length,
-      sent,
-      failed: failedRows.length,
-      failures,
-    });
-    const invalidTokens = failedRows
-      .filter(({ result }: any) => result?.error?.details?.some((item: any) => item?.errorCode === "UNREGISTERED"))
-      .map(({ token }: any) => token);
-    if (invalidTokens.length) {
-      const { error: cleanupError } = await admin.from("partner_push_tokens").delete().in("token", invalidTokens);
-      if (cleanupError) console.error("QORZ stale FCM token cleanup failed", cleanupError.message);
-    }
-    if (internalScheduledDispatch) {
-      return json({
-        ok: sent > 0,
-        booking_id: bookingId,
-        scheduled: true,
-        eligible_partners: targetIds.length,
-        registered_tokens: uniqueTokens.length,
-        attempted_tokens: deliveryTokens.length,
-        sent,
-        failed: failedRows.length,
-        failures,
-      }, failedRows.length ? 502 : 200);
-    }
-    const delivered = realtimeOk || sent > 0;
+  // Hero booking invitations are delivered by the live WebSocket and the
+  // foreground-service overlay/recovery flow. Do not send new-booking FCM
+  // notifications to Hero devices; Customer status notifications use the
+  // separate customer_push_tokens pipeline.
+  if (internalScheduledDispatch) {
     return json({
-      ok: delivered,
+      ok: true,
       booking_id: bookingId,
-      channel: "realtime_websocket+fcm",
-      realtime_ok: realtimeOk,
-      realtime_status: realtimeStatus,
-      eligible_partners: targetIds.length,
-      registered_tokens: uniqueTokens.length,
-      sent,
-      failed: failedRows.length,
-      failures,
-    }, delivered ? 200 : 502);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "FCM delivery failed";
-    console.error("QORZ FCM booking dispatch failed", { booking_id: bookingId, message, realtime_ok: realtimeOk });
-    return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, push_error: message }, realtimeOk ? 200 : 502);
+      scheduled: true,
+      channel: "hero_overlay_recovery",
+      sent: 1,
+      fcm_disabled: true,
+    });
   }
+  return json({
+    ok: realtimeOk,
+    booking_id: bookingId,
+    channel: "hero_websocket_overlay",
+    realtime_ok: realtimeOk,
+    realtime_status: realtimeStatus,
+    sent: realtimeOk ? 1 : 0,
+    failed: realtimeOk ? 0 : 1,
+  }, realtimeOk ? 200 : 502);
 });
