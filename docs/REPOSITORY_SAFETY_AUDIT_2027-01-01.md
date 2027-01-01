@@ -70,3 +70,12 @@ These histories cannot safely be consolidated by a blind merge or by copying one
 - Read-only comparisons and selected source inspections expanded to Hero, Customer, main, and Hero backend feature branch.
 - Created a separate non-production Hero image-preservation patch branch; no production branch changed.
 - The audit branch contains this report. No merge, APK release, production website deployment, or live Supabase modification has been performed.
+
+
+## Source-size and branch inventory findings
+- Repository branch search returned 54 branches (including the two new audit/safety branches). Branch cleanup should be based on PR/commit ancestry and build references, not names or age alone.
+- The Hero `MainActivity.kt` is 4,722 lines and combines authentication/session, payments, dashboard/trip actions, map/POI, seat sharing, registration and UI. It is a strong modularization candidate, but splitting it is high-risk and must be behavior-preserving with compile/test checkpoints.
+- Customer `home_screen.dart` is 4,588 lines and combines booking flow, scheduling, search, tracking, billing, rating, profile, support and navigation. It should be decomposed by feature after dependency mapping and baseline tests.
+- Website `app/page.tsx` on main is 3,839 lines and combines customer web booking UI and business logic. It also needs staged extraction into feature components/hooks/services, not a wholesale rewrite.
+- Customer `customer_data_service.dart` is 500 lines and already provides a useful service boundary; preserve its API contract while extracting additional services.
+- A first source-size inventory has been added to this audit. No large source file has been split yet; doing so before baseline tests would risk changing app behavior.
