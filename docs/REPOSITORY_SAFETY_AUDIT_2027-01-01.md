@@ -49,3 +49,24 @@ These histories cannot safely be consolidated by a blind merge or by copying one
 - Created the audit branch.
 - Read-only branch comparisons and selected source/workflow inspections completed.
 - No source restructuring, deletion, production deployment, APK publishing, or live database modification performed.
+
+
+## Follow-up findings (verified by source inspection)
+- The Hero Gradle release config currently uses `signingConfigs.getByName("debug")`. Production signing must be configured and verified separately before release distribution.
+- The Hero Gradle file's raster conversion task used `cwebp -q 90` and deleted the staged PNG/JPEG originals. This reduces image fidelity in built resources. A non-production safety patch has been committed on `fix/hero-preserve-original-image-assets-20270101` (commit `cce0b2b8977e6c27083fed90e97baece4718a07d`) to remove that conversion task and let Android consume original source resources. The patch is isolated, one file only, and has not been merged or deployed. It still requires a CI build/test before adoption.
+- Customer launcher generation uses PNG output with Pillow's `optimize=True`; that is lossless PNG encoding, not lossy recompression. It is not the same issue as the Hero WebP quality-90 conversion.
+- Customer README describes `flutter-customer-app/` as a splash/login-only isolated app, but the actual source tree contains a full Home/booking app. Its README is stale and must be corrected only after source-of-truth branch is chosen.
+- `flutter-customer/` README explicitly says it is a migration scaffold and not release-ready; it lacks production parity and should not be treated as the primary Customer APK source.
+- The root README on main says standalone Kotlin is not included, while Hero branch contains `native-android/`. Documentation should be aligned after the app source is integrated.
+- Booking ratings migration definitions are materially different:
+  - main's `20261231145824_create_booking_ratings.sql` grants authenticated participant SELECT and denies authenticated writes.
+  - Hero/Customer `20261231063000_booking_ratings.sql` adds a 500-character comment constraint and booking index, enables RLS, revokes access from public/anon/authenticated, and grants service_role.
+  - Hero feature branch adds an additional idempotent constraint migration `20270101091000_booking_ratings_access_and_constraints.sql`.
+  These are not interchangeable migration files. The live Supabase migration ledger and current schema must be checked before deciding which migration is already applied or which follow-up is required.
+- `feat/hero-booking-and-document-push-20270101` modifies the Partner booking notification function to add realtime dispatch to `https://hero.qorz.in/ws/dispatch` and retain FCM delivery. This is a backend behavior change that must be reviewed against the deployed API and Hero app deduplication behavior before integration.
+- Backend API/Edge Function check workflows are present on the Hero feature branch but have branch-specific triggers; they do not automatically protect every integration branch.
+
+## Current action status (updated)
+- Read-only comparisons and selected source inspections expanded to Hero, Customer, main, and Hero backend feature branch.
+- Created a separate non-production Hero image-preservation patch branch; no production branch changed.
+- The audit branch contains this report. No merge, APK release, production website deployment, or live Supabase modification has been performed.
