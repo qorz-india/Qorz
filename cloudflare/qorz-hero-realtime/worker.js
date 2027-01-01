@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { shouldPersistPresence } from "./presence-throttle.js";
 
 const SUPABASE_URL = "https://wuoxlqhjguyvbehfhlot.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-";
@@ -177,6 +178,7 @@ export class PartnerHub extends DurableObject {
     super(ctx, env);
     this.ctx = ctx;
     this.env = env;
+    this.presenceWrites = new Map();
   }
 
   async fetch(request) {
@@ -252,6 +254,18 @@ export class PartnerHub extends DurableObject {
   }
 
   async persistLocation(state, online) {
+    const now = Date.now();
+    const lastPersistedAt = Number(state.lastPersistedAt || 0);
+    if (online && !shouldPersistPresence(lastPersistedAt, now)) return null;
+
+    // Do not queue every GPS event behind a slow request. A later event will retry
+    // after the in-flight write finishes; offline transitions wait and persist immediately.
+    const inFlight = this.presenceWrites.get(state.userId);
+    if (inFlight) {
+      if (online) return null;
+      await inFlight.catch(() => null);
+    }
+
     const body = { action: "presence", online };
     if (online && Number.isFinite(state.lat) && Number.isFinite(state.lng)) {
       body.latitude = state.lat;
@@ -259,16 +273,31 @@ export class PartnerHub extends DurableObject {
       body.bearing = Number(state.bearing || 0);
       body.speed = Number(state.speed || 0);
     }
-    const response = await fetch("https://hero.qorz.in/api/partner/native-push", {
-      method: "POST",
-      headers: {
-        "Authorization": "Bearer " + state.accessToken,
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-      },
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) console.error("BOOKING: Presence update failed", state.userId, response.status);
+    const write = (async () => {
+      const response = await fetch("https://hero.qorz.in/api/partner/native-push", {
+        method: "POST",
+        headers: {
+          "Authorization": "Bearer " + state.accessToken,
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) {
+        console.error("BOOKING: Presence update failed", state.userId, response.status);
+        return null;
+      }
+      return Date.now();
+    })();
+    this.presenceWrites.set(state.userId, write);
+    try {
+      return await write;
+    } catch (error) {
+      console.error("BOOKING: Presence update error", state.userId, String(error));
+      return null;
+    } finally {
+      if (this.presenceWrites.get(state.userId) === write) this.presenceWrites.delete(state.userId);
+    }
   }
 
   async webSocketMessage(ws, message) {
@@ -296,7 +325,12 @@ export class PartnerHub extends DurableObject {
       state.isOnline = data.is_online === true;
       state.lastHeartbeat = Date.now();
       ws.serializeAttachment(state);
-      await this.persistLocation(state, state.isOnline);
+      const persistedAt = await this.persistLocation(state, state.isOnline);
+      if (persistedAt != null) {
+        const latestState = ws.deserializeAttachment() || state;
+        latestState.lastPersistedAt = persistedAt;
+        ws.serializeAttachment(latestState);
+      }
       if (data.type === "heartbeat") {
         console.log("BOOKING: Heartbeat received", state.userId);
         await this.dispatchPendingForConnectedHeroes();
@@ -312,7 +346,12 @@ export class PartnerHub extends DurableObject {
     if (data.type === "offline") {
       state.isOnline = false;
       ws.serializeAttachment(state);
-      await this.persistLocation(state, false);
+      const persistedAt = await this.persistLocation(state, false);
+      if (persistedAt != null) {
+        const latestState = ws.deserializeAttachment() || state;
+        latestState.lastPersistedAt = persistedAt;
+        ws.serializeAttachment(latestState);
+      }
       try { ws.send(JSON.stringify({ type: "OFFLINE_ACK" })); } catch {}
       try { ws.close(1000, "Hero went offline"); } catch {}
       return;
