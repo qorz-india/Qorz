@@ -693,11 +693,15 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
 
     override fun onStart() {
         super.onStart()
-        if (isPartnerOnline()) startService(Intent(this, FloatingBubbleService::class.java).setAction(FloatingBubbleService.ACTION_APP_FOREGROUND))
+        if (isPartnerOnline()) {
+            startService(Intent(this, FloatingBubbleService::class.java).setAction(FloatingBubbleService.ACTION_APP_FOREGROUND))
+        }
     }
 
     override fun onStop() {
-        if (isPartnerOnline()) startForegroundService(Intent(this, FloatingBubbleService::class.java).setAction(FloatingBubbleService.ACTION_APP_BACKGROUND))
+        if (isPartnerOnline()) {
+            startForegroundService(Intent(this, FloatingBubbleService::class.java).setAction(FloatingBubbleService.ACTION_APP_BACKGROUND))
+        }
         super.onStop()
     }
 
@@ -827,6 +831,25 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
     }
 
     fun clearPartnerSession() { try { securePrefs().edit().clear().commit() } catch (error: Exception) { Log.e("QORZ_AUTH", "Could not clear encrypted Hero session", error) } }
+
+    fun logoutPartner(onComplete: () -> Unit) {
+        val wasOnline = isPartnerOnline()
+        // Flip local state and stop the overlay service immediately. This removes the
+        // floating bubble and closes the live socket before the logout network call.
+        setPartnerOnline(false)
+        lifecycleScope.launch {
+            if (wasOnline && partnerAccessToken().isNotBlank()) {
+                try {
+                    val result = syncPartnerPresence(false)
+                    if (!result.ok) Log.w("QORZ_AUTH", "Hero logout presence sync failed: ${result.message}")
+                } catch (error: Exception) {
+                    Log.w("QORZ_AUTH", "Hero logout presence sync failed; local session will still close", error)
+                }
+            }
+            clearPartnerSession()
+            onComplete()
+        }
+    }
 }
 
 data class ApiResult(val ok: Boolean, val body: JSONObject, val message: String)
@@ -1028,7 +1051,7 @@ private fun QorzHeroApp() {
                 showDashboard -> Box(Modifier.fillMaxSize()) {
                     // Keep the authenticated dashboard and MapLibre view mounted beneath the splash.
                     // This prevents a second initialization when the splash overlay disappears.
-                    PartnerDashboardScreen(onLogout = { activity.clearPartnerSession(); showDashboard = false })
+                    PartnerDashboardScreen(onLogout = { activity.logoutPartner { showDashboard = false } })
                     if (showSplash) SplashScreen()
                 }
                 showSplash -> SplashScreen()
