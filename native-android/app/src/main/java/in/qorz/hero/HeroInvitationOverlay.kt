@@ -94,9 +94,20 @@ internal class HeroInvitationOverlay(private val service: FloatingBubbleService)
         row.addView(ignore,LinearLayout.LayoutParams(0,dp(48),1f).apply{leftMargin=dp(6)})
         root.addView(row,LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8)})
         val m=service.resources.displayMetrics
-        val scroll=ScrollView(service).apply { isFillViewport=true; addView(root,android.widget.FrameLayout.LayoutParams(-1,android.widget.FrameLayout.LayoutParams.WRAP_CONTENT)) }
-        val params=WindowManager.LayoutParams(m.widthPixels-dp(24),(m.heightPixels*0.40f).toInt(),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.TOP or Gravity.CENTER_HORIZONTAL;y=dp(48)}
-        try{wm.addView(scroll,params);view=scroll}catch(_:Exception){view=null}
+        // Measure the card from its actual content. A fixed 40%-screen ScrollView
+        // made the card fill the viewport and left a large empty area under the actions.
+        // WRAP_CONTENT keeps Accept/Ignore visible without requiring a scroll gesture.
+        val params=WindowManager.LayoutParams(
+            m.widthPixels-dp(24),
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity=Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y=dp(48)
+        }
+        try{wm.addView(root,params);view=root}catch(_:Exception){view=null}
     }
 }
 
