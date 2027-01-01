@@ -1549,9 +1549,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     setState(() => bookingBusy = true);
     try {
-      await _loadBookings();
-      final active = bookings.where((b) => !b.isCancelled && !b.isCompleted).toList();
-      if (active.isNotEmpty) throw Exception('You already have an active booking. Check My Bookings before creating another.');
+      // Use a targeted existence check instead of loading up to 50 booking rows.
+      // This preserves the existing active-status rule while avoiding a slow full-history
+      // fetch on the critical booking-create path.
+      final hasActiveBooking = await data.hasActiveBooking();
+      if (hasActiveBooking) throw Exception('You already have an active booking. Check My Bookings before creating another.');
       final uid = await storage.read(key: 'customer_user_id');
       if (uid == null || uid.isEmpty) throw Exception('Customer session is missing. Please log in again.');
       final cityTrip = isDriver ? driverTripArea == 'city' : _isCityTrip(origin, enteredTarget);
