@@ -51,11 +51,13 @@ after update of status, pickup, dropoff, service_type, vehicle_type, booking_det
 on public.bookings
 for each row execute function public.qorz_notify_partner_booking_updates();
 
-do $$
+do $
+declare
+  existing_job record;
 begin
-  if exists (select 1 from cron.job where jobname = 'qorz-hero-document-expiry-reminders') then
-    perform cron.unschedule('qorz-hero-document-expiry-reminders');
-  end if;
+  for existing_job in select jobid from cron.job where jobname = 'qorz-hero-document-expiry-reminders' loop
+    perform cron.unschedule(existing_job.jobid);
+  end loop;
   perform cron.schedule(
     'qorz-hero-document-expiry-reminders',
     '30 3 * * *',
