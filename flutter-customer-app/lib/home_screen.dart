@@ -2199,11 +2199,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ]),
                 const SizedBox(height: 10),
                 if (current.pickup.isNotEmpty) RichText(text: TextSpan(style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk), children: [TextSpan(text: tx('Pickup').toUpperCase() + '  ', style: const TextStyle(color: Color(0xFF23834A))), TextSpan(text: current.pickup)])),
-                if (!searching && !onTrip) Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [
+                if (normalizedStatus == 'driver_arrived' && waitingFor != null) Padding(padding: const EdgeInsets.only(top: 5),
+                  child: Row(children: [
+                    const Icon(Icons.timer_outlined, size: 16, color: qorzOrange),
+                    const SizedBox(width: 5),
+                    Text(tx('Waiting time'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: qorzInk)),
+                    const Spacer(),
+                    Text('\${waitingFor.inMinutes.toString().padLeft(2, '0')}:\${waitingFor.inSeconds.remainder(60).toString().padLeft(2, '0')}',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: qorzOrange, fontFeatures: [FontFeature.tabularFigures()])),
+                  ])),
+                if (!searching && !onTrip && !arrived) Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [
                   Expanded(child: Text(liveEtaMinutes == null ? (locationPending ? tx('ETA') + '  ' + tx('Calculating…') : tx('ETA') + '  ' + tx('Location unavailable')) : tx('ETA') + '  ${liveEtaMinutes!.ceil()} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
                   Expanded(child: Text(liveDistanceKm == null ? (locationPending ? tx('Distance') + '  ' + tx('Calculating…') : tx('Distance') + '  ' + tx('Location unavailable')) : tx('Distance') + '  ${liveDistanceKm!.toStringAsFixed(1)} km', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
                 ])),
-                if (!searching && !onTrip && etaAt != null) Padding(padding: const EdgeInsets.only(top: 2),
+                if (!searching && !onTrip && !arrived && etaAt != null) Padding(padding: const EdgeInsets.only(top: 2),
                   child: Text(tx('Expected arrival') + '  ${TimeOfDay.fromDateTime(etaAt).format(ctx)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF786F66)))),
 
                 if (current.dropoff.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5), child: RichText(text: TextSpan(style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: qorzInk), children: [TextSpan(text: tx('Drop').toUpperCase() + '  ', style: const TextStyle(color: qorzRed)), TextSpan(text: current.dropoff)]))),
@@ -2236,10 +2245,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 if (pickupNote.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8),
                   child: Text(tx('Pickup note') + ': ' + pickupNote, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: qorzInk))),
                 const SizedBox(height: 7),
-                if (normalizedStatus == 'driver_arrived' && waitingFor != null) Padding(padding: const EdgeInsets.only(top: 4),
-                  child: Text(tx('Waiting time') + '  ${waitingFor.inMinutes} min ${waitingFor.inSeconds.remainder(60)} sec', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: qorzOrange))),
-
-                const SizedBox(height: 10),
+const SizedBox(height: 10),
                 if (normalizedStatus == 'driver_arrived' || normalizedStatus == 'arrived') Text(tx('Hero has confirmed arrival. Please contact QORZ Support for cancellation assistance.'), style: TextStyle(fontSize: 11, color: qorzRed, fontWeight: FontWeight.w700)),
                 Row(children: [
                   if (!searching && current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty)
@@ -2536,6 +2542,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // Poll the persisted booking state as well as GPS so every booking stage advances automatically,
     // including when a realtime event is missed or the socket reconnects.
     timer = Timer.periodic(const Duration(seconds: 3), (_) => refreshTracking(refreshBooking: true));
+    // UI-only one-second tick; the backend arrival timestamp remains authoritative.
+    final waitingUiTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!trackingClosed && current.status.toLowerCase() == 'driver_arrived') {
+        try { refreshDialog(() {}); } catch (_) {}
+      }
+    });
     unawaited(refreshTracking(refreshBooking: true));
     try {
       final watch = await data.watchBooking(booking.id, () => unawaited(refreshTracking(refreshBooking: true)));
@@ -2545,6 +2557,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     trackingClosed = true;
     _activeTrackingRefresh = null;
     timer.cancel();
+    waitingUiTimer.cancel();
     if (realtimeWatch != null) unawaited(realtimeWatch.close());
   }
 
