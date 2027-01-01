@@ -2,6 +2,9 @@ name: QORZ Hero Native Android Build
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - native-android-partner
   push:
     branches:
       - native-android-partner
@@ -12,6 +15,7 @@ on:
       - hero-background-recovery-fcm-20261231
       - hero-background-recovery-final-20261231
       - fix/hero-40-percent-overlay-trip-stability-20270101
+      - hero-launcher-icon-maplibre-nav
 
 concurrency:
   group: qorz-hero-native-${{ github.ref }}
