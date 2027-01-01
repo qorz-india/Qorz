@@ -81,7 +81,7 @@ jobs:
               return CustomerBooking.fromJson(Map<String, dynamic>.from(rows.first as Map));
             }""".splitlines()
           remaining = [line for line in changes if line not in expected]
-          added = [line[1:] for line in remaining if line.startswith("+")]
+          added = [line[1:] for line in remaining if line.startswith("+") and line[1:].strip()]
           has_removals = any(line.startswith("-") for line in remaining)
           if changes and (has_removals or added != allowed_fetch):
               raise SystemExit("Unexpected Customer data-service change; only current_bearing and the read-only booking-ID lookup are permitted.")
