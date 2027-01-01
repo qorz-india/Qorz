@@ -47,6 +47,7 @@ const statusText: Record<string, string> = {
   arrived: "Your QORZ Hero has arrived at the pickup location.",
   trip_started: "Your trip has started. Have a safe journey!",
   in_progress: "Your trip is in progress.",
+  ongoing: "Your trip is in progress.",
   completed: "Your QORZ trip has been completed.",
   cancelled: "Your QORZ booking has been cancelled.",
   rejected: "Your QORZ booking request was not accepted.",
