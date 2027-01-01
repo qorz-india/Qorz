@@ -1672,7 +1672,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                         label = "partnerTabSlide"
                     ) { animatedTab ->
                     when {
-                        loading || pendingAcceptedBookingId.isNotBlank() -> Box(
+                        loading -> Box(
                             Modifier.fillMaxSize().padding(22.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1757,6 +1757,39 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                             PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout, { name -> activity.updateHeroProfile(name) }, { scope.launch { refresh(showLoader = false) } })
                         }
                     }
+                    }
+                    if (pendingAcceptedBookingId.isNotBlank() && !loading &&
+                        activeBooking?.optString("id") != pendingAcceptedBookingId) {
+                        Surface(
+                            modifier = Modifier.align(Alignment.TopCenter)
+                                .fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFFFFF4E5),
+                            shadowElevation = 4.dp,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFD3A5))
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        QorzI18n.t("Booking accepted"),
+                                        color = Color(0xFF5C3410),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                    Text(
+                                        message.ifBlank { QorzI18n.t("Trip details are still syncing.") },
+                                        color = Color(0xFF6B4B2D),
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                TextButton(onClick = { recoverAcceptedBooking(pendingAcceptedBookingId) }) {
+                                    Text(QorzI18n.t("RETRY"), color = Orange, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                     }
                 }
             }
