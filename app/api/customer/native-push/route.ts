@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
     if (!customer) {
       return NextResponse.json({ error: "This account is not a QORZ Customer account." }, { status: 403 });
     }
-    if (customer.is_blocked === true) {
+    if (customer.is_blocked === true && action === "register") {
       return NextResponse.json({ error: "This QORZ Customer account is blocked." }, { status: 403 });
     }
 
