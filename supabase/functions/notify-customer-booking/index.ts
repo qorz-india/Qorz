@@ -48,7 +48,7 @@ const statusText: Record<string, string> = {
   trip_started: "Your trip has started. Have a safe journey!",
   in_progress: "Your trip is in progress.",
   ongoing: "Your trip is in progress.",
-  completed: "Your QORZ trip has been completed.",
+  completed: "Your QORZ trip is complete. Your bill is ready.",
   cancelled: "Your QORZ booking has been cancelled.",
   rejected: "Your QORZ booking request was not accepted.",
   expired: "Your QORZ booking request has expired.",
