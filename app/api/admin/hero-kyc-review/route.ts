@@ -49,37 +49,15 @@ export async function POST(request: NextRequest) {
     if (action === "document") {
       const key = String(body.document_key || "");
       const status = String(body.status || "");
-      const allowed = ["profilePhoto","aadhaarFront","aadhaarBack","panCard","licenseFront","licenseBack","rcDocument","vehicleInsurance","fitnessCertificate","roadTax","vehiclePermit","bankAccount"];
-      if (!allowed.includes(key) || !["verified","rejected","pending"].includes(status))
-        return NextResponse.json({ error: "Invalid document review status." }, { status: 400 });
-      fields[key] = status;
-      const vehicleKeys = ["rcDocument","vehicleInsurance","fitnessCertificate","roadTax","vehiclePermit"];
-      const identityKeys = ["profilePhoto","aadhaarFront","aadhaarBack","panCard","licenseFront","licenseBack","bankAccount"];
-      const patch: Record<string, unknown> = {
-        document_review: { ...review, fields, updated_at: new Date().toISOString(), last_reviewed_at: new Date().toISOString(), reviewed_by: adminUser.id },
-        is_online: false
-      };
-      if (vehicleKeys.includes(key)) {
-        patch.vehicle_documents_status = "admin_review";
-        patch.duty_eligibility_status = "blocked";
-        patch.kyc_status = "vehicle_pending";
-      } else if (identityKeys.includes(key)) {
-        patch.identity_verification_status = "pending";
-        patch.identity_name_match_status = "pending";
-        patch.identity_face_match_status = "pending";
-        patch.identity_face_match_score = null;
-        patch.identity_review_reason = "Identity or bank document review changed; Admin verification required.";
-        patch.approval_status = "pending";
-        patch.kyc_status = "identity_pending";
-      }
-      const { error: saveError } = await admin.from("driver_profiles").update(patch).eq("user_id", userId);
+      const { data: result, error: saveError } = await admin.rpc("qorz_admin_review_hero_document", {
+        p_hero_user_id: userId,
+        p_admin_user_id: adminUser.id,
+        p_document_key: key,
+        p_status: status
+      });
       if (saveError) throw saveError;
-      if (identityKeys.includes(key)) {
-        const { error: applicationError } = await admin.from("partner_applications")
-          .update({ approval_status: "pending", updated_at: new Date().toISOString() }).eq("user_id", userId);
-        if (applicationError) throw applicationError;
-      }
-      return NextResponse.json({ ok: true, document_key: key, status });
+      if (!result?.ok) return NextResponse.json({ error: "KYC document review was not saved." }, { status: 409 });
+      return NextResponse.json(result);
     }
 
     if (action === "identity") {
@@ -180,38 +158,16 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === "approve") {
-      const requiredIdentity = ["profilePhoto","aadhaarFront","aadhaarBack","panCard","licenseFront","licenseBack","bankAccount"];
-      const missingIdentity = requiredIdentity.filter(key => fields[key] !== "verified");
-      const uploadedPaths = (details.document_paths && typeof details.document_paths === "object" ? details.document_paths : {}) as Record<string,string>;
-      const identityPaths: Record<string, string | null> = {
-        profilePhoto: profile.profile_photo_path || uploadedPaths.selfie || null,
-        aadhaarFront: uploadedPaths.aadhaar_front || null,
-        aadhaarBack: uploadedPaths.aadhaar_back || null,
-        panCard: uploadedPaths.pan_card || null,
-        licenseFront: profile.license_front_path || null,
-        licenseBack: profile.license_back_path || null
-      };
-      const missingFiles = Object.entries(identityPaths).filter(([,value]) => !value).map(([key]) => key);
-      if (profile.identity_verification_status !== "auto_approved" || profile.identity_name_match_status !== "matched") {
-        return NextResponse.json({ error: "Identity requires completed Admin Review and exact name matching before final approval." }, { status: 409 });
-      }
-      if (missingIdentity.length || missingFiles.length) return NextResponse.json({ error: "Mandatory identity/bank checks incomplete. Missing review: " + missingIdentity.join(", ") + ". Missing uploads: " + missingFiles.join(", ") }, { status: 409 });
-      if (!bankDetails?.account_holder || !bankDetails?.account_number || !bankDetails?.ifsc) {
-        return NextResponse.json({ error: "Complete bank account holder name, account number and IFSC before approval." }, { status: 409 });
-      }
-      if (profile.driver_type !== "spare_driver") {
-        const vehicleFiles = [profile.rc_document_path, profile.insurance_document_path || uploadedPaths.insurance, profile.fc_document_path || uploadedPaths.fc, profile.road_tax_document_path || uploadedPaths.road_tax, profile.permit_document_path || uploadedPaths.permit];
-        if (profile.vehicle_documents_status !== "approved" || vehicleFiles.some(value => !value)) {
-          return NextResponse.json({ error: "All five vehicle documents must be uploaded, verified and have future expiry dates before final approval." }, { status: 409 });
-        }
-      }
-      const { error: saveError } = await admin.from("driver_profiles").update({
-        approval_status: "approved", is_active: true, is_online: false, deactivation_reason: null,
-        kyc_status: "approved", kyc_reviewed_at: new Date().toISOString(), kyc_reviewed_by: adminUser.id
-      }).eq("user_id", userId);
+      const { data: result, error: saveError } = await admin.rpc("qorz_admin_approve_hero_kyc", {
+        p_hero_user_id: userId,
+        p_admin_user_id: adminUser.id
+      });
       if (saveError) throw saveError;
-      await admin.from("partner_applications").update({ approval_status: "approved", updated_at: new Date().toISOString() }).eq("user_id", userId);
-      return NextResponse.json({ ok: true, message: "Hero KYC approved. The Dashboard is available. First Online activation still requires the one-time ₹350 deposit." });
+      if (!result?.ok) return NextResponse.json({ error: "KYC approval checks did not pass." }, { status: 409 });
+      return NextResponse.json({
+        ok: true,
+        message: "Hero KYC approved. The Dashboard is available. First Online activation still requires the one-time ₹350 deposit."
+      });
     }
 
     return NextResponse.json({ error: "Unsupported KYC review action." }, { status: 400 });
