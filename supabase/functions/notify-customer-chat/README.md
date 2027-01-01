@@ -7,4 +7,4 @@ This Edge Function sends high-priority FCM notifications to the chat recipient:
 
 Required Supabase Edge Function secret: `FIREBASE_SERVICE_ACCOUNT_JSON` (the Firebase service-account JSON for the app's Firebase project). Never commit the private key or expose it in a client app.
 
-The server-side caller must send both `apikey` and `Authorization: Bearer` using the Supabase service-role key. The function validates both headers before accessing message and booking records.
+The Hero API may call the function with both `apikey` and `Authorization: Bearer` using the Supabase service-role key. Database INSERT triggers may instead call it with `x-qorz-scheduled-dispatch`, validated through the existing `qorz_validate_scheduled_dispatch_secret` RPC. Both paths use server-only credentials; never expose them to clients.
