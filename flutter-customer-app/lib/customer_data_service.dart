@@ -440,6 +440,22 @@ class CustomerDataService {
     } catch (_) { return false; }
   }
 
+  Future<CustomerBooking?> loadBookingById(String bookingId) async {
+    final uid = await _storage.read(key: 'customer_user_id');
+    if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
+    final uri = Uri.parse('$_url/rest/v1/bookings').replace(queryParameters: {
+      'select': 'id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,assigned_driver_id,booking_details,final_fare,distance_km,pickup_lat,pickup_lng,drop_lat,drop_lng',
+      'id': 'eq.$bookingId',
+      'user_id': 'eq.$uid',
+      'limit': '1',
+    });
+    final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 10));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+    final rows = jsonDecode(response.body) as List<dynamic>;
+    if (rows.isEmpty) return null;
+    return CustomerBooking.fromJson(Map<String, dynamic>.from(rows.first as Map));
+  }
+
   Future<List<CustomerBooking>> loadMyBookings() async {
     final uid = await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
