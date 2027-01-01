@@ -97,26 +97,11 @@ val stageCustomerResources by tasks.registering(Copy::class) {
     into(optimizedCustomerResources)
 }
 
-val optimizeCustomerRasterResources by tasks.registering(Exec::class) {
-    dependsOn(stageCustomerResources)
-    val resourcesPath = optimizedCustomerResources.get().asFile.absolutePath
-    commandLine(
-        "bash", "-lc",
-        """
-        set -euo pipefail
-        find "$resourcesPath" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \) -print0 |
-        while IFS= read -r -d '' file; do
-          output="${'$'}{file%.*}.webp"
-          cwebp -quiet -q 90 -m 6 -mt "${'$'}file" -o "${'$'}output"
-          rm "${'$'}file"
-        done
-        """.trimIndent()
-    )
-}
-
+// Stage original image resources byte-for-byte. No lossy or lossy-looking
+// raster conversion, resizing, or recompression is allowed for Customer artwork.
 android.sourceSets.getByName("main").res.setSrcDirs(listOf(optimizedCustomerResources))
 tasks.named("preBuild").configure {
-    dependsOn(optimizeCustomerRasterResources)
+    dependsOn(stageCustomerResources)
 }
 
 dependencies {
