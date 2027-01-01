@@ -21,6 +21,7 @@ declare
 begin
   if coalesce(auth.role(), '') <> 'service_role' then raise exception 'Service role required'; end if;
   if p_hero_user_id is null or p_admin_user_id is null
+     or p_document_key is null or p_status is null
      or p_document_key not in ('profilePhoto','aadhaarFront','aadhaarBack','panCard','licenseFront','licenseBack','rcDocument','vehicleInsurance','fitnessCertificate','roadTax','vehiclePermit','bankAccount')
      or p_status not in ('verified','rejected','pending') then
     raise exception 'Invalid KYC document review input';
@@ -123,7 +124,7 @@ begin
     raise exception 'Mandatory identity document uploads are missing';
   end if;
 
-  if v_profile.driver_type <> 'spare_driver' then
+  if v_profile.driver_type is distinct from 'spare_driver' then
     if v_profile.vehicle_documents_status <> 'approved'
        or coalesce(v_profile.rc_document_path, '') = ''
        or coalesce(v_profile.insurance_document_path, v_paths->>'insurance', '') = ''
