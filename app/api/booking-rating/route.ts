@@ -23,20 +23,29 @@ async function context(request: NextRequest) {
 }
 
 async function lifetimeRatingSummary(admin: any, userId: string) {
-  const { data, error } = await admin.from("booking_ratings")
-    .select("rating")
-    .eq("ratee_user_id", userId);
-  if (error) throw error;
-  const values = (data || []).map((row: { rating: number }) => Number(row.rating))
-    .filter((value: number) => Number.isInteger(value) && value >= 1 && value <= 5);
+  const pageSize = 1000;
+  const values: number[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await admin.from("booking_ratings")
+      .select("rating")
+      .eq("ratee_user_id", userId)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const page = (data || []).map((row: { rating: number }) => Number(row.rating))
+      .filter((value: number) => Number.isInteger(value) && value >= 1 && value <= 5);
+    values.push(...page);
+    if (page.length < pageSize) break;
+  }
   const count = values.length;
-  const average = count === 0 ? 5 : Number((values.reduce((sum: number, value: number) => sum + value, 0) / count).toFixed(1));
+  const average = count === 0 ? 5 : Number((values.reduce((sum, value) => sum + value, 0) / count).toFixed(1));
   return { average, count };
 }
 
 async function eligibleBooking(admin: any, userId: string, bookingId: string) {
   const { data: booking, error } = await admin.from("bookings")
-    .select("id,user_id,assigned_driver_id,status,payment_status")
+    .select("id,user_id,assigned_driver_id,status")
     .eq("id", bookingId).maybeSingle();
   if (error) throw error;
   if (!booking || (booking.user_id !== userId && booking.assigned_driver_id !== userId)) return null;
