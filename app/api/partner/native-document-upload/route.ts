@@ -82,43 +82,20 @@ export async function POST(request: NextRequest) {
     });
     if (uploadError) throw uploadError;
 
-    const details = (profile.profile_details && typeof profile.profile_details === "object" ? profile.profile_details : {}) as Record<string, unknown>;
-    const docPaths = (details.document_paths && typeof details.document_paths === "object" ? details.document_paths : {}) as Record<string, string>;
-    docPaths[docType] = path;
-    const review = (profile.document_review && typeof profile.document_review === "object" ? profile.document_review : {}) as Record<string, unknown>;
-    const fields = (review.fields && typeof review.fields === "object" ? review.fields : {}) as Record<string, string>;
-    const reviewKey: Record<string, string> = { selfie: "profilePhoto", aadhaar_front: "aadhaarFront", aadhaar_back: "aadhaarBack", pan_card: "panCard", license_front: "licenseFront", license_back: "licenseBack", rc: "rcDocument", insurance: "vehicleInsurance", fc: "fitnessCertificate", road_tax: "roadTax", permit: "vehiclePermit" };
-    fields[reviewKey[docType] || docType] = docType === "selfie" ? "captured" : "pending";
-    const patch: Record<string, unknown> = {
-      profile_details: { ...details, document_paths: docPaths },
-      document_review: { ...review, fields, updated_at: new Date().toISOString() },
-      kyc_status: "identity_pending",
-      kyc_submitted_at: new Date().toISOString(),
-      is_online: false
-    };
-    if (vehicleOnly.includes(docType)) {
-      patch.vehicle_documents_status = "pending";
-      patch.duty_eligibility_status = "blocked";
-    } else {
-      patch.identity_verification_status = "pending";
-      patch.identity_name_match_status = "pending";
-      patch.identity_face_match_status = "pending";
-      patch.identity_face_match_score = null;
-      patch.identity_review_reason = null;
-      patch.approval_status = "pending";
+    const { data: saveResult, error: saveError } = await admin.rpc("qorz_commit_hero_kyc_document", {
+      p_hero_user_id: user.id,
+      p_doc_type: docType,
+      p_storage_path: path
+    });
+    if (saveError || !saveResult?.ok) {
+      const { error: cleanupError } = await admin.storage.from(spec.bucket).remove([path]);
+      if (cleanupError) {
+        console.error("QORZ KYC orphan cleanup failed", { userId: user.id, docType, path, message: cleanupError.message });
+      }
+      if (saveError) throw saveError;
+      throw new Error("KYC document metadata transaction did not complete.");
     }
-    if (spec.column) patch[spec.column] = path;
-    const { error: updateError } = await admin.from("driver_profiles").update(patch).eq("user_id", user.id);
-    if (updateError) {
-      await admin.storage.from(spec.bucket).remove([path]);
-      throw updateError;
-    }
-    if (!vehicleOnly.includes(docType)) {
-      const { error: applicationError } = await admin.from("partner_applications")
-        .update({ approval_status: "pending", updated_at: new Date().toISOString() }).eq("user_id", user.id);
-      if (applicationError) throw applicationError;
-    }
-    return NextResponse.json({ ok: true, doc_type: docType, status: "pending", message: `${spec.label} uploaded. Admin verification pending.` });
+    return NextResponse.json(saveResult);
   } catch (error) {
     console.error("QORZ Hero document upload failed", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Could not upload this image. Please try again." }, { status: 500 });
