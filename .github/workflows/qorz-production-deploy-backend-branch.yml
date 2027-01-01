@@ -1,0 +1,57 @@
+name: QORZ Production Deploy via Vercel CLI
+
+on:
+  push:
+    branches:
+      - backend-production-20261231
+    paths:
+      - '.github/workflows/qorz-production-deploy-backend-branch.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qorz-production-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      VERCEL_ORG_ID: team_8rpm2L30mu3JQuEUa46tU8sU
+      VERCEL_PROJECT_ID: prj_oLykCPiWqhzdmBu10cgCZEe60sAn
+    steps:
+      - name: Checkout the approved production branch
+        uses: actions/checkout@v4
+        with:
+          ref: backend-production-20261231
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install pinned Vercel CLI
+        run: npm install --global vercel@69.12.0
+
+      - name: Link QORZ production project
+        run: vercel link --yes --project qorz --scope qorz-technologies
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+      - name: Pull production environment
+        run: vercel pull --yes --environment=production
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+      - name: Build production output
+        run: vercel build --prod
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+      - name: Deploy the prebuilt production output
+        run: vercel deploy --prebuilt --prod --yes
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
