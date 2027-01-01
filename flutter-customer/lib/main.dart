@@ -121,53 +121,32 @@ class QorzApi {
     return [];
   }
 
-  static Future<void> upsertCustomerPushToken(String fcmToken) async {
+  static Future<void> _updateCustomerPushToken(String action, String fcmToken) async {
     final access = await CustomerSession.accessToken();
-    final userId = await CustomerSession.userId();
-    if (access == null || access.isEmpty || userId == null || userId.isEmpty) {
+    if (access == null || access.isEmpty) {
       throw Exception('Customer session is unavailable for push registration.');
     }
-    final uri = Uri.parse('$supabaseUrl/rest/v1/customer_push_tokens')
-        .replace(queryParameters: {'on_conflict': 'fcm_token'});
     final response = await http.post(
-      uri,
+      Uri.parse('$apiBase/api/customer/native-push'),
       headers: {
-        'apikey': supabaseKey,
         'Authorization': 'Bearer $access',
         'Content-Type': 'application/json',
-        'Prefer': 'resolution=merge-duplicates,return=minimal',
+        'Accept': 'application/json',
       },
-      body: jsonEncode({
-        'user_id': userId,
-        'fcm_token': fcmToken,
-        'platform': 'android',
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      }),
+      body: jsonEncode({'action': action, 'fcm_token': fcmToken}),
     ).timeout(const Duration(seconds: 20));
+    final decoded = _decode(response.body);
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('Customer push token registration failed (${response.statusCode}).');
+      throw Exception(decoded['error']?.toString() ??
+          'Customer push token update failed (${response.statusCode}).');
     }
   }
 
-  static Future<void> removeCustomerPushToken(String fcmToken) async {
-    final access = await CustomerSession.accessToken();
-    final userId = await CustomerSession.userId();
-    if (access == null || access.isEmpty || userId == null || userId.isEmpty) return;
-    final uri = Uri.parse('$supabaseUrl/rest/v1/customer_push_tokens').replace(
-      queryParameters: {
-        'user_id': 'eq.$userId',
-        'fcm_token': 'eq.$fcmToken',
-      },
-    );
-    final response = await http.delete(uri, headers: {
-      'apikey': supabaseKey,
-      'Authorization': 'Bearer $access',
-      'Accept': 'application/json',
-    }).timeout(const Duration(seconds: 20));
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('Customer push token cleanup failed (${response.statusCode}).');
-    }
-  }
+  static Future<void> upsertCustomerPushToken(String fcmToken) =>
+      _updateCustomerPushToken('register', fcmToken);
+
+  static Future<void> removeCustomerPushToken(String fcmToken) =>
+      _updateCustomerPushToken('unregister', fcmToken);
 
   static Map<String, dynamic> _decode(String raw) {
     try {
