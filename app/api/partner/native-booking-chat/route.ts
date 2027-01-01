@@ -42,6 +42,7 @@ async function handle(req: NextRequest) {
           method: "POST",
           headers: {
             apikey: serviceRoleKey,
+            Authorization: "Bearer " + serviceRoleKey,
             "Content-Type": "application/json"
           },
           body: JSON.stringify({ message_id: result.data.id })
