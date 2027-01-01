@@ -139,6 +139,11 @@ export default function PartnerPage() {
   const [endTripSwipe, setEndTripSwipe] = useState(0);
   const [tripActionSwipe, setTripActionSwipe] = useState(0);
   const [completedBill, setCompletedBill] = useState<{booking:Booking;details:Record<string,any>} | null>(null);
+  const [customerRatingState, setCustomerRatingState] = useState<any>(null);
+  const [customerRatingStars, setCustomerRatingStars] = useState(5);
+  const [customerRatingComment, setCustomerRatingComment] = useState("");
+  const [customerRatingBusy, setCustomerRatingBusy] = useState(false);
+  const [customerRatingError, setCustomerRatingError] = useState("");
   const [tripOtpInput, setTripOtpInput] = useState("");
   const [waitingClock, setWaitingClock] = useState(Date.now());
   const [ringtoneChoice, setRingtoneChoice] = useState<"qorz_default"|"phone_default"|"custom">("qorz_default");
@@ -232,6 +237,65 @@ export default function PartnerPage() {
   }, [session]);
 
   useEffect(() => { void loadPartner(); }, [loadPartner]);
+  useEffect(() => {
+    const bookingId = completedBill?.booking.id;
+    const accessToken = session?.access_token;
+    if (!bookingId || !accessToken) {
+      setCustomerRatingState(null);
+      setCustomerRatingError("");
+      return;
+    }
+    let active = true;
+    let timer: number | undefined;
+    const refreshRating = async () => {
+      try {
+        const response = await fetch(`/api/booking-rating?bookingId=${encodeURIComponent(bookingId)}`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          cache: "no-store",
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Could not load customer rating.");
+        if (!active) return;
+        setCustomerRatingState(payload);
+        setCustomerRatingError("");
+        if (payload.eligible !== true && payload.rating == null) timer = window.setTimeout(refreshRating, 5000);
+      } catch (e) {
+        if (!active) return;
+        setCustomerRatingError(e instanceof Error ? e.message : "Could not load customer rating.");
+        timer = window.setTimeout(refreshRating, 10000);
+      }
+    };
+    void refreshRating();
+    return () => { active = false; if (timer !== undefined) window.clearTimeout(timer); };
+  }, [completedBill?.booking.id, session?.access_token]);
+
+  async function submitCustomerRating() {
+    if (!completedBill || !session?.access_token || customerRatingBusy) return;
+    setCustomerRatingBusy(true);
+    setCustomerRatingError("");
+    try {
+      const response = await fetch("/api/booking-rating", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId: completedBill.booking.id, rating: customerRatingStars, comment: customerRatingComment.trim() }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Could not submit customer rating.");
+      setCustomerRatingState((current: any) => ({
+        ...(current || {}),
+        eligible: true,
+        rating: payload.rating,
+        rateeAverageRating: payload.rateeAverageRating ?? current?.rateeAverageRating ?? 5,
+        rateeRatingCount: payload.rateeRatingCount ?? current?.rateeRatingCount ?? 0,
+      }));
+    } catch (e) {
+      setCustomerRatingError(e instanceof Error ? e.message : "Could not submit customer rating.");
+    } finally {
+      setCustomerRatingBusy(false);
+    }
+  }
+
+
   useEffect(() => { try { localStorage.setItem("qorz_partner_alert_settings",JSON.stringify({ringtoneChoice,vibrationEnabled,toneVolume})); } catch {} if(Capacitor.isNativePlatform()) void PartnerBackground.setBookingAlertSettings({tone:ringtoneChoice,volume:toneVolume/100,vibration:vibrationEnabled}).catch(()=>{}); },[ringtoneChoice,vibrationEnabled,toneVolume]);
   useEffect(() => {
     if (activeTrip?.status !== "driver_arrived") return;
@@ -1155,6 +1219,26 @@ export default function PartnerPage() {
           <div className="partner-detail-row"><small>Waiting charge</small><b>₹{Number(d.waiting_charge||0).toFixed(2)}</b></div>
           <div className="partner-detail-row"><small>Base fare</small><b>₹{Number(d.base_fare||0).toFixed(2)}</b></div>
           <div className="partner-detail-row"><small>Total Fare</small><b style={{fontSize:24,color:"#d95619"}}>₹{Number(d.total_fare||0).toFixed(2)}</b></div>
+          {customerRatingState && <section style={{marginTop:18,padding:16,borderRadius:18,border:"1px solid #eee4da",background:"#fffaf5"}}>
+            <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}>
+              <b>Customer lifetime rating</b>
+              <b style={{color:"#d95619"}}>★ {Number(customerRatingState.rateeAverageRating ?? 5).toFixed(1)} / 5</b>
+            </div>
+            <small style={{color:"#756b62"}}>{Number(customerRatingState.rateeRatingCount ?? 0)} submitted ratings · Your lifetime rating: ★ {Number(customerRatingState.myAverageRating ?? 5).toFixed(1)}</small>
+            {customerRatingState.eligible === true && !customerRatingState.rating && <div style={{marginTop:12}}>
+              <b>Rate this Customer</b>
+              <p style={{margin:"5px 0 8px",fontSize:13,color:"#756b62"}}>How was your trip with this customer?</p>
+              <div style={{display:"flex",gap:4,alignItems:"center"}}>
+                {Array.from({length:5},(_,index)=><button key={index} type="button" aria-label={`Rate ${index+1} stars`} disabled={customerRatingBusy} onClick={()=>setCustomerRatingStars(index+1)} style={{border:0,background:"transparent",fontSize:29,padding:2,color:index<customerRatingStars?"#f59e0b":"#c9c1b8",cursor:"pointer"}}>★</button>)}
+                <b>{customerRatingStars}.0</b>
+              </div>
+              <textarea value={customerRatingComment} onChange={e=>setCustomerRatingComment(e.target.value.slice(0,500))} maxLength={500} rows={2} placeholder="Add a comment (optional)" style={{width:"100%",marginTop:8,padding:10,borderRadius:10,border:"1px solid #ddd",font:"inherit",resize:"vertical"}}/>
+              <button className="partner-primary" type="button" disabled={customerRatingBusy} onClick={()=>void submitCustomerRating()} style={{width:"100%",marginTop:8}}>{customerRatingBusy?"SUBMITTING…":"SUBMIT CUSTOMER RATING"}</button>
+            </div>}
+            {customerRatingState.rating && <p style={{margin:"10px 0 0",fontWeight:700,color:"#23834a"}}>You rated this Customer {Number(customerRatingState.rating.rating ?? customerRatingState.rating).toFixed(1)} / 5. Thank you.</p>}
+            {customerRatingState.eligible !== true && <small style={{display:"block",marginTop:8,color:"#756b62"}}>Customer rating becomes available after fare collection is confirmed.</small>}
+            {customerRatingError && <p style={{margin:"8px 0 0",color:"#b42318",fontSize:12}}>{customerRatingError}</p>}
+          </section>}
           <button className="partner-primary" style={{width:"100%",marginTop:20}} onClick={()=>{setCompletedBill(null);setTab("home");window.setTimeout(locateMe,300);void loadPartner();}}>FARE COLLECTED</button>
         </section>
       </div>
