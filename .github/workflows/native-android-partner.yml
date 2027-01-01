@@ -186,6 +186,7 @@ jobs:
           grep -q 'setAppForeground(true)' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
           grep -q 'KEY_APP_FOREGROUND' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
           grep -q 'appForeground || !isHeroOnline()' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q '94% of the bubble canvas' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
           grep -q 'logoutPartner' app/src/main/java/in/qorz/hero/MainActivity.kt
           grep -q 'online = false' app/src/main/java/in/qorz/hero/MainActivity.kt
           grep -q 'canDrawOverlays(activity)' app/src/main/java/in/qorz/hero/MainActivity.kt
