@@ -2503,6 +2503,7 @@ const SizedBox(height: 10),
                 };
                 heroRatingLoadedForBooking = true;
               } catch (_) {
+                heroRatingLoadedForBooking = true;
                 liveDriver = {...liveDriver, 'rating': liveDriver['rating'] ?? 5.0};
               }
             }
