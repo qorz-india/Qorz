@@ -48,7 +48,7 @@ const statusText: Record<string, string> = {
   trip_started: "Your trip has started. Have a safe journey!",
   in_progress: "Your trip is in progress.",
   ongoing: "Your trip is in progress.",
-  completed: "Your QORZ trip has been completed.",
+  completed: "Your QORZ trip is complete. Your bill is ready.",
   cancelled: "Your QORZ booking has been cancelled.",
   rejected: "Your QORZ booking request was not accepted.",
   expired: "Your QORZ booking request has expired.",
@@ -111,12 +111,20 @@ Deno.serve(async (req) => {
       return { token, ok: response.ok, result };
     }));
     const sent = results.filter((item) => item.ok).length;
+    // Record provider rejection reasons without ever logging device tokens or credentials.
+    const failedDetails = results.filter((item) => !item.ok).slice(0, 5).map((item) => ({
+      status: String(item.result?.error?.status || "UNKNOWN"),
+      message: String(item.result?.error?.message || "FCM send failed").slice(0, 180),
+      errorCodes: Array.isArray(item.result?.error?.details)
+        ? item.result.error.details.map((detail: any) => String(detail?.errorCode || "")).filter(Boolean).slice(0, 4)
+        : [],
+    }));
     const invalid = results.filter((item) => item.result?.error?.details?.some((detail: any) => detail?.errorCode === "UNREGISTERED")).map((item) => item.token);
     if (invalid.length) {
       const { error } = await admin.from("customer_push_tokens").delete().in("fcm_token", invalid);
       if (error) console.error("QORZ stale Customer booking token cleanup failed", error.message);
     }
-    console.log("QORZ Customer booking push", { booking_id: bookingId, from: previousStatus, to: status, registered_tokens: tokens.length, sent, failed: tokens.length - sent });
+    console.log("QORZ Customer booking push", { booking_id: bookingId, from: previousStatus, to: status, registered_tokens: tokens.length, sent, failed: tokens.length - sent, failed_details: failedDetails });
     return json({ ok: sent > 0, booking_id: bookingId, sent, failed: tokens.length - sent }, sent > 0 ? 200 : 502);
   } catch (error) {
     console.error("QORZ Customer booking push failed", error instanceof Error ? error.message : "Unknown error");

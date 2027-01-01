@@ -49,10 +49,11 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST required" }, 405);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const accountRaw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
-  if (!supabaseUrl || !anonKey || !serviceRoleKey) return json({ error: "Supabase function environment is incomplete" }, 500);
+  // This webhook authenticates with the dispatch secret or service-role key;
+  // it does not create an anon client, so SUPABASE_ANON_KEY is not required.
+  if (!supabaseUrl || !serviceRoleKey) return json({ error: "Supabase function environment is incomplete" }, 500);
   const authorization = req.headers.get("Authorization") || "";
   const serviceAuthenticated = authorization === "Bearer " + serviceRoleKey && req.headers.get("apikey") === serviceRoleKey;
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -113,15 +114,23 @@ Deno.serve(async (req) => {
 
   const text = String(message.english_text || message.original_text || message.quick_reply_id || "New chat message").trim().slice(0, 180);
   const title = customerRecipient ? "New message from your QORZ Hero" : "New message from your QORZ Customer";
-  const accessToken = await firebaseAccessToken(account);
-  const results = await Promise.all(tokens.map(async (token) => {
+  let accessToken: string;
+  try {
+    accessToken = await firebaseAccessToken(account);
+  } catch (error) {
+    console.error("QORZ chat push Firebase authentication failed", error instanceof Error ? error.message : "Unknown error");
+    return json({ error: "Firebase authentication failed" }, 502);
+  }
+  let results: any[];
+  try {
+    results = await Promise.all(tokens.map(async (token) => {
     const response = await fetch("https://fcm.googleapis.com/v1/projects/" + account.project_id + "/messages:send", {
       method: "POST",
       headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
       body: JSON.stringify({
         message: {
           token,
-          notification: { title, body: text },
+          // Data-only so Customer and Hero clients handle foreground/background consistently.
           data: {
             type: "chat_message",
             booking_id: String(booking.id),
@@ -136,7 +145,11 @@ Deno.serve(async (req) => {
     });
     const result = await response.json().catch(() => ({}));
     return { token, ok: response.ok, result };
-  }));
+    }));
+  } catch (error) {
+    console.error("QORZ chat push FCM request failed", error instanceof Error ? error.message : "Unknown error");
+    return json({ error: "Firebase message delivery failed" }, 502);
+  }
   const sent = results.filter((result) => result.ok).length;
   const invalidTokens = results.filter((result) => result.result?.error?.details?.some((item: any) => item?.errorCode === "UNREGISTERED")).map((result) => result.token);
   if (invalidTokens.length) {
