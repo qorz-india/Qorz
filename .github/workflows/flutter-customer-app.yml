@@ -53,24 +53,20 @@ jobs:
           # read-only active-booking existence query. Keep all writes and
           # booking/fare/business-rule changes protected.
           python3 - <<'PY'
-          import subprocess, os, re
+          import subprocess, os
           base = "origin/" + os.environ["BASE_REF"]
           path = "flutter-customer-app/lib/customer_data_service.dart"
           before = subprocess.check_output(["git", "-C", "..", "show", f"{base}:{path}"], text=True)
           after = subprocess.check_output(["git", "-C", "..", "show", f"HEAD:{path}"], text=True)
 
           def strip_idempotency_sections(source):
-              # The only permitted service changes are the isolated booking
-              # idempotency helpers and createBooking request/reconciliation.
               helper_start = source.find("  String _newBookingRequestId() {")
               create_start = source.find("  Future<CustomerBooking> createBooking({")
               next_method = source.find("\n  Future<Map<String, dynamic>?> loadAssignedDriverLocation", create_start)
-              if helper_start < 0 or create_start < 0 or next_method < 0:
-                  raise SystemExit("Customer idempotency helper/method boundaries are missing.")
-              # Helpers are inserted immediately before createBooking.
-              prefix = source[:helper_start]
-              suffix = source[next_method:]
-              return prefix + suffix
+              if create_start < 0 or next_method < 0:
+                  raise SystemExit("Customer createBooking method boundary is missing.")
+              prefix_end = helper_start if helper_start >= 0 else create_start
+              return source[:prefix_end] + source[next_method:]
 
           if strip_idempotency_sections(before) != strip_idempotency_sections(after):
               raise SystemExit("Unexpected Customer data-service changes outside booking idempotency.")
@@ -91,7 +87,7 @@ jobs:
               "'drop_lng': dropLng",
               "'distance_km': distanceKm",
               "Uri.parse('$_url/rest/v1/bookings?select=",
-              "Prefer': 'return=representation'",
+              "'Prefer': 'return=representation'",
               "const Duration(seconds: 25)",
               "_findBookingByRequestId(userId, requestId)",
           ):
