@@ -1,0 +1,51 @@
+# QORZ Repository Safety Audit — 2027-01-01
+
+## Scope and safety
+This audit branch is based on `main` at `8deafebc46902b094e04d982ed9c94af898ca48e`.
+Audit branch: `chore/qorz-repo-audit-20270101`.
+
+This document records observations only. No production files, database, deployment configuration, APK, or existing branch was changed by the audit.
+
+## Verified repository structure
+- `main` contains the Next.js website/admin application (`app/`, `lib/`, `public/`), Supabase assets (`supabase/`), Cloudflare and company-site directories.
+- The standalone Kotlin Hero app exists on `native-android-partner` under `native-android/`; its build workflow is `.github/workflows/native-android-partner.yml`.
+- The full Flutter Customer app exists under `flutter-customer-app/` on `flutter-customer-fcm-work`; its workflow is `.github/workflows/flutter-customer-app.yml`.
+- A second, smaller Flutter project exists under `flutter-customer/` on `flutter-customer-fcm-work`. Its separate workflow `.github/workflows/flutter-customer.yml` builds that project, so the repository currently has two Customer Flutter project directories and two distinct APK workflows. They must not be conflated or removed until feature/commit lineage is reconciled.
+- The Hero and Customer branches include website/API and Supabase changes in addition to their mobile app changes; they are not isolated app-only branches.
+
+## Branch divergence
+GitHub compare results:
+- `main` vs `native-android-partner`: diverged; Hero branch is 759 commits ahead and 257 behind.
+- `main` vs `flutter-customer-app`: diverged; Customer branch is 1,010 commits ahead and 257 behind.
+- `flutter-customer-fcm-work` is 7 commits ahead of `flutter-customer-app`, with no commits behind.
+- `feat/hero-booking-and-document-push-20270101` is 51 commits ahead and 9 behind `main`.
+- `feature/qorz-three-app-platform` is only 8 commits ahead but 160 behind `main`.
+These histories cannot safely be consolidated by a blind merge or by copying one branch over another.
+
+## Workflow and release risks to investigate
+1. `main` contains two production deployment queue workflows: `qorz-production-deploy-queue.yml` (push to main can deploy) and `qorz-production-deployment-queue.yml` (scheduled/manual queued deployment with a hard-coded branch/SHA). Their triggers, purpose, and interaction must be reconciled before editing either.
+2. The native Hero workflow's Gradle build file configures the release build to use the **debug signing config**. This is not proof of the currently distributed APK's signing status, but it means this workflow must not be represented as producing a production-signed APK until signing is verified and corrected through an approved release configuration.
+3. The same Hero Gradle file contains a preBuild resource task that converts PNG/JPEG resources to WebP at quality 90 and deletes the staged originals. This is a quality-changing image transformation. It must be removed/disabled in a safe code change before using this workflow for future builds, while preserving original source assets exactly. Do not recompress, resize, or otherwise alter images.
+4. The full Customer workflow builds `flutter-customer-app/`; the other Customer workflow builds `flutter-customer/`. The latter is not the same app and should be traced before any workflow/folder retirement.
+5. The Hero workflow checks out branding from multiple branches (`main` and `flutter-customer-app`), creating cross-branch build dependencies that need to be made explicit and reproducible.
+6. The current root README says the standalone Kotlin app is not in the repository tree, while the Hero branch does contain it. Documentation is inconsistent with branch state.
+
+## Backend migration safety
+- Supabase migration sets differ between main, Hero and Customer branches.
+- Hero branch includes seat-sharing, KYC/deposit enforcement, private bank storage, and wallet/rating migrations not all present in main.
+- Customer branch includes booking-flow controls, scheduled booking dispatch, pg_net enablement, and cancellation migrations not all present in main.
+- Migration filenames and meanings differ in places (including booking ratings). Do not overwrite migration history or rename already-applied migrations. Compare SQL bodies and the remote migration ledger before proposing a canonical ordered set.
+- Supabase project configuration and Edge Functions also vary by branch. No live Supabase operation was performed.
+
+## Non-destructive next steps
+1. Inventory every branch, PR, workflow and latest successful APK/web build; identify the exact production source refs.
+2. Compare complete app trees and commit histories; map duplicate paths by content hashes and actual workflow references.
+3. Compare all Supabase migrations and Edge Functions; verify database migration ledger before proposing changes.
+4. Create a new integration branch and reorganize only after the source-of-truth map is approved internally by evidence.
+5. Run web build, Flutter analyze/tests/ARM64 build, Kotlin Gradle tests/build, backend checks and workflow validation on the integration branch.
+6. Keep existing refs intact until verified builds and functional checks pass. Production merge/deploy and irreversible branch deletion remain separate approval steps.
+
+## Current action status
+- Created the audit branch.
+- Read-only branch comparisons and selected source/workflow inspections completed.
+- No source restructuring, deletion, production deployment, APK publishing, or live database modification performed.
