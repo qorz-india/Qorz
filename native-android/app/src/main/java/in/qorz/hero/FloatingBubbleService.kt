@@ -58,7 +58,7 @@ class FloatingBubbleService : Service() {
         const val ACTION_PUSH_BOOKING = "in.qorz.hero.PUSH_BOOKING"
         private const val CHANNEL_ID = "qorz_booking_reminder"
         private const val NOTIFICATION_ID = 2401
-        private const val BOOKING_ALERT_CHANNEL_ID = "qorz_booking_invitation"
+        private const val BOOKING_ALERT_CHANNEL_ID = "qorz_booking_alert"
         private const val SOCKET_URL = "wss://hero.qorz.in/ws/partner"
         private const val TAG = "BOOKING"
 
@@ -663,9 +663,16 @@ class FloatingBubbleService : Service() {
 
     private fun createBookingNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(BOOKING_ALERT_CHANNEL_ID, "QORZ new booking invitations", NotificationManager.IMPORTANCE_HIGH)
-            channel.description = "Alerts for new QORZ bookings when the floating invitation overlay is unavailable."
-            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
+            val channel = NotificationChannel(
+                BOOKING_ALERT_CHANNEL_ID,
+                "QORZ new booking invitations",
+                NotificationManager.IMPORTANCE_HIGH
+            )
+            channel.description = "High priority alerts for new QORZ bookings."
+            channel.enableVibration(true)
+            channel.setBypassDnd(true)
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(channel)
         }
     }
 
