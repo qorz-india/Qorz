@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test presence-throttle.test.mjs",
+    "check": "node --check worker.js && node --check presence-throttle.js"
+  }
+}

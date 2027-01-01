@@ -1,0 +1,28 @@
+name: QORZ Hero Realtime Worker
+on:
+  pull_request:
+    paths:
+      - "cloudflare/qorz-hero-realtime/**"
+      - ".github/workflows/qorz-hero-realtime.yml"
+  push:
+    branches:
+      - backend-production-20261231
+    paths:
+      - "cloudflare/qorz-hero-realtime/**"
+      - ".github/workflows/qorz-hero-realtime.yml"
+
+jobs:
+  worker-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare/qorz-hero-realtime
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker module syntax
+        run: npm run check
+      - name: Test presence persistence throttle
+        run: npm test
