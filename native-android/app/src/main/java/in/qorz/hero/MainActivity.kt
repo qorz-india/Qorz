@@ -1220,7 +1220,14 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         if (!granted) Toast.makeText(activity, QorzI18n.t("Allow QORZ Hero background location for automatic recovery and continuous live GPS."), Toast.LENGTH_LONG).show()
         requestBatteryOptimizationOrStart()
     }
-    fun beginOnlineActivation() {
+    val overlayPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (android.provider.Settings.canDrawOverlays(activity)) {
+            continueOnlineActivation()
+        } else {
+            Toast.makeText(activity, QorzI18n.t("Display over other apps permission is required for the floating booking bubble while Online."), Toast.LENGTH_LONG).show()
+        }
+    }
+    fun continueOnlineActivation() {
         val preferences = activity.getSharedPreferences("qorz_partner_preferences", Context.MODE_PRIVATE)
         val backgroundLocationGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
             ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -1232,6 +1239,19 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             // A denied optional background permission must not trigger another prompt on every Online tap.
             requestBatteryOptimizationOrStart()
         }
+    }
+    fun beginOnlineActivation() {
+        if (!android.provider.Settings.canDrawOverlays(activity)) {
+            val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName))
+            try {
+                overlayPermissionLauncher.launch(intent)
+            } catch (error: Exception) {
+                Log.e("QORZ_BUBBLE", "Could not open overlay permission settings", error)
+                Toast.makeText(activity, QorzI18n.t("Enable Display over other apps permission to use QORZ Hero Online."), Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+        continueOnlineActivation()
     }
     BackHandler(enabled = true) {
         when {
@@ -1489,14 +1509,10 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 activeBooking = null
                 pendingAcceptedBookingId = ""
                 activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit().remove("active_booking_id").apply()
-                // Completion changes earnings and wallet deductions: force those snapshots to reconcile.
-                scope.launch {
-                    kotlinx.coroutines.coroutineScope {
-                        launch { refresh(showLoader = false) }
-                        launch { refreshTrips(force = true) }
-                        launch { refreshWallet(force = true) }
-                    }
-                }
+                // Keep the completed-trip bill responsive. Reconcile dashboard, trips and wallet
+                // only after the Hero confirms fare collection, rather than racing three requests
+                // against the completion response and bill-screen transition.
+                if (action == "cancel") scope.launch { refresh(showLoader = false) }
             } else {
                 tripOtp = ""
                 // Apply the action response before starting a background dashboard refresh.
@@ -1524,8 +1540,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 else Toast.makeText(activity, result.message, Toast.LENGTH_LONG).show()
             }
         } else {
-            // Online presence and booking delivery must not depend on optional overlay access.
-            // Floating Bubble remains available and can be enabled separately in Settings.
+            // Online mode requires overlay access so the floating booking bubble is guaranteed.
             beginOnlineActivation()
         }
     }
@@ -1541,9 +1556,9 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 Modifier.fillMaxSize().background(Color.Transparent).statusBarsPadding().padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
-                val invitationHeight = maxHeight * 0.82f
+                val invitationHeight = maxHeight * HERO_INVITATION_HEIGHT_FRACTION
                 Surface(
-                    modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp).heightIn(min = invitationHeight, max = maxHeight * 0.90f),
+                    modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp).height(invitationHeight),
                     shape = RoundedCornerShape(24.dp),
                     color = Color(0xFFFFF3E0),
                     shadowElevation = 18.dp,
@@ -1689,11 +1704,22 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                                     tripBill = null
                                     lastCompletedBooking = null
                                     scope.launch {
+                                        // Defer post-trip reconciliation until the collection screen has closed.
+                                        kotlinx.coroutines.delay(300)
+                                        runCatching { refresh(showLoader = false) }
+                                            .onFailure { Log.w("QORZ_TRIP", "Dashboard refresh after fare collection failed", it) }
+                                        runCatching { refreshTrips(force = true) }
+                                            .onFailure { Log.w("QORZ_TRIP", "Trips refresh after fare collection failed", it) }
+                                        runCatching { refreshWallet(force = true) }
+                                            .onFailure { Log.w("QORZ_TRIP", "Wallet refresh after fare collection failed", it) }
                                         if (completed != null) {
                                             val shouldAskForRating = try {
                                                 val ratingState = activity.authenticatedGet("/api/booking-rating?bookingId=${completed.optString("id")}")
                                                 !ratingState.ok || ratingState.body.isNull("rating")
-                                            } catch (_: Exception) { true }
+                                            } catch (error: Exception) {
+                                                Log.w("QORZ_TRIP", "Rating state lookup after fare collection failed", error)
+                                                true
+                                            }
                                             if (shouldAskForRating) pendingHeroRatingBooking = completed
                                         }
                                     }
@@ -4184,7 +4210,7 @@ private fun PartnerAccountContent(p:JSONObject,onLogout:()->Unit,onProfileSave:s
      val bubbleAllowed = android.provider.Settings.canDrawOverlays(context)
      option(
       "Floating Booking Bubble",
-      if(bubbleAllowed) "Allowed · appears while you are online and QORZ Hero is in the background" else "Optional · allow display over other apps to show the booking reminder",
+      if(bubbleAllowed) "Allowed · required bubble stays visible while you are online" else "Required · allow display over other apps before going online",
       {
        if (!bubbleAllowed) {
         runCatching {
