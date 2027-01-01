@@ -1220,13 +1220,6 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         if (!granted) Toast.makeText(activity, QorzI18n.t("Allow QORZ Hero background location for automatic recovery and continuous live GPS."), Toast.LENGTH_LONG).show()
         requestBatteryOptimizationOrStart()
     }
-    val overlayPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (android.provider.Settings.canDrawOverlays(activity)) {
-            continueOnlineActivation()
-        } else {
-            Toast.makeText(activity, QorzI18n.t("Display over other apps permission is required for the floating booking bubble while Online."), Toast.LENGTH_LONG).show()
-        }
-    }
     fun continueOnlineActivation() {
         val preferences = activity.getSharedPreferences("qorz_partner_preferences", Context.MODE_PRIVATE)
         val backgroundLocationGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
@@ -1238,6 +1231,13 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         } else {
             // A denied optional background permission must not trigger another prompt on every Online tap.
             requestBatteryOptimizationOrStart()
+        }
+    }
+    val overlayPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (android.provider.Settings.canDrawOverlays(activity)) {
+            continueOnlineActivation()
+        } else {
+            Toast.makeText(activity, QorzI18n.t("Display over other apps permission is required for the floating booking bubble while Online."), Toast.LENGTH_LONG).show()
         }
     }
     fun beginOnlineActivation() {
