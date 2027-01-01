@@ -11,6 +11,11 @@ async function firebaseAccessToken(account: any) {
  const response = await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:unsigned+"."+b64(sig)})});
  const result = await response.json(); if(!response.ok || !result.access_token) throw new Error("Firebase OAuth token exchange failed"); return String(result.access_token);
 }
+async function eventKey(value: unknown) {
+ const bytes = new TextEncoder().encode(JSON.stringify(value));
+ const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+ return Array.from(digest).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 Deno.serve(async req => {
  if(req.method==="OPTIONS") return new Response("ok",{headers:cors});
  if(req.method!=="POST") return json({error:"POST required"},405);
@@ -27,26 +32,54 @@ Deno.serve(async req => {
  if(payload?.table!=="qorz_notifications" || !id) return json({error:"Notification record is required"},400);
  if(String(row.recipient_group || "").toLowerCase()==="driver") return json({ok:true,sent:0,reason:"Driver-only announcement"});
  let account:any; try{account=JSON.parse(firebaseRaw)}catch{return json({error:"Firebase service-account JSON is invalid"},500)}
+ if(!account.project_id || !account.client_email || !account.private_key) return json({error:"Firebase service account is incomplete"},500);
  const access=await firebaseAccessToken(account);
  let userIds:string[]=[];
  if(row.recipient_user_id) userIds=[String(row.recipient_user_id)];
  else if(["customer","all"].includes(String(row.recipient_group||"").toLowerCase())){
-   const {data:customers,error}=await admin.from("customers").select("id").eq("is_blocked",false);
-   if(error) return json({error:"Could not load Customer recipients"},500);
-   userIds=(customers||[]).map((x:any)=>String(x.id));
+   for(let offset=0;;offset+=1000){
+     const {data:customers,error}=await admin.from("customers").select("id").eq("is_blocked",false).order("id").range(offset,offset+999);
+     if(error) return json({error:"Could not load Customer recipients"},500);
+     const page=(customers||[]).map((x:any)=>String(x.id));
+     userIds.push(...page);
+     if(page.length<1000) break;
+   }
  }
- if(!userIds.length) return json({ok:true,sent:0,reason:"No Customer recipients for this announcement"});
- const {data:tokens,error:tokenError}=await admin.from("customer_push_tokens").select("user_id,fcm_token").in("user_id",userIds);
- if(tokenError) return json({error:"Could not load Customer push tokens"},500);
- const unique=Array.from(new Set((tokens||[]).map((x:any)=>String(x.fcm_token||"").trim()).filter(Boolean)));
+ if(!userIds.length) {
+   await admin.from("qorz_notifications").update({delivery_status:"no_recipients"}).eq("id",id);
+   return json({ok:true,sent:0,failed:0,reason:"No Customer recipients for this announcement"});
+ }
+ const tokens:any[]=[];
+ for(let offset=0;offset<userIds.length;offset+=200){
+   const {data,error}=await admin.from("customer_push_tokens").select("user_id,fcm_token").in("user_id",userIds.slice(offset,offset+200));
+   if(error) return json({error:"Could not load Customer push tokens"},500);
+   tokens.push(...(data||[]));
+ }
+ const unique=Array.from(new Map(tokens.map((x:any)=>[String(x.fcm_token||"").trim(),String(x.user_id)])).entries())
+   .filter(([token])=>Boolean(token)).map(([token,user_id])=>({token,user_id}));
  const title=String(row.title||"QORZ Update").slice(0,120), body=String(row.message||"You have a new QORZ update.").slice(0,300);
- const results=await Promise.all(unique.map(async token=>{
-   const response=await fetch("https://fcm.googleapis.com/v1/projects/"+account.project_id+"/messages:send",{method:"POST",headers:{Authorization:"Bearer "+access,"Content-Type":"application/json"},body:JSON.stringify({message:{token,data:{type:"announcement",notification_id:id,title,body,image_url:String(row.image_url||"")},android:{priority:"HIGH",ttl:"86400s"}}})});
-   const result=await response.json().catch(()=>({})); return {token,ok:response.ok,result};
+ const results=await Promise.all(unique.map(async ({token,user_id})=>{
+   const key=await eventKey({type:"customer-announcement",notification_id:id,token});
+   const {error:claimError}=await admin.from("qorz_push_notification_events").insert({event_key:key});
+   if(claimError?.code==="23505") return {token,ok:true,duplicate:true,result:{}};
+   if(claimError) return {token,ok:false,duplicate:false,result:{error:{message:"Could not claim notification delivery"}}};
+   try{
+     const response=await fetch("https://fcm.googleapis.com/v1/projects/"+account.project_id+"/messages:send",{method:"POST",headers:{Authorization:"Bearer "+access,"Content-Type":"application/json"},body:JSON.stringify({message:{token,data:{type:"announcement",notification_id:id,title,body,image_url:String(row.image_url||"")},android:{priority:"HIGH",ttl:"86400s"}}})});
+     const result=await response.json().catch(()=>({}));
+     if(!response.ok) await admin.from("qorz_push_notification_events").delete().eq("event_key",key);
+     if(result?.error?.details?.some((d:any)=>d?.errorCode==="UNREGISTERED")) await admin.from("customer_push_tokens").delete().eq("fcm_token",token);
+     return {token,ok:response.ok,duplicate:false,result};
+   }catch(error){
+     await admin.from("qorz_push_notification_events").delete().eq("event_key",key);
+     return {token,ok:false,duplicate:false,result:{error:{message:error instanceof Error?error.message:"FCM request failed"}}};
+   }
  }));
- const sent=results.filter(x=>x.ok).length;
- const invalid=results.filter(x=>x.result?.error?.details?.some((d:any)=>d?.errorCode==="UNREGISTERED")).map(x=>x.token);
- if(invalid.length) await admin.from("customer_push_tokens").delete().in("fcm_token",invalid);
- console.log("QORZ Customer announcement push",{notification_id:id,recipient_count:userIds.length,token_count:unique.length,sent,failed:unique.length-sent});
- return json({ok:sent>0,sent,failed:unique.length-sent},sent>0?200:502);
+ const sent=results.filter(x=>x.ok&&!x.duplicate).length;
+ const duplicates=results.filter(x=>x.duplicate).length;
+ const failed=results.filter(x=>!x.ok).length;
+ const status=unique.length===0?"no_tokens":failed?(sent+duplicates?"partial":"failed"):"sent";
+ const {error:statusError}=await admin.from("qorz_notifications").update({delivery_status:status}).eq("id",id);
+ if(statusError) console.error("QORZ announcement delivery status update failed",statusError.message);
+ console.log("QORZ Customer announcement push",{notification_id:id,recipient_count:userIds.length,token_count:unique.length,sent,duplicates,failed});
+ return json({ok:sent+duplicates>0,sent,skipped_duplicates:duplicates,failed,delivery_status:status},failed&&!sent&&!duplicates?502:200);
 });
