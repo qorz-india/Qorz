@@ -184,6 +184,8 @@ jobs:
           grep -q 'WindowManager.LayoutParams.WRAP_CONTENT' app/src/main/java/in/qorz/hero/HeroInvitationOverlay.kt
           grep -q 'isFillViewport=false' app/src/main/java/in/qorz/hero/HeroInvitationOverlay.kt
           grep -Fq 'maxHeight * 0.85f' app/src/main/java/in/qorz/hero/MainActivity.kt
+          ! grep -q 'if (liveBooking != null) {' app/src/main/java/in/qorz/hero/MainActivity.kt
+          grep -q 'Booking invitation delivered through the shared overlay' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
           grep -q 'qorz_activity_opened' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
           grep -q 'qorz_activity_opened' app/src/main/java/in/qorz/hero/BookingActionReceiver.kt
           grep -q 'setBubbleShouldShow(true)' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
