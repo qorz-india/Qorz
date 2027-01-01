@@ -22,9 +22,30 @@ async function context(request: NextRequest) {
   return { user: data.user, admin };
 }
 
+async function lifetimeRatingSummary(admin: any, userId: string) {
+  const pageSize = 1000;
+  const values: number[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await admin.from("booking_ratings")
+      .select("rating")
+      .eq("ratee_user_id", userId)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const page = (data || []).map((row: { rating: number }) => Number(row.rating))
+      .filter((value: number) => Number.isInteger(value) && value >= 1 && value <= 5);
+    values.push(...page);
+    if (page.length < pageSize) break;
+  }
+  const count = values.length;
+  const average = count === 0 ? 5 : Number((values.reduce((sum, value) => sum + value, 0) / count).toFixed(1));
+  return { average, count };
+}
+
 async function eligibleBooking(admin: any, userId: string, bookingId: string) {
   const { data: booking, error } = await admin.from("bookings")
-    .select("id,user_id,assigned_driver_id,status,payment_status")
+    .select("id,user_id,assigned_driver_id,status")
     .eq("id", bookingId).maybeSingle();
   if (error) throw error;
   if (!booking || (booking.user_id !== userId && booking.assigned_driver_id !== userId)) return null;
@@ -45,10 +66,21 @@ export async function GET(request: NextRequest) {
       .select("id,rating,comment,rater_role,created_at")
       .eq("booking_id", bookingId).eq("rater_user_id", auth.user.id).maybeSingle();
     if (error) throw error;
-    const eligible = info.booking.status === "completed" &&
-      (info.role === "customer" || info.booking.payment_status === "paid");
-    return NextResponse.json({ ok: true, role: info.role, eligible, rating: rating || null },
-      { headers: { "Cache-Control": "no-store" } });
+    const eligible = info.booking.status === "completed";
+    const [rateeSummary, mySummary] = await Promise.all([
+      lifetimeRatingSummary(auth.admin, info.rateeUserId),
+      lifetimeRatingSummary(auth.admin, auth.user.id),
+    ]);
+    return NextResponse.json({
+      ok: true,
+      role: info.role,
+      eligible,
+      rating: rating || null,
+      rateeAverageRating: rateeSummary.average,
+      rateeRatingCount: rateeSummary.count,
+      myAverageRating: mySummary.average,
+      myRatingCount: mySummary.count,
+    }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("QORZ booking rating lookup error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Could not load this booking rating." }, { status: 500 });
@@ -69,9 +101,8 @@ export async function POST(request: NextRequest) {
     }
     const info = await eligibleBooking(auth.admin, auth.user.id, bookingId);
     if (!info || !info.rateeUserId) return NextResponse.json({ error: "This booking is not linked to your account." }, { status: 404 });
-    if (info.booking.status !== "completed") return NextResponse.json({ error: "Ratings are available after trip completion." }, { status: 409 });
-    if (info.role === "hero" && info.booking.payment_status !== "paid") {
-      return NextResponse.json({ error: "Confirm cash collection before rating the customer." }, { status: 409 });
+    if (info.booking.status !== "completed") {
+      return NextResponse.json({ error: "Ratings are available after trip completion." }, { status: 409 });
     }
     const { data, error } = await auth.admin.from("booking_ratings").insert({
       booking_id: bookingId,
@@ -83,7 +114,13 @@ export async function POST(request: NextRequest) {
     }).select("id,rating,comment,rater_role,created_at").single();
     if (error?.code === "23505") return NextResponse.json({ error: "A rating has already been submitted for this booking." }, { status: 409 });
     if (error) throw error;
-    return NextResponse.json({ ok: true, rating: data }, { headers: { "Cache-Control": "no-store" } });
+    const rateeSummary = await lifetimeRatingSummary(auth.admin, info.rateeUserId);
+    return NextResponse.json({
+      ok: true,
+      rating: data,
+      rateeAverageRating: rateeSummary.average,
+      rateeRatingCount: rateeSummary.count,
+    }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("QORZ booking rating submission error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Could not submit this rating. Please try again." }, { status: 500 });
