@@ -1,0 +1,7 @@
+project_id = "wuoxlqhjguyvbehfhlot"
+
+[functions.notify-customer-chat]
+verify_jwt = false
+
+[functions.notify-customer-booking]
+verify_jwt = false
