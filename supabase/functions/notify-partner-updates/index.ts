@@ -120,8 +120,10 @@ Deno.serve(async (req) => {
   const status = String(record.status || "").toLowerCase();
   const oldStatus = String(old.status || "").toLowerCase();
   let type = "";
-  if (status === "cancelled" && oldStatus !== "cancelled") type = "customer_booking_cancelled";
-  else {
+  const cancellationReason = String(record.booking_details?.cancellation_reason || "").trim();
+  if (status === "cancelled" && oldStatus !== "cancelled" && cancellationReason.length >= 5) {
+    type = "customer_booking_cancelled";
+  } else {
     const changed = ["pickup", "dropoff", "service_type", "vehicle_type", "booking_details", "estimated_fare", "scheduled_at"]
       .some((field) => JSON.stringify(record[field] ?? null) !== JSON.stringify(old[field] ?? null));
     if (changed) type = "booking_details_changed";
