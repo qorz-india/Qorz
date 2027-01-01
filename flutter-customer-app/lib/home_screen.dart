@@ -2166,6 +2166,56 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ],
                 ) : Container(color: const Color(0xFFF4F1ED), alignment: Alignment.center,
                   child: Padding(padding: const EdgeInsets.all(20), child: Text(tx('Pickup location is unavailable. Map tracking will appear when valid booking coordinates are available.'), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF786F66)))))),
+                if (!searching)
+                  Positioned(left: 14, top: 14, child: Row(children: [
+                    Material(
+                      color: qorzOrange, elevation: 4, shape: const CircleBorder(),
+                      child: IconButton(
+                        tooltip: tx('CALL SUPPORT'),
+                        onPressed: () => _callNumber('8147004744'),
+                        icon: const Icon(Icons.call_rounded, color: Colors.white, size: 21),
+                        constraints: const BoxConstraints.tightFor(width: 46, height: 46),
+                        padding: EdgeInsets.zero,
+                      ),
+                    ),
+                    if (current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty) ...[
+                      const SizedBox(width: 10),
+                      Material(
+                        color: Colors.white, elevation: 4, shape: const CircleBorder(),
+                        child: Stack(clipBehavior: Clip.none, children: [
+                          IconButton(
+                            tooltip: tx('CHAT'),
+                            onPressed: () async {
+                              await showModalBottomSheet<void>(
+                                context: ctx, useRootNavigator: true, isScrollControlled: true,
+                                builder: (_) => BookingChatSheet(bookingId: current.id),
+                              );
+                              await _refreshChatUnreadCounts();
+                              final chat = ChatUnreadService();
+                              try {
+                                liveUnreadCount = await chat.unreadCount(current.id, bookingCreatedAt: current.createdAt);
+                              } catch (_) {
+                              } finally {
+                                chat.dispose();
+                              }
+                              if (!trackingClosed) refreshDialog(() {});
+                            },
+                            icon: const Icon(Icons.chat_bubble_outline_rounded, color: qorzOrange, size: 21),
+                            constraints: const BoxConstraints.tightFor(width: 46, height: 46),
+                            padding: EdgeInsets.zero,
+                          ),
+                          if (liveUnreadCount > 0)
+                            Positioned(right: -3, top: -3, child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                              decoration: BoxDecoration(color: qorzRed, borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: Colors.white, width: 1.5)),
+                              child: Text(liveUnreadCount > 99 ? '99+' : '$liveUnreadCount',
+                                style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+                            )),
+                        ]),
+                      ),
+                    ],
+                  ])),
                 Positioned(right: 14, bottom: 14, child: Material(
                   color: Colors.white, elevation: 4, shape: const CircleBorder(),
                   child: IconButton(tooltip: tx('Recenter map'), onPressed: () => setDialogState(() => mapRecenterToken++), icon: const Icon(Icons.my_location_rounded, color: qorzInk)),
@@ -2348,81 +2398,6 @@ const SizedBox(height: 10),
                             onPressed: () { Navigator.pop(ctx); _cancelBooking(current); },
                             style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 4)),
                             child: FittedBox(fit: BoxFit.scaleDown, child: Text(tx('CANCEL BOOKING'), maxLines: 1, softWrap: false)),
-                          ),
-                        ),
-                      ),
-                    if (!searching)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: FilledButton.icon(
-                            // A masked Hero-call relay is not configured; never expose the private number.
-                            onPressed: () => _callNumber('8147004744'),
-                            icon: const Icon(Icons.call_rounded, size: 17),
-                            label: FittedBox(fit: BoxFit.scaleDown, child: Text(tx('CALL SUPPORT'), maxLines: 1, softWrap: false, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800))),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: qorzOrange,
-                              minimumSize: const Size(0, 48),
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (!searching && current.assignedDriverId != null && current.assignedDriverId!.isNotEmpty)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 4),
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: () async {
-                                  await showModalBottomSheet<void>(
-                                    context: ctx,
-                                    useRootNavigator: true,
-                                    isScrollControlled: true,
-                                    builder: (_) => BookingChatSheet(bookingId: current.id),
-                                  );
-                                  await _refreshChatUnreadCounts();
-                                  final chat = ChatUnreadService();
-                                  try {
-                                    liveUnreadCount = await chat.unreadCount(current.id, bookingCreatedAt: current.createdAt);
-                                  } catch (_) {
-                                  } finally {
-                                    chat.dispose();
-                                  }
-                                  if (!trackingClosed) refreshDialog(() {});
-                                },
-                                icon: const Icon(Icons.chat_bubble_outline, size: 17),
-                                label: FittedBox(fit: BoxFit.scaleDown, child: Text(tx('CHAT'), maxLines: 1, softWrap: false, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))),
-                                style: OutlinedButton.styleFrom(
-                                  backgroundColor: arrived ? qorzOrange : Colors.white,
-                                  foregroundColor: arrived ? Colors.white : qorzOrange,
-                                  side: BorderSide(color: arrived ? qorzOrange : const Color(0xFFECE2DC)),
-                                  minimumSize: const Size(0, 48),
-                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                ),
-                              ),
-                              if (liveUnreadCount > 0)
-                                Positioned(
-                                  right: -4,
-                                  top: -7,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: qorzRed,
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: Colors.white, width: 1.5),
-                                    ),
-                                    child: Text(
-                                      liveUnreadCount > 99 ? '99+' : '$liveUnreadCount',
-                                      style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900),
-                                    ),
-                                  ),
-                                ),
-                            ],
                           ),
                         ),
                       ),
