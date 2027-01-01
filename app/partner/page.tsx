@@ -240,11 +240,7 @@ export default function PartnerPage() {
   useEffect(() => {
     const bookingId = completedBill?.booking.id;
     const accessToken = session?.access_token;
-    if (!bookingId || !accessToken) {
-      setCustomerRatingState(null);
-      setCustomerRatingError("");
-      return;
-    }
+    if (!bookingId || !accessToken) return;
     let active = true;
     let timer: number | undefined;
     const refreshRating = async () => {
@@ -254,7 +250,14 @@ export default function PartnerPage() {
           cache: "no-store",
         });
         const payload = await response.json();
-        if (!response.ok) throw new Error(payload.error || "Could not load customer rating.");
+        if (!response.ok) {
+          const message = payload.error || "Could not load customer rating.";
+          if (response.status === 401 || response.status === 404 || response.status === 409) {
+            if (active) setCustomerRatingError(message);
+            return;
+          }
+          throw new Error(message);
+        }
         if (!active) return;
         setCustomerRatingState(payload);
         setCustomerRatingError("");
@@ -1083,6 +1086,10 @@ export default function PartnerPage() {
         const {error:alertError}=await supabase.rpc("qorz_report_route_deviation",{p_booking_id:b.id,p_actual_km:actualKm,p_estimated_km:estimatedKm});
         setError(alertError?"Route deviated. Bill saved; Admin alert could not be queued: "+alertError.message:"Route deviated by more than 20%. Bill generated and Admin alerted.");
       }
+      setCustomerRatingState(null);
+      setCustomerRatingError("");
+      setCustomerRatingStars(5);
+      setCustomerRatingComment("");
       setCompletedBill({booking:b,details:finalDetails});
     }catch(e){setError(e instanceof Error?e.message:"Could not complete trip and generate bill.");}
     finally{setBusy(false);}
