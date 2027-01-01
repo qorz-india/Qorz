@@ -49,10 +49,11 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST required" }, 405);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const accountRaw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
-  if (!supabaseUrl || !anonKey || !serviceRoleKey) return json({ error: "Supabase function environment is incomplete" }, 500);
+  // This webhook authenticates with the dispatch secret or service-role key;
+  // it does not create an anon client, so SUPABASE_ANON_KEY is not required.
+  if (!supabaseUrl || !serviceRoleKey) return json({ error: "Supabase function environment is incomplete" }, 500);
   const authorization = req.headers.get("Authorization") || "";
   const serviceAuthenticated = authorization === "Bearer " + serviceRoleKey && req.headers.get("apikey") === serviceRoleKey;
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
