@@ -109,6 +109,29 @@ class CustomerPushService {
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception('Customer push token registration failed (${response.statusCode}).');
   }
 
+  Future<void> unregisterCurrentToken() async {
+    final uid = await _storage.read(key: 'customer_user_id');
+    if (uid == null || uid.isEmpty) return;
+    final fcmToken = await FirebaseMessaging.instance.getToken();
+    if (fcmToken == null || fcmToken.isEmpty) return;
+    final access = await validAccessToken();
+    if (access == null || access.isEmpty) {
+      throw Exception('Customer session is unavailable for push-token cleanup.');
+    }
+    final uri = Uri.parse('$_url/rest/v1/customer_push_tokens').replace(queryParameters: {
+      'user_id': 'eq.$uid',
+      'fcm_token': 'eq.$fcmToken',
+    });
+    final response = await _client.delete(uri, headers: {
+      'apikey': _key,
+      'Authorization': 'Bearer $access',
+      'Prefer': 'return=minimal',
+    }).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Customer push-token cleanup failed (${response.statusCode}).');
+    }
+  }
+
   int? _expiry(String? token) {
     try {
       if (token == null) return null;
