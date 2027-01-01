@@ -1588,13 +1588,19 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     val p = partner
     fun toggleOnline() {
         if (online) {
+            // Offline is immediate in the UI and local service: remove the bubble and
+            // close the live socket first, then synchronize the server presence.
+            online = false
+            activity.setPartnerOnline(false)
             scope.launch {
                 val result = activity.syncPartnerPresence(false)
-                if (result.ok) { online = false; activity.setPartnerOnline(false) }
-                else Toast.makeText(activity, result.message, Toast.LENGTH_LONG).show()
+                if (!result.ok) {
+                    Log.w("QORZ_BUBBLE", "Hero is locally Offline; server presence sync failed: ${result.message}")
+                    Toast.makeText(activity, result.message, Toast.LENGTH_LONG).show()
+                }
             }
         } else {
-            // Online mode requires overlay access so the floating booking bubble is guaranteed.
+            // Online mode requires overlay access so the background-only floating bubble is guaranteed.
             beginOnlineActivation()
         }
     }
