@@ -6,6 +6,7 @@ on:
     branches:
       - native-android-partner
       - chat-fix-hero
+      - fix/hero-chat-booking-push-notifications-20270101
 
 concurrency:
   group: qorz-hero-native-${{ github.ref }}
