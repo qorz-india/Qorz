@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'customer_push_notifications.dart';
 
 const qorzOrange = Color(0xFFFF6B00);
 const qorzCream = Color(0xFFFFF8F0);
@@ -12,7 +14,11 @@ const apiBase = 'https://qorz.in';
 const supabaseUrl = 'https://wuoxlqhjguyvbehfhlot.supabase.co';
 const supabaseKey = 'sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-';
 
-void main() => runApp(const QorzCustomerApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await CustomerPushNotifications.initialize();
+  runApp(const QorzCustomerApp());
+}
 
 class QorzCustomerApp extends StatelessWidget {
   const QorzCustomerApp({super.key});
@@ -115,6 +121,54 @@ class QorzApi {
     return [];
   }
 
+  static Future<void> upsertCustomerPushToken(String fcmToken) async {
+    final access = await CustomerSession.accessToken();
+    final userId = await CustomerSession.userId();
+    if (access == null || access.isEmpty || userId == null || userId.isEmpty) {
+      throw Exception('Customer session is unavailable for push registration.');
+    }
+    final uri = Uri.parse('$supabaseUrl/rest/v1/customer_push_tokens')
+        .replace(queryParameters: {'on_conflict': 'fcm_token'});
+    final response = await http.post(
+      uri,
+      headers: {
+        'apikey': supabaseKey,
+        'Authorization': 'Bearer $access',
+        'Content-Type': 'application/json',
+        'Prefer': 'resolution=merge-duplicates,return=minimal',
+      },
+      body: jsonEncode({
+        'user_id': userId,
+        'fcm_token': fcmToken,
+        'platform': 'android',
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }),
+    ).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Customer push token registration failed (${response.statusCode}).');
+    }
+  }
+
+  static Future<void> removeCustomerPushToken(String fcmToken) async {
+    final access = await CustomerSession.accessToken();
+    final userId = await CustomerSession.userId();
+    if (access == null || access.isEmpty || userId == null || userId.isEmpty) return;
+    final uri = Uri.parse('$supabaseUrl/rest/v1/customer_push_tokens').replace(
+      queryParameters: {
+        'user_id': 'eq.$userId',
+        'fcm_token': 'eq.$fcmToken',
+      },
+    );
+    final response = await http.delete(uri, headers: {
+      'apikey': supabaseKey,
+      'Authorization': 'Bearer $access',
+      'Accept': 'application/json',
+    }).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Customer push token cleanup failed (${response.statusCode}).');
+    }
+  }
+
   static Map<String, dynamic> _decode(String raw) {
     try {
       final value = jsonDecode(raw);
@@ -144,9 +198,15 @@ class _SessionGateState extends State<SessionGate> {
 
   Future<void> _check() async {
     final token = await CustomerSession.accessToken();
+    final hasSession = token != null && token.isNotEmpty;
+    if (hasSession) {
+      unawaited(CustomerPushNotifications.registerForUser(
+        saveToken: QorzApi.upsertCustomerPushToken,
+      ));
+    }
     if (!mounted) return;
     setState(() {
-      signedIn = token != null && token.isNotEmpty;
+      signedIn = hasSession;
       loading = false;
     });
   }
@@ -160,6 +220,9 @@ class _SessionGateState extends State<SessionGate> {
     }
     return signedIn
         ? CustomerShell(onLogout: () async {
+            await CustomerPushNotifications.unregisterForUser(
+              removeToken: QorzApi.removeCustomerPushToken,
+            );
             await CustomerSession.clear();
             if (mounted) setState(() => signedIn = false);
           })
@@ -226,6 +289,9 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
       final userId = result['userId']?.toString() ?? '';
       final saved = await CustomerSession.save(session, userId);
       if (!saved) throw Exception('Secure sign-in session could not be saved.');
+      unawaited(CustomerPushNotifications.registerForUser(
+        saveToken: QorzApi.upsertCustomerPushToken,
+      ));
       widget.onSuccess();
     } catch (e) {
       if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', ''));
@@ -334,15 +400,36 @@ class CustomerShell extends StatefulWidget {
 }
 
 class _CustomerShellState extends State<CustomerShell> {
-  int index = 0;
+  int index = customerNotificationTab.value;
   final pages = const [CustomerHomePage(), CustomerBookingsPage(), CustomerHelpPage(), CustomerProfilePage()];
+
+  @override
+  void initState() {
+    super.initState();
+    customerNotificationTab.addListener(_syncNotificationDestination);
+  }
+
+  void _syncNotificationDestination() {
+    if (!mounted || index == customerNotificationTab.value) return;
+    setState(() => index = customerNotificationTab.value);
+  }
+
+  @override
+  void dispose() {
+    customerNotificationTab.removeListener(_syncNotificationDestination);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         body: SafeArea(child: IndexedStack(index: index, children: pages)),
         bottomNavigationBar: NavigationBar(
           selectedIndex: index,
           indicatorColor: const Color(0xFFFFE2CC),
-          onDestinationSelected: (value) => setState(() => index = value),
+          onDestinationSelected: (value) {
+            customerNotificationTab.value = value;
+            setState(() => index = value);
+          },
           destinations: const [
             NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
             NavigationDestination(icon: Icon(Icons.history), label: 'Bookings'),
