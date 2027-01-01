@@ -56,6 +56,7 @@ Deno.serve(async (req) => {
         "Authorization": "Bearer " + serviceRoleKey,
         "apikey": serviceRoleKey,
         "Content-Type": "application/json",
+        "x-qorz-scheduled-dispatch": suppliedSecret,
       },
       body: JSON.stringify({ booking_id: booking.id }),
     });
@@ -63,9 +64,12 @@ Deno.serve(async (req) => {
     results.push({ booking_id: booking.id, status: response.status, body: result });
   }
 
+  const dispatched = results.filter((item) => item.status >= 200 && item.status < 300).length;
+  const failed = results.filter((item) => item.status < 200 || item.status >= 300).length;
   return json({
     checked: (bookings || []).length,
-    dispatched: results.filter((item) => item.status >= 200 && item.status < 300).length,
+    dispatched,
+    failed,
     results,
-  });
+  }, failed ? 502 : 200);
 });
