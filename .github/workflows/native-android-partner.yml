@@ -182,7 +182,7 @@ jobs:
           grep -q 'customer_chat_message' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
           grep -q 'createBookingNotificationChannel' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
           grep -q 'WindowManager.LayoutParams.WRAP_CONTENT' app/src/main/java/in/qorz/hero/HeroInvitationOverlay.kt
-grep -q 'isFillViewport=false' app/src/main/java/in/qorz/hero/HeroInvitationOverlay.kt
+          grep -q 'isFillViewport=false' app/src/main/java/in/qorz/hero/HeroInvitationOverlay.kt
           grep -Fq 'maxHeight * 0.85f' app/src/main/java/in/qorz/hero/MainActivity.kt
           grep -q 'qorz_activity_opened' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
           grep -q 'qorz_activity_opened' app/src/main/java/in/qorz/hero/BookingActionReceiver.kt
