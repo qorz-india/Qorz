@@ -1748,7 +1748,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           backgroundColor: Colors.white,
           body: SafeArea(child: Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: Row(children: [
-              Image.asset('assets/qorz_customer_icon_v3.png', width: 40, height: 40, fit: BoxFit.contain),
+              Image.asset('assets/qorz_tm_only_logo.png', width: 132, height: 44, fit: BoxFit.contain),
               const Spacer(),
               PopupMenuButton<String>(tooltip: searchText('Choose language'), icon: const Icon(Icons.language_rounded),
                 onSelected: (value) async { searchLanguage = value; await storage.write(key: 'customer_language', value: value); updateDialog(() {}); },
