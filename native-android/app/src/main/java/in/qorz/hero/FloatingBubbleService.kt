@@ -242,8 +242,7 @@ class FloatingBubbleService : Service() {
                 setAppForeground(false)
                 setBubbleShouldShow(true)
                 showBubble()
-                // A booking received while foregrounded must still become the
-                // 40% invitation overlay when the Hero app is backgrounded.
+                // Preserve the same invitation overlay as the Hero app moves to background.
                 QorzBookingEvents.current.value?.let { booking ->
                     if (booking.optString("booking_id") == activeBookingId) {
                         if (Settings.canDrawOverlays(this)) invitationOverlay.show(booking)
