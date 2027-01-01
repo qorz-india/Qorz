@@ -1,5 +1,5 @@
 -- Send Customer-targeted admin announcements/offers/coupons through FCM.
--- Staged for review only; do not apply to production without approval.
+-- Deploy Customer announcement, offer and coupon push delivery.
 create or replace function public.qorz_notify_customer_announcement()
 returns trigger
 language plpgsql
