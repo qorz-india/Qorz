@@ -176,27 +176,32 @@ Deno.serve(async (req) => {
       ...(internalScheduledDispatch ? { scheduled_booking: "true", scheduled_at: String(booking.scheduled_at) } : {}),
     };
     const results = await Promise.all(deliveryTokens.map(async (tokenRow: any) => {
-      const response = await fetch(`https://fcm.googleapis.com/v1/projects/${serviceAccount.project_id}/messages:send`, {
-        method: "POST",
-        headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: {
-            token: tokenRow.token,
-            data: { ...data, pickup_distance_km: Number.isFinite(distanceByUser.get(tokenRow.user_id)) ? Number(distanceByUser.get(tokenRow.user_id)).toFixed(1) : "—" },
-            android: { priority: "HIGH", ttl: internalScheduledDispatch ? "3600s" : "60s" },
-          },
-        }),
-      });
-      const result = await response.json().catch(() => ({}));
-      return { user_id: tokenRow.user_id, ok: response.ok, result };
+      try {
+        const response = await fetch(`https://fcm.googleapis.com/v1/projects/${serviceAccount.project_id}/messages:send`, {
+          method: "POST",
+          headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: {
+              token: tokenRow.token,
+              data: { ...data, pickup_distance_km: Number.isFinite(distanceByUser.get(tokenRow.user_id)) ? Number(distanceByUser.get(tokenRow.user_id)).toFixed(1) : "—" },
+              android: { priority: "HIGH", ttl: internalScheduledDispatch ? "3600s" : "60s" },
+            },
+          }),
+        });
+        const result = await response.json().catch(() => ({}));
+        return { user_id: tokenRow.user_id, ok: response.ok, result };
+      } catch (error) {
+        return { user_id: tokenRow.user_id, ok: false, result: { error: error instanceof Error ? error.message : "FCM request failed" } };
+      }
     }));
     if (internalScheduledDispatch) {
       const successfulUsers = new Set(results.filter((result) => result.ok).map((result) => result.user_id));
       const claimedUsers = Array.from(new Set(deliveryTokens.map((row: any) => row.user_id)));
       const retryUsers = claimedUsers.filter((userId) => !successfulUsers.has(userId));
       if (retryUsers.length) {
-        await admin.from("scheduled_booking_dispatch_attempts")
+        const { error: releaseError } = await admin.from("scheduled_booking_dispatch_attempts")
           .delete().eq("booking_id", bookingId).in("partner_user_id", retryUsers);
+        if (releaseError) return json({ error: "FCM delivery failed and retry claims could not be released" }, 502);
       }
     }
     const sent = results.filter((result) => result.ok).length;
