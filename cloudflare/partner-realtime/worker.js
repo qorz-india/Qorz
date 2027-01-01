@@ -398,34 +398,43 @@ export class PartnerHub extends DurableObject {
     }
   }
 
+  // Returns true for a live immediate booking, false for a closed/invalid booking,
+  // and null when Supabase cannot be reached. Unknown must never be treated as open:
+  // keep the pending item for a later heartbeat/alarm retry, but do not dispatch it.
   async bookingStillOpen(pending) {
+    const bookingId = String(pending?.booking?.booking_id || "");
     const token = pending?.booking?.customer_access_token;
-    if (!token) return true;
+    if (!bookingId || !token) return false;
     try {
       const response = await fetch(SUPABASE_URL + "/rest/v1/bookings?id=eq." +
-        encodeURIComponent(pending.booking.booking_id) + "&select=status,scheduled_at&limit=1", {
+        encodeURIComponent(bookingId) + "&select=status,scheduled_at&limit=1", {
           headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + token, "Accept": "application/json" },
         });
       if (!response.ok) {
         console.error("BOOKING: Could not revalidate active booking", response.status);
-        return true;
+        return null;
       }
       const rows = await response.json();
       return rows.length > 0 && ["requested", "searching"].includes(String(rows[0].status || "").toLowerCase()) && !rows[0].scheduled_at;
     } catch (error) {
       console.error("BOOKING: Booking status revalidation failed", String(error));
-      return true;
+      return null;
     }
   }
 
   async dispatchPendingForConnectedHeroes() {
     const pendingRows = await this.ctx.storage.list({ prefix: "pending:" });
     for (const [key, pending] of pendingRows) {
-      if (!(await this.bookingStillOpen(pending))) {
+      const validity = await this.bookingStillOpen(pending);
+      if (validity === false) {
         if (pending.activeUserId) this.sendToUser(pending.activeUserId, {
           type: "BOOKING_CLOSED", booking_id: pending.booking.booking_id, status: "cancelled",
         });
         await this.ctx.storage.delete(key);
+        continue;
+      }
+      if (validity === null) {
+        // Transient auth/network/Supabase failure: retain pending state and retry on a later heartbeat.
         continue;
       }
       await this.dispatchNext(key.slice("pending:".length));
@@ -437,8 +446,15 @@ export class PartnerHub extends DurableObject {
     const key = "pending:" + bookingId;
     const pending = await this.ctx.storage.get(key);
     if (!pending || pending.expiresAt <= Date.now() || pending.activeUserId) return false;
-    if (!(await this.bookingStillOpen(pending))) {
+    const validity = await this.bookingStillOpen(pending);
+    if (validity === false) {
       await this.ctx.storage.delete(key);
+      await this.scheduleNextAlarm();
+      return false;
+    }
+    if (validity === null) {
+      // Do not offer a booking whose current status could not be confirmed.
+      // The next heartbeat or pending-booking alarm will retry validation.
       await this.scheduleNextAlarm();
       return false;
     }
