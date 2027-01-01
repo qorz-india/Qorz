@@ -132,10 +132,14 @@ Deno.serve(async (req) => {
   const body = type === "customer_booking_cancelled"
     ? "Customer cancelled booking " + String(record.booking_code || bookingId) + "."
     : "Booking " + String(record.booking_code || bookingId) + " details have changed. Please review the updated booking.";
+  const uniqueEventId = String(payload?.event_id || await eventKey({
+    bookingId, status, pickup: record.pickup, dropoff: record.dropoff,
+    details: record.booking_details, fare: record.estimated_fare,
+    scheduled: record.scheduled_at, cancelled_at: record.cancelled_at,
+  }));
   const data = {
-    type, booking_id: bookingId, event_key: type + ":" + await eventKey({ bookingId, status, pickup: record.pickup, dropoff: record.dropoff, details: record.booking_details, fare: record.estimated_fare, scheduled: record.scheduled_at, cancelled_at: record.cancelled_at }),
-    title, body,
+    type, booking_id: bookingId, event_key: uniqueEventId, title, body,
   };
-  const result = await send(heroId, data, { type, ...data });
+  const result = await send(heroId, data, { type, event_id: uniqueEventId });
   return json({ ok: (result.sent || 0) > 0, booking_id: bookingId, ...result }, (result.sent || 0) > 0 || result.duplicate ? 200 : 502);
 });

@@ -38,7 +38,7 @@ begin
   perform net.http_post(
     url := project_url || '/functions/v1/notify-partner-updates',
     headers := jsonb_build_object('Content-Type','application/json','x-qorz-scheduled-dispatch',dispatch_secret),
-    body := jsonb_build_object('type','booking_update','table',tg_table_name,'record',to_jsonb(new),'old_record',to_jsonb(old)),
+    body := jsonb_build_object('type','booking_update','table',tg_table_name,'event_id',gen_random_uuid()::text,'record',to_jsonb(new),'old_record',to_jsonb(old)),
     timeout_milliseconds := 5000
   );
   return new;
