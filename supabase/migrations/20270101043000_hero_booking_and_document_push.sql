@@ -57,7 +57,7 @@ after update of status, pickup, dropoff, service_type, vehicle_type, booking_det
 on public.bookings
 for each row execute function public.qorz_notify_partner_booking_updates();
 
-do $
+do $$
 declare
   existing_job record;
 begin
