@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Default launcher icon fallback; Android 8+ uses the adaptive icon in mipmap-anydpi-v26. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@mipmap/qorz_hero_app_icon"
+    android:gravity="center" />
