@@ -11,8 +11,6 @@ import android.widget.*
 import org.json.JSONObject
 
 // One shared layout contract for the foreground invitation and background system overlay.
-internal const val HERO_INVITATION_HEIGHT_FRACTION = 0.40f
-
 internal object HeroAlertText {
     private val words = mapOf(
         "NEW BOOKING" to listOf("ಹೊಸ ಬುಕ್ಕಿಂಗ್","नई बुकिंग","புதிய முன்பதிவு","కొత్త బుకింగ్"),
@@ -97,8 +95,8 @@ internal class HeroInvitationOverlay(private val service: FloatingBubbleService)
         row.addView(ignore,LinearLayout.LayoutParams(0,dp(48),1f).apply{leftMargin=dp(6)})
         root.addView(row,LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8)})
         val m=service.resources.displayMetrics
-        val scroll=ScrollView(service).apply { isFillViewport=true; addView(root,android.widget.FrameLayout.LayoutParams(-1,android.widget.FrameLayout.LayoutParams.WRAP_CONTENT)) }
-        val params=WindowManager.LayoutParams(m.widthPixels-dp(24),(m.heightPixels * HERO_INVITATION_HEIGHT_FRACTION).toInt(),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.TOP or Gravity.CENTER_HORIZONTAL;y=dp(48)}
+        val scroll=ScrollView(service).apply { isFillViewport=false; addView(root,android.widget.FrameLayout.LayoutParams(-1,android.widget.FrameLayout.LayoutParams.WRAP_CONTENT)) }
+        val params=WindowManager.LayoutParams(m.widthPixels-dp(24),WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.TOP or Gravity.CENTER_HORIZONTAL;y=dp(48)}
         try{wm.addView(scroll,params);view=scroll}catch(_:Exception){view=null}
     }
 }
