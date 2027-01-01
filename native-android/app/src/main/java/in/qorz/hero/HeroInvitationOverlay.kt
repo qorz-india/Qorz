@@ -1,8 +1,5 @@
 package `in`.qorz.hero
 
-// One shared layout contract for the foreground invitation and background system overlay.
-internal const val HERO_INVITATION_HEIGHT_FRACTION = 0.40f
-
 import android.content.*
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -12,6 +9,9 @@ import android.provider.Settings
 import android.view.*
 import android.widget.*
 import org.json.JSONObject
+
+// One shared layout contract for the foreground invitation and background system overlay.
+internal const val HERO_INVITATION_HEIGHT_FRACTION = 0.40f
 
 internal object HeroAlertText {
     private val words = mapOf(
