@@ -121,3 +121,13 @@ No live Supabase migration ledger, schema, grants, Vault secrets, cron jobs, or 
 - The scheduled-dispatch function uses the internal secret RPC, then invokes `notify-partner-booking` for each due booking using the service-role key. The SQL cron migration calls it with Vault-backed URL/key/secret. These components must be versioned/deployed together with their SQL prerequisites.
 
 No Edge Function deployment, API request, production endpoint, or live database state was changed or queried in this comparison.
+
+
+## Pull request and CI snapshot (2027-01-01)
+The following PRs were checked directly; all four were still open and unmerged at the time of inspection:
+- PR #61 Hero launcher/MapLibre navigation — Hero Native Android Build completed successfully for head `fc01b95ca498aabfc55cc4056f017fb99b7a439c`.
+- PR #62 Customer Android launcher icon packaging — QORZ Flutter Customer App completed successfully for head `134d6bb8e4500dddaf6377f7aefccea83cd26124`. This is the Customer launcher-icon fix and remains a priority item; CI success is not a production merge or a device-install verification.
+- PR #63 Native Customer image-quality/APK optimization — QORZ Customer Native Android Build completed successfully for head `c29598c50ac7e99af95756564a493fc8db94d919`.
+- PR #64 Flutter Customer Firebase push — both QORZ Customer Flutter Build and QORZ Flutter Customer App completed successfully for head `143b14605257a72e7cb8fbd5323f8dd418ae2a4c`.
+
+These checks establish CI completion only. They do not establish production deployment, live backend compatibility, APK installation/launcher rendering on a physical device, or approval to merge. Preserve PR #62 as the first Customer-app launcher item in the integration sequence.
