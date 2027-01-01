@@ -1844,11 +1844,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (!polling && dialogOpen && acceptedBooking == null && terminalBooking == null) {
         polling = true;
         try {
-          final rows = await data.loadMyBookings();
-          CustomerBooking? latest;
-          for (final row in rows) {
-            if (row.id == booking.id) { latest = row; break; }
-          }
+          // Fetch only this booking; loading the customer's full 50-booking history
+          // on every search tick adds avoidable database/network work.
+          final latest = await data.loadBookingById(booking.id);
           if (latest != null) {
             final status = latest.status.toLowerCase();
             if (['accepted', 'assigned', 'driver_assigned', 'driver_arrived', 'arrived', 'trip_started', 'in_progress', 'trip_completed', 'completed'].contains(status)) {
@@ -1872,22 +1870,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       elapsed++;
       if (elapsed >= 60 && acceptedBooking == null && terminalBooking == null) timedOut = true;
-      unawaited(pollSearch());
+      // Keep the visual countdown at one-second precision, but use a targeted
+      // booking read every two seconds instead of repeatedly loading all bookings.
+      if (elapsed % 2 == 0) unawaited(pollSearch());
       try { updateDialog(() {}); } catch (_) {}
     });
     unawaited(pollSearch());
-    try {
-      final watch = await data.watchBooking(booking.id, () => unawaited(pollSearch()));
-      realtimeWatch = watch;
-      // Close the small race between the initial status read and realtime subscription.
-      unawaited(pollSearch());
-    } catch (_) { /* The countdown remains active; retry is available if realtime is unavailable. */ }
+    // Do not block the accepted-booking navigation on WebSocket connection setup.
+    // Supabase socket setup can take several seconds; REST polling is already active.
+    unawaited(() async {
+      try {
+        final watch = await data.watchBooking(booking.id, () => unawaited(pollSearch()));
+        if (!dialogOpen) {
+          await watch.close();
+          return;
+        }
+        realtimeWatch = watch;
+        // Close the small race between the initial status read and realtime subscription.
+        unawaited(pollSearch());
+      } catch (_) { /* Targeted REST polling remains the fallback. */ }
+    }());
 
     await dialogFuture;
     dialogOpen = false;
     timer.cancel();
-    if (realtimeWatch != null) unawaited(realtimeWatch.close());
-    await _loadBookings();
+    if (realtimeWatch != null) unawaited(realtimeWatch!.close());
     if (!mounted) return;
     if (acceptedBooking != null) {
       final accepted = acceptedBooking!;
@@ -1895,11 +1902,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (status == 'completed' || status == 'trip_completed') {
         await _showBill(accepted);
       } else {
+        // Navigate using the accepted row immediately. Do not wait for a second
+        // full-history REST query before opening live tracking.
         setState(() => bookings = [...bookings.where((row) => row.id != accepted.id), accepted]);
         await _showLiveTracking(accepted);
+        unawaited(_loadBookings());
       }
     } else if (terminalBooking != null) {
       _notice('Booking status: ' + _bookingStatus(terminalBooking!.status), error: true);
+      unawaited(_loadBookings());
     } else if (timedOut) {
       _notice('No Hero accepted within 60 seconds. Retry from My Bookings or cancel this booking.', error: true);
     }
