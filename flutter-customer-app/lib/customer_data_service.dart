@@ -272,8 +272,7 @@ class CustomerDataService {
     return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
-  // Non-cryptographic fingerprint is only used to decide whether a pending
-  // request belongs to the exact same payload; the UUID is the server key.
+  // Fingerprint compares retry payloads only; the UUID is the unique server key.
   String _bookingPayloadFingerprint(String payload) {
     var hash = 0x811c9dc5;
     for (final byte in utf8.encode(payload)) {
