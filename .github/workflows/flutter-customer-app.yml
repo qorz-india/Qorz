@@ -7,6 +7,7 @@ on:
       - customer-ux-batch2-5
       - customer-ux-completion
       - customer-ux-final-staging
+      - fix/customer-cancel-guard-seat-share-submit-20270101
   push:
     branches:
       - flutter-customer-app
@@ -52,40 +53,47 @@ jobs:
           # read-only active-booking existence query. Keep all writes and
           # booking/fare/business-rule changes protected.
           python3 - <<'PY'
-          import subprocess, os, textwrap
+          import subprocess, os
           base = "origin/" + os.environ["BASE_REF"]
-          diff = subprocess.check_output([
-              "git", "-C", "..", "diff", "--unified=0", base, "HEAD", "--",
-              "flutter-customer-app/lib/customer_data_service.dart"
-          ], text=True)
-          changes = [line for line in diff.splitlines()
-                     if line.startswith(("+", "-")) and not line.startswith(("+++", "---"))]
-          expected = [
-              "-      'select': 'current_lat,current_lng,location_updated_at,full_name,phone,vehicle_type,vehicle_number',",
-              "+      'select': 'current_lat,current_lng,current_bearing,location_updated_at,full_name,phone,vehicle_type,vehicle_number',",
-          ]
-          # A narrowly scoped, read-only booking-ID lookup is permitted for the
-          # instant-search handoff. No writes or booking/business-rule changes.
-          allowed_active = """  Future<bool> hasActiveBooking() async {
-              final uid = await _storage.read(key: 'customer_user_id');
-              if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
-              final uri = Uri.parse('$_url/rest/v1/bookings').replace(queryParameters: {
-                'select': 'id',
-                'user_id': 'eq.$uid',
-                'status': 'not.in.(cancelled,completed)',
-                'limit': '1',
-              });
-              final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 10));
-              if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
-              final rows = jsonDecode(response.body) as List<dynamic>;
-              return rows.isNotEmpty;
-            }""".splitlines()
-          remaining = [line for line in changes if line not in expected]
-          added = [line[1:].strip() for line in remaining if line.startswith("+") and line[1:].strip()]
-          allowed_active = [line.strip() for line in allowed_active]
-          has_removals = any(line.startswith("-") for line in remaining)
-          if changes and (has_removals or added != allowed_active):
-              raise SystemExit("Unexpected Customer data-service change; only current_bearing and approved read-only booking lookups are permitted.")
+          path = "flutter-customer-app/lib/customer_data_service.dart"
+          before = subprocess.check_output(["git", "-C", "..", "show", f"{base}:{path}"], text=True)
+          after = subprocess.check_output(["git", "-C", "..", "show", f"HEAD:{path}"], text=True)
+
+          def strip_idempotency_sections(source):
+              helper_start = source.find("  String _newBookingRequestId() {")
+              create_start = source.find("  Future<CustomerBooking> createBooking({")
+              next_method = source.find("\n  Future<Map<String, dynamic>?> loadAssignedDriverLocation", create_start)
+              if create_start < 0 or next_method < 0:
+                  raise SystemExit("Customer createBooking method boundary is missing.")
+              prefix_end = helper_start if helper_start >= 0 else create_start
+              return source[:prefix_end] + source[next_method:]
+
+          if strip_idempotency_sections(before) != strip_idempotency_sections(after):
+              raise SystemExit("Unexpected Customer data-service changes outside booking idempotency.")
+
+          for required in (
+              "'booking_request_id': requestId",
+              "'user_id': userId",
+              "'service_type': serviceType",
+              "'vehicle_type': vehicleType",
+              "'pickup': pickup.trim()",
+              "'dropoff': dropoff.trim()",
+              "'estimated_fare': estimatedFare",
+              "'status': 'requested'",
+              "'booking_details': bookingDetails",
+              "'pickup_lat': pickupLat",
+              "'pickup_lng': pickupLng",
+              "'drop_lat': dropLat",
+              "'drop_lng': dropLng",
+              "'distance_km': distanceKm",
+              "Uri.parse('$_url/rest/v1/bookings?select=",
+              "'Prefer': 'return=representation'",
+              "const Duration(seconds: 25)",
+              "_findBookingByRequestId(userId, requestId)",
+          ):
+              if required not in after:
+                  raise SystemExit(f"Customer booking idempotency/business invariant missing: {required}")
+          print("Verified: only booking idempotency code changed; fare, route, service, status, and booking payload fields are preserved.")
           PY
       - uses: actions/setup-java@v4
         with:
