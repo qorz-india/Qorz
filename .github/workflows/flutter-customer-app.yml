@@ -51,7 +51,7 @@ jobs:
           # Permit only the live GPS bearing projection needed for map heading;
           # keep every other customer data-service change protected.
           python3 - <<'PY'
-          import subprocess, os, textwrap
+          import subprocess, os
           base = "origin/" + os.environ["BASE_REF"]
           diff = subprocess.check_output([
               "git", "-C", "..", "diff", "--unified=0", base, "HEAD", "--",
@@ -63,29 +63,10 @@ jobs:
               "-      'select': 'current_lat,current_lng,location_updated_at,full_name,phone,vehicle_type,vehicle_number',",
               "+      'select': 'current_lat,current_lng,current_bearing,location_updated_at,full_name,phone,vehicle_type,vehicle_number',",
           ]
-          # A narrowly scoped, read-only booking-ID lookup is permitted for the
-          # instant-search handoff. No writes or booking/business-rule changes.
-          allowed_fetch = """  Future<CustomerBooking?> loadBookingById(String bookingId) async {
-              final uid = await _storage.read(key: 'customer_user_id');
-              if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
-              final uri = Uri.parse('$_url/rest/v1/bookings').replace(queryParameters: {
-                'select': 'id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,assigned_driver_id,booking_details,final_fare,distance_km,pickup_lat,pickup_lng,drop_lat,drop_lng',
-                'id': 'eq.$bookingId',
-                'user_id': 'eq.$uid',
-                'limit': '1',
-              });
-              final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 10));
-              if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
-              final rows = jsonDecode(response.body) as List<dynamic>;
-              if (rows.isEmpty) return null;
-              return CustomerBooking.fromJson(Map<String, dynamic>.from(rows.first as Map));
-            }""".splitlines()
           remaining = [line for line in changes if line not in expected]
           added = [line[1:].strip() for line in remaining if line.startswith("+") and line[1:].strip()]
-          allowed_fetch = [line.strip() for line in allowed_fetch]
-          has_removals = any(line.startswith("-") for line in remaining)
-          if changes and (has_removals or added != allowed_fetch):
-              raise SystemExit("Unexpected Customer data-service change; only current_bearing and the read-only booking-ID lookup are permitted.")
+          if remaining and (any(line.startswith("-") for line in remaining) or added):
+              raise SystemExit("Unexpected Customer data-service change.")
           PY
       - uses: actions/setup-java@v4
         with:
@@ -112,14 +93,11 @@ jobs:
           python3 - <<'PY'
           from PIL import Image
           from pathlib import Path
+          import numpy as np
           source = Path('../brand-source/public')
           out = Path('assets')
           icon = Image.open(out/'qorz_customer_icon_v3.png').convert('RGBA')
           assert icon.width == icon.height and icon.width >= 1024, f'Invalid Customer icon: {icon.size}'
-          # Extract the original colored Q artwork, not the baked white tile.
-          # The central crop excludes edge artifacts; threshold removes white only.
-          from PIL import ImageChops
-          import numpy as np
           arr = np.asarray(icon)
           side = icon.width
           mask = ((arr[:,:,:3].max(2).astype(int) - arr[:,:,:3].min(2).astype(int)) > 35) & (arr[:,:,3] > 128)
@@ -140,14 +118,11 @@ jobs:
               fitted.thumbnail((round(size*fraction),round(size*fraction)),Image.Resampling.LANCZOS)
               canvas.alpha_composite(fitted,((size-fitted.width)//2,(size-fitted.height)//2))
               return canvas
-          # Increase artwork from 60% to 80% of the 108dp canvas (33% larger).
-          # Keep the original Q artwork centered; no redraw or baked white border.
           foreground=render(side,.80,(0,0,0,0))
           legacy=render(side,.80,(255,255,255,255))
           legacy.save(out/'qorz_tm_launcher.png', optimize=True)
           foreground.save(out/'qorz_launcher_foreground.png', optimize=True)
           assert art.width/side > .45 and art.height/side > .30
-          print(f'Customer adaptive artwork {box}; foreground fraction .80; canvas {side}')
           candidates = []
           for name in ('qorz_tm_only_logo.webp','qorz_technologies_tm_logo.png'):
               image = Image.open(source/name).convert('RGBA')
@@ -159,7 +134,7 @@ jobs:
           logo.thumbnail((2200,1000), Image.Resampling.LANCZOS)
           logo.save(out/'qorz_tm_popup.png', optimize=True)
           logo.save(out/'qorz_uploaded_logo.png', optimize=True)
-          print(f'Customer icon {icon.size}, logo {logo.size}')
+          print(f'Customer icon {icon.size}; artwork crop {box}; logo {logo.size}')
           PY
       - name: Prepare original Home promotional artwork
         run: |
@@ -174,16 +149,52 @@ jobs:
         run: flutter pub get
       - name: Generate Android launcher icon resources
         run: dart run flutter_launcher_icons
+      - name: Enforce and verify Android launcher icon references
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          xml = manifest.read_text()
+          app = re.search(r'<application\\b[^>]*>', xml)
+          if not app:
+              raise SystemExit('Generated AndroidManifest.xml has no application element')
+          tag = app.group(0)
+          for attr in ('icon', 'roundIcon'):
+              pattern = rf'android:{attr}="[^"]*"'
+              replacement = f'android:{attr}="@mipmap/ic_launcher"'
+              if re.search(pattern, tag):
+                  tag = re.sub(pattern, replacement, tag, count=1)
+              else:
+                  tag = tag[:-1] + f' {replacement}>'
+          xml = xml[:app.start()] + tag + xml[app.end():]
+          manifest.write_text(xml)
+          res = Path('android/app/src/main/res')
+          icons = sorted(p for p in res.glob('mipmap-*/ic_launcher*') if p.is_file() and p.stat().st_size > 0)
+          if not icons:
+              raise SystemExit('flutter_launcher_icons produced no non-empty Android launcher resources')
+          adaptive = res/'mipmap-anydpi-v26/ic_launcher.xml'
+          if not adaptive.is_file() or adaptive.stat().st_size == 0:
+              raise SystemExit('Adaptive launcher icon XML is missing')
+          print('Verified Customer launcher resources:')
+          for icon in icons:
+              print(f'  {icon} ({icon.stat().st_size} bytes)')
+          print('Manifest icon and roundIcon explicitly reference @mipmap/ic_launcher')
+          PY
       - name: Analyze Dart
         run: flutter analyze --no-fatal-infos
       - name: Run Flutter tests
         run: flutter test
       - name: Build ARM64 release APK
         run: flutter build apk --release --target-platform android-arm64
-      - name: Report optimized APK size
+      - name: Verify launcher icon is packaged in release APK
         run: |
           apk=build/app/outputs/flutter-apk/app-release.apk
           test -s "$apk"
+          unzip -l "$apk" | grep -E 'res/mipmap[^/]*/ic_launcher' || {
+            echo 'Release APK does not contain Customer launcher icon resources'
+            exit 1
+          }
           stat -c 'APK size: %s bytes' "$apk"
           du -h "$apk"
       - name: Upload APK
