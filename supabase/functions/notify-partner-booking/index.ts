@@ -126,7 +126,7 @@ Deno.serve(async (req) => {
 
   const { data: targets, error: targetsError } = await admin.rpc("qorz_partner_dispatch_targets", { p_booking_id: bookingId });
   if (targetsError) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, error: "Could not calculate eligible Partner targets: " + targetsError.message }, realtimeOk ? 200 : 500);
-  const calculatedTargetIds = Array.from(new Set((targets || []).flatMap((row: any) => typeof row?.user_id === "string" && row.user_id.length > 0 ? [row.user_id] : [])));
+  const calculatedTargetIds = Array.from(new Set<string>((targets || []).flatMap((row: any) => typeof row?.user_id === "string" && row.user_id.length > 0 ? [row.user_id] : [])));
   if (!calculatedTargetIds.length) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, message: "No eligible online Partner within 5 km; nearest matching Partner not available", sent: 0 });
   // A Partner who manually rejected or timed out this booking must not be notified again.
   const { data: declines, error: declineLookupError } = await admin
