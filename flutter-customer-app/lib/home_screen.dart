@@ -140,7 +140,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }
         setState(() => tab = 1);
         _loadBookings().then((_) {
-          if (!mounted || bookingId == null || bookingId.isEmpty) return;
+          if (!mounted) return;
           CustomerBooking? target;
           for (final booking in bookings) {
             if (booking.id == bookingId) { target = booking; break; }
