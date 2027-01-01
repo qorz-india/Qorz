@@ -86,7 +86,7 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
 
     private fun showNewBookingFallback(data: Map<String, String>, bookingId: String) {
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = "qorz_booking_alerts_v3"
+        val channelId = "qorz_booking_invitation"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(channelId) == null) {
             manager.createNotificationChannel(NotificationChannel(channelId, "QORZ Instant Booking Alerts", NotificationManager.IMPORTANCE_HIGH))
         }
@@ -107,7 +107,7 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(HeroAlertText.details(this, payload)))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setContentIntent(open)
             .addAction(0, HeroAlertText.t(this, "ACCEPT"), action(BookingActionReceiver.ACTION_ACCEPT, 0x51))
             .addAction(0, HeroAlertText.t(this, "IGNORE"), action(BookingActionReceiver.ACTION_REJECT, 0x52))
