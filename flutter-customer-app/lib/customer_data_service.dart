@@ -428,16 +428,27 @@ class CustomerDataService {
   }
 
   Future<bool> dispatchCustomerBooking(String bookingId) async {
-    final token=await _validAccessToken();
+    final token = await _validAccessToken();
     try {
-      final response=await _qorzHttp.post(Uri.parse('https://hero.qorz.in/ws/dispatch'),
-        headers:{'Authorization':'Bearer $token','Content-Type':'application/json','Accept':'application/json'},
-        body:jsonEncode({'booking_id':bookingId}),
-      ).timeout(const Duration(seconds:20));
-      if(response.statusCode<200||response.statusCode>=300) return false;
-      final body=jsonDecode(response.body);
-      return body is! Map || (body['success']!=false && body['ok']!=false);
-    } catch (_) { return false; }
+      // The authenticated Edge Function performs both live WebSocket dispatch
+      // and FCM delivery, so Heroes still receive new-booking pushes when the
+      // app is backgrounded or closed. Do not bypass it with /ws/dispatch.
+      final response = await _qorzHttp.post(
+        Uri.parse('$_url/functions/v1/notify-partner-booking'),
+        headers: {
+          'apikey': _key,
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({'booking_id': bookingId}),
+      ).timeout(const Duration(seconds: 25));
+      if (response.statusCode < 200 || response.statusCode >= 300) return false;
+      final body = jsonDecode(response.body);
+      return body is! Map || (body['ok'] != false && body['success'] != false);
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<CustomerBooking?> loadBookingById(String bookingId) async {
