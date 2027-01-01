@@ -177,3 +177,15 @@ These checks establish CI completion only. They do not establish production depl
 - PR #66 `fix/qorz-booking-ratings-20270101` (head `8446ed5a1bd8dfcd924d3ceb8a8f936a3bb53932`) is draft/unmerged. Its Customer Flutter workflow run 596 was in progress at the latest check; that workflow does not test the Next.js API or SQL migration.
 - PR #67 `fix/hero-kyc-image-signature-validation-20270101` (head `282e6a0a7b0edb3c92bff4804f4982dddf0e4788`) is draft/unmerged. No CI run was reported for this head at the latest check.
 - All three PRs are isolated review proposals. No branch was merged and no production deployment or live Supabase change was made.
+
+
+### Additional Hero Bank and KYC transactional proposals (2027-01-01)
+- Draft PR #68 (`fix/hero-bank-details-transaction-20270101`) adds `qorz_save_hero_bank_details`: locks the Hero profile, upserts the full bank record in the private service-role-only table, resets review/approval state, and updates the partner application in one transaction. The API now calls this RPC instead of three independent writes. Existing holder/last-four/IFSC compatibility columns remain on `driver_profiles` pending a complete consumer/RLS migration; full account number remains null in that profile row.
+- Draft PR #69 (`fix/hero-kyc-transactional-upload-20270101`, based on PR #67) adds `qorz_commit_hero_kyc_document`: commits document paths, profile KYC state and identity-related partner-application state atomically after Storage upload. If the database transaction fails, the API attempts to remove the just-uploaded Storage object and logs cleanup failures. Storage and PostgreSQL cannot share a single ACID transaction, so orphan-object reconciliation remains necessary.
+- Draft PR #70 (`fix/hero-admin-kyc-atomic-transitions-20270101`) moves Admin document review and final approval into service-role-only RPCs. Final approval rechecks private bank details, identity/name match, all required review flags and uploaded paths, cab vehicle document status/paths/expiry dates, and preserves the spare-driver vehicle-document exemption. The remaining identity/manual identity/vehicle actions still require state-machine tests and transactional review where multiple tables are touched.
+- All three PRs are draft/unmerged. No Supabase migration has been applied and no live data or deployment has been touched.
+
+### Latest CI caveat
+- PR #65 latest head `ed0b0f697c386c5b91cbfccb22a2bdd05732c48f`: Flutter Customer workflow run 598 was in progress. It does not validate the Edge Function/SQL changes.
+- PR #66 head `8446ed5a1bd8dfcd924d3ceb8a8f936a3bb53932`: Flutter Customer workflow run 596 was in progress; it does not validate the API/SQL changes.
+- PRs #67–#70 had no workflow runs reported for their current heads at the latest check. Do not infer correctness from absence of CI.
