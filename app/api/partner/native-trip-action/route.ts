@@ -49,6 +49,50 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true });
     }
     if (action === "complete") {
+      // The booking update can commit even if the client times out before receiving
+      // the response. Return the stored fare on a retry instead of a false 409.
+      if (booking.status === "completed") {
+        const d = (booking.booking_details && typeof booking.booking_details === "object" ? booking.booking_details : {}) as Record<string, any>;
+        const numberOr = (value: unknown, fallback = 0) => value == null || value === "" ? fallback : Number.isFinite(Number(value)) ? Number(value) : fallback;
+        const actualKm = numberOr(d.actual_travelled_km, numberOr(booking.distance_km));
+        const estimatedKm = numberOr(d.estimated_km_at_booking);
+        const baseFare = numberOr(d.base_fare, numberOr(booking.estimated_fare));
+        const billableKm = numberOr(d.billable_km, actualKm);
+        const rate = numberOr(d.per_km_rate);
+        const kmFare = numberOr(d.km_fare);
+        const waitingMinutes = numberOr(d.waiting_minutes);
+        const waitingCharge = numberOr(booking.waiting_charge, numberOr(d.waiting_charge));
+        const totalFare = numberOr(booking.final_fare, numberOr(booking.payment_amount, numberOr(d.total_fare)));
+        const paymentMode = String(d.payment_mode || booking.payment_method || "Cash");
+        let subscriptionCharge = null;
+        let subscriptionBillingPending = false;
+        const { data: charge, error: chargeError } = await admin.rpc("qorz_charge_hero_per_ride", {
+          p_hero_user_id: userId, p_booking_id: booking_id
+        });
+        if (chargeError) {
+          subscriptionBillingPending = true;
+          console.error("QORZ retry completed-trip subscription billing failed", JSON.stringify({
+            code: chargeError.code, message: chargeError.message
+          }));
+        } else {
+          subscriptionCharge = charge;
+        }
+        return NextResponse.json({
+          ok: true,
+          alreadyCompleted: true,
+          booking,
+          subscriptionCharge,
+          subscriptionBillingPending,
+          bill: {
+            actualKm, estimatedKm, baseFare, billableKm, rate, perKmRate: rate,
+            kmFare, waitingMinutes, waitingCharge, totalFare, paymentMode,
+            routeDeviated: Boolean(d.route_deviated),
+            travelDurationMinutes: numberOr(d.travel_duration_minutes),
+            pickupLocation: booking.pickup || d.pickup || d.pickup_address || "",
+            dropLocation: booking.drop || d.drop || d.drop_address || ""
+          }
+        }, { headers: { "Cache-Control": "no-store" } });
+      }
       if (booking.status !== "in_progress") return NextResponse.json({ error: "Only an in-progress trip can be completed." }, { status: 409 });
       const { data: points, error: pointsError } = await admin.from("trip_locations").select("lat,lng,recorded_at").eq("trip_id", booking_id).eq("driver_user_id", userId).order("recorded_at", { ascending: true });
       if (pointsError) throw pointsError;
