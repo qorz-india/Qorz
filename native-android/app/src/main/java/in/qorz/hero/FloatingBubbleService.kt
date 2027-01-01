@@ -794,8 +794,10 @@ class FloatingBubbleService : Service() {
                     val dw = artwork.intrinsicWidth.toFloat()
                     val dh = artwork.intrinsicHeight.toFloat()
                     if (dw > 0f && dh > 0f) {
-                        // Optical zoom removes transparent margins inside the supplied PNG.
-                        val scale = maxOf(width / dw, height / dh) * 1.18f
+                        // The workflow already crops the Customer icon to its Q artwork
+                        // and renders it at 94% of the bubble canvas. Fit it without clipping
+                        // the Q's outer curves or leaving the old Hero-logo margins.
+                        val scale = maxOf(width / dw, height / dh)
                         imageMatrix = android.graphics.Matrix().apply {
                             setScale(scale, scale)
                             postTranslate((width - dw * scale) / 2f, (height - dh * scale) / 2f)
