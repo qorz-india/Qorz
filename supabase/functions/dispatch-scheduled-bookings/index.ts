@@ -64,11 +64,15 @@ Deno.serve(async (req) => {
     results.push({ booking_id: booking.id, status: response.status, body: result });
   }
 
-  const dispatched = results.filter((item) => item.status >= 200 && item.status < 300).length;
+  const succeeded = results.filter((item) => item.status >= 200 && item.status < 300);
   const failed = results.filter((item) => item.status < 200 || item.status >= 300).length;
+  const sentCount = (body: any) => Number(body?.sent || 0);
+  const dispatched = succeeded.filter((item) => sentCount(item.body) > 0).length;
+  const skipped = succeeded.filter((item) => sentCount(item.body) === 0).length;
   return json({
     checked: (bookings || []).length,
     dispatched,
+    skipped,
     failed,
     results,
   }, failed ? 502 : 200);
