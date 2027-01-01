@@ -31,35 +31,8 @@ async function handle(req: NextRequest) {
     const message={booking_id:bookingId,sender_id:user.id,sender_type:"driver",message_type:quick?"quick_reply":"text",...(quick?{quick_reply_id:quick,original_text:null,english_text:null}:{quick_reply_id:null,original_text:original,original_language:lang,english_text:english||original})};
     const result=await db.from("chat_messages").insert(message).select("id").single();
     if(result.error) return NextResponse.json({error:result.error.message},{status:403});
-    // Deliver a data-only FCM message to the Customer's registered devices.
-    // The chat write remains successful even if push delivery is temporarily unavailable.
-    let notificationQueued = false;
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    if (serviceRoleKey && supabaseUrl) {
-      try {
-        const pushResponse = await fetch(supabaseUrl + "/functions/v1/notify-customer-chat", {
-          method: "POST",
-          headers: {
-            apikey: serviceRoleKey,
-            Authorization: "Bearer " + serviceRoleKey,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ message_id: result.data.id })
-        });
-        const pushResult = await pushResponse.json().catch(() => ({}));
-        notificationQueued = pushResponse.ok && pushResult.ok === true && Number(pushResult.sent || 0) > 0;
-        if (!pushResponse.ok || pushResult.ok !== true || Number(pushResult.sent || 0) === 0) {
-          console.warn("QORZ customer chat push was not delivered to a registered device", {
-            status: pushResponse.status,
-            sent: Number(pushResult.sent || 0),
-            reason: pushResult.reason || pushResult.error || "No successful FCM delivery."
-          });
-        }
-      } catch (pushError) {
-        console.error("QORZ customer chat push request failed", pushError);
-      }
-    }
-    return NextResponse.json({ok:true, notificationQueued});
+    // The database chat_messages INSERT trigger queues the two-way push.
+    // Centralizing delivery here prevents duplicate alerts and covers both native clients.
+    return NextResponse.json({ok:true, notificationQueued:true});
   } catch { return NextResponse.json({error:"Chat service unavailable"},{status:500}); }
 }
