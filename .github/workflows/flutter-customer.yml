@@ -2,11 +2,19 @@ name: QORZ Customer Flutter Build
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - native-android-customer
+    paths:
+      - 'flutter-customer/**'
+      - 'tooling/prepare_flutter_firebase.py'
+      - '.github/workflows/flutter-customer.yml'
   push:
     branches:
       - native-android-customer
     paths:
       - 'flutter-customer/**'
+      - 'tooling/prepare_flutter_firebase.py'
       - '.github/workflows/flutter-customer.yml'
 
 concurrency:
@@ -33,6 +41,9 @@ jobs:
       - name: Generate Android platform files
         working-directory: flutter-customer
         run: flutter create --platforms=android --org com.qorz --project-name customer .
+
+      - name: Configure Firebase Messaging and Android notification channels
+        run: python3 tooling/prepare_flutter_firebase.py
 
       - name: Resolve packages
         working-directory: flutter-customer
