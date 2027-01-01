@@ -95,6 +95,7 @@ Deno.serve(async (req) => {
   // Deliver through the existing WebSocket dispatcher and FCM in parallel paths.
   // The Hero app deduplicates the same booking if both transports arrive.
   let realtimeOk = false;
+  let realtimeStatus = 0;
   let realtimeBody: any = {};
   try {
     const realtimeResponse = await fetch("https://hero.qorz.in/ws/dispatch", {
@@ -107,6 +108,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({ booking_id: bookingId }),
     });
     realtimeBody = await realtimeResponse.json().catch(() => ({}));
+    realtimeStatus = realtimeResponse.status;
     realtimeOk = realtimeResponse.ok;
     if (!realtimeOk) {
       console.error("QORZ realtime booking dispatch failed", {
@@ -123,35 +125,35 @@ Deno.serve(async (req) => {
   }
 
   const { data: targets, error: targetsError } = await admin.rpc("qorz_partner_dispatch_targets", { p_booking_id: bookingId });
-  if (targetsError) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime: realtimeBody, error: "Could not calculate eligible Partner targets: " + targetsError.message }, realtimeOk ? 200 : 500);
+  if (targetsError) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, error: "Could not calculate eligible Partner targets: " + targetsError.message }, realtimeOk ? 200 : 500);
   const calculatedTargetIds = Array.from(new Set((targets || []).flatMap((row: any) => typeof row?.user_id === "string" && row.user_id.length > 0 ? [row.user_id] : [])));
-  if (!calculatedTargetIds.length) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime: realtimeBody, message: "No eligible online Partner within 5 km; nearest matching Partner not available", sent: 0 });
+  if (!calculatedTargetIds.length) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, message: "No eligible online Partner within 5 km; nearest matching Partner not available", sent: 0 });
   // A Partner who manually rejected or timed out this booking must not be notified again.
   const { data: declines, error: declineLookupError } = await admin
     .from("partner_booking_responses")
     .select("partner_user_id")
     .eq("booking_id", bookingId)
     .in("partner_user_id", calculatedTargetIds);
-  if (declineLookupError) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime: realtimeBody, error: "Could not filter previously declined Partners: " + declineLookupError.message }, realtimeOk ? 200 : 500);
+  if (declineLookupError) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, error: "Could not filter previously declined Partners: " + declineLookupError.message }, realtimeOk ? 200 : 500);
   const declinedIds = new Set((declines || []).map((row: any) => String(row.partner_user_id)));
   const targetIds = calculatedTargetIds.filter((id: string) => !declinedIds.has(String(id)));
-  if (!targetIds.length) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime: realtimeBody, message: "All eligible Partners have already declined this booking", eligible_partners: 0, sent: 0 });
+  if (!targetIds.length) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, message: "All eligible Partners have already declined this booking", eligible_partners: 0, sent: 0 });
 
   const { data: tokens, error: tokenError } = await admin
     .from("partner_push_tokens")
     .select("user_id,token")
     .in("user_id", targetIds);
-  if (tokenError) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime: realtimeBody, error: "Could not load Partner push tokens: " + tokenError.message }, realtimeOk ? 200 : 500);
+  if (tokenError) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, error: "Could not load Partner push tokens: " + tokenError.message }, realtimeOk ? 200 : 500);
   const distanceByUser = new Map((targets || []).map((row: any) => [row.user_id, Number(row.distance_km)]));
   const tokenRows = (tokens || []).map((row: any) => ({ user_id: row.user_id, token: String(row.token || "") })).filter((row: any) => row.token);
   const uniqueTokens = Array.from(new Map(tokenRows.map((row: any) => [row.token, row])).values());
-  if (!uniqueTokens.length) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime: realtimeBody, message: "Eligible Partners are online but have not registered an FCM token", targets: targetIds.length, sent: 0 });
+  if (!uniqueTokens.length) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, message: "Eligible Partners are online but have not registered an FCM token", targets: targetIds.length, sent: 0 });
 
-  if (!serviceAccountRaw) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime: realtimeBody, error: "FIREBASE_SERVICE_ACCOUNT_JSON secret is not configured" }, realtimeOk ? 200 : 503);
+  if (!serviceAccountRaw) return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, error: "FIREBASE_SERVICE_ACCOUNT_JSON secret is not configured" }, realtimeOk ? 200 : 503);
   let serviceAccount: any;
-  try { serviceAccount = JSON.parse(serviceAccountRaw); } catch { return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime: realtimeBody, error: "FIREBASE_SERVICE_ACCOUNT_JSON must contain valid service-account JSON" }, realtimeOk ? 200 : 500); }
+  try { serviceAccount = JSON.parse(serviceAccountRaw); } catch { return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, error: "FIREBASE_SERVICE_ACCOUNT_JSON must contain valid service-account JSON" }, realtimeOk ? 200 : 500); }
   if (!serviceAccount.project_id || !serviceAccount.client_email || !serviceAccount.private_key) {
-    return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime: realtimeBody, error: "Firebase service account is missing project_id, client_email or private_key" }, realtimeOk ? 200 : 500);
+    return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, error: "Firebase service account is missing project_id, client_email or private_key" }, realtimeOk ? 200 : 500);
   }
 
   try {
@@ -194,7 +196,7 @@ Deno.serve(async (req) => {
     console.error("QORZ FCM booking dispatch", {
       booking_id: bookingId,
       realtime_ok: realtimeOk,
-      realtime: realtimeBody,
+      realtime_status: realtimeStatus,
       eligible_partners: targetIds.length,
       registered_tokens: uniqueTokens.length,
       sent,
@@ -214,7 +216,7 @@ Deno.serve(async (req) => {
       booking_id: bookingId,
       channel: "realtime_websocket+fcm",
       realtime_ok: realtimeOk,
-      realtime: realtimeBody,
+      realtime_status: realtimeStatus,
       eligible_partners: targetIds.length,
       registered_tokens: uniqueTokens.length,
       sent,
@@ -224,6 +226,6 @@ Deno.serve(async (req) => {
   } catch (error) {
     const message = error instanceof Error ? error.message : "FCM delivery failed";
     console.error("QORZ FCM booking dispatch failed", { booking_id: bookingId, message, realtime_ok: realtimeOk });
-    return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime: realtimeBody, push_error: message }, realtimeOk ? 200 : 502);
+    return json({ booking_id: bookingId, realtime_ok: realtimeOk, realtime_status: realtimeStatus, push_error: message }, realtimeOk ? 200 : 502);
   }
 });
