@@ -28,13 +28,15 @@ export async function GET(request: NextRequest) {
     }
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: dashboardFetch } });
-    const [profileResult, applicationResult, walletResult, activeBookingResult, completedResult] = await Promise.all([
+    const [profileResult, applicationResult, walletResult, legacyWalletResult, activeBookingResult, completedResult] = await Promise.all([
       admin.from("driver_profiles")
-        .select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active,profile_photo_path,profile_details,document_review,license_front_path,license_back_path,rc_document_path")
+        .select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active,profile_photo_path,profile_details,document_review,license_front_path,license_back_path,rc_document_path,bank_account_holder,bank_account_last4,bank_ifsc,kyc_status,identity_verification_status,identity_name_match_status,identity_face_match_status,identity_face_match_score,vehicle_documents_status,duty_eligibility_status,first_activation_deposit_status,first_activation_deposit_refund_due_at,rc_expiry_date,aadhaar_masked_last4,pan_masked,insurance_expiry_date,fitness_expiry_date,road_tax_expiry_date,permit_expiry_date")
         .eq("user_id", user.id).maybeSingle(),
       admin.from("partner_applications")
         .select("full_name,phone,email,partner_type,application_status,approval_status")
         .eq("user_id", user.id).maybeSingle(),
+      admin.from("recharge_wallet").select("balance,currency,updated_at")
+        .eq("hero_user_id", user.id).maybeSingle(),
       admin.from("driver_wallets").select("balance,currency,is_online_blocked")
         .eq("driver_user_id", user.id).maybeSingle(),
       admin.from("bookings")
@@ -55,6 +57,7 @@ export async function GET(request: NextRequest) {
     if (profileResult.error) throw profileResult.error;
     if (applicationResult.error) throw applicationResult.error;
     if (walletResult.error) throw walletResult.error;
+    if (legacyWalletResult.error) throw legacyWalletResult.error;
     if (activeBookingResult.error) throw activeBookingResult.error;
     if (completedResult.error) throw completedResult.error;
 
@@ -88,6 +91,14 @@ export async function GET(request: NextRequest) {
     if (!profile && !application) {
       return NextResponse.json({ error: "Partner profile was not found. Please contact QORZ support." }, { status: 404 });
     }
+
+    const vehicleExpiryDates = [profile?.rc_expiry_date,profile?.insurance_expiry_date,profile?.fitness_expiry_date,profile?.road_tax_expiry_date,profile?.permit_expiry_date];
+    const vehicleExpired = vehicleExpiryDates.some(value => value && String(value) < todayKey);
+    const vehicleExpiryMissing = vehicleExpiryDates.some(value => !value);
+    const computedVehicleDocumentsStatus = profile?.driver_type === "spare_driver" ? "not_required"
+      : vehicleExpired ? "expired"
+      : profile?.vehicle_documents_status === "approved" && vehicleExpiryMissing ? "admin_review"
+      : profile?.vehicle_documents_status || "not_required";
 
     const profileDetails = (profile?.profile_details && typeof profile.profile_details === "object")
       ? profile.profile_details as Record<string, unknown>
@@ -138,15 +149,32 @@ export async function GET(request: NextRequest) {
         profilePhotoUrl,
         profileDetails: profile?.profile_details || {},
         documentReview: profile?.document_review || {},
+        kycStatus: profile?.kyc_status || "not_submitted",
+        identityVerificationStatus: profile?.identity_verification_status || "pending",
+        identityNameMatchStatus: profile?.identity_name_match_status || "pending",
+        identityFaceMatchStatus: profile?.identity_face_match_status || "pending",
+        identityFaceMatchScore: profile?.identity_face_match_score ?? null,
+        vehicleDocumentsStatus: computedVehicleDocumentsStatus,
+        dutyEligibilityStatus: profile?.duty_eligibility_status || "blocked",
+        firstActivationDepositStatus: profile?.first_activation_deposit_status || "not_paid",
+        activationDepositRefundDueAt: profile?.first_activation_deposit_refund_due_at || null,
+        aadhaarMaskedLast4: profile?.aadhaar_masked_last4 || "",
+        panMasked: profile?.pan_masked || "",
+        bankAccountHolder: profile?.bank_account_holder || "",
+        bankAccountLast4: profile?.bank_account_last4 || "",
+        bankIfsc: profile?.bank_ifsc || "",
+        vehicleDocumentExpiries: { insurance: profile?.insurance_expiry_date || null, fitness: profile?.fitness_expiry_date || null, roadTax: profile?.road_tax_expiry_date || null, permit: profile?.permit_expiry_date || null },
         licenseFrontPath: profile?.license_front_path || "",
         licenseBackPath: profile?.license_back_path || "",
         rcDocumentPath: profile?.rc_document_path || "",
         isOnline: profile?.is_online === true,
         isActive: profile?.is_active !== false,
         isBlocked: profile?.is_blocked === true,
-        walletBalance: Number(walletResult.data?.balance || 0),
-        walletCurrency: walletResult.data?.currency || "INR",
-        walletOnlineBlocked: walletResult.data?.is_online_blocked === true,
+        // Home must mirror Wallet & Earnings, with the legacy wallet as a fallback.
+        walletBalance: Number(walletResult.data?.balance ?? legacyWalletResult.data?.balance ?? 0),
+        walletCurrency: walletResult.data?.currency || legacyWalletResult.data?.currency || "INR",
+        walletOnlineBlocked: legacyWalletResult.data?.is_online_blocked === true ||
+          Number(walletResult.data?.balance ?? legacyWalletResult.data?.balance ?? 0) < -200,
         todayTrips: todayBookings.length,
         todayEarnings
       },
