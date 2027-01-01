@@ -23,29 +23,23 @@ async function context(request: NextRequest) {
 }
 
 async function lifetimeRatingSummary(admin: any, userId: string) {
-  const pageSize = 1000;
-  const values: number[] = [];
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await admin.from("booking_ratings")
-      .select("rating")
-      .eq("ratee_user_id", userId)
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true })
-      .range(offset, offset + pageSize - 1);
-    if (error) throw error;
-    const page = (data || []).map((row: { rating: number }) => Number(row.rating))
-      .filter((value: number) => Number.isInteger(value) && value >= 1 && value <= 5);
-    values.push(...page);
-    if (page.length < pageSize) break;
+  const { data, error } = await admin.rpc("qorz_booking_rating_summary", {
+    p_ratee_user_id: userId,
+  });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  const count = Number(row?.rating_count || 0);
+  const rawAverage = row?.average_rating;
+  const average = count === 0 ? 5 : Number(Number(rawAverage).toFixed(1));
+  if (!Number.isSafeInteger(count) || count < 0 || (count > 0 && (!Number.isFinite(average) || average < 1 || average > 5))) {
+    throw new Error("Invalid lifetime rating aggregate returned by database");
   }
-  const count = values.length;
-  const average = count === 0 ? 5 : Number((values.reduce((sum, value) => sum + value, 0) / count).toFixed(1));
   return { average, count };
 }
 
 async function eligibleBooking(admin: any, userId: string, bookingId: string) {
   const { data: booking, error } = await admin.from("bookings")
-    .select("id,user_id,assigned_driver_id,status")
+    .select("id,user_id,assigned_driver_id,status,payment_status")
     .eq("id", bookingId).maybeSingle();
   if (error) throw error;
   if (!booking || (booking.user_id !== userId && booking.assigned_driver_id !== userId)) return null;
@@ -66,7 +60,7 @@ export async function GET(request: NextRequest) {
       .select("id,rating,comment,rater_role,created_at")
       .eq("booking_id", bookingId).eq("rater_user_id", auth.user.id).maybeSingle();
     if (error) throw error;
-    const eligible = info.booking.status === "completed";
+    const eligible = info.booking.status === "completed" && (info.role !== "hero" || String(info.booking.payment_status || "").toLowerCase() === "paid");
     const [rateeSummary, mySummary] = await Promise.all([
       lifetimeRatingSummary(auth.admin, info.rateeUserId),
       lifetimeRatingSummary(auth.admin, auth.user.id),
@@ -103,6 +97,9 @@ export async function POST(request: NextRequest) {
     if (!info || !info.rateeUserId) return NextResponse.json({ error: "This booking is not linked to your account." }, { status: 404 });
     if (info.booking.status !== "completed") {
       return NextResponse.json({ error: "Ratings are available after trip completion." }, { status: 409 });
+    }
+    if (info.role === "hero" && String(info.booking.payment_status || "").toLowerCase() !== "paid") {
+      return NextResponse.json({ error: "Hero ratings are available after payment is confirmed." }, { status: 409 });
     }
     const { data, error } = await auth.admin.from("booking_ratings").insert({
       booking_id: bookingId,
