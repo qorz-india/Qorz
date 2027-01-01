@@ -17,9 +17,9 @@ as $function$
   )
   select p_booking_id, target_id, now()
   from (
-    select distinct target_id
-    from unnest(coalesce(p_partner_user_ids, '{}'::uuid[])) as target_id
-    where target_id is not null
+    select distinct input.target_id
+    from unnest(coalesce(p_partner_user_ids, '{}'::uuid[])) as input(target_id)
+    where input.target_id is not null
   ) as targets
   where p_booking_id is not null
   on conflict (booking_id, partner_user_id)
