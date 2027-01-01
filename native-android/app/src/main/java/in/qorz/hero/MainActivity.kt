@@ -1422,29 +1422,56 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         }
         succeeded
     }
+    var acceptedBookingRecoveryJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    fun recoverAcceptedBooking(bookingId: String) {
+        if (bookingId.isBlank()) return
+        if (activeBooking?.optString("id") == bookingId) {
+            pendingAcceptedBookingId = ""
+            loading = false
+            activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit().remove("active_booking_id").apply()
+            return
+        }
+        if (acceptedBookingRecoveryJob?.isActive == true && pendingAcceptedBookingId == bookingId) return
+        acceptedBookingRecoveryJob?.cancel()
+        pendingAcceptedBookingId = bookingId
+        loading = true
+        message = QorzI18n.t("Opening your accepted booking…")
+        activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE)
+            .edit().putString("active_booking_id", bookingId).apply()
+        acceptedBookingRecoveryJob = scope.launch {
+            var confirmed = false
+            // A successful dashboard HTTP response is NOT proof that this specific booking
+            // has been accepted. Keep the pending ID until the exact trip appears.
+            for (attempt in 0 until 12) {
+                refresh(showLoader = false)
+                if (activeBooking?.optString("id") == bookingId) {
+                    confirmed = true
+                    break
+                }
+                kotlinx.coroutines.delay(750)
+            }
+            if (confirmed || activeBooking?.optString("id") == bookingId) {
+                pendingAcceptedBookingId = ""
+                loading = false
+                message = ""
+                activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE)
+                    .edit().remove("active_booking_id").putString("active_booking_id", bookingId).apply()
+            } else {
+                // Keep the accepted ID persisted and show a retry state instead of silently
+                // exposing the normal dashboard with no booking card.
+                loading = false
+                message = QorzI18n.t("Booking accepted. Trip details are still syncing. Tap RETRY to reconnect.")
+            }
+        }
+    }
     LaunchedEffect(Unit) {
         // Warm independent account sections concurrently with the dashboard and map startup.
         scope.launch { refreshWallet() }
         scope.launch { refreshTrips() }
-        refresh(showLoader = pendingAcceptedBookingId.isBlank())
-        // Reconcile a previously accepted trip once on startup. No periodic dashboard polling:
-        // booking actions and explicit app events update the dashboard when they occur.
-        if (pendingAcceptedBookingId.isNotBlank() && activeBooking == null) {
-            loading = true
-            var serverConfirmed = false
-            for (attempt in 0 until 8) {
-                kotlinx.coroutines.delay(750)
-                val ok = refresh(showLoader = false)
-                if (ok) serverConfirmed = true
-                if (activeBooking != null) break
-            }
-            if (activeBooking != null || serverConfirmed) {
-                pendingAcceptedBookingId = ""
-                activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit().remove("active_booking_id").apply()
-                if (activeBooking != null) activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit().putString("active_booking_id", activeBooking?.optString("id").orEmpty()).apply()
-                loading = false
-            }
-            // If every server request failed, do not show Home based on an unknown booking state.
+        if (pendingAcceptedBookingId.isNotBlank()) {
+            recoverAcceptedBooking(pendingAcceptedBookingId)
+        } else {
+            refresh(showLoader = true)
         }
     }
     LaunchedEffect(liveBooking?.optString("booking_id"), liveBooking?.optString("status")) {
@@ -1458,18 +1485,22 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         }
     }
     LaunchedEffect(activeBooking?.optString("id")) {
-        if (activeBooking != null) {
+        val activeId = activeBooking?.optString("id").orEmpty()
+        if (activeId.isNotBlank()) {
             selected = PartnerTab.HOME
-            loading = false
-            pendingAcceptedBookingId = ""
-            activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit()
-                .putString("active_booking_id", activeBooking?.optString("id").orEmpty()).apply()
+            if (pendingAcceptedBookingId.isBlank() || pendingAcceptedBookingId == activeId) {
+                loading = false
+                pendingAcceptedBookingId = ""
+                activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit()
+                    .putString("active_booking_id", activeId).apply()
+            }
         }
     }
     LaunchedEffect(openTripBookingId) {
-        if (!openTripBookingId.isNullOrBlank()) {
+        val bookingId = openTripBookingId
+        if (!bookingId.isNullOrBlank()) {
             selected = PartnerTab.HOME
-            refresh(showLoader = false)
+            recoverAcceptedBooking(bookingId)
             QorzBookingEvents.openTripBookingId.value = null
         }
     }
@@ -1596,28 +1627,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                                 putExtra("booking_id", bookingId)
                             })
                             if (action == BookingActionReceiver.ACTION_ACCEPT) {
-                                pendingAcceptedBookingId = bookingId
-                                activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE)
-                                    .edit().putString("active_booking_id", bookingId).apply()
-                                loading = true
-                                scope.launch {
-                                    // The receiver commits the accept; poll only the read endpoint.
-                                    // Do not expose Home ONLINE while the server confirms the trip.
-                                    var serverConfirmed = false
-                                    for (attempt in 0 until 8) {
-                                        kotlinx.coroutines.delay(750)
-                                        val ok = refresh(showLoader = false)
-                                        if (ok) serverConfirmed = true
-                                        if (activeBooking != null) break
-                                    }
-                                    if (activeBooking == null && serverConfirmed) {
-                                        pendingAcceptedBookingId = ""
-                                        activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE)
-                                            .edit().remove("active_booking_id").apply()
-                                    }
-                                    if (activeBooking != null || serverConfirmed) loading = false
-                                    // On network failure keep the restore state instead of flashing Home.
-                                }
+                                recoverAcceptedBooking(bookingId)
                             }
                             QorzBookingEvents.current.value = null
                         }
@@ -1666,15 +1676,22 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                         label = "partnerTabSlide"
                     ) { animatedTab ->
                     when {
-                        loading -> Box(
+                        loading || pendingAcceptedBookingId.isNotBlank() -> Box(
                             Modifier.fillMaxSize().padding(22.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            HeroFeedbackPanel(
-                                title = QorzI18n.t("Preparing your dashboard"),
-                                message = QorzI18n.t("Loading bookings, earnings and account status…"),
-                                loading = true
-                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                HeroFeedbackPanel(
+                                    title = QorzI18n.t(if (pendingAcceptedBookingId.isNotBlank()) "Opening your accepted booking" else "Preparing your dashboard"),
+                                    message = if (pendingAcceptedBookingId.isNotBlank()) message.ifBlank { QorzI18n.t("Connecting to the accepted trip. Please wait…") } else QorzI18n.t("Loading bookings, earnings and account status…"),
+                                    loading = loading
+                                )
+                                if (!loading && pendingAcceptedBookingId.isNotBlank()) {
+                                    TextButton(onClick = { recoverAcceptedBooking(pendingAcceptedBookingId) }) {
+                                        Text(QorzI18n.t("RETRY"), color = Orange, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
                         }
                         p == null -> Column(
                             Modifier.fillMaxSize().background(QorzSoftBackground).padding(22.dp),
