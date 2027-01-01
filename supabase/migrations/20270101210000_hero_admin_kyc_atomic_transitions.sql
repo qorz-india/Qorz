@@ -100,8 +100,8 @@ begin
   v_paths := coalesce(v_details->'document_paths', '{}'::jsonb);
   v_fields := coalesce(v_profile.document_review->'fields', '{}'::jsonb);
 
-  if v_profile.identity_verification_status <> 'auto_approved'
-     or v_profile.identity_name_match_status <> 'matched' then
+  if v_profile.identity_verification_status is distinct from 'auto_approved'
+     or v_profile.identity_name_match_status is distinct from 'matched' then
     raise exception 'Identity verification and exact name match are required';
   end if;
 
@@ -125,7 +125,7 @@ begin
   end if;
 
   if v_profile.driver_type is distinct from 'spare_driver' then
-    if v_profile.vehicle_documents_status <> 'approved'
+    if v_profile.vehicle_documents_status is distinct from 'approved'
        or coalesce(v_profile.rc_document_path, '') = ''
        or coalesce(v_profile.insurance_document_path, v_paths->>'insurance', '') = ''
        or coalesce(v_profile.fc_document_path, v_paths->>'fc', '') = ''
