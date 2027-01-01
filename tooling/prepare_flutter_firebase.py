@@ -41,9 +41,9 @@ if "com.google.gms.google-services" not in settings:
     if not match:
         raise SystemExit("Could not find the plugin block in Android settings")
     declaration = (
-        '    id("com.google.gms.google-services") version "4.4.4" apply false\n'
+        '    id("com.google.gms.google-services") version "4.6.0" apply false\n'
         if kotlin_dsl
-        else "    id 'com.google.gms.google-services' version '4.4.4' apply false\n"
+        else "    id 'com.google.gms.google-services' version '4.6.0' apply false\n"
     )
     settings = settings[: match.end()] + "\n" + declaration + settings[match.end() :]
 
