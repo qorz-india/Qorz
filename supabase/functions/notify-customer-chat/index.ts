@@ -91,6 +91,12 @@ Deno.serve(async (req) => {
   }
 
   const senderType = String(message.sender_type || "").toLowerCase();
+  if (senderType === "driver" && booking.assigned_driver_id !== message.sender_id) {
+    return json({ error: "Message sender is not the assigned Hero" }, 403);
+  }
+  if (senderType === "customer" && booking.user_id !== message.sender_id) {
+    return json({ error: "Message sender is not the booking Customer" }, 403);
+  }
   const customerRecipient = senderType === "driver";
   const recipientId = customerRecipient ? booking.user_id : senderType === "customer" ? booking.assigned_driver_id : null;
   if (!recipientId) return json({ ok: true, sent: 0, reason: "No valid chat recipient" });
