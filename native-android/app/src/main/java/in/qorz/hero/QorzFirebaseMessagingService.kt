@@ -33,7 +33,7 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
                 androidx.core.content.ContextCompat.startForegroundService(this, intent)
             } catch (e: Exception) {
                 Log.e("QORZ-FCM", "Unable to start online booking alert service", e)
-                showNewBookingFallback(data, bookingId)
+                showBookingFallbackNotification(data, bookingId)
             }
             return
         }
@@ -84,7 +84,7 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
         }
     }
 
-    private fun showNewBookingFallback(data: Map<String, String>, bookingId: String) {
+    private fun showBookingFallbackNotification(data: Map<String, String>, bookingId: String) {
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         val channelId = "qorz_booking_invitation"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(channelId) == null) {
