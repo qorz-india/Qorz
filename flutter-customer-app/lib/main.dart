@@ -1,11 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'customer_push_service.dart';
 import 'splash_screen.dart';
-const qorzCream = Color(0xFFFFF8E7);
-const qorzOrange = Color(0xFFFF6B00);
-const qorzGold = Color(0xFFFFC247);
-const qorzRed = Color(0xFFE94B35);
-const qorzInk = Color(0xFF29231F);
-void main() { WidgetsFlutterBinding.ensureInitialized(); runApp(const QorzApp()); }
+import 'design_system.dart';
+import 'customer_startup_cache.dart';
+const qorzCream = QorzDesign.cream;
+const qorzOrange = QorzDesign.orange;
+const qorzGold = QorzDesign.gold;
+const qorzRed = QorzDesign.red;
+const qorzInk = QorzDesign.ink;
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+  FirebaseMessaging.onBackgroundMessage(qorzFirebaseMessagingBackgroundHandler);
+  // Begin authenticated data warm-up while the existing splash screen is visible.
+  unawaited(CustomerStartupCache.preload());
+  runApp(const QorzApp());
+}
 class QorzBackdrop extends StatelessWidget {
   const QorzBackdrop({super.key});
   @override
@@ -58,8 +72,83 @@ class QorzApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'QORZ', debugShowCheckedModeBanner: false,
-    theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: qorzCream,
-      colorScheme: ColorScheme.fromSeed(seedColor: qorzOrange), fontFamily: 'Roboto'),
+    theme: QorzDesign.lightTheme().copyWith(
+      cardTheme: CardThemeData(
+        color: Colors.white,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: QorzDesign.border),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        modalBackgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 52),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 50),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          side: const BorderSide(color: QorzDesign.border),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: QorzDesign.orange,
+          minimumSize: const Size(44, 44),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      listTileTheme: const ListTileThemeData(
+        iconColor: QorzDesign.muted,
+        textColor: QorzDesign.ink,
+        minVerticalPadding: 8,
+        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: QorzDesign.border,
+        thickness: 1,
+        space: 1,
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: QorzDesign.orange,
+        linearTrackColor: Color(0xFFFFE8D7),
+        circularTrackColor: Color(0xFFFFE8D7),
+      ),
+      iconTheme: const IconThemeData(color: QorzDesign.ink),
+      textSelectionTheme: const TextSelectionThemeData(
+        cursorColor: QorzDesign.orange,
+        selectionColor: Color(0x55FFC247),
+        selectionHandleColor: QorzDesign.orange,
+      ),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        type: BottomNavigationBarType.fixed,
+        selectedItemColor: QorzDesign.orange,
+        unselectedItemColor: QorzDesign.muted,
+        showUnselectedLabels: true,
+        elevation: 0,
+        backgroundColor: Colors.white,
+      ),
+    ),
     home: const SplashScreen(),
   );
 }
