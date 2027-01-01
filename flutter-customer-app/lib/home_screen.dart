@@ -123,7 +123,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final isChatMessage = payload['type']?.toString() == 'chat_message';
         // Announcements/offers/coupons have no booking ID; show their message directly.
         if (bookingId == null || bookingId.isEmpty) {
-          final title = payload['title']?.toString() ?? tx('QORZ UPDATE');
+          final title = payload['title']?.toString() ?? 'QORZ update';
           final body = payload['body']?.toString() ?? payload['message']?.toString() ?? '';
           showDialog<void>(
             context: context,
@@ -132,7 +132,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               content: Text(body),
               actions: [TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: Text(tx('CLOSE')),
+                child: const Text('OK'),
               )],
             ),
           );
