@@ -247,6 +247,21 @@ class CustomerDataService {
     return CustomerProfile.fromJson(Map<String, dynamic>.from(rows.first as Map));
   }
 
+  Future<bool> hasActiveBooking() async {
+    final uid = await _storage.read(key: 'customer_user_id');
+    if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
+    final uri = Uri.parse('$_url/rest/v1/bookings').replace(queryParameters: {
+      'select': 'id',
+      'user_id': 'eq.$uid',
+      'status': 'not.in.(cancelled,completed)',
+      'limit': '1',
+    });
+    final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 10));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+    final rows = jsonDecode(response.body) as List<dynamic>;
+    return rows.isNotEmpty;
+  }
+
   Future<CustomerBooking> createBooking({required String userId, required String serviceType, required String pickup, required String dropoff, required double estimatedFare, required String vehicleType, required Map<String,dynamic> bookingDetails, DateTime? scheduledAt, double? pickupLat, double? pickupLng, double? dropLat, double? dropLng, double distanceKm = 0}) async {
     final response = await _qorzHttp.post(Uri.parse('$_url/rest/v1/bookings?select=id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,assigned_driver_id,booking_details,final_fare,distance_km,pickup_lat,pickup_lng,drop_lat,drop_lng'),
       headers: {...await _headers(), 'Prefer': 'return=representation'},

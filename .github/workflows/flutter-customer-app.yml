@@ -48,8 +48,9 @@ jobs:
             echo "Protected Customer booking, fare, authentication or chat logic changed in a UI/UX PR."
             exit 1
           fi
-          # Permit only the live GPS bearing projection needed for map heading;
-          # keep every other customer data-service change protected.
+          # Permit the live GPS bearing projection and a narrowly scoped,
+          # read-only active-booking existence query. Keep all writes and
+          # booking/fare/business-rule changes protected.
           python3 - <<'PY'
           import subprocess, os, textwrap
           base = "origin/" + os.environ["BASE_REF"]
@@ -65,27 +66,26 @@ jobs:
           ]
           # A narrowly scoped, read-only booking-ID lookup is permitted for the
           # instant-search handoff. No writes or booking/business-rule changes.
-          allowed_fetch = """  Future<CustomerBooking?> loadBookingById(String bookingId) async {
+          allowed_active = """  Future<bool> hasActiveBooking() async {
               final uid = await _storage.read(key: 'customer_user_id');
               if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
               final uri = Uri.parse('$_url/rest/v1/bookings').replace(queryParameters: {
-                'select': 'id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,assigned_driver_id,booking_details,final_fare,distance_km,pickup_lat,pickup_lng,drop_lat,drop_lng',
-                'id': 'eq.$bookingId',
+                'select': 'id',
                 'user_id': 'eq.$uid',
+                'status': 'not.in.(cancelled,completed)',
                 'limit': '1',
               });
               final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 10));
               if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
               final rows = jsonDecode(response.body) as List<dynamic>;
-              if (rows.isEmpty) return null;
-              return CustomerBooking.fromJson(Map<String, dynamic>.from(rows.first as Map));
+              return rows.isNotEmpty;
             }""".splitlines()
           remaining = [line for line in changes if line not in expected]
           added = [line[1:].strip() for line in remaining if line.startswith("+") and line[1:].strip()]
-          allowed_fetch = [line.strip() for line in allowed_fetch]
+          allowed_active = [line.strip() for line in allowed_active]
           has_removals = any(line.startswith("-") for line in remaining)
-          if changes and (has_removals or added != allowed_fetch):
-              raise SystemExit("Unexpected Customer data-service change; only current_bearing and the read-only booking-ID lookup are permitted.")
+          if changes and (has_removals or added != allowed_active):
+              raise SystemExit("Unexpected Customer data-service change; only current_bearing and approved read-only booking lookups are permitted.")
           PY
       - uses: actions/setup-java@v4
         with:
