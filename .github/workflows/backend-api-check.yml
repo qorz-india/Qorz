@@ -3,27 +3,21 @@ name: QORZ Backend API Type Check
 on:
   push:
     branches:
-      - feat/hero-booking-and-document-push-20270101
+      - fix/hero-trip-completion-idempotency-20270101
     paths:
       - app/api/partner/native-trip-action/route.ts
-      - app/api/partner/native-dashboard/route.ts
-      - app/api/partner/native-push/route.ts
-      - app/api/public/trip-share/route.ts
-      - app/track/[token]/page.tsx
       - .github/workflows/backend-api-check.yml
       - package.json
+      - package-lock.json
       - tsconfig.json
   pull_request:
     branches:
       - backend-production-20261231
     paths:
       - app/api/partner/native-trip-action/route.ts
-      - app/api/partner/native-dashboard/route.ts
-      - app/api/partner/native-push/route.ts
-      - app/api/public/trip-share/route.ts
-      - app/track/[token]/page.tsx
       - .github/workflows/backend-api-check.yml
       - package.json
+      - package-lock.json
       - tsconfig.json
 
 permissions:
