@@ -54,6 +54,18 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === "register") {
+      const { data: existingToken, error: existingTokenError } = await admin
+        .from("customer_push_tokens")
+        .select("user_id")
+        .eq("fcm_token", fcmToken)
+        .maybeSingle();
+      if (existingTokenError) throw existingTokenError;
+      if (existingToken && existingToken.user_id !== user.id) {
+        return NextResponse.json({
+          error: "This device token is still linked to another Customer account. Sign in to that account and sign out before switching accounts.",
+        }, { status: 409 });
+      }
+
       const { error } = await admin.from("customer_push_tokens").upsert({
         user_id: user.id,
         fcm_token: fcmToken,
