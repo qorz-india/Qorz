@@ -3062,6 +3062,12 @@ const SizedBox(height: 10),
   }
 
   Future<void> logout() async {
+    // Remove this device's FCM token while the authenticated session is still available.
+    try {
+      await CustomerPushService.instance.unregisterCurrentToken();
+    } catch (error) {
+      debugPrint('QORZ Customer push-token logout cleanup failed: $error');
+    }
     await storage.delete(key: 'customer_access_token');
     await storage.delete(key: 'customer_refresh_token');
     await storage.delete(key: 'customer_user_id');
