@@ -5,7 +5,7 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const activeStatuses = ["accepted", "assigned", "driver_assigned", "driver_arrived", "arrived", "trip_started", "in_progress"];
+const activeStatuses = ["accepted", "assigned", "driver_assigned", "driver_arrived", "arrived", "trip_started", "in_progress", "ongoing"];
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
