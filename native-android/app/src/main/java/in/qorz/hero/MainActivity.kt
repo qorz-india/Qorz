@@ -1650,9 +1650,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 Modifier.fillMaxSize().background(Color.Transparent).statusBarsPadding().padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
-                val invitationHeight = maxHeight * HERO_INVITATION_HEIGHT_FRACTION
                 Surface(
-                    modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp).height(invitationHeight),
+                    modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp).heightIn(max = maxHeight * 0.85f),
                     shape = RoundedCornerShape(24.dp),
                     color = Color(0xFFFFF3E0),
                     shadowElevation = 18.dp,
