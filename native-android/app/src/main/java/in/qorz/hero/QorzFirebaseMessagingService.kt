@@ -130,7 +130,7 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
         val title = notificationTitle?.takeIf { it.isNotBlank() }
             ?: data["title"]?.takeIf { it.isNotBlank() }
             ?: when (type) {
-                "customer_booking_cancelled" -> "Booking cancelled by Customer"
+                "customer_booking_cancelled" -> "Booking cancelled"
                 "booking_details_changed" -> "Booking details updated"
                 "vehicle_document_expiry_reminder" -> "Vehicle document expiry reminder"
                 else -> "QORZ Booking Update"
@@ -138,7 +138,7 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
         val body = notificationBody?.takeIf { it.isNotBlank() }
             ?: data["body"]?.takeIf { it.isNotBlank() }
             ?: when (type) {
-                "customer_booking_cancelled" -> "The Customer has cancelled the booking."
+                "customer_booking_cancelled" -> "This booking has been cancelled."
                 "booking_details_changed" -> "The Customer's booking details have changed."
                 "vehicle_document_expiry_reminder" ->
                     "${data["document_type"] ?: "Vehicle document"} expires on ${data["expiry_date"] ?: "soon"}."
