@@ -99,8 +99,13 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
                 channelId, "Customer Chat Messages", NotificationManager.IMPORTANCE_HIGH
             ).apply { description = "Messages from customers for your active bookings" })
         }
+        // Each message gets a unique notification and PendingIntent; booking-only IDs overwrite.
+        val messageId = data["message_id"]?.takeIf { it.isNotBlank() }
+            ?: data["chat_message_id"]?.takeIf { it.isNotBlank() }
+            ?: System.currentTimeMillis().toString()
+        val notificationId = ("chat:" + messageId).hashCode().let { if (it == 0) 1 else it }
         val open = PendingIntent.getActivity(
-            this, bookingId.hashCode(),
+            this, notificationId,
             Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra("qorz_open_chat_booking_id", bookingId)
