@@ -23,23 +23,17 @@ async function context(request: NextRequest) {
 }
 
 async function lifetimeRatingSummary(admin: any, userId: string) {
-  const pageSize = 1000;
-  const values: number[] = [];
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await admin.from("booking_ratings")
-      .select("rating")
-      .eq("ratee_user_id", userId)
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true })
-      .range(offset, offset + pageSize - 1);
-    if (error) throw error;
-    const page = (data || []).map((row: { rating: number }) => Number(row.rating))
-      .filter((value: number) => Number.isInteger(value) && value >= 1 && value <= 5);
-    values.push(...page);
-    if (page.length < pageSize) break;
+  const { data, error } = await admin.rpc("qorz_booking_rating_summary", {
+    p_ratee_user_id: userId,
+  });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  const count = Number(row?.rating_count || 0);
+  const rawAverage = row?.average_rating;
+  const average = count === 0 ? 5 : Number(Number(rawAverage).toFixed(1));
+  if (!Number.isSafeInteger(count) || count < 0 || (count > 0 && (!Number.isFinite(average) || average < 1 || average > 5))) {
+    throw new Error("Invalid lifetime rating aggregate returned by database");
   }
-  const count = values.length;
-  const average = count === 0 ? 5 : Number((values.reduce((sum, value) => sum + value, 0) / count).toFixed(1));
   return { average, count };
 }
 
