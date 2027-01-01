@@ -8,6 +8,7 @@ export const preferredRegion = "bom1";
 const normalizeDigits = (value: unknown) => String(value || "").replace(/\D/g, "").slice(-10);
 
 export async function POST(request: NextRequest) {
+  let authStage: "msg91" | "qorz_signin" = "msg91";
   try {
     const body = await request.json();
     const digits = normalizeDigits(body.phone);
@@ -38,6 +39,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "MSG91 could not verify this mobile number. Please complete OTP verification again." }, { status: 401 });
     }
 
+    authStage = "qorz_signin";
     const phone = `+91${digits}`;
     const admin = createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const publicAuth = createClient(supabaseUrl, anonKey, { auth: { autoRefreshToken: false, persistSession: false } });
@@ -110,6 +112,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ session: signedIn.session, userId: user.id, accountType });
   } catch (error) {
     console.error("QORZ MSG91 Widget verification/session error", error instanceof Error ? error.message : "Unknown error");
-    return NextResponse.json({ error: "MSG91 verification or QORZ sign-in failed. Please try again." }, { status: 500 });
+    return NextResponse.json({ error: authStage === "msg91" ? "MSG91_TOKEN_VERIFY_FAILED" : "QORZ_SIGN_IN_FAILED", stage: authStage }, { status: 500 });
   }
 }
