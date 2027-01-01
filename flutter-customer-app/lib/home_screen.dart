@@ -121,6 +121,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (!mounted) return;
         final bookingId = payload['booking_id']?.toString();
         final isChatMessage = payload['type']?.toString() == 'chat_message';
+        // Announcements/offers/coupons have no booking ID; open the notifications inbox.
+        if (bookingId == null || bookingId.isEmpty) {
+          _showNotifications();
+          return;
+        }
         setState(() => tab = 1);
         _loadBookings().then((_) {
           if (!mounted || bookingId == null || bookingId.isEmpty) return;
