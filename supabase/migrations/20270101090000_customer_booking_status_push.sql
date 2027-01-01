@@ -1,0 +1,54 @@
+-- Notify the Customer after each real booking status transition.
+-- Secrets stay in Supabase Vault; no service credentials are committed here.
+create or replace function public.qorz_notify_customer_booking_status()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  project_url text;
+  dispatch_secret text;
+begin
+  select decrypted_secret into project_url
+  from vault.decrypted_secrets
+  where name = 'qorz_project_url'
+  limit 1;
+
+  select decrypted_secret into dispatch_secret
+  from vault.decrypted_secrets
+  where name = 'qorz_scheduled_dispatch_secret'
+  limit 1;
+
+  if project_url is null or dispatch_secret is null then
+    raise warning 'QORZ booking push webhook is not configured in Vault';
+    return new;
+  end if;
+
+  perform net.http_post(
+    url := project_url || '/functions/v1/notify-customer-booking',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-qorz-scheduled-dispatch', dispatch_secret
+    ),
+    body := jsonb_build_object(
+      'type', tg_op,
+      'table', tg_table_name,
+      'schema', tg_table_schema,
+      'record', to_jsonb(new),
+      'old_record', to_jsonb(old)
+    ),
+    timeout_milliseconds := 5000
+  );
+  return new;
+end;
+$$;
+
+drop trigger if exists qorz_customer_booking_status_push on public.bookings;
+create trigger qorz_customer_booking_status_push
+after update of status on public.bookings
+for each row
+when (old.status is distinct from new.status)
+execute function public.qorz_notify_customer_booking_status();
+
+revoke all on function public.qorz_notify_customer_booking_status() from public, anon, authenticated;
