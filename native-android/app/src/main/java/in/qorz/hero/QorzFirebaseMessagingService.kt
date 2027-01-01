@@ -46,7 +46,7 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
                     showBookingFallbackNotification(data)
                 }
             }
-            "customer_chat_message" -> showCustomerChatNotification(data)
+            "customer_chat_message", "chat_message" -> showCustomerChatNotification(data)
         }
     }
 
