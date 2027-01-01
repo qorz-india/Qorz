@@ -106,3 +106,51 @@ for each row
 execute function public.qorz_notify_chat_message_push();
 
 revoke all on function public.qorz_notify_chat_message_push() from public, anon, authenticated;
+
+
+-- A completed/cancelled trip remains in booking history, but its chat is no longer readable or writable.
+-- This closes the Customer and Hero chat surface at the database boundary without deleting history.
+drop policy if exists "Booking participants can read chat" on public.chat_messages;
+create policy "Active booking participants can read chat"
+on public.chat_messages
+for select
+to authenticated
+using (
+  exists (
+    select 1
+    from public.bookings b
+    where b.id = chat_messages.booking_id
+      and b.assigned_driver_id is not null
+      and b.status = any (array[
+        'accepted', 'assigned', 'driver_assigned', 'driver_arrived',
+        'arrived', 'trip_started', 'in_progress', 'ongoing'
+      ]::text[])
+      and (
+        b.user_id = (select auth.uid())
+        or b.assigned_driver_id = (select auth.uid())
+      )
+  )
+);
+
+drop policy if exists "Active booking participants can send chat" on public.chat_messages;
+create policy "Active booking participants can send chat"
+on public.chat_messages
+for insert
+to authenticated
+with check (
+  sender_id = (select auth.uid())
+  and exists (
+    select 1
+    from public.bookings b
+    where b.id = chat_messages.booking_id
+      and b.assigned_driver_id is not null
+      and b.status = any (array[
+        'accepted', 'assigned', 'driver_assigned', 'driver_arrived',
+        'arrived', 'trip_started', 'in_progress', 'ongoing'
+      ]::text[])
+      and (
+        (chat_messages.sender_type = 'customer' and b.user_id = (select auth.uid()))
+        or (chat_messages.sender_type = 'driver' and b.assigned_driver_id = (select auth.uid()))
+      )
+  )
+);
