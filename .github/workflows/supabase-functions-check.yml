@@ -1,0 +1,44 @@
+name: QORZ Supabase Edge Function Checks
+
+on:
+  push:
+    branches:
+      - fix/qorz-chat-data-only-push-20270101
+      - feat/hero-booking-and-document-push-20270101
+    paths:
+      - supabase/functions/**
+      - .github/workflows/supabase-functions-check.yml
+  pull_request:
+    branches:
+      - backend-production-20261231
+    paths:
+      - supabase/functions/**
+      - .github/workflows/supabase-functions-check.yml
+
+permissions:
+  contents: read
+
+jobs:
+  deno-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check notification Edge Functions
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in \
+            supabase/functions/notify-customer-booking/index.ts \
+            supabase/functions/notify-customer-chat/index.ts \
+            supabase/functions/notify-partner-updates/index.ts
+          do
+            if [[ -f "$file" ]]; then
+              echo "Checking $file"
+              deno check "$file"
+            fi
+          done
