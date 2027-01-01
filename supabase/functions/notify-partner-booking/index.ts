@@ -208,7 +208,9 @@ Deno.serve(async (req) => {
       const { error: cleanupError } = await admin.from("partner_push_tokens").delete().in("token", invalidTokens);
       if (cleanupError) console.error("QORZ stale FCM token cleanup failed", cleanupError.message);
     }
+    const delivered = realtimeOk || sent > 0;
     return json({
+      ok: delivered,
       booking_id: bookingId,
       channel: "realtime_websocket+fcm",
       realtime_ok: realtimeOk,
@@ -218,7 +220,7 @@ Deno.serve(async (req) => {
       sent,
       failed: failedRows.length,
       failures,
-    });
+    }, delivered ? 200 : 502);
   } catch (error) {
     const message = error instanceof Error ? error.message : "FCM delivery failed";
     console.error("QORZ FCM booking dispatch failed", { booking_id: bookingId, message, realtime_ok: realtimeOk });
