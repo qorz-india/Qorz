@@ -84,15 +84,16 @@ if "CoreLibraryDesugaringEnabled" not in compile_options.group(1) and "coreLibra
     app_gradle = app_gradle[: compile_options.start()] + replacement + app_gradle[compile_options.end() :]
 
 dependencies = re.search(r"dependencies\s*\{", app_gradle)
-if not dependencies:
-    raise SystemExit("Could not find Android app dependencies block")
 if "desugar_jdk_libs" not in app_gradle:
     dependency = (
         '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\n'
         if kotlin_dsl
         else "    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'\n"
     )
-    app_gradle = app_gradle[: dependencies.end()] + "\n" + dependency + app_gradle[dependencies.end() :]
+    if dependencies:
+        app_gradle = app_gradle[: dependencies.end()] + "\n" + dependency + app_gradle[dependencies.end() :]
+    else:
+        app_gradle += "\n\ndependencies {\n" + dependency + "}\n"
 
 settings_path.write_text(settings, encoding="utf-8")
 app_path.write_text(app_gradle, encoding="utf-8")
