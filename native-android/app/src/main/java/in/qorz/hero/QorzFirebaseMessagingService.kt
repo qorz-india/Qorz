@@ -60,8 +60,14 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
                 channelId, "QORZ new booking invitations", NotificationManager.IMPORTANCE_HIGH
             ).apply { description = "New booking invitations when the floating overlay cannot be shown." })
         }
+        // Give every chat message its own notification and PendingIntent.
+        // A booking-only ID caused newer messages to overwrite older notifications.
+        val messageId = data["message_id"]?.takeIf { it.isNotBlank() }
+            ?: data["chat_message_id"]?.takeIf { it.isNotBlank() }
+            ?: System.currentTimeMillis().toString()
+        val notificationId = ("chat:" + messageId).hashCode().let { if (it == 0) 1 else it }
         val open = PendingIntent.getActivity(
-            this, bookingId.hashCode(),
+            this, notificationId,
             Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra("qorz_booking_payload", org.json.JSONObject(data).put("booking_id", bookingId).toString())
@@ -116,7 +122,7 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
             .setAutoCancel(true)
             .build()
         try {
-            NotificationManagerCompat.from(this).notify(("chat:" + bookingId).hashCode(), notification)
+            NotificationManagerCompat.from(this).notify(notificationId, notification)
         } catch (e: SecurityException) {
             Log.w("QORZ-FCM", "Notification permission is not granted", e)
         }
