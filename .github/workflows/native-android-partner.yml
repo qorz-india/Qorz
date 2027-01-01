@@ -183,6 +183,10 @@ jobs:
           grep -q 'qorz_activity_opened' app/src/main/java/in/qorz/hero/BookingActionReceiver.kt
           grep -q 'setBubbleShouldShow(true)' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
           grep -q 'setBubbleShouldShow(false)' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'setAppForeground(true)' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'KEY_APP_FOREGROUND' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'appForeground || !isHeroOnline()' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'logoutPartner' app/src/main/java/in/qorz/hero/MainActivity.kt
           grep -q 'canDrawOverlays(activity)' app/src/main/java/in/qorz/hero/MainActivity.kt
           ! grep -q 'setFullScreenIntent' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
       - name: Run Hero unit tests
