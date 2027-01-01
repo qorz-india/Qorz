@@ -247,8 +247,6 @@ class CustomerDataService {
     return CustomerProfile.fromJson(Map<String, dynamic>.from(rows.first as Map));
   }
 
-  // Check only whether an active booking exists; do not download the customer's full history
-  // before allowing a new booking. Keep the same terminal-status rule used by Home.
   Future<bool> hasActiveBooking() async {
     final uid = await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
