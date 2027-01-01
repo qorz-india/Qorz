@@ -124,8 +124,11 @@ Deno.serve(async (req) => {
   if (status === "cancelled" && oldStatus !== "cancelled" && cancellationReason.length >= 5) {
     type = "customer_booking_cancelled";
   } else {
-    const changed = ["pickup", "dropoff", "service_type", "vehicle_type", "booking_details", "estimated_fare", "scheduled_at"]
-      .some((field) => JSON.stringify(record[field] ?? null) !== JSON.stringify(old[field] ?? null));
+    const changed = [
+      "pickup", "dropoff", "service_type", "vehicle_type", "booking_details",
+      "estimated_fare", "final_fare", "payment_amount", "distance_km",
+      "pickup_lat", "pickup_lng", "drop_lat", "drop_lng", "scheduled_at",
+    ].some((field) => JSON.stringify(record[field] ?? null) !== JSON.stringify(old[field] ?? null));
     if (changed) type = "booking_details_changed";
   }
   const heroId = String(record.assigned_driver_id || old.assigned_driver_id || "");

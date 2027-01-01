@@ -26,6 +26,13 @@ begin
      and new.vehicle_type is not distinct from old.vehicle_type
      and new.booking_details is not distinct from old.booking_details
      and new.estimated_fare is not distinct from old.estimated_fare
+     and new.final_fare is not distinct from old.final_fare
+     and new.payment_amount is not distinct from old.payment_amount
+     and new.distance_km is not distinct from old.distance_km
+     and new.pickup_lat is not distinct from old.pickup_lat
+     and new.pickup_lng is not distinct from old.pickup_lng
+     and new.drop_lat is not distinct from old.drop_lat
+     and new.drop_lng is not distinct from old.drop_lng
      and new.scheduled_at is not distinct from old.scheduled_at then
     return new;
   end if;
@@ -47,7 +54,7 @@ $$;
 
 drop trigger if exists qorz_partner_booking_update_push on public.bookings;
 create trigger qorz_partner_booking_update_push
-after update of status, pickup, dropoff, service_type, vehicle_type, booking_details, estimated_fare, scheduled_at
+after update of status, pickup, dropoff, service_type, vehicle_type, booking_details, estimated_fare, final_fare, payment_amount, distance_km, pickup_lat, pickup_lng, drop_lat, drop_lng, scheduled_at
 on public.bookings
 for each row execute function public.qorz_notify_partner_booking_updates();
 
