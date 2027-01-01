@@ -1981,6 +1981,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     var liveDriver = <String, dynamic>{};
     String? heroPresentationLoadedFor;
     var heroPresentation = <String, dynamic>{};
+    var heroRatingLoadedForBooking = false;
     Future<void> loadHeroPresentation(String driverId) async {
       if (heroPresentationLoadedFor == driverId) return;
       try {
@@ -2092,7 +2093,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final waitingFor = arrivedAt == null ? null : DateTime.now().difference(arrivedAt);
         final profileDetails = d['profile_details'] is Map ? Map<String, dynamic>.from(d['profile_details'] as Map) : <String, dynamic>{};
         final heroPhoto = (d['profile_photo_url'] ?? d['avatar_url'] ?? d['driver_photo_url'])?.toString();
-        final heroRating = d['rating'] ?? profileDetails['rating'] ?? profileDetails['average_rating'] ?? profileDetails['hero_rating'];
+        final heroRating = d['rating'] ?? profileDetails['rating'] ?? profileDetails['average_rating'] ?? profileDetails['hero_rating'] ?? 5.0;
         final heroTrips = d['total_trips'] ?? profileDetails['total_trips'] ?? profileDetails['rating_count'];
         final displayVehicleName = ((bookedVehicleName?.trim().isNotEmpty == true ? bookedVehicleName : bookedVehicle) ?? '').trim();
         final locationPending = DateTime.now().difference(trackingStartedAt) < const Duration(seconds: 10);
@@ -2492,6 +2493,19 @@ const SizedBox(height: 10),
             liveDriver = await data.loadAssignedDriverLocation(current.assignedDriverId!) ?? <String, dynamic>{};
             await loadHeroPresentation(current.assignedDriverId!);
             liveDriver = {...liveDriver, ...heroPresentation};
+            if (!heroRatingLoadedForBooking) {
+              try {
+                final ratingState = await CustomerRatingService().loadBookingRating(current.id);
+                liveDriver = {
+                  ...liveDriver,
+                  'rating': ratingState['rateeAverageRating'] ?? liveDriver['rating'] ?? 5.0,
+                  'rating_count': ratingState['rateeRatingCount'] ?? liveDriver['rating_count'] ?? 0,
+                };
+                heroRatingLoadedForBooking = true;
+              } catch (_) {
+                liveDriver = {...liveDriver, 'rating': liveDriver['rating'] ?? 5.0};
+              }
+            }
           } catch (_) {}
         }
         if (status == 'trip_started' || status == 'in_progress') {
