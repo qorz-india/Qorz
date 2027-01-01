@@ -380,11 +380,17 @@ class CustomerShell extends StatefulWidget {
 
 class _CustomerShellState extends State<CustomerShell> {
   int index = customerNotificationTab.value;
-  final pages = const [CustomerHomePage(), CustomerBookingsPage(), CustomerHelpPage(), CustomerProfilePage()];
+  late final List<Widget> pages;
 
   @override
   void initState() {
     super.initState();
+    pages = [
+      const CustomerHomePage(),
+      const CustomerBookingsPage(),
+      const CustomerHelpPage(),
+      CustomerProfilePage(onLogout: widget.onLogout),
+    ];
     customerNotificationTab.addListener(_syncNotificationDestination);
   }
 
@@ -567,7 +573,9 @@ class CustomerHelpPage extends StatelessWidget {
 }
 
 class CustomerProfilePage extends StatelessWidget {
-  const CustomerProfilePage({super.key});
+  const CustomerProfilePage({super.key, required this.onLogout});
+  final Future<void> Function() onLogout;
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('My Profile')),
@@ -579,6 +587,12 @@ class CustomerProfilePage extends StatelessWidget {
               const SizedBox(height: 12),
               const Text('QORZ Customer', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
               Text(snapshot.data ?? 'Loading customer ID…', style: const TextStyle(color: qorzMuted)),
+              const SizedBox(height: 24),
+              OutlinedButton.icon(
+                onPressed: onLogout,
+                icon: const Icon(Icons.logout),
+                label: const Text('Sign out'),
+              ),
             ]),
           ),
         ),
