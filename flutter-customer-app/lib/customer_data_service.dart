@@ -317,7 +317,7 @@ class CustomerDataService {
       'pickup_lat': pickupLat,
       'pickup_lng': pickupLng,
       'drop_lat': dropLat,
-      'drop_lng': dropLat == null ? null : dropLng,
+      'drop_lng': dropLng,
       'distance_km': distanceKm,
     };
     final fingerprint = _bookingPayloadFingerprint(jsonEncode(payload));
