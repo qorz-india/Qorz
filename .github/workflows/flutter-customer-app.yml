@@ -181,7 +181,7 @@ jobs:
           import re
           manifest = Path('android/app/src/main/AndroidManifest.xml')
           xml = manifest.read_text()
-          app = re.search(r'<application\\b[^>]*>', xml)
+          app = re.search(r'<application[^>]*>', xml)
           if not app:
               raise SystemExit('Generated AndroidManifest.xml has no application element')
           tag = app.group(0)
