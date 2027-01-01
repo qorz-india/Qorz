@@ -177,25 +177,30 @@ export async function POST(request: NextRequest) {
       }
       return NextResponse.json({ ok: true, booking: updated, subscriptionCharge: subscriptionChargeError ? null : subscriptionCharge, subscriptionBillingPending: !!subscriptionChargeError, bill: { actualKm, estimatedKm, baseFare, billableKm, rate, perKmRate: rate, kmFare, waitingMinutes, waitingCharge, totalFare, paymentMode: details.payment_mode, routeDeviated: details.route_deviated, travelDurationMinutes, pickupLocation: booking.pickup || d.pickup || d.pickup_address || "", dropLocation: booking.drop || d.drop || d.drop_address || "" } });
     }
-    if (action === "cash_collected") {
+    if (action === "cash_collected" || action === "upi_collected") {
       if (booking.status !== "completed") {
-        return NextResponse.json({ error: "Cash can be collected only after trip completion." }, { status: 409 });
+        return NextResponse.json({ error: "Payment can be confirmed only after trip completion." }, { status: 409 });
       }
       if (booking.payment_status === "paid") {
         return NextResponse.json({ ok: true, alreadyCollected: true, booking: { id: booking.id, status: booking.status, payment_status: "paid" } }, { headers: { "Cache-Control": "no-store" } });
       }
       if (booking.payment_status !== "pending") {
-        return NextResponse.json({ error: "This trip is not awaiting cash collection." }, { status: 409 });
+        return NextResponse.json({ error: "This trip is not awaiting payment collection." }, { status: 409 });
       }
       const method = String(booking.payment_method || booking.booking_details?.payment_mode || "Cash").toLowerCase();
-      if (!method.includes("cash") && !method.includes("upi")) {
+      const isUpi = method.includes("upi");
+      if ((action === "upi_collected") !== isUpi) {
+        return NextResponse.json({ error: isUpi ? "This booking requires UPI payment confirmation." : "This booking requires cash collection confirmation." }, { status: 409 });
+      }
+      if (!method.includes("cash") && !isUpi) {
         return NextResponse.json({ error: "This trip is not configured for cash or UPI collection by Hero." }, { status: 409 });
       }
       const collectedAt = new Date().toISOString();
       const details = {
         ...(booking.booking_details && typeof booking.booking_details === "object" ? booking.booking_details : {}),
-        cash_collected_at: collectedAt,
-        cash_collected_by_hero: true
+        ...(isUpi
+          ? { upi_collected_at: collectedAt, upi_collected_by_hero: true }
+          : { cash_collected_at: collectedAt, cash_collected_by_hero: true })
       };
       const { data: updated, error: updateError } = await admin.from("bookings")
         .update({ payment_status: "paid", payment_updated_at: collectedAt, booking_details: details })

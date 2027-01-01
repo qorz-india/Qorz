@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ error: "A valid live GPS location is required before going online." }, { status: 400 });
         }
         const { data: profile, error: profileError } = await admin.from("driver_profiles")
-          .select("user_id,is_active,is_blocked,driver_type,approval_status,kyc_status,identity_verification_status,vehicle_documents_status,first_activation_deposit_status").eq("user_id", user.id).maybeSingle();
+          .select("user_id,is_active,is_blocked,driver_type,approval_status,kyc_status,identity_verification_status,vehicle_documents_status,first_activation_deposit_status,rc_expiry_date,insurance_expiry_date,fitness_expiry_date,road_tax_expiry_date,permit_expiry_date").eq("user_id", user.id).maybeSingle();
         if (profileError) throw profileError;
         if (!profile) return NextResponse.json({ error: "Complete your Hero profile before going online." }, { status: 403 });
         if (profile.is_active === false || profile.is_blocked === true) return NextResponse.json({ error: "Your QORZ Hero account is not eligible to go online." }, { status: 403 });
@@ -100,8 +100,23 @@ export async function POST(request: NextRequest) {
           if (profile.identity_verification_status !== "auto_approved" || !["approved", "verified"].includes(String(profile.approval_status || "").toLowerCase())) {
             return NextResponse.json({ error: "Your identity verification is pending Admin approval. Dashboard access will be enabled after identity approval." }, { status: 403 });
           }
-          if (profile.driver_type !== "spare_driver" && profile.vehicle_documents_status !== "approved") {
-            return NextResponse.json({ error: "Your vehicle documents are pending, expired or under review. You can use your Dashboard, but Online duty is locked until all vehicle documents are approved." }, { status: 403 });
+          if (profile.driver_type !== "spare_driver") {
+            const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+            const expiryDates = [profile.rc_expiry_date, profile.insurance_expiry_date, profile.fitness_expiry_date, profile.road_tax_expiry_date, profile.permit_expiry_date];
+            const missingExpiry = expiryDates.some((value) => !value);
+            const expiredExpiry = expiryDates.some((value) => value && String(value) < today);
+            if (profile.vehicle_documents_status !== "approved" || missingExpiry || expiredExpiry) {
+              if (missingExpiry || expiredExpiry) {
+                await admin.from("driver_profiles").update({
+                  vehicle_documents_status: expiredExpiry ? "expired" : "admin_review",
+                  duty_eligibility_status: "blocked",
+                  is_online: false
+                }).eq("user_id", user.id);
+              }
+              return NextResponse.json({ error: expiredExpiry
+                ? "One or more vehicle documents have expired. Update them and wait for Admin approval before going Online."
+                : "Your vehicle documents are pending, incomplete or under review. You can use your Dashboard, but Online duty is locked until all vehicle documents are approved." }, { status: 403 });
+            }
           }
           if (!["paid", "refund_due", "refunded"].includes(String(profile.first_activation_deposit_status || "not_paid"))) {
             return NextResponse.json({ error: "Your one-time ₹350 refundable activation deposit is required before your first Online duty." }, { status: 402 });
@@ -136,7 +151,15 @@ export async function POST(request: NextRequest) {
       });
       const rpc = action === "accept" ? "qorz_partner_accept_booking" : "qorz_partner_decline_booking";
       const { data, error } = await userClient.rpc(rpc, { p_booking_id: bookingId });
-      if (error) return NextResponse.json({ error: error.message }, { status: 409 });
+      if (error) {
+        const message = String(error.message || "").toLowerCase();
+        const friendly = message.includes("no longer available") || message.includes("already accepted") || message.includes("not available")
+          ? "This booking is no longer available. Another Hero may have accepted it, or the booking was cancelled. Refresh your booking list."
+          : action === "accept"
+            ? "Could not accept this booking right now. Refresh your booking list and try again."
+            : "Could not update this booking right now. Please try again.";
+        return NextResponse.json({ error: friendly, code: "BOOKING_ACTION_CONFLICT" }, { status: 409 });
+      }
       return NextResponse.json({ ok: true, action, result: data });
     }
 
