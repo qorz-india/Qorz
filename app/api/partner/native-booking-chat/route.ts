@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 export const runtime = "nodejs";
-const active = ["accepted","assigned","driver_assigned","driver_arrived","arrived","trip_started","in_progress"];
+const active = ["accepted","assigned","driver_assigned","driver_arrived","arrived","trip_started","in_progress","ongoing"];
 const ids = ["driver_arrived","driver_traffic","driver_cant_find_location","driver_at_gate"];
 export async function GET(req: NextRequest) { return handle(req); }
 export async function POST(req: NextRequest) { return handle(req); }
