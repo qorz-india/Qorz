@@ -1236,7 +1236,7 @@ export default function PartnerPage() {
               <button className="partner-primary" type="button" disabled={customerRatingBusy} onClick={()=>void submitCustomerRating()} style={{width:"100%",marginTop:8}}>{customerRatingBusy?"SUBMITTING…":"SUBMIT CUSTOMER RATING"}</button>
             </div>}
             {customerRatingState.rating && <p style={{margin:"10px 0 0",fontWeight:700,color:"#23834a"}}>You rated this Customer {Number(customerRatingState.rating.rating ?? customerRatingState.rating).toFixed(1)} / 5. Thank you.</p>}
-            {customerRatingState.eligible !== true && <small style={{display:"block",marginTop:8,color:"#756b62"}}>Customer rating becomes available after fare collection is confirmed.</small>}
+            {customerRatingState.eligible !== true && <small style={{display:"block",marginTop:8,color:"#756b62"}}>Rating will appear once trip completion is confirmed.</small>}
             {customerRatingError && <p style={{margin:"8px 0 0",color:"#b42318",fontSize:12}}>{customerRatingError}</p>}
           </section>}
           <button className="partner-primary" style={{width:"100%",marginTop:20}} onClick={()=>{setCompletedBill(null);setTab("home");window.setTimeout(locateMe,300);void loadPartner();}}>FARE COLLECTED</button>
