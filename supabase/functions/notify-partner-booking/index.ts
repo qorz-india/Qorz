@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-qorz-scheduled-dispatch",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -62,66 +62,88 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST required" }, 405);
 
   const authorization = req.headers.get("Authorization") || "";
-  if (!authorization.startsWith("Bearer ")) return json({ error: "Authentication required" }, 401);
-
+  const suppliedSecret = req.headers.get("x-qorz-scheduled-dispatch") || "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const serviceAccountRaw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
   if (!supabaseUrl || !anonKey || !serviceRoleKey) return json({ error: "Supabase function environment is incomplete" }, 500);
-  // Keep the realtime path available even when Firebase credentials are temporarily unavailable.
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  let internalScheduledDispatch = false;
+  let customerUserId: string | null = null;
+  if (suppliedSecret) {
+    const { data: authorized, error: authError } = await admin.rpc(
+      "qorz_validate_scheduled_dispatch_secret",
+      { p_secret: suppliedSecret },
+    );
+    if (authError || authorized !== true) return json({ error: "Scheduled dispatch authorization failed" }, 401);
+    internalScheduledDispatch = true;
+  } else {
+    if (!authorization.startsWith("Bearer ")) return json({ error: "Authentication required" }, 401);
+    const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authorization } } });
+    const { data: userResult, error: userError } = await userClient.auth.getUser();
+    if (userError || !userResult.user) return json({ error: "Invalid customer session" }, 401);
+    customerUserId = userResult.user.id;
+  }
 
   let body: any;
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON body" }, 400); }
   const bookingId = String(body?.booking_id || "");
   if (!bookingId) return json({ error: "booking_id is required" }, 400);
 
-  const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authorization } } });
-  const { data: userResult, error: userError } = await userClient.auth.getUser();
-  if (userError || !userResult.user) return json({ error: "Invalid customer session" }, 401);
-
-  const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: booking, error: bookingError } = await admin
+  let bookingQuery = admin
     .from("bookings")
     .select("id,user_id,booking_code,service_type,vehicle_type,pickup,dropoff,estimated_fare,booking_details,status,assigned_driver_id,scheduled_at,created_at")
-    .eq("id", bookingId)
-    .eq("user_id", userResult.user.id)
-    .maybeSingle();
-  if (bookingError || !booking) return json({ error: "Booking not found for this customer" }, 404);
-  if (booking.assigned_driver_id || !["requested", "searching"].includes(String(booking.status).toLowerCase()) || booking.scheduled_at) {
+    .eq("id", bookingId);
+  if (customerUserId) bookingQuery = bookingQuery.eq("user_id", customerUserId);
+  const { data: booking, error: bookingError } = await bookingQuery.maybeSingle();
+  if (bookingError || !booking) return json({ error: "Booking not found or not accessible" }, 404);
+  const openStatus = ["requested", "searching"].includes(String(booking.status).toLowerCase());
+  if (booking.assigned_driver_id || !openStatus) return json({ message: "Booking is not an open request", sent: 0 });
+  if (internalScheduledDispatch) {
+    const scheduledAt = booking.scheduled_at ? new Date(booking.scheduled_at).getTime() : NaN;
+    const now = Date.now();
+    if (!Number.isFinite(scheduledAt) || scheduledAt < now - 30 * 60 * 1000 || scheduledAt > now + 10 * 60 * 1000) {
+      return json({ message: "Scheduled booking is outside the approved dispatch window", sent: 0 }, 409);
+    }
+  } else if (booking.scheduled_at) {
     return json({ message: "Booking is not an immediate open request", sent: 0 });
   }
 
-  // Deliver through the existing WebSocket dispatcher and FCM in parallel paths.
-  // The Hero app deduplicates the same booking if both transports arrive.
+  // Immediate bookings use the live WebSocket path; scheduled dispatch is FCM-only.
   let realtimeOk = false;
   let realtimeStatus = 0;
   let realtimeBody: any = {};
-  try {
-    const realtimeResponse = await fetch("https://hero.qorz.in/ws/dispatch", {
-      method: "POST",
-      headers: {
-        "Authorization": authorization,
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-      },
-      body: JSON.stringify({ booking_id: bookingId }),
-    });
-    realtimeBody = await realtimeResponse.json().catch(() => ({}));
-    realtimeStatus = realtimeResponse.status;
-    realtimeOk = realtimeResponse.ok;
-    if (!realtimeOk) {
-      console.error("QORZ realtime booking dispatch failed", {
+  if (!internalScheduledDispatch) {
+    try {
+      const realtimeResponse = await fetch("https://hero.qorz.in/ws/dispatch", {
+        method: "POST",
+        headers: {
+          "Authorization": authorization,
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+        },
+        body: JSON.stringify({ booking_id: bookingId }),
+      });
+      realtimeBody = await realtimeResponse.json().catch(() => ({}));
+      realtimeStatus = realtimeResponse.status;
+      realtimeOk = realtimeResponse.ok;
+      if (!realtimeOk) {
+        console.error("QORZ realtime booking dispatch failed", {
+          booking_id: bookingId,
+          status: realtimeResponse.status,
+          error: realtimeBody?.error || "WebSocket dispatch failed",
+        });
+      }
+    } catch (error) {
+      console.error("QORZ realtime booking dispatch request failed", {
         booking_id: bookingId,
-        status: realtimeResponse.status,
-        error: realtimeBody?.error || "WebSocket dispatch failed",
+        message: error instanceof Error ? error.message : "Unknown error",
       });
     }
-  } catch (error) {
-    console.error("QORZ realtime booking dispatch request failed", {
-      booking_id: bookingId,
-      message: error instanceof Error ? error.message : "Unknown error",
-    });
+  
+  
   }
 
   const { data: targets, error: targetsError } = await admin.rpc("qorz_partner_dispatch_targets", { p_booking_id: bookingId });
@@ -158,6 +180,23 @@ Deno.serve(async (req) => {
 
   try {
     const accessToken = await firebaseAccessToken(serviceAccount);
+    let deliveryTokens = uniqueTokens;
+    if (internalScheduledDispatch) {
+      const candidateUsers = Array.from(new Set(uniqueTokens.map((row: any) => String(row.user_id))));
+      const { data: claimed, error: claimError } = await admin.rpc("qorz_claim_scheduled_dispatch_targets", {
+        p_booking_id: bookingId,
+        p_partner_user_ids: candidateUsers,
+        p_cooldown_seconds: 300,
+      });
+      if (claimError) return json({ error: "Could not safely claim scheduled Hero notifications" }, 500);
+      const claimedUsers = new Set((claimed || []).map((row: any) => String(row.partner_user_id)));
+      deliveryTokens = uniqueTokens.filter((row: any) => claimedUsers.has(String(row.user_id)));
+      if (!deliveryTokens.length) {
+        return json({ booking_id: bookingId, scheduled: true, eligible_partners: targetIds.length,
+          registered_tokens: uniqueTokens.length, attempted_tokens: 0, sent: 0, failed: 0,
+          skipped_recently_notified: candidateUsers.length });
+      }
+    }
     const km = Number(booking.booking_details?.distance_km ?? booking.booking_details?.distance ?? 0);
     const data = {
       type: "new_booking",
@@ -171,7 +210,7 @@ Deno.serve(async (req) => {
       km: Number.isFinite(km) ? km.toFixed(1) : "—",
       vehicle_type: booking.vehicle_type || "",
     };
-    const results = await Promise.all(uniqueTokens.map(async (tokenRow: any) => {
+    const results = await Promise.all(deliveryTokens.map(async (tokenRow: any) => {
       const response = await fetch(`https://fcm.googleapis.com/v1/projects/${serviceAccount.project_id}/messages:send`, {
         method: "POST",
         headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
@@ -179,13 +218,23 @@ Deno.serve(async (req) => {
           message: {
             token: tokenRow.token,
             data: { ...data, pickup_distance_km: Number.isFinite(distanceByUser.get(tokenRow.user_id)) ? Number(distanceByUser.get(tokenRow.user_id)).toFixed(1) : "—" },
-            android: { priority: "HIGH", ttl: "60s" },
+            android: { priority: "HIGH", ttl: internalScheduledDispatch ? "3600s" : "60s" },
           },
         }),
       });
       const result = await response.json().catch(() => ({}));
-      return { ok: response.ok, result, token: tokenRow.token };
+      return { user_id: String(tokenRow.user_id), ok: response.ok, result, token: tokenRow.token };
     }));
+    if (internalScheduledDispatch) {
+      const successfulUsers = new Set(results.filter((result) => result.ok).map((result) => result.user_id));
+      const claimedUsers = Array.from(new Set(deliveryTokens.map((row: any) => String(row.user_id))));
+      const retryUsers = claimedUsers.filter((userId) => !successfulUsers.has(userId));
+      if (retryUsers.length) {
+        const { error: releaseError } = await admin.from("scheduled_booking_dispatch_attempts")
+          .delete().eq("booking_id", bookingId).in("partner_user_id", retryUsers);
+        if (releaseError) return json({ error: "FCM delivery failed and retry claims could not be released" }, 502);
+      }
+    }
     const sent = results.filter((result) => result.ok).length;
     const failedRows = results.filter((result) => !result.ok);
     const failures = failedRows.slice(0, 5).map(({ result }: any) => ({
@@ -209,6 +258,19 @@ Deno.serve(async (req) => {
     if (invalidTokens.length) {
       const { error: cleanupError } = await admin.from("partner_push_tokens").delete().in("token", invalidTokens);
       if (cleanupError) console.error("QORZ stale FCM token cleanup failed", cleanupError.message);
+    }
+    if (internalScheduledDispatch) {
+      return json({
+        ok: sent > 0,
+        booking_id: bookingId,
+        scheduled: true,
+        eligible_partners: targetIds.length,
+        registered_tokens: uniqueTokens.length,
+        attempted_tokens: deliveryTokens.length,
+        sent,
+        failed: failedRows.length,
+        failures,
+      }, failedRows.length ? 502 : 200);
     }
     const delivered = realtimeOk || sent > 0;
     return json({
