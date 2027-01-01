@@ -139,6 +139,7 @@ export default function PartnerPage() {
   const [endTripSwipe, setEndTripSwipe] = useState(0);
   const [tripActionSwipe, setTripActionSwipe] = useState(0);
   const [completedBill, setCompletedBill] = useState<{booking:Booking;details:Record<string,any>} | null>(null);
+  const [customerProfileRating, setCustomerProfileRating] = useState<any>(null);
   const [customerRatingState, setCustomerRatingState] = useState<any>(null);
   const [customerRatingStars, setCustomerRatingStars] = useState(5);
   const [customerRatingComment, setCustomerRatingComment] = useState("");
@@ -237,6 +238,29 @@ export default function PartnerPage() {
   }, [session]);
 
   useEffect(() => { void loadPartner(); }, [loadPartner]);
+  useEffect(() => {
+    const bookingId = incomingBooking?.id || activeTrip?.id;
+    const accessToken = session?.access_token;
+    if (!bookingId || !accessToken) return;
+    let active = true;
+    const loadCustomerRating = async () => {
+      try {
+        const response = await fetch(`/api/booking-rating?bookingId=${encodeURIComponent(bookingId)}`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          cache: "no-store",
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Could not load customer rating.");
+        if (active) setCustomerProfileRating({ bookingId, ...payload });
+      } catch {
+        if (active) setCustomerProfileRating({ bookingId, rateeAverageRating: 5, rateeRatingCount: 0, myAverageRating: 5 });
+      }
+    };
+    void loadCustomerRating();
+    return () => { active = false; };
+  }, [incomingBooking?.id, activeTrip?.id, session?.access_token]);
+
+
   useEffect(() => {
     const bookingId = completedBill?.booking.id;
     const accessToken = session?.access_token;
@@ -1265,6 +1289,7 @@ export default function PartnerPage() {
         <section className="partner-panel" style={{marginTop:12}}>
           <div className="partner-trip-top"><b>{activeTrip.booking_code}</b><span className={"partner-status status-"+activeTrip.status}>{activeTrip.status.replaceAll("_"," ")}</span></div>
           <div className="partner-detail-row"><small>Customer</small><b>{d.customer_name||"QORZ Customer"} {d.customer_phone?"· "+d.customer_phone:""}</b></div>
+          <div className="partner-detail-row"><small>Customer rating</small><b>★ {Number(customerProfileRating?.bookingId===activeTrip.id?customerProfileRating.rateeAverageRating:5).toFixed(1)} / 5</b></div>
           <div className="partner-route partner-active-route"><p><MapPin/><span><small>PICKUP LOCATION</small><strong>{activeTrip.pickup}</strong></span></p><p><MapPin/><span><small>DROP LOCATION</small><strong>{activeTrip.dropoff||"—"}</strong></span></p></div>
           <div className="partner-trip-meta"><span>{profile?.vehicle_type||activeTrip.vehicle_type||"Registered vehicle"}</span><b>₹{Number(activeTrip.estimated_fare||0).toLocaleString("en-IN")}</b></div>
           <div className="partner-map-card" style={{marginTop:14}}>
@@ -1356,6 +1381,8 @@ export default function PartnerPage() {
         <p><b>Service</b><br/>{incomingServiceLabel}</p>
         <p><b>Matched partner</b><br/>{profile?.driver_type==="spare_driver"?"Spare Driver":profile?.vehicle_type||"Registered vehicle"}{incomingPickupDistance!=null?" · "+Number(incomingPickupDistance).toFixed(1)+" km from pickup":""}</p>
         <p><b>Customer requested</b><br/>{incomingBooking.vehicle_type||incomingDetails.customer_vehicle_class||incomingServiceLabel}</p>
+        <p><b>Customer lifetime rating</b><br/><strong style={{color:"#d95619"}}>★ {Number(customerProfileRating?.bookingId===incomingBooking.id?customerProfileRating.rateeAverageRating:5).toFixed(1)} / 5</strong> · {Number(customerProfileRating?.bookingId===incomingBooking.id?customerProfileRating.rateeRatingCount:0)} ratings</p>
+        <p><b>Your lifetime rating</b><br/><strong style={{color:"#d95619"}}>★ {Number(customerProfileRating?.bookingId===incomingBooking.id?customerProfileRating.myAverageRating:5).toFixed(1)} / 5</strong></p>
         <p><b>Pickup</b><br/>{incomingBooking.pickup}</p><p><b>Drop</b><br/>{incomingBooking.dropoff||"—"}</p>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginTop:12,fontSize:14}}>
           {incomingArea&&<div><small>Area</small><br/><b>{incomingArea==="city"?"City":"Outstation"}</b></div>}
