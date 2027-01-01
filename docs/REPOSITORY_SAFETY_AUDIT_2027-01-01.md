@@ -79,3 +79,18 @@ These histories cannot safely be consolidated by a blind merge or by copying one
 - Website `app/page.tsx` on main is 3,839 lines and combines customer web booking UI and business logic. It also needs staged extraction into feature components/hooks/services, not a wholesale rewrite.
 - Customer `customer_data_service.dart` is 500 lines and already provides a useful service boundary; preserve its API contract while extracting additional services.
 - A first source-size inventory has been added to this audit. No large source file has been split yet; doing so before baseline tests would risk changing app behavior.
+
+
+## Hero user-upload image compression clarification (2027-01-01)
+The Hero app intentionally compresses user-uploaded KYC/profile images to control storage. This is separate from build-time compression of bundled app artwork and must be preserved.
+
+Verified on `native-android-partner`:
+- `QorzDocumentUploadButton.kt` sends both selfie and document images through `QorzImageCompressor` before upload.
+- Selfies target 300 KiB, maximum dimension 1600 px, minimum JPEG quality 78.
+- Documents target 700 KiB, maximum dimension 2200 px, minimum JPEG quality 82.
+- Compression starts at JPEG quality 92 and lowers quality in steps of 4 until the target size is met or the minimum quality is reached.
+- The selected document's EXIF rotation is applied; the selected image is read once and capped at 40 MiB before decoding.
+- Selfie capture currently uses Android `TakePicturePreview()`, which supplies a camera preview bitmap rather than a full-resolution camera capture. This is a separate quality/UX consideration; do not change it without testing the intended selfie flow.
+- The separate build-time raster-to-WebP conversion in Gradle affects bundled app resources, not this KYC upload compressor.
+
+The non-production branch `fix/hero-preserve-original-image-assets-20270101` is exactly one commit ahead of `native-android-partner`, and its only changed file is `native-android/app/build.gradle.kts`. The KYC compressor source is unchanged. Keep the two image pipelines separate: preserve KYC upload compression; preserve bundled UI/branding source image quality.
