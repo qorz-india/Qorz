@@ -2507,7 +2507,7 @@ export default function Home() {
   const selectedSeatFare = selectedSeatTrip
     ? Number(selectedSeatTrip.fare_per_seat) * seatCount
     : 0;
-  const unreadNotificationCount = bookings.filter((booking) => !readNotificationKeys.includes(notificationKey(booking))).length;
+  const unreadNotificationCount = bookings.filter((booking) => !["completed", "cancelled", "rejected", "expired"].includes(String(booking.status || "").toLowerCase()) && !readNotificationKeys.includes(notificationKey(booking))).length;
 
   return (
     <main className="site-shell">
