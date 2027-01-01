@@ -57,8 +57,7 @@ export async function GET(request: NextRequest) {
       .select("id,rating,comment,rater_role,created_at")
       .eq("booking_id", bookingId).eq("rater_user_id", auth.user.id).maybeSingle();
     if (error) throw error;
-    const eligible = info.booking.status === "completed" &&
-      (info.role === "customer" || info.booking.payment_status === "paid");
+    const eligible = info.booking.status === "completed";
     const [rateeSummary, mySummary] = await Promise.all([
       lifetimeRatingSummary(auth.admin, info.rateeUserId),
       lifetimeRatingSummary(auth.admin, auth.user.id),
@@ -93,9 +92,8 @@ export async function POST(request: NextRequest) {
     }
     const info = await eligibleBooking(auth.admin, auth.user.id, bookingId);
     if (!info || !info.rateeUserId) return NextResponse.json({ error: "This booking is not linked to your account." }, { status: 404 });
-    if (info.booking.status !== "completed") return NextResponse.json({ error: "Ratings are available after trip completion." }, { status: 409 });
-    if (info.role === "hero" && info.booking.payment_status !== "paid") {
-      return NextResponse.json({ error: "Confirm cash collection before rating the customer." }, { status: 409 });
+    if (info.booking.status !== "completed") {
+      return NextResponse.json({ error: "Ratings are available after trip completion." }, { status: 409 });
     }
     const { data, error } = await auth.admin.from("booking_ratings").insert({
       booking_id: bookingId,
