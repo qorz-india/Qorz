@@ -54,21 +54,25 @@ Deno.serve(async (req) => {
   const accountRaw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
   if (!supabaseUrl || !anonKey || !serviceRoleKey) return json({ error: "Supabase function environment is incomplete" }, 500);
   const authorization = req.headers.get("Authorization") || "";
-  if (authorization !== "Bearer " + serviceRoleKey || req.headers.get("apikey") !== serviceRoleKey) {
-    return json({ error: "Service authentication required" }, 401);
+  const serviceAuthenticated = authorization === "Bearer " + serviceRoleKey && req.headers.get("apikey") === serviceRoleKey;
+  const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  if (!serviceAuthenticated) {
+    const suppliedSecret = req.headers.get("x-qorz-scheduled-dispatch") || "";
+    if (!suppliedSecret) return json({ error: "Service authentication required" }, 401);
+    const { data: authorized, error: authError } = await admin.rpc("qorz_validate_scheduled_dispatch_secret", { p_secret: suppliedSecret });
+    if (authError || authorized !== true) return json({ error: "Service authentication required" }, 401);
   }
   if (!accountRaw) return json({ error: "FIREBASE_SERVICE_ACCOUNT_JSON secret is not configured" }, 503);
 
   let body: any;
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON body" }, 400); }
-  const messageId = String(body?.message_id || "");
+  const messageId = String(body?.message_id || body?.record?.id || "");
   if (!messageId) return json({ error: "message_id is required" }, 400);
 
   let account: any;
   try { account = JSON.parse(accountRaw); } catch { return json({ error: "Firebase service account secret is invalid JSON" }, 500); }
   if (!account.project_id || !account.client_email || !account.private_key) return json({ error: "Firebase service account is incomplete" }, 500);
 
-  const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: message, error: messageError } = await admin
     .from("chat_messages")
     .select("id,booking_id,sender_id,sender_type,message_type,quick_reply_id,original_text,english_text")
