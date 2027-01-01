@@ -121,7 +121,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         message: {
           token,
-          notification: { title, body: text },
+          // Data-only so Customer and Hero clients handle foreground/background consistently.
           data: {
             type: "chat_message",
             booking_id: String(booking.id),
