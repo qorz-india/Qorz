@@ -27,41 +27,15 @@ export async function POST(request: NextRequest) {
     if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) return NextResponse.json({ error: "Enter a valid 11-character IFSC code." }, { status: 400 });
 
     const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
-    const { data: profile, error: profileError } = await admin.from("driver_profiles")
-      .select("user_id,document_review")
-      .eq("user_id", data.user.id).maybeSingle();
-    if (profileError) throw profileError;
-    if (!profile) return NextResponse.json({ error: "Hero profile not found." }, { status: 404 });
-
-    const { error: bankError } = await admin.from("hero_bank_details").upsert({
-      hero_user_id: data.user.id, account_holder: holder, account_number: account,
-      account_last4: account.slice(-4), ifsc, updated_at: new Date().toISOString()
-    }, { onConflict: "hero_user_id" });
-    if (bankError) throw bankError;
-    const review = (profile.document_review && typeof profile.document_review === "object" ? profile.document_review : {}) as Record<string, any>;
-    const fields = { ...(review.fields || {}), bankAccount: "pending" };
-    const { error: updateError } = await admin.from("driver_profiles").update({
-      bank_account_holder: holder,
-      bank_account_number: null,
-      bank_account_last4: account.slice(-4),
-      bank_ifsc: ifsc,
-      document_review: { ...review, fields, updated_at: new Date().toISOString() },
-      kyc_status: "identity_pending",
-      identity_verification_status: "pending",
-      identity_name_match_status: "pending",
-      identity_face_match_status: "pending",
-      identity_face_match_score: null,
-      identity_review_reason: "Bank details changed; Admin verification required.",
-      approval_status: "pending",
-      is_online: false,
-      kyc_submitted_at: new Date().toISOString()
-    }).eq("user_id", data.user.id);
-    if (updateError) throw updateError;
-    const { error: applicationError } = await admin.from("partner_applications")
-      .update({ approval_status: "pending", updated_at: new Date().toISOString() }).eq("user_id", data.user.id);
-    if (applicationError) throw applicationError;
-    return NextResponse.json({ ok: true, bank_account_holder: holder, bank_account_last4: account.slice(-4), bank_ifsc: ifsc,
-      message: "Bank details saved securely. Admin verification pending." });
+    const { data: saveResult, error: saveError } = await admin.rpc("qorz_save_hero_bank_details", {
+      p_hero_user_id: data.user.id,
+      p_account_holder: holder,
+      p_account_number: account,
+      p_ifsc: ifsc
+    });
+    if (saveError) throw saveError;
+    if (!saveResult?.ok) throw new Error("Bank details transaction did not complete.");
+    return NextResponse.json(saveResult);
   } catch (error) {
     console.error("QORZ Hero bank details save failed", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Could not save bank details. Please try again." }, { status: 500 });
