@@ -50,33 +50,8 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
-val optimizedHeroResources = layout.buildDirectory.dir("generated/res/optimized")
-val stageHeroResources by tasks.registering(Copy::class) {
-    from("src/main/res")
-    into(optimizedHeroResources)
-}
-
-val optimizeHeroRasterResources by tasks.registering(Exec::class) {
-    dependsOn(stageHeroResources)
-    val resourcesPath = optimizedHeroResources.get().asFile.absolutePath
-    commandLine(
-        "bash", "-lc",
-        """
-        set -euo pipefail
-        find "$resourcesPath" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \) ! -name 'qorz_hero_floating_bubble.png' -print0 |
-        while IFS= read -r -d '' file; do
-          output="${'$'}{file%.*}.webp"
-          cwebp -quiet -q 90 -m 6 -mt "${'$'}file" -o "${'$'}output"
-          rm "${'$'}file"
-        done
-        """.trimIndent()
-    )
-}
-
-android.sourceSets.getByName("main").res.setSrcDirs(listOf(optimizedHeroResources))
-tasks.named("preBuild").configure {
-    dependsOn(optimizeHeroRasterResources)
-}
+// Keep source raster resources byte-for-byte unchanged. Do not recompress,
+// resize, or convert app artwork during the Android build.
 
 dependencies {
     implementation("com.google.mlkit:translate:17.0.3")
