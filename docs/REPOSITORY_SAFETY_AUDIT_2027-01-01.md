@@ -94,3 +94,20 @@ Verified on `native-android-partner`:
 - The separate build-time raster-to-WebP conversion in Gradle affects bundled app resources, not this KYC upload compressor.
 
 The non-production branch `fix/hero-preserve-original-image-assets-20270101` is exactly one commit ahead of `native-android-partner`, and its only changed file is `native-android/app/build.gradle.kts`. The KYC compressor source is unchanged. Keep the two image pipelines separate: preserve KYC upload compression; preserve bundled UI/branding source image quality.
+
+
+## Supabase migration reconciliation — source-level comparison (2027-01-01)
+Migration directory inventory (GitHub branch trees; source-level only):
+- `main`: 29 SQL migrations.
+- `native-android-partner`: 23 SQL migrations.
+- `flutter-customer-app`: 23 SQL migrations.
+- `feat/hero-booking-and-document-push-20270101`: 32 SQL migrations.
+
+Important differences verified by reading complete migration bodies:
+1. **Booking ratings are not interchangeable.** Main's `20261231145824_create_booking_ratings.sql` grants authenticated participant SELECT and denies authenticated writes. Hero/Customer's `20261231063000_booking_ratings.sql` adds a 500-character comment constraint and booking index, revokes all privileges from public/anon/authenticated, and grants service_role. The Hero feature branch adds `20270101091000_booking_ratings_access_and_constraints.sql`, which repeats the table/index definitions idempotently and adds the comment constraint if missing. This access-model difference must be reconciled with the actual API's service-role usage and live grants; do not apply both variants or infer live state from branch files.
+2. **Seat-sharing is present on Hero and Customer branches, not main.** The first migration adds route geometry, stops, capacity constraints, and a booking RPC. The second replaces the RPC to validate pickup/drop-off order against the published stop list. Both files are required in timestamp order for the intended final behavior.
+3. **Customer booking-flow controls are only in the Customer branch set.** `20261222120000_customer_booking_flow_controls.sql` enforces cancellation reasons and adjusts eligible dispatch; `20261222133000_scheduled_booking_dispatch.sql` creates service-role-only dispatch tracking and scheduled dispatch target logic; `20261222140000_enable_pg_net_scheduled_dispatch.sql` enables pg_net and schedules the cron invocation. `20261227120000_customer_cancellation_without_reason.sql` subsequently changes the cancellation function/trigger policy to allow blank reasons while retaining the pre-arrival cutoff. Migration order is behaviorally significant.
+4. **Hero KYC/deposit additions are branch-specific.** Hero adds `20261218143000_hero_kyc_deposit_refund_enforcement.sql` and `20261218150000_hero_bank_details_private_storage.sql`; the latter migrates full bank details into a service-role-only table and nulls the profile-row account number. These are operational/data-movement migrations and must not be omitted from any consolidation plan.
+5. **Feature branch includes additional operational changes** (Hero booking/document push, presence-sync guard, Customer booking-status push, ratings access/constraint follow-up) not in the current main migration directory. They require corresponding Edge Function/API/app compatibility review before selection.
+
+No live Supabase migration ledger, schema, grants, Vault secrets, cron jobs, or Edge Function deployment state was read or changed during this source-level comparison. Before any migration consolidation or application, obtain the live migration ledger and inspect current schema/function definitions; never replay a migration solely because its filename is absent from another branch.
