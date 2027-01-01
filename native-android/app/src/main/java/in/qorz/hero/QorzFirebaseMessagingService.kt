@@ -23,7 +23,8 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
         val type = data["type"].orEmpty()
         val bookingId = data["booking_id"].orEmpty()
 
-        // Keep the existing high-priority online booking overlay and accept/reject actions unchanged.
+        // New-booking FCM wakes the app and reuses the existing deduplicated overlay,
+        // ringtone, vibration and accept/reject lifecycle.
         if (type == "new_booking" && bookingId.isNotBlank()) {
             val payload = org.json.JSONObject(data).toString()
             val intent = Intent(this, FloatingBubbleService::class.java)
@@ -31,40 +32,62 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
                 .putExtra("payload", payload)
             try {
                 androidx.core.content.ContextCompat.startForegroundService(this, intent)
-            } catch (e: Exception) {
-                Log.e("QORZ-FCM", "Unable to start online booking alert service", e)
+            } catch (error: Exception) {
+                Log.e("QORZ-FCM", "Unable to start online booking alert service", error)
                 showBookingFallbackNotification(data, bookingId)
             }
             return
         }
 
-        // FCM's notification payload is displayed by Android while the app is backgrounded.
-        // This handler displays the same event only when Firebase delivers it to the foreground app.
-        if ((type == "chat_message" || type == "booking_update") && bookingId.isNotBlank()) {
-            val title = message.notification?.title?.takeIf { it.isNotBlank() }
-                ?: data["title"]?.takeIf { it.isNotBlank() }
-                ?: if (type == "chat_message") "New QORZ message" else "QORZ Booking Update"
-            val body = message.notification?.body?.takeIf { it.isNotBlank() }
-                ?: data["body"]?.takeIf { it.isNotBlank() }
-                ?: if (type == "chat_message") "You have a new booking chat message." else "Your booking status has changed."
-            showBookingNotification(type, bookingId, title, body)
+        if (type == "chat_message" || type == "customer_chat_message") {
+            if (bookingId.isNotBlank()) {
+                val title = message.notification?.title?.takeIf { it.isNotBlank() }
+                    ?: data["title"]?.takeIf { it.isNotBlank() }
+                    ?: "New message from your QORZ Customer"
+                val body = message.notification?.body?.takeIf { it.isNotBlank() }
+                    ?: data["body"]?.takeIf { it.isNotBlank() }
+                    ?: "You have a new booking chat message."
+                showChatNotification(data, bookingId, title, body)
+            }
+            return
+        }
+
+        if (type == "booking_update" || type == "customer_booking_cancelled" ||
+            type == "booking_details_changed" || type == "vehicle_document_expiry_reminder") {
+            showHeroUpdateNotification(data, message.notification?.title, message.notification?.body)
         }
     }
 
-    private fun showBookingNotification(type: String, bookingId: String, title: String, body: String) {
-        val channelId = if (type == "chat_message") "qorz_chat" else "qorz_booking_updates"
-        val channelName = if (type == "chat_message") "QORZ Chat Messages" else "QORZ Booking Updates"
+    private fun notificationId(key: String): Int {
+        val value = key.hashCode()
+        return if (value == 0) 1 else value
+    }
+
+    private fun showChatNotification(
+        data: Map<String, String>,
+        bookingId: String,
+        title: String,
+        body: String,
+    ) {
+        val messageId = data["message_id"]?.takeIf { it.isNotBlank() }
+            ?: data["chat_message_id"]?.takeIf { it.isNotBlank() }
+            ?: System.currentTimeMillis().toString()
+        val id = notificationId("chat:$messageId")
+        val channelId = "qorz_chat_messages"
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(channelId) == null) {
             manager.createNotificationChannel(
-                NotificationChannel(channelId, channelName, NotificationManager.IMPORTANCE_HIGH)
+                NotificationChannel(channelId, "QORZ Chat Messages", NotificationManager.IMPORTANCE_HIGH)
             )
         }
-        val openIntent = Intent(this, MainActivity::class.java)
-            .putExtra("qorz_open_trip_booking_id", bookingId)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("qorz_open_chat_booking_id", bookingId)
+            putExtra("booking_id", bookingId)
+            putExtra("type", "customer_chat_message")
+        }
         val open = PendingIntent.getActivity(
-            this, bookingId.hashCode() xor type.hashCode(), openIntent,
+            this, id, openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(this, channelId)
@@ -74,13 +97,81 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setContentIntent(open)
             .build()
         try {
-            NotificationManagerCompat.from(this).notify(bookingId.hashCode() xor type.hashCode(), notification)
-        } catch (e: SecurityException) {
-            Log.w("QORZ-FCM", "Notification permission is not granted", e)
+            NotificationManagerCompat.from(this).notify(id, notification)
+        } catch (error: SecurityException) {
+            Log.w("QORZ-FCM", "Chat notification permission is not granted", error)
+        }
+    }
+
+    private fun showHeroUpdateNotification(
+        data: Map<String, String>,
+        notificationTitle: String?,
+        notificationBody: String?,
+    ) {
+        val type = data["type"].orEmpty()
+        val bookingId = data["booking_id"].orEmpty()
+        val eventKey = data["event_key"]?.takeIf { it.isNotBlank() }
+            ?: data["event_id"]?.takeIf { it.isNotBlank() }
+            ?: listOf(type, bookingId, data["document_type"].orEmpty(),
+                data["expiry_date"].orEmpty(), data["status"].orEmpty()).joinToString(":")
+        val id = notificationId("hero-update:$eventKey")
+        val channelId = "qorz_booking_updates"
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(channelId) == null) {
+            manager.createNotificationChannel(
+                NotificationChannel(channelId, "QORZ Booking and Document Updates", NotificationManager.IMPORTANCE_HIGH)
+            )
+        }
+        val title = notificationTitle?.takeIf { it.isNotBlank() }
+            ?: data["title"]?.takeIf { it.isNotBlank() }
+            ?: when (type) {
+                "customer_booking_cancelled" -> "Booking cancelled by Customer"
+                "booking_details_changed" -> "Booking details updated"
+                "vehicle_document_expiry_reminder" -> "Vehicle document expiry reminder"
+                else -> "QORZ Booking Update"
+            }
+        val body = notificationBody?.takeIf { it.isNotBlank() }
+            ?: data["body"]?.takeIf { it.isNotBlank() }
+            ?: when (type) {
+                "customer_booking_cancelled" -> "The Customer has cancelled the booking."
+                "booking_details_changed" -> "The Customer's booking details have changed."
+                "vehicle_document_expiry_reminder" ->
+                    "${data["document_type"] ?: "Vehicle document"} expires on ${data["expiry_date"] ?: "soon"}."
+                else -> "Your QORZ booking status has changed."
+            }
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            if (bookingId.isNotBlank()) {
+                putExtra("qorz_open_trip_booking_id", bookingId)
+                putExtra("booking_id", bookingId)
+            }
+            putExtra("type", type)
+            putExtra("document_type", data["document_type"].orEmpty())
+        }
+        val open = PendingIntent.getActivity(
+            this, id, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(R.mipmap.qorz_hero_app_icon)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .build()
+        try {
+            NotificationManagerCompat.from(this).notify(id, notification)
+        } catch (error: SecurityException) {
+            Log.w("QORZ-FCM", "Booking update notification permission is not granted", error)
         }
     }
 
@@ -88,36 +179,43 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         val channelId = "qorz_booking_invitation"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(channelId) == null) {
-            manager.createNotificationChannel(NotificationChannel(channelId, "QORZ Instant Booking Alerts", NotificationManager.IMPORTANCE_HIGH))
+            manager.createNotificationChannel(
+                NotificationChannel(channelId, "QORZ Instant Booking Alerts", NotificationManager.IMPORTANCE_HIGH)
+            )
         }
         val payload = org.json.JSONObject(data)
         val openIntent = Intent(this, MainActivity::class.java)
             .putExtra("qorz_booking_payload", payload.toString())
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val open = PendingIntent.getActivity(this, bookingId.hashCode(), openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        fun action(kind: String, request: Int) = PendingIntent.getBroadcast(
-            this, bookingId.hashCode() xor request,
-            Intent(this, BookingActionReceiver::class.java).setAction(kind).putExtra("booking_id", bookingId),
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val open = PendingIntent.getActivity(
+            this, bookingId.hashCode(), openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        fun action(kind: String, request: Int) = PendingIntent.getBroadcast(
+            this, bookingId.hashCode() xor request,
+            Intent(this, BookingActionReceiver::class.java)
+                .setAction(kind).putExtra("booking_id", bookingId),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val body = "Pickup: ${data["pickup"] ?: "Pickup"} · Drop: ${data["drop"] ?: "Drop"}"
         val notification = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.mipmap.qorz_hero_app_icon)
-            .setContentTitle(HeroAlertText.t(this, "NEW BOOKING"))
-            .setContentText(HeroAlertText.t(this, "PICKUP") + ": " + HeroAlertText.value(payload, "pickup", "pickup_address"))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(HeroAlertText.details(this, payload)))
+            .setContentTitle(data["title"] ?: "New QORZ Booking")
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setContentIntent(open)
-            .addAction(0, HeroAlertText.t(this, "ACCEPT"), action(BookingActionReceiver.ACTION_ACCEPT, 0x51))
-            .addAction(0, HeroAlertText.t(this, "IGNORE"), action(BookingActionReceiver.ACTION_REJECT, 0x52))
+            .addAction(0, "ACCEPT", action(BookingActionReceiver.ACTION_ACCEPT, 0x51))
+            .addAction(0, "IGNORE", action(BookingActionReceiver.ACTION_REJECT, 0x52))
             .setDeleteIntent(action(BookingActionReceiver.ACTION_DISMISS, 0x53))
             .setAutoCancel(true)
             .build()
         try {
             NotificationManagerCompat.from(this).notify(bookingId.hashCode(), notification)
-        } catch (e: SecurityException) {
-            Log.w("QORZ-FCM", "Notification permission is not granted", e)
+        } catch (error: SecurityException) {
+            Log.w("QORZ-FCM", "Booking notification permission is not granted", error)
         }
     }
 }
