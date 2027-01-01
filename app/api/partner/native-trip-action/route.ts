@@ -49,6 +49,38 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true });
     }
     if (action === "complete") {
+      // The booking update can commit even if the client times out before receiving
+      // the response. Return the stored fare on a retry instead of a false 409.
+      if (booking.status === "completed") {
+        const d = (booking.booking_details && typeof booking.booking_details === "object" ? booking.booking_details : {}) as Record<string, any>;
+        const numberOr = (value: unknown, fallback = 0) => value == null || value === "" ? fallback : Number.isFinite(Number(value)) ? Number(value) : fallback;
+        const actualKm = numberOr(d.actual_travelled_km, numberOr(booking.distance_km));
+        const estimatedKm = numberOr(d.estimated_km_at_booking);
+        const baseFare = numberOr(d.base_fare, numberOr(booking.estimated_fare));
+        const billableKm = numberOr(d.billable_km, actualKm);
+        const rate = numberOr(d.per_km_rate);
+        const kmFare = numberOr(d.km_fare);
+        const waitingMinutes = numberOr(d.waiting_minutes);
+        const waitingCharge = numberOr(booking.waiting_charge, numberOr(d.waiting_charge));
+        const totalFare = numberOr(booking.final_fare, numberOr(booking.payment_amount, numberOr(d.total_fare)));
+        const paymentMode = String(d.payment_mode || booking.payment_method || "Cash");
+        // Do not repeat the subscription RPC on this response-only retry path.
+        // The original completion request already attempted it; keeping this path
+        // read-only makes the persisted fare available even during DB contention.
+        return NextResponse.json({
+          ok: true,
+          alreadyCompleted: true,
+          booking,
+          bill: {
+            actualKm, estimatedKm, baseFare, billableKm, rate, perKmRate: rate,
+            kmFare, waitingMinutes, waitingCharge, totalFare, paymentMode,
+            routeDeviated: Boolean(d.route_deviated),
+            travelDurationMinutes: numberOr(d.travel_duration_minutes),
+            pickupLocation: booking.pickup || d.pickup || d.pickup_address || "",
+            dropLocation: booking.drop || d.drop || d.drop_address || ""
+          }
+        }, { headers: { "Cache-Control": "no-store" } });
+      }
       if (booking.status !== "in_progress") return NextResponse.json({ error: "Only an in-progress trip can be completed." }, { status: 409 });
       const { data: points, error: pointsError } = await admin.from("trip_locations").select("lat,lng,recorded_at").eq("trip_id", booking_id).eq("driver_user_id", userId).order("recorded_at", { ascending: true });
       if (pointsError) throw pointsError;
@@ -145,25 +177,30 @@ export async function POST(request: NextRequest) {
       }
       return NextResponse.json({ ok: true, booking: updated, subscriptionCharge: subscriptionChargeError ? null : subscriptionCharge, subscriptionBillingPending: !!subscriptionChargeError, bill: { actualKm, estimatedKm, baseFare, billableKm, rate, perKmRate: rate, kmFare, waitingMinutes, waitingCharge, totalFare, paymentMode: details.payment_mode, routeDeviated: details.route_deviated, travelDurationMinutes, pickupLocation: booking.pickup || d.pickup || d.pickup_address || "", dropLocation: booking.drop || d.drop || d.drop_address || "" } });
     }
-    if (action === "cash_collected") {
+    if (action === "cash_collected" || action === "upi_collected") {
       if (booking.status !== "completed") {
-        return NextResponse.json({ error: "Cash can be collected only after trip completion." }, { status: 409 });
+        return NextResponse.json({ error: "Payment can be confirmed only after trip completion." }, { status: 409 });
       }
       if (booking.payment_status === "paid") {
         return NextResponse.json({ ok: true, alreadyCollected: true, booking: { id: booking.id, status: booking.status, payment_status: "paid" } }, { headers: { "Cache-Control": "no-store" } });
       }
       if (booking.payment_status !== "pending") {
-        return NextResponse.json({ error: "This trip is not awaiting cash collection." }, { status: 409 });
+        return NextResponse.json({ error: "This trip is not awaiting payment collection." }, { status: 409 });
       }
       const method = String(booking.payment_method || booking.booking_details?.payment_mode || "Cash").toLowerCase();
-      if (!method.includes("cash") && !method.includes("upi")) {
+      const isUpi = method.includes("upi");
+      if ((action === "upi_collected") !== isUpi) {
+        return NextResponse.json({ error: isUpi ? "This booking requires UPI payment confirmation." : "This booking requires cash collection confirmation." }, { status: 409 });
+      }
+      if (!method.includes("cash") && !isUpi) {
         return NextResponse.json({ error: "This trip is not configured for cash or UPI collection by Hero." }, { status: 409 });
       }
       const collectedAt = new Date().toISOString();
       const details = {
         ...(booking.booking_details && typeof booking.booking_details === "object" ? booking.booking_details : {}),
-        cash_collected_at: collectedAt,
-        cash_collected_by_hero: true
+        ...(isUpi
+          ? { upi_collected_at: collectedAt, upi_collected_by_hero: true }
+          : { cash_collected_at: collectedAt, cash_collected_by_hero: true })
       };
       const { data: updated, error: updateError } = await admin.from("bookings")
         .update({ payment_status: "paid", payment_updated_at: collectedAt, booking_details: details })
