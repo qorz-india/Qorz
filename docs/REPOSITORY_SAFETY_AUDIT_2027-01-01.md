@@ -131,3 +131,33 @@ The following PRs were checked directly; all four were still open and unmerged a
 - PR #64 Flutter Customer Firebase push — both QORZ Customer Flutter Build and QORZ Flutter Customer App completed successfully for head `143b14605257a72e7cb8fbd5323f8dd418ae2a4c`.
 
 These checks establish CI completion only. They do not establish production deployment, live backend compatibility, APK installation/launcher rendering on a physical device, or approval to merge. Preserve PR #62 as the first Customer-app launcher item in the integration sequence.
+
+
+## Focused Booking Ratings, Scheduled Dispatch, KYC and Bank review (2027-01-01)
+
+### Booking ratings
+- Main app/api/booking-rating/route.ts verifies the user session, verifies booking participation, allows rating only after completion, and additionally requires payment_status = 'paid' for Hero ratings. The feature-branch route removes that paid-status condition from both GET eligibility and POST acceptance. Keep the paid-status gate unless the product owner explicitly changes the rule.
+- The feature-branch lifetime summary reads every rating row in pages of 1,000 and returns a default average of 5 when there are no ratings. The UI must display the count alongside the average so a default empty score is not mistaken for a real customer rating. A future database aggregate/RPC is preferable to loading an unbounded rating history on every request.
+- The API uses service-role reads/writes; the matching database migration must use service-role-only access, with live grants verified before deployment.
+
+### Scheduled booking dispatch — confirmed integration defect
+- The Customer scheduled worker calls /functions/v1/notify-partner-booking using the service-role key as its bearer token.
+- The inspected notify-partner-booking implementation requires a real customer session via auth.getUser(), then verifies the booking belongs to that customer. A service-role key is not a customer session, so this internal call cannot pass that authentication step.
+- Even if authentication were bypassed, notify-partner-booking explicitly returns without sending when booking.scheduled_at is non-null. The scheduled worker only selects rows with non-null scheduled_at. Therefore the two functions currently have incompatible contracts: scheduled dispatch invokes an immediate-booking-only, customer-authenticated function.
+- The scheduled worker records each downstream HTTP status in its JSON response but returns HTTP 200 even when one or more downstream notifications fail. A cron caller can therefore see a successful HTTP response while zero Hero notifications were sent.
+- Migration 20261222133000_scheduled_booking_dispatch.sql creates the service-role-only scheduled_booking_dispatch_attempts table, but the inspected worker does not write to it. The retry/deduplication behavior must be explicitly implemented and tested; do not assume the table alone prevents repeated notifications.
+- The dispatch target RPC's allowed window is scheduled_at from 30 minutes in the past through 10 minutes in the future, while the worker uses the same window. Confirm this is the intended late-arrival policy with the booking product rules before changing it.
+- Required fix: establish a dedicated internal scheduled-dispatch contract (authenticated with the existing Vault-backed secret, never by pretending a service-role key is a customer JWT), permit only unassigned requested/searching scheduled bookings inside the approved window, implement atomic per-Hero claim/retry behavior, preserve immediate booking behavior, and report partial failures accurately. Verify both FCM and realtime delivery paths and Hero-side deduplication.
+
+### Hero KYC and bank details
+- The KYC upload endpoint authenticates the Hero, enforces document-type and size limits, and uploads to the private document/photo buckets using the already-compressed image bytes. Preserve the client-side KYC compression pipeline.
+- Upload validation currently checks the declared MIME type and decoded byte length, but does not verify the actual image file signature/content matches the declared MIME type. Add server-side content sniffing and safe image decoding before treating this as a trusted KYC image.
+- Document upload writes the Storage object, then updates driver_profiles, then separately updates partner_applications. If the final update fails, the endpoint returns an error although the file/profile state may already have changed. This partial-failure path needs reconciliation/rollback or an idempotent state transition.
+- The private-bank migration moves the full account number into hero_bank_details and nulls driver_profiles.bank_account_number, but retains bank_account_holder and bank_ifsc on driver_profiles. The bank-details API also continues writing holder name and IFSC to the profile row. Those are still bank details and may be exposed by any profile query/policy that reads those columns. Audit all profile readers and RLS before deciding the safe removal/compatibility plan; the private table should be the sole source for full bank details, with only explicitly approved masked fields exposed.
+- The admin KYC review endpoint reads bank details from the private table, but also selects the holder, last four digits and IFSC from driver_profiles. It requires the bank review flag and private record for final approval. Align this endpoint and all profile consumers with the chosen private-storage model.
+- The bank-details endpoint performs separate writes to hero_bank_details, driver_profiles, and partner_applications. A later failure can leave inconsistent verification state. These writes should be moved behind one transactional database RPC with validated input and audited admin status transitions.
+- The KYC review route has multiple state transitions (document, identity, manual identity decision, vehicle, final approval). Build explicit transition tests for spare-driver vs cab-driver requirements, changed bank details, missing/expired vehicle documents, rejected/re-uploaded documents, and admin approval; do not loosen eligibility gates.
+
+### Verification boundary
+- These are source-code findings only. No live Supabase schema, migration ledger, Vault secrets, Storage policies, cron job, deployed Edge Function, or production endpoint was read or changed.
+- No production branch, live DB, deployment, or APK was modified by this focused review.
