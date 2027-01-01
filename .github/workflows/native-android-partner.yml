@@ -11,6 +11,7 @@ on:
       - hero-booking-recovery-live-20261231
       - hero-background-recovery-fcm-20261231
       - hero-background-recovery-final-20261231
+      - fix/hero-40-percent-overlay-trip-stability-20270101
 
 concurrency:
   group: qorz-hero-native-${{ github.ref }}
@@ -150,6 +151,13 @@ jobs:
           grep -q 'showBookingFallbackNotification' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
           grep -q 'customer_chat_message' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
           grep -q 'createBookingNotificationChannel' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'HERO_INVITATION_HEIGHT_FRACTION = 0.40f' app/src/main/java/in/qorz/hero/HeroInvitationOverlay.kt
+          grep -q 'maxHeight * HERO_INVITATION_HEIGHT_FRACTION' app/src/main/java/in/qorz/hero/MainActivity.kt
+          grep -q 'qorz_activity_opened' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'qorz_activity_opened' app/src/main/java/in/qorz/hero/BookingActionReceiver.kt
+          grep -q 'setBubbleShouldShow(true)' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'setBubbleShouldShow(false)' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'canDrawOverlays(activity)' app/src/main/java/in/qorz/hero/MainActivity.kt
           ! grep -q 'setFullScreenIntent' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
       - name: Run Hero unit tests
         run: gradle --no-daemon testDebugUnitTest
