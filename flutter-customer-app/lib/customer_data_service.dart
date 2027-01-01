@@ -430,9 +430,10 @@ class CustomerDataService {
   Future<bool> dispatchCustomerBooking(String bookingId) async {
     final token = await _validAccessToken();
     try {
-      // New-booking invitations use the Hero live WebSocket and the
-      // foreground-service overlay/recovery flow. Customer booking-status
-      // notifications are sent separately to customer_push_tokens.
+      // New-booking notifications must pass through Supabase so both live WebSocket and FCM delivery run.
+      // The authenticated Edge Function performs both live WebSocket dispatch
+      // and FCM delivery, so Heroes still receive new-booking pushes when the
+      // app is backgrounded or closed. Do not bypass it with /ws/dispatch.
       final response = await _qorzHttp.post(
         Uri.parse('$_url/functions/v1/notify-partner-booking'),
         headers: {
