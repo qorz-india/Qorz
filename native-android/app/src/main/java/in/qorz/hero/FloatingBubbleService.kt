@@ -253,11 +253,16 @@ class FloatingBubbleService : Service() {
             }
             ACTION_APP_FOREGROUND, ACTION_ENABLE -> {
                 setAppForeground(true)
-                // Hero foreground owns the booking UI: no floating shortcut or system
-                // invitation overlay may sit above the open app.
+                // Keep the same booking invitation overlay visible over the foreground
+                // app; only the floating shortcut is background-only.
                 setBubbleShouldShow(false)
-                invitationOverlay.hide()
                 removeBubble()
+                QorzBookingEvents.current.value?.let { booking ->
+                    if (booking.optString("booking_id") == activeBookingId) {
+                        if (Settings.canDrawOverlays(this)) invitationOverlay.show(booking)
+                        else showBookingNotification(booking)
+                    }
+                }
             }
             ACTION_RECOVER, null -> {
                 // START_STICKY restarts the service with a null intent after process death.
@@ -626,15 +631,16 @@ class FloatingBubbleService : Service() {
             if (!stored) Log.e(TAG, "Could not durably persist pending booking invitation")
         }
         QorzBookingEvents.current.value = JSONObject(data.toString())
-        if (!appForeground) {
-            startBookingToneAndVibration()
-            handler.post {
-                if (activeBookingId != bookingId) return@post
-                if (Settings.canDrawOverlays(this)) invitationOverlay.show(data)
-                else showBookingNotification(data)
-            }
+        if (!appForeground) startBookingToneAndVibration()
+        // One invitation surface for both app states: the WindowManager overlay
+        // stays on top of the Hero activity when open and remains the same card
+        // when the activity is backgrounded or removed from Recents.
+        handler.post {
+            if (activeBookingId != bookingId) return@post
+            if (Settings.canDrawOverlays(this)) invitationOverlay.show(data)
+            else showBookingNotification(data)
         }
-        Log.i(TAG, if (appForeground) "Pending invitation restored to foreground app" else "Pending invitation delivered to background overlay or notification fallback")
+        Log.i(TAG, "Booking invitation delivered through the shared overlay")
     }
 
     private fun startBookingToneAndVibration() {
