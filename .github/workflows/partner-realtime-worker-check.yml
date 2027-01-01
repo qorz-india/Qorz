@@ -1,0 +1,44 @@
+name: Partner Realtime Worker Validation
+
+on:
+  push:
+    branches:
+      - fix/partner-realtime-booking-validity-20270101
+    paths:
+      - cloudflare/partner-realtime/worker.js
+      - .github/workflows/partner-realtime-worker-check.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - cloudflare/partner-realtime/worker.js
+      - .github/workflows/partner-realtime-worker-check.yml
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker JavaScript syntax
+        run: node --check cloudflare/partner-realtime/worker.js
+      - name: Verify booking validity is fail-closed
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          import assert from 'node:assert/strict';
+          const source = readFileSync('cloudflare/partner-realtime/worker.js', 'utf8');
+          assert.match(source, /if \(!bookingId \|\| !token\) return false;/);
+          assert.match(source, /if \(!response\.ok\)[\s\S]*?return null;/);
+          assert.match(source, /if \(validity === false\)/);
+          assert.match(source, /if \(validity === null\)/);
+          assert.match(source, /Do not offer a booking whose current status could not be confirmed\./);
+          console.log('Booking validity contract checks passed.');
+          NODE
