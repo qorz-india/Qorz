@@ -2301,25 +2301,38 @@ private fun ActiveTripScreen(
     val activeLocationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
     var heroLocation by remember { mutableStateOf<Location?>(null) }
     DisposableEffect(context) {
-        val engine = TextToSpeech(context) { result ->
+        lateinit var engine: TextToSpeech
+        engine = TextToSpeech(context) { result ->
             if (result == TextToSpeech.SUCCESS) {
-                voiceGuidance?.setLanguage(java.util.Locale.getDefault())
+                // Use the engine owned by this effect, not Compose state that may
+                // still be null while the asynchronous initialization callback runs.
+                runCatching { engine.setLanguage(java.util.Locale.getDefault()) }
+                    .onFailure { Log.w("QORZ_TRIP_NAV", "TTS language initialization failed", it) }
+            } else {
+                Log.w("QORZ_TRIP_NAV", "TTS initialization failed: $result")
             }
         }
         voiceGuidance = engine
-        engine.setSpeechRate(0.96f)
+        runCatching { engine.setSpeechRate(0.96f) }
+            .onFailure { Log.w("QORZ_TRIP_NAV", "TTS speech-rate setup failed", it) }
         onDispose {
-            engine.stop()
-            engine.shutdown()
-            voiceGuidance = null
+            // TTS can be torn down while a queued turn instruction is completing.
+            // Never let teardown exceptions crash the Hero activity.
+            runCatching { engine.stop() }
+            runCatching { engine.shutdown() }
+            if (voiceGuidance === engine) voiceGuidance = null
         }
     }
     LaunchedEffect(nextTurnInstruction, voiceGuidance) {
         val instruction = nextTurnInstruction.trim()
         val engine = voiceGuidance
         if (instruction.isNotBlank() && instruction != lastSpokenInstruction && engine != null) {
-            engine.speak(instruction, TextToSpeech.QUEUE_FLUSH, null, "qorz-turn-$chatBookingId")
-            lastSpokenInstruction = instruction
+            val spoken = runCatching {
+                engine.speak(instruction, TextToSpeech.QUEUE_FLUSH, null, "qorz-turn-$chatBookingId")
+            }.onFailure {
+                Log.e("QORZ_TRIP_NAV", "Could not speak navigation instruction", it)
+            }.isSuccess
+            if (spoken) lastSpokenInstruction = instruction
         }
     }
     DisposableEffect(isStarted) {
