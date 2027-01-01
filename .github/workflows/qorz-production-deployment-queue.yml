@@ -3,6 +3,7 @@ name: QORZ Serialized Production Deployment Queue
 on:
   schedule:
     - cron: "0,30 * * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,7 +22,7 @@ jobs:
       VERCEL_TEAM_ID: team_8rpm2L30mu3JQuEUa46tU8sU
       VERCEL_PROJECT_ID: prj_oLykCPiWqhzdmBu10cgCZEe60sAn
       QUEUED_BRANCH: backend-production-20261231
-      QUEUED_SHA: a766ab0e5c7a4aeb78ecbd301875c4a34ab48022
+      QUEUED_SHA: f66bdf5b826832a146fd1d2f5063d69687aa6450
       LIVE_URL: https://hero.qorz.in/api/partner/native-push
     steps:
       - name: Validate deployment credentials
