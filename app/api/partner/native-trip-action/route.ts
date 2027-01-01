@@ -64,25 +64,13 @@ export async function POST(request: NextRequest) {
         const waitingCharge = numberOr(booking.waiting_charge, numberOr(d.waiting_charge));
         const totalFare = numberOr(booking.final_fare, numberOr(booking.payment_amount, numberOr(d.total_fare)));
         const paymentMode = String(d.payment_mode || booking.payment_method || "Cash");
-        let subscriptionCharge = null;
-        let subscriptionBillingPending = false;
-        const { data: charge, error: chargeError } = await admin.rpc("qorz_charge_hero_per_ride", {
-          p_hero_user_id: userId, p_booking_id: booking_id
-        });
-        if (chargeError) {
-          subscriptionBillingPending = true;
-          console.error("QORZ retry completed-trip subscription billing failed", JSON.stringify({
-            code: chargeError.code, message: chargeError.message
-          }));
-        } else {
-          subscriptionCharge = charge;
-        }
+        // Do not repeat the subscription RPC on this response-only retry path.
+        // The original completion request already attempted it; keeping this path
+        // read-only makes the persisted fare available even during DB contention.
         return NextResponse.json({
           ok: true,
           alreadyCompleted: true,
           booking,
-          subscriptionCharge,
-          subscriptionBillingPending,
           bill: {
             actualKm, estimatedKm, baseFare, billableKm, rate, perKmRate: rate,
             kmFare, waitingMinutes, waitingCharge, totalFare, paymentMode,
