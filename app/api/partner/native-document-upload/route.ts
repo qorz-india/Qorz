@@ -4,6 +4,22 @@ import { createClient } from "@supabase/supabase-js";
 export const runtime = "nodejs";
 export const preferredRegion = "bom1";
 
+function matchesImageSignature(bytes: Buffer, mime: string) {
+  if (mime === "image/jpeg") {
+    return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (mime === "image/png") {
+    return bytes.length >= 8 &&
+      bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  }
+  if (mime === "image/webp") {
+    return bytes.length >= 12 &&
+      bytes.toString("ascii", 0, 4) === "RIFF" &&
+      bytes.toString("ascii", 8, 12) === "WEBP";
+  }
+  return false;
+}
+
 const DOCS: Record<string, { bucket: string; column?: string; label: string }> = {
   selfie: { bucket: "partner-photos", column: "profile_photo_path", label: "Profile selfie" },
   aadhaar_front: { bucket: "partner-documents", label: "Aadhaar front" },
@@ -28,10 +44,16 @@ export async function POST(request: NextRequest) {
     if (!spec) return NextResponse.json({ error: "Unsupported document type." }, { status: 400 });
     const encoded = String(body.image_base64 || "");
     if (!encoded || encoded.length > 12_000_000) return NextResponse.json({ error: "Image is missing or too large. Please choose a smaller photo." }, { status: 413 });
-    const mime = String(body.mime_type || "image/jpeg");
+    if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
+      return NextResponse.json({ error: "Image data is not valid base64." }, { status: 400 });
+    }
+    const mime = String(body.mime_type || "image/jpeg").toLowerCase();
     if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) return NextResponse.json({ error: "Only JPG, PNG or WebP images are accepted." }, { status: 400 });
     const bytes = Buffer.from(encoded, "base64");
     if (bytes.length < 100 || bytes.length > 8 * 1024 * 1024) return NextResponse.json({ error: "Image size must be under 8 MB after compression." }, { status: 413 });
+    if (bytes.toString("base64") !== encoded || !matchesImageSignature(bytes, mime)) {
+      return NextResponse.json({ error: "Image content does not match the selected JPG, PNG or WebP format." }, { status: 400 });
+    }
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
