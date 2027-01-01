@@ -247,11 +247,11 @@ class FloatingBubbleService : Service() {
             }
             ACTION_APP_FOREGROUND, ACTION_ENABLE -> {
                 appForeground = true
-                // Keep the required floating shortcut visible for the entire Online session.
-                // Booking invitations themselves use the in-app card while foregrounded.
+                // Hero foreground owns the booking UI: no floating shortcut or system
+                // invitation overlay may sit above the open app.
+                setBubbleShouldShow(false)
                 invitationOverlay.hide()
-                setBubbleShouldShow(true)
-                showBubble()
+                removeBubble()
             }
             ACTION_RECOVER, null -> {
                 // START_STICKY restarts the service with a null intent after process death.
@@ -759,7 +759,7 @@ class FloatingBubbleService : Service() {
     }
 
     private fun showBubble() {
-        if (bubbleView != null || !Settings.canDrawOverlays(this)) return
+        if (appForeground || !isHeroOnline() || bubbleView != null || !Settings.canDrawOverlays(this)) return
         val size = (64 * resources.displayMetrics.density).toInt()
         val prefs = getSharedPreferences("qorz_bubble_position", MODE_PRIVATE)
         val metrics = resources.displayMetrics
@@ -862,7 +862,8 @@ class FloatingBubbleService : Service() {
         if (!isHeroOnline() || manuallyStopping) return
 
         // Clearing the app card from Recents is not an Offline action.
-        // Keep the foreground service, bubble and live booking socket active.
+        // The app is now backgrounded, so show the online-only reminder bubble.
+        appForeground = false
         setBubbleShouldShow(true)
         if (bubbleView == null) showBubble()
         ensureConnected()
