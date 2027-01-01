@@ -53,7 +53,9 @@ jobs:
         with:
           ref: flutter-customer-app
           path: approved-logo
-          sparse-checkout: flutter-customer-app/assets/qorz_tm_only_logo.png
+          sparse-checkout: |
+            flutter-customer-app/assets/qorz_tm_only_logo.png
+            flutter-customer-app/assets/qorz_customer_icon_v3.png
           sparse-checkout-cone-mode: false
       - name: Generate Hero icon and sharp brand logo from GitHub originals
         working-directory: .
@@ -118,12 +120,36 @@ jobs:
           logo.thumbnail((2200,1000),Image.Resampling.LANCZOS)
           folder=res/'drawable-nodpi'
           folder.mkdir(parents=True, exist_ok=True)
-          bubble = Image.open('public/qorz_q_bubble_final.png').convert('RGBA')
-          assert bubble.width == bubble.height and bubble.width >= 256, f'Invalid floating bubble: {bubble.size}'
+          # Build the Hero floating mark from the exact approved Customer app icon:
+          # retain only its original coloured Q artwork and enlarge it to fill the bubble.
+          customer_icon = Image.open('approved-logo/flutter-customer-app/assets/qorz_customer_icon_v3.png').convert('RGBA')
+          assert customer_icon.width == customer_icon.height and customer_icon.width >= 1024, f'Invalid Customer icon: {customer_icon.size}'
+          customer_arr = np.asarray(customer_icon)
+          customer_side = customer_icon.width
+          customer_rgb = customer_arr[:,:,:3].astype(int)
+          customer_mask = ((customer_rgb.max(2) - customer_rgb.min(2)) > 35) & (customer_arr[:,:,3] > 128)
+          customer_center = np.zeros(customer_mask.shape, dtype=bool)
+          customer_lo, customer_hi = round(customer_side*.12), round(customer_side*.88)
+          customer_center[customer_lo:customer_hi,customer_lo:customer_hi] = True
+          customer_mask &= customer_center
+          customer_yy, customer_xx = np.where(customer_mask)
+          assert len(customer_xx) > 1000, 'Customer Q artwork not detected'
+          customer_box = (int(customer_xx.min()), int(customer_yy.min()), int(customer_xx.max()+1), int(customer_yy.max()+1))
+          customer_art = customer_icon.crop(customer_box)
+          customer_pixels = np.array(customer_art)
+          customer_pixels[customer_pixels[:,:,:3].min(2) > 245] = (0,0,0,0)
+          customer_art = Image.fromarray(customer_pixels)
+          def render_customer_bubble(size, fraction):
+              canvas = Image.new('RGBA', (size,size), (0,0,0,0))
+              fitted = customer_art.copy()
+              fitted.thumbnail((round(size*fraction),round(size*fraction)), Image.Resampling.LANCZOS)
+              canvas.alpha_composite(fitted, ((size-fitted.width)//2,(size-fitted.height)//2))
+              return canvas
+          bubble = render_customer_bubble(512, .94)
           bubble.save(folder/'qorz_hero_floating_bubble.png', optimize=True)
           for ext in ('png','webp'): (folder/f'qorz_main_logo_vertical_new.{ext}').unlink(missing_ok=True)
           logo.save(folder/'qorz_main_logo_vertical_new.webp',lossless=True,method=6)
-          print(f'Hero icon {icon.size}, floating bubble {bubble.size}, logo {logo.size}')
+          print(f'Hero launcher icon {icon.size}, Customer-Q floating bubble {bubble.size}, logo {logo.size}')
           PY
       - name: Install WebP encoder
         run: |
