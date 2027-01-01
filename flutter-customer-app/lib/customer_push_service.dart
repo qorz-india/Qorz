@@ -109,6 +109,7 @@ class CustomerPushService {
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception('Customer push token registration failed (${response.statusCode}).');
   }
 
+  // Delete this device token before local credentials are cleared on logout.
   Future<void> unregisterCurrentToken() async {
     final uid = await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) return;
