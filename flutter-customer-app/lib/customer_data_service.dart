@@ -297,10 +297,14 @@ class CustomerDataService {
   }
 
   Future<void> _clearPendingBookingRequest(String requestId) async {
-    final current = await _storage.read(key: 'customer_pending_booking_request_id');
-    if (current != requestId) return;
-    await _storage.delete(key: 'customer_pending_booking_request_id');
-    await _storage.delete(key: 'customer_pending_booking_payload_fingerprint');
+    try {
+      final current = await _storage.read(key: 'customer_pending_booking_request_id');
+      if (current != requestId) return;
+      await _storage.delete(key: 'customer_pending_booking_request_id');
+      await _storage.delete(key: 'customer_pending_booking_payload_fingerprint');
+    } catch (_) {
+      // Cleanup is best-effort; a committed booking must still be returned.
+    }
   }
 
   Future<CustomerBooking> createBooking({required String userId, required String serviceType, required String pickup, required String dropoff, required double estimatedFare, required String vehicleType, required Map<String,dynamic> bookingDetails, DateTime? scheduledAt, double? pickupLat, double? pickupLng, double? dropLat, double? dropLng, double distanceKm = 0}) async {
