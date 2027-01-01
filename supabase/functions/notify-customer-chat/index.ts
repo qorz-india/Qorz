@@ -114,8 +114,16 @@ Deno.serve(async (req) => {
 
   const text = String(message.english_text || message.original_text || message.quick_reply_id || "New chat message").trim().slice(0, 180);
   const title = customerRecipient ? "New message from your QORZ Hero" : "New message from your QORZ Customer";
-  const accessToken = await firebaseAccessToken(account);
-  const results = await Promise.all(tokens.map(async (token) => {
+  let accessToken: string;
+  try {
+    accessToken = await firebaseAccessToken(account);
+  } catch (error) {
+    console.error("QORZ chat push Firebase authentication failed", error instanceof Error ? error.message : "Unknown error");
+    return json({ error: "Firebase authentication failed" }, 502);
+  }
+  let results: any[];
+  try {
+    results = await Promise.all(tokens.map(async (token) => {
     const response = await fetch("https://fcm.googleapis.com/v1/projects/" + account.project_id + "/messages:send", {
       method: "POST",
       headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
@@ -137,7 +145,11 @@ Deno.serve(async (req) => {
     });
     const result = await response.json().catch(() => ({}));
     return { token, ok: response.ok, result };
-  }));
+    }));
+  } catch (error) {
+    console.error("QORZ chat push FCM request failed", error instanceof Error ? error.message : "Unknown error");
+    return json({ error: "Firebase message delivery failed" }, 502);
+  }
   const sent = results.filter((result) => result.ok).length;
   const invalidTokens = results.filter((result) => result.result?.error?.details?.some((item: any) => item?.errorCode === "UNREGISTERED")).map((result) => result.token);
   if (invalidTokens.length) {
