@@ -1554,6 +1554,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         }
     }
     suspend fun performTripAction(action: String) {
+        // Ignore rapid duplicate taps while the previous server mutation is in flight.
+        if (tripActionBusy) return
         val trip = activeBooking ?: return
         tripActionBusy = true
         try {
@@ -2303,23 +2305,41 @@ private fun ActiveTripScreen(
     DisposableEffect(context) {
         val engine = TextToSpeech(context) { result ->
             if (result == TextToSpeech.SUCCESS) {
-                voiceGuidance?.setLanguage(java.util.Locale.getDefault())
+                // TTS callbacks may arrive after this screen has been disposed.
+                voiceGuidance?.let { readyEngine ->
+                    runCatching { readyEngine.setLanguage(java.util.Locale.getDefault()) }
+                        .onFailure { Log.w("QORZ_TRIP_NAV", "Could not configure voice guidance", it) }
+                }
+            } else {
+                Log.w("QORZ_TRIP_NAV", "Voice guidance initialization failed: $result")
             }
         }
         voiceGuidance = engine
-        engine.setSpeechRate(0.96f)
+        runCatching { engine.setSpeechRate(0.96f) }
+            .onFailure { Log.w("QORZ_TRIP_NAV", "Could not set voice guidance speech rate", it) }
         onDispose {
-            engine.stop()
-            engine.shutdown()
             voiceGuidance = null
+            runCatching { engine.stop() }
+                .onFailure { Log.w("QORZ_TRIP_NAV", "Could not stop voice guidance", it) }
+            runCatching { engine.shutdown() }
+                .onFailure { Log.w("QORZ_TRIP_NAV", "Could not release voice guidance", it) }
         }
     }
     LaunchedEffect(nextTurnInstruction, voiceGuidance) {
         val instruction = nextTurnInstruction.trim()
         val engine = voiceGuidance
         if (instruction.isNotBlank() && instruction != lastSpokenInstruction && engine != null) {
-            engine.speak(instruction, TextToSpeech.QUEUE_FLUSH, null, "qorz-turn-$chatBookingId")
-            lastSpokenInstruction = instruction
+            try {
+                val result = engine.speak(instruction, TextToSpeech.QUEUE_FLUSH, null, "qorz-turn-$chatBookingId")
+                if (result == TextToSpeech.ERROR) {
+                    Log.w("QORZ_TRIP_NAV", "Voice guidance rejected an instruction")
+                } else {
+                    lastSpokenInstruction = instruction
+                }
+            } catch (error: Exception) {
+                // Device TTS engines vary; voice guidance must never take down trip navigation.
+                Log.w("QORZ_TRIP_NAV", "Voice guidance failed; continuing with visual navigation", error)
+            }
         }
     }
     DisposableEffect(isStarted) {
