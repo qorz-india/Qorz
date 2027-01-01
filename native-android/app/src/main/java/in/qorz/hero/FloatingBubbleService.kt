@@ -53,6 +53,7 @@ class FloatingBubbleService : Service() {
         const val ACTION_RECOVER = "in.qorz.hero.BUBBLE_RECOVER"
         private const val BUBBLE_PREFS = "qorz_bubble_lifecycle"
         private const val KEY_BUBBLE_SHOULD_SHOW = "bubble_should_show"
+        private const val KEY_APP_FOREGROUND = "app_foreground"
         const val ACTION_STOP_ALERT = "in.qorz.hero.STOP_BOOKING_ALERT"
         const val ACTION_DISMISS_ALERT = "in.qorz.hero.DISMISS_BOOKING_ALERT"
         const val ACTION_PUSH_BOOKING = "in.qorz.hero.PUSH_BOOKING"
@@ -219,11 +220,12 @@ class FloatingBubbleService : Service() {
         startForeground(NOTIFICATION_ID, buildNotification(if (socketConnected) "Live booking connection active." else "Connecting to live booking server…"))
         manuallyStopping = false
         when (intent?.action) {
-            ACTION_APP_FOREGROUND, ACTION_ENABLE -> appForeground = true
-            ACTION_APP_BACKGROUND -> appForeground = false
-            // A sticky-service process restart means the Activity process died too.
-            // Treat the app as backgrounded so a restored invitation is surfaced.
-            ACTION_RECOVER, null -> appForeground = false
+            ACTION_APP_FOREGROUND, ACTION_ENABLE -> setAppForeground(true)
+            ACTION_APP_BACKGROUND -> setAppForeground(false)
+            // Preserve the last Activity lifecycle state across service/process restarts.
+            // A restored service must not draw a system overlay over an open Hero app.
+            ACTION_RECOVER, null -> appForeground = getSharedPreferences(BUBBLE_PREFS, MODE_PRIVATE)
+                .getBoolean(KEY_APP_FOREGROUND, false)
         }
         restorePersistedBooking()
         handler.removeCallbacks(pendingRecoveryRunnable)
@@ -233,7 +235,7 @@ class FloatingBubbleService : Service() {
         startLocationUpdates()
         when (intent?.action) {
             ACTION_APP_BACKGROUND -> {
-                appForeground = false
+                setAppForeground(false)
                 setBubbleShouldShow(true)
                 showBubble()
                 // A booking received while foregrounded must still become the
@@ -246,7 +248,7 @@ class FloatingBubbleService : Service() {
                 }
             }
             ACTION_APP_FOREGROUND, ACTION_ENABLE -> {
-                appForeground = true
+                setAppForeground(true)
                 // Hero foreground owns the booking UI: no floating shortcut or system
                 // invitation overlay may sit above the open app.
                 setBubbleShouldShow(false)
@@ -255,12 +257,18 @@ class FloatingBubbleService : Service() {
             }
             ACTION_RECOVER, null -> {
                 // START_STICKY restarts the service with a null intent after process death.
-                // Restore the bubble only if Hero was online and the app was backgrounded.
-                appForeground = false
-                if (shouldShowBubble()) showBubble()
+                // Restore visibility from the last persisted Activity lifecycle state.
+                appForeground = getSharedPreferences(BUBBLE_PREFS, MODE_PRIVATE)
+                    .getBoolean(KEY_APP_FOREGROUND, false)
+                if (!appForeground && shouldShowBubble()) showBubble()
             }
         }
         return START_STICKY
+    }
+
+    private fun setAppForeground(foreground: Boolean) {
+        appForeground = foreground
+        getSharedPreferences(BUBBLE_PREFS, MODE_PRIVATE).edit().putBoolean(KEY_APP_FOREGROUND, foreground).apply()
     }
 
     private fun setBubbleShouldShow(show: Boolean) {
@@ -863,7 +871,7 @@ class FloatingBubbleService : Service() {
 
         // Clearing the app card from Recents is not an Offline action.
         // The app is now backgrounded, so show the online-only reminder bubble.
-        appForeground = false
+        setAppForeground(false)
         setBubbleShouldShow(true)
         if (bubbleView == null) showBubble()
         ensureConnected()
