@@ -91,7 +91,9 @@ Deno.serve(async (req) => {
   const tokens = Array.from(new Set((tokenRows || []).map((item: any) => String(item.fcm_token || "").trim()).filter(Boolean)));
   if (!tokens.length) return json({ ok: true, sent: 0, reason: "No registered Customer devices" });
 
-  const eventId = String(row.id || row.updated_at || new Date().toISOString());
+  const eventId = table === "customers"
+    ? String(payload?.event_timestamp || row.updated_at || new Date().toISOString())
+    : String(row.id || payload?.event_timestamp || new Date().toISOString());
   let access: string;
   try { access = await firebaseAccessToken(account); }
   catch (error) {
