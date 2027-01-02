@@ -41,6 +41,9 @@ Deno.serve(async (req) => {
     .is("assigned_driver_id", null)
     .in("status", ["requested", "searching"])
     .not("scheduled_at", "is", null)
+    // Driver Bookings enter the voluntary marketplace immediately at creation;
+    // this timed cab-dispatch worker must not send a second invitation.
+    .not("service_type", "ilike", "driver_%")
     .gte("scheduled_at", windowStart)
     .lte("scheduled_at", windowEnd)
     .order("scheduled_at", { ascending: true })
