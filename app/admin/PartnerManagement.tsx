@@ -141,22 +141,57 @@ export default function PartnerManagement() {
     if (full_name === null) return;
     const phone = window.prompt("Phone number", driver.phone || "");
     if (phone === null) return;
-    const vehicle_type = window.prompt("Vehicle type", driver.vehicle_type || "");
-    if (vehicle_type === null) return;
-    const vehicle_number = window.prompt("Vehicle number", driver.vehicle_number || "");
-    if (vehicle_number === null) return;
-    const gear_type = window.prompt("Gear type (Manual / Automatic)", driver.gear_type || "");
-    if (gear_type === null) return;
+    const roleChoice = window.prompt("Select partner role:\\n1 = Cab Driver\\n2 = Spare Driver", driver.driver_type === "spare_driver" ? "2" : "1");
+    if (roleChoice === null) return;
+    const driver_type = roleChoice.trim() === "1" ? "cab_driver" : roleChoice.trim() === "2" ? "spare_driver" : "";
+    if (!driver_type) { setMessage("Choose 1 for Cab Driver or 2 for Spare Driver."); return; }
+
+    let vehicle_type = driver.vehicle_type || "";
+    let vehicle_number = driver.vehicle_number || "";
+    let gear_type = driver.gear_type || "";
+    if (driver_type === "cab_driver") {
+      const categories = ["Auto", "Hatchback", "Sedan", "Ertiga", "Innova Crysta"];
+      const categoryChoice = window.prompt("Cab vehicle category (enter exact name):\\n" + categories.join("\\n"), categories.includes(vehicle_type) ? vehicle_type : "Auto");
+      if (categoryChoice === null) return;
+      vehicle_type = categoryChoice.trim();
+      if (!categories.includes(vehicle_type)) { setMessage("Choose one of: " + categories.join(", ")); return; }
+      const registration = window.prompt("Vehicle registration number", vehicle_number);
+      if (registration === null) return;
+      vehicle_number = registration.trim();
+    } else {
+      const gear = window.prompt("Spare Driver gear type (Manual / Automatic)", gear_type || "Manual");
+      if (gear === null) return;
+      gear_type = gear.trim();
+      if (!["Manual", "Automatic"].includes(gear_type)) { setMessage("Gear type must be Manual or Automatic."); return; }
+    }
     const license_number = window.prompt("Driving licence number", driver.license_number || "");
     if (license_number === null) return;
-    setSaving(driver.user_id);
-    const patch = { full_name: full_name.trim() || null, phone: phone.trim() || null, vehicle_type: vehicle_type.trim() || null, vehicle_number: vehicle_number.trim() || null, gear_type: gear_type.trim() || null, license_number: license_number.trim() || null };
-    const { error } = await supabase.from("driver_profiles").update(patch).eq("user_id", driver.user_id);
-    if (error) setMessage(error.message);
-    else { setMessage("Driver profile saved to Supabase."); await refresh(); }
-    setSaving("");
-  }
+    const roleChanged = driver_type !== driver.driver_type;
+    if (roleChanged && !window.confirm("Change this partner's role to " + (driver_type === "cab_driver" ? "Cab Driver" : "Spare Driver") + "? The partner will be forced offline. Changing to Cab Driver may require renewed vehicle KYC approval.")) return;
 
+    setSaving(driver.user_id);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const response = await fetch("/api/admin/partner-role", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session?.access_token || ""}` },
+        body: JSON.stringify({
+          userId: driver.user_id, driver_type,
+          vehicle_type: driver_type === "cab_driver" ? vehicle_type : null,
+          vehicle_number: driver_type === "cab_driver" ? vehicle_number : null,
+          gear_type: driver_type === "spare_driver" ? gear_type : null,
+          full_name: full_name.trim() || null, phone: phone.trim() || null,
+          license_number: license_number.trim() || null
+        })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Driver role update failed.");
+      setMessage(result.message || "Driver role and vehicle category updated.");
+      await refresh();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Could not update driver role.");
+    } finally { setSaving(""); }
+  }
 
   async function reviewKyc(driver: Driver) {
     // Open one review tab synchronously from the button click so mobile browsers
