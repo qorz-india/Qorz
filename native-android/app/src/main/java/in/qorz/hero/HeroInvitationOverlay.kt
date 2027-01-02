@@ -23,7 +23,8 @@ internal object HeroAlertText {
         "ACCEPT" to listOf("ಸ್ವೀಕರಿಸಿ","स्वीकारें","ஏற்கவும்","అంగీకరించు"),
         "IGNORE" to listOf("ನಿರ್ಲಕ್ಷಿಸಿ","अनदेखा करें","புறக்கணி","విస్మరించు"),
         "CUSTOMER" to listOf("ಗ್ರಾಹಕ","ग्राहक","வாடிக்கையாளர்","కస్టమర్"),
-        "MIN" to listOf("ನಿಮಿಷ","मिनट","நிமிடம்","నిమిషాలు")
+        "MIN" to listOf("ನಿಮಿಷ","मिनट","நிமிடம்","నిమిషాలు"),
+        "START TIME" to listOf("ಪ್ರಾರಂಭ ಸಮಯ","शुरू होने का समय","தொடக்க நேரம்","ప్రారంభ సమయం")
     )
     fun t(c: Context, key: String): String {
         val lang=c.getSharedPreferences("qorz_partner_preferences",Context.MODE_PRIVATE).getString("language","English")
@@ -50,12 +51,21 @@ internal object HeroAlertText {
         val n = v.toDoubleOrNull() ?: return "—"
         return if (n.isFinite() && n >= 0) kotlin.math.floor(n + 0.5).toLong().toString() else "—"
     }
+    fun scheduledTime(j: JSONObject): String {
+        val raw = value(j, "scheduled_at")
+        if (raw == "—") return raw
+        return runCatching {
+            java.time.Instant.parse(raw).atZone(java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault()))
+        }.getOrElse { raw.replace("T", " ").removeSuffix("Z").take(16) }
+    }
     fun details(c:Context,j:JSONObject):String = buildString {
         append(t(c,"CUSTOMER")).append(": ").append(value(j,"customer_name"))
         append("\n").append(t(c,"PICKUP")).append(": ").append(value(j,"pickup","pickup_address"))
         append("\n").append(t(c,"DISTANCE")).append(": ").append(distance(j,"pickup_distance_km","pickup_distance")).append(" · ").append(t(c,"ETA")).append(": ").append(eta(j,"pickup_eta","pickup_eta_minutes"))
         append("\n").append(t(c,"DROP")).append(": ").append(value(j,"drop","dropoff","drop_address"))
         append("\n").append(t(c,"DISTANCE")).append(": ").append(distance(j,"trip_distance_km","distance_km","distance","km")).append(" · ").append(t(c,"ETA")).append(": ").append(eta(j,"trip_eta","drop_eta","trip_eta_minutes","eta_minutes"))
+        if (j.optBoolean("is_driver_booking")) append("\n").append(t(c,"START TIME")).append(": ").append(scheduledTime(j))
         append("\n").append(t(c,"FARE")).append(": ₹").append(fare(j))
     }
 }
@@ -80,7 +90,19 @@ internal class HeroInvitationOverlay(private val service: FloatingBubbleService)
             root.addView(text(address,14f).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END})
             root.addView(text(metrics,13f).apply{setTextColor(Color.DKGRAY)})
         }
-        root.addView(text(HeroAlertText.t(service,"VEHICLE")+": "+HeroAlertText.value(j,"vehicle_type","vehicleType","vehicle_category","vehicle"),14f,true))
+        val isDriverBooking = j.optBoolean("is_driver_booking") ||
+            j.optString("service_type").startsWith("driver_", true) ||
+            j.optJSONObject("booking_details")?.optString("service").equals("driver", true)
+        val vehicle = HeroAlertText.value(j,"vehicle_type","vehicleType","vehicle_category","vehicle")
+        val transmission = HeroAlertText.value(j,"transmission")
+        root.addView(text(
+            HeroAlertText.t(service,"VEHICLE")+": "+vehicle +
+                if (isDriverBooking && transmission != "—") " · $transmission" else "",
+            14f,true
+        ))
+        if (isDriverBooking) {
+            root.addView(text(HeroAlertText.t(service,"START TIME")+": "+HeroAlertText.scheduledTime(j),13f,true))
+        }
         location(HeroAlertText.t(service,"PICKUP"),HeroAlertText.value(j,"pickup","pickup_address"),HeroAlertText.distance(j,"pickup_distance_km","pickup_distance")+" · "+HeroAlertText.eta(j,"pickup_eta","pickup_eta_minutes"))
         location(HeroAlertText.t(service,"DROP"),HeroAlertText.value(j,"drop","dropoff","drop_address"),HeroAlertText.distance(j,"trip_distance_km","distance_km","distance","km")+" · "+HeroAlertText.eta(j,"trip_eta","drop_eta","trip_eta_minutes","eta_minutes"))
         val row=LinearLayout(service).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
@@ -90,9 +112,6 @@ internal class HeroInvitationOverlay(private val service: FloatingBubbleService)
             return b
         }
         val accept=button(HeroAlertText.t(service,"ACCEPT"),0xffb9efc8.toInt(),0xff138c45.toInt(),BookingActionReceiver.ACTION_ACCEPT)
-        val isDriverBooking = j.optBoolean("is_driver_booking") ||
-            j.optString("service_type").startsWith("driver_", true) ||
-            j.optJSONObject("booking_details")?.optString("service").equals("driver", true)
         val ignoreAction = if (isDriverBooking) BookingActionReceiver.ACTION_DISMISS else BookingActionReceiver.ACTION_REJECT
         val ignore=button(HeroAlertText.t(service,"IGNORE"),0xffdf3030.toInt(),0xffffb1b1.toInt(),ignoreAction)
         row.addView(accept,LinearLayout.LayoutParams(0,dp(48),1f).apply{rightMargin=dp(6)})
