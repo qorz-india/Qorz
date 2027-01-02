@@ -1474,7 +1474,11 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit, onStartupReady: () -> U
                 partner = result.body.optJSONObject("partner") ?: partner
                 // The server response is authoritative for active-trip state.
                 activeBooking = result.body.optJSONObject("activeBooking")
-                scope.launch { refreshAvailableDriverBookings() }
+                if (partner?.optString("partnerType").equals("spare_driver", true)) {
+                    scope.launch { refreshAvailableDriverBookings() }
+                } else {
+                    availableBookings = JSONArray()
+                }
                 if (partner == null) message = "Dashboard data was empty." else message = ""
             } else {
                 message = result.message
