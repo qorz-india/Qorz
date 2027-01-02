@@ -141,7 +141,7 @@ export default function PartnerManagement() {
     if (full_name === null) return;
     const phone = window.prompt("Phone number", driver.phone || "");
     if (phone === null) return;
-    const roleChoice = window.prompt("Select partner role:\\n1 = Cab Driver\\n2 = Spare Driver", driver.driver_type === "spare_driver" ? "2" : "1");
+    const roleChoice = window.prompt("Select partner role:\n1 = Cab Driver\n2 = Spare Driver", driver.driver_type === "spare_driver" ? "2" : "1");
     if (roleChoice === null) return;
     const driver_type = roleChoice.trim() === "1" ? "cab_driver" : roleChoice.trim() === "2" ? "spare_driver" : "";
     if (!driver_type) { setMessage("Choose 1 for Cab Driver or 2 for Spare Driver."); return; }
@@ -151,7 +151,7 @@ export default function PartnerManagement() {
     let gear_type = driver.gear_type || "";
     if (driver_type === "cab_driver") {
       const categories = ["Auto", "Hatchback", "Sedan", "Ertiga", "Innova Crysta"];
-      const categoryChoice = window.prompt("Cab vehicle category (enter exact name):\\n" + categories.join("\\n"), categories.includes(vehicle_type) ? vehicle_type : "Auto");
+      const categoryChoice = window.prompt("Cab vehicle category (enter exact name):\n" + categories.join("\n"), categories.includes(vehicle_type) ? vehicle_type : "Auto");
       if (categoryChoice === null) return;
       vehicle_type = categoryChoice.trim();
       if (!categories.includes(vehicle_type)) { setMessage("Choose one of: " + categories.join(", ")); return; }
