@@ -1558,13 +1558,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     setState(() => bookingBusy = true);
     try {
-      // Use a targeted existence check instead of loading up to 50 booking rows.
-      // This preserves the existing active-status rule while avoiding a slow full-history
-      // fetch on the critical booking-create path.
-      final hasActiveBooking = await data.hasActiveBooking();
-      if (hasActiveBooking) throw Exception('You already have an active booking. Check My Bookings before creating another.');
+      // Exclude only this device's unresolved idempotent request from the active
+      // booking guard, so a retry can recover the already-created booking instead
+      // of being blocked by its own successful-but-timed-out insert.
       final uid = await storage.read(key: 'customer_user_id');
       if (uid == null || uid.isEmpty) throw Exception('Customer session is missing. Please log in again.');
+      final pendingRequestId = await data.pendingBookingRequestId(uid);
+      final hasActiveBooking = await data.hasActiveBooking(userId: uid, excludeRequestId: pendingRequestId);
+      if (hasActiveBooking) throw Exception('You already have an active booking. Check My Bookings before creating another.');
       final cityTrip = isDriver ? driverTripArea == 'city' : _isCityTrip(origin, enteredTarget);
       final area = cityTrip ? 'city' : 'outstation';
       final serviceKey = service == 'Driver' ? 'driver' : rentalPackage && selectedVehicle != 'Auto' ? 'rental' : 'cab';
@@ -1632,18 +1633,39 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         distanceKm: routeKm ?? 0,
         scheduledAt: isDriver && driverStartDate != null && driverStartTime != null ? DateTime(driverStartDate!.year, driverStartDate!.month, driverStartDate!.day, driverStartTime!.hour, driverStartTime!.minute) : bookingMode == 'advance' ? scheduledAt : null,
       );
+      final createdRequestId = await data.pendingBookingRequestId(uid);
       if (!mounted) return;
-      if (isDriver) {
+      if (item.isCancelled || item.isCompleted) {
+        if (createdRequestId != null && createdRequestId.isNotEmpty) {
+          await data.clearPendingBookingRequest(uid, createdRequestId);
+        }
+        _notice('Your previous booking is already ${item.status}. You can create a new booking.', error: true);
+        return;
+      }
+      final itemIsDriver = item.details['service']?.toString() == 'driver';
+      final itemBookingMode = item.details['booking_mode']?.toString() ?? 'instant';
+      if (itemIsDriver) {
+        if (createdRequestId != null && createdRequestId.isNotEmpty) {
+          await data.clearPendingBookingRequest(uid, createdRequestId);
+        }
         await showDialog<void>(context: context, barrierDismissible: true, builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           title: const Text('Waiting for Hero assignment', style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
           content: const Text('Your driver booking has been submitted. Spare Driver Heroes can view it under Available Bookings and choose to accept it. QORZ will notify you when a Hero is assigned.'),
           actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
         ));
-      } else if (bookingMode == 'instant') {
-        final dispatch = data.dispatchCustomerBooking(item.id).catchError((_) => false);
+      } else if (itemBookingMode == 'instant') {
+        final dispatch = data.dispatchCustomerBooking(item.id).then((ok) async {
+          if (ok && createdRequestId != null && createdRequestId.isNotEmpty) {
+            await data.clearPendingBookingRequest(uid, createdRequestId);
+          }
+          return ok;
+        }).catchError((_) => false);
         await _showInstantSearchDialog(item, dispatch: dispatch);
       } else {
+        if (createdRequestId != null && createdRequestId.isNotEmpty) {
+          await data.clearPendingBookingRequest(uid, createdRequestId);
+        }
         await _showAdvanceAssignmentDialog(item);
       }
       if (!mounted) return;
@@ -1838,6 +1860,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       try {
                         await data.restartCustomerSearch(booking);
                         final ok = await data.dispatchCustomerBooking(booking.id);
+                        if (ok) {
+                          final userId = await storage.read(key: 'customer_user_id');
+                          if (userId != null && userId.isNotEmpty) {
+                            final requestId = await data.pendingBookingRequestId(userId);
+                            if (requestId != null && requestId.isNotEmpty) {
+                              await data.clearPendingBookingRequest(userId, requestId);
+                            }
+                          }
+                        }
                         if (!ok && mounted) setDialogState(() { elapsed = 60; timedOut = true; dispatchFailed = true; });
                       } catch (_) {
                         if (mounted) setDialogState(() { elapsed = 60; timedOut = true; dispatchFailed = true; });
