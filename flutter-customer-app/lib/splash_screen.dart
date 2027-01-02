@@ -26,12 +26,14 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       const storage = FlutterSecureStorage();
       var hasSession = false;
       try {
-        final access = await storage.read(key: 'customer_access_token');
-        final refresh = await storage.read(key: 'customer_refresh_token');
-        final userId = await storage.read(key: 'customer_user_id');
-        hasSession = (access?.isNotEmpty ?? false) &&
-            (refresh?.isNotEmpty ?? false) &&
-            (userId?.isNotEmpty ?? false);
+        final credentials = await Future.wait([
+          storage.read(key: 'customer_access_token'),
+          storage.read(key: 'customer_refresh_token'),
+          storage.read(key: 'customer_user_id'),
+        ]);
+        hasSession = (credentials[0]?.isNotEmpty ?? false) &&
+            (credentials[1]?.isNotEmpty ?? false) &&
+            (credentials[2]?.isNotEmpty ?? false);
       } catch (_) {
         hasSession = false;
       }
