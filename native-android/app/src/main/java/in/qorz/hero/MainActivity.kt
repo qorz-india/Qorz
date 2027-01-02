@@ -3001,7 +3001,11 @@ private fun PartnerHomeContent(
                             val id = booking.optString("id")
                             val pickup = booking.optString("pickup").ifBlank { "Pickup unavailable" }
                             val drop = booking.optString("dropoff").ifBlank { "Drop unavailable" }
-                            val scheduled = booking.optString("scheduled_at").take(16).replace("T", " ")
+                            val scheduledRaw = booking.optString("scheduled_at")
+                            val scheduled = if (scheduledRaw.isBlank()) "" else runCatching {
+                                Instant.parse(scheduledRaw).atZone(ZoneId.systemDefault())
+                                    .format(DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault()))
+                            }.getOrElse { scheduledRaw.replace("T", " ").removeSuffix("Z").take(16) }
                             val distance = booking.optDouble("distance_km", Double.NaN)
                             HeroSurfaceCard {
                                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -3012,7 +3016,9 @@ private fun PartnerHomeContent(
                                     Text("PICKUP  $pickup", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     Text("DROP  $drop", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     Text(listOf(scheduled.takeIf { it.isNotBlank() }, if (distance.isFinite()) String.format("%.1f km away", distance) else null).filterNotNull().joinToString(" · "), color = Muted, fontSize = 10.sp)
-                                    Text(details.optString("driver_vehicle_category").ifBlank { booking.optString("vehicle_type") }, color = Muted, fontSize = 10.sp)
+                                    val vehicle = details.optString("driver_vehicle_category").ifBlank { booking.optString("vehicle_type") }
+                                    val transmission = details.optString("transmission")
+                                    Text(vehicle + if (transmission.isNotBlank()) " · $transmission" else "", color = Muted, fontSize = 10.sp)
                                     Button(
                                         onClick = { showAvailableDriverBookings = false; onAcceptBooking(id) },
                                         enabled = id.isNotBlank(),
