@@ -32,7 +32,8 @@ BEGIN
       'table', TG_TABLE_NAME,
       'schema', TG_TABLE_SCHEMA,
       'record', to_jsonb(NEW),
-      'old_record', CASE WHEN TG_OP = 'UPDATE' THEN to_jsonb(OLD) ELSE NULL END
+      'old_record', CASE WHEN TG_OP = 'UPDATE' THEN to_jsonb(OLD) ELSE NULL END,
+      'event_timestamp', clock_timestamp()
     ),
     timeout_milliseconds := 5000
   );
