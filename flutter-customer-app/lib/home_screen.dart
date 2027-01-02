@@ -4441,6 +4441,23 @@ const SizedBox(height: 10),
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
+  String _locationCityKey(String value) {
+    final city = _normaliseLocationText(value);
+    if (city.contains('bengaluru') || city.contains('bangalore')) return 'bengaluru';
+    if (city.contains('mysuru') || city.contains('mysore')) return 'mysuru';
+    if (city.contains('mangaluru') || city.contains('mangalore')) return 'mangaluru';
+    if (city.contains('thiruvananthapuram') || city.contains('trivandrum')) return 'thiruvananthapuram';
+    if (city.contains('kochi') || city.contains('cochin')) return 'kochi';
+    if (city.contains('gurugram') || city.contains('gurgaon')) return 'gurugram';
+    if (city.contains('prayagraj') || city.contains('allahabad')) return 'prayagraj';
+    if (city.contains('kolkata') || city.contains('calcutta')) return 'kolkata';
+    if (city.contains('mumbai') || city.contains('bombay')) return 'mumbai';
+    if (city.contains('chennai') || city.contains('madras')) return 'chennai';
+    if (city.contains('vadodara') || city.contains('baroda')) return 'vadodara';
+    if (city.contains('varanasi') || city.contains('banaras')) return 'varanasi';
+    return city;
+  }
+
   int _locationEditDistance(String a, String b) {
     if (a == b) return 0;
     if (a.isEmpty) return b.length;
@@ -4592,10 +4609,10 @@ const SizedBox(height: 10),
         if (!seen.add(key)) continue;
         final pickupCityRaw = (anchor?['city'] ?? '').toString().trim();
         final resultCityRaw = city.trim().isNotEmpty ? city : district;
-        final pickupCity = _normaliseLocationText(
+        final pickupCity = _locationCityKey(
           pickupCityRaw.isNotEmpty ? pickupCityRaw : (anchor?['district'] ?? '').toString(),
         );
-        final resultCity = _normaliseLocationText(resultCityRaw);
+        final resultCity = _locationCityKey(resultCityRaw);
         final sameCity = !isPickup && pickupCity.isNotEmpty && resultCity.isNotEmpty &&
             (pickupCity == resultCity || pickupCity.contains(resultCity) || resultCity.contains(pickupCity));
         places.add({
