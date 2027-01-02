@@ -4292,6 +4292,24 @@ const SizedBox(height: 10),
     }));
   }
 
+  String _locationSuggestionMeta(Map<String, dynamic> place, bool isPickup) {
+    final rawType = (place['landmark_type'] ?? '').toString().toLowerCase().replaceAll('_', ' ').trim();
+    final isApartment = ['apartments', 'residential', 'building', 'house', 'dormitory']
+        .any((value) => rawType.contains(value));
+    final isNamedLandmark = rawType.isNotEmpty &&
+        !['street', 'road', 'locality', 'suburb', 'neighbourhood', 'place'].contains(rawType);
+    final parts = <String>[
+      if (place['_same_city'] == true) 'Same city',
+      if (isApartment) 'Apartment / building'
+      else if (isNamedLandmark) 'Nearby landmark'
+      else 'Nearby address',
+      if ((place['suburb'] ?? '').toString().trim().isNotEmpty) place['suburb'].toString().trim(),
+      if (place['_km'] is num)
+        '${(place['_km'] as num).toStringAsFixed(1)} km from ${isPickup ? 'your location' : 'pickup'}',
+    ];
+    return parts.join(' · ');
+  }
+
   Widget _locationField(String label, IconData icon, TextEditingController controller, bool isPickup) {
     final suggestions = isPickup ? pickupSuggestions : dropSuggestions;
     final focusNode = isPickup ? _pickupFocus : _dropFocus;
@@ -4393,9 +4411,12 @@ const SizedBox(height: 10),
             return ListTile(
               dense: true, leading: const Icon(Icons.location_on_outlined, color: qorzOrange, size: 19),
               title: Text(place['label'] as String, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-              subtitle: place['_km'] is num
-                  ? Text('${(place['_km'] as num).toStringAsFixed(1)} km from your location', style: const TextStyle(fontSize: 10, color: Color(0xFF786F66)))
-                  : null,
+              subtitle: Text(
+                _locationSuggestionMeta(place, isPickup),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 10, color: Color(0xFF786F66)),
+              ),
               onTap: () {
                 if (isPickup) _stopCurrentLocationRefresh();
                 controller.text = place['label'] as String;
