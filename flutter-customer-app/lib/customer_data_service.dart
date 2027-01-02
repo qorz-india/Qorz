@@ -333,7 +333,18 @@ class CustomerDataService {
     final fingerprint = _bookingPayloadFingerprint(jsonEncode(fingerprintPayload));
     var requestId = await _storage.read(key: 'customer_pending_booking_request_id');
     final savedFingerprint = await _storage.read(key: 'customer_pending_booking_payload_fingerprint');
-    if (requestId == null || requestId.isEmpty || savedFingerprint != fingerprint) {
+    if (requestId != null && requestId.isNotEmpty && savedFingerprint != fingerprint) {
+      // Do not silently replace an unresolved request key with a new one: the
+      // first POST may still commit after a timeout. Resolve it before allowing
+      // a different booking payload to proceed.
+      final previousBooking = await _findBookingByRequestId(userId, requestId);
+      if (previousBooking != null) {
+        await _clearPendingBookingRequest(requestId);
+        return previousBooking;
+      }
+      throw Exception('A previous booking request is still being confirmed. Please retry the same booking shortly before starting another.');
+    }
+    if (requestId == null || requestId.isEmpty) {
       requestId = _newBookingRequestId();
       await _storage.write(key: 'customer_pending_booking_request_id', value: requestId);
       await _storage.write(key: 'customer_pending_booking_payload_fingerprint', value: fingerprint);
@@ -360,6 +371,10 @@ class CustomerDataService {
           await _clearPendingBookingRequest(requestId);
           return existing;
         }
+      }
+      if (response.statusCode >= 400 && response.statusCode < 500 && response.statusCode != 409) {
+        // A definite client rejection cannot have created the booking.
+        await _clearPendingBookingRequest(requestId);
       }
       throw Exception(_error(response));
     } catch (error) {
