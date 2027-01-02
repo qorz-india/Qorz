@@ -788,7 +788,25 @@ class FloatingBubbleService : Service() {
             }
             return PendingIntent.getBroadcast(this, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
-        val ignoreAction = if (data.optBoolean("is_driver_booking")) {
+        val isDriverBooking = data.optBoolean("is_driver_booking")
+        val startRaw = data.optString("scheduled_at")
+        val startTime = if (isDriverBooking && startRaw.isNotBlank()) runCatching {
+            java.time.Instant.parse(startRaw).atZone(java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault()))
+        }.getOrElse { startRaw.replace("T", " ").removeSuffix("Z").take(16) } else ""
+        val vehicle = data.optString("vehicle_type").let { value ->
+            if (value.isBlank()) "" else "Vehicle: " + value +
+                data.optString("transmission").takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+        }
+        val startLine = if (startTime.isNotBlank()) "Start: $startTime" else ""
+        val notificationDetails = listOf(
+            "Pickup: ${data.optString("pickup", "—")}",
+            "Drop: ${data.optString("drop", data.optString("dropoff", "—"))}",
+            vehicle,
+            startLine,
+            "Fare: ₹${data.optString("fare", data.optString("estimated_fare", "—"))}"
+        ).filter { it.isNotBlank() }.joinToString("\n")
+        val ignoreAction = if (isDriverBooking) {
             BookingActionReceiver.ACTION_DISMISS
         } else {
             BookingActionReceiver.ACTION_REJECT
@@ -796,10 +814,8 @@ class FloatingBubbleService : Service() {
         val notification = NotificationCompat.Builder(this, BOOKING_ALERT_CHANNEL_ID)
             .setSmallIcon(R.mipmap.qorz_hero_app_icon)
             .setContentTitle("New QORZ booking")
-            .setContentText(data.optString("pickup", "New nearby booking"))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(
-                "Pickup: ${data.optString("pickup", "—")}\nDrop: ${data.optString("drop", data.optString("dropoff", "—"))}\nFare: ₹${data.optString("fare", data.optString("estimated_fare", "—"))}"
-            ))
+            .setContentText(if (startLine.isNotBlank()) "Driver Booking · $startTime" else data.optString("pickup", "New nearby booking"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(notificationDetails))
             .setContentIntent(content)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
