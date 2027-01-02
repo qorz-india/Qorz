@@ -116,5 +116,5 @@ jobs:
           END
           $$;
           SQL
-          result=$(psql -h localhost -U postgres -d qorz_test -Atc "SET request.jwt.claim.sub='10000000-0000-0000-0000-000000000001'; SET ROLE authenticated; SELECT count(*) FROM public.recharge_wallet;")
+          result=$(psql -h localhost -U postgres -d qorz_test -qAtc "SET request.jwt.claim.sub='10000000-0000-0000-0000-000000000001'; SET ROLE authenticated; SELECT count(*) FROM public.recharge_wallet;")
           test "$result" = "1"
