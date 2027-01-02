@@ -477,6 +477,7 @@ export class PartnerHub extends DurableObject {
             type: "NEW_BOOKING",
             booking_id: pending.booking.booking_id,
             booking_code: pending.booking.booking_code,
+            service_type: pending.booking.service_type || "",
             pickup: pending.booking.pickup,
             drop: pending.booking.drop,
             fare: String(pending.booking.fare),
