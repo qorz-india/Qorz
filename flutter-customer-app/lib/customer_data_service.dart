@@ -345,16 +345,24 @@ class CustomerDataService {
     final fingerprintKey = 'customer_pending_booking_payload_fingerprint_$userId';
     var requestId = await _storage.read(key: requestKey);
     final savedFingerprint = await _storage.read(key: fingerprintKey);
-    if (requestId != null && requestId.isNotEmpty && savedFingerprint != fingerprint) {
-      // Keep the same UUID even if the user edits the payload while the previous
-      // POST may still be in flight. The database unique index arbitrates both
-      // attempts: whichever commits first wins, and the other resolves that row.
+    if (requestId != null && requestId.isNotEmpty) {
+      // A process can stop after the server commits but before secure-storage
+      // cleanup. Reconcile any leftover key even when the payload is identical,
+      // otherwise a later legitimate repeat booking could return an old trip.
       final previousBooking = await _findBookingByRequestId(userId, requestId);
       if (previousBooking != null) {
         await _clearPendingBookingRequest(userId, requestId);
-        return previousBooking;
+        if (!previousBooking.isCancelled && !previousBooking.isCompleted) {
+          return previousBooking;
+        }
+        // Completed/cancelled rows are terminal; a new user booking intent gets
+        // a fresh request UUID rather than colliding with the stale key.
+        requestId = null;
+      } else if (savedFingerprint != fingerprint) {
+        // If no row is visible yet, the earlier POST may still be in flight.
+        // Keep its UUID so the unique index arbitrates both attempts safely.
+        await _storage.write(key: fingerprintKey, value: fingerprint);
       }
-      await _storage.write(key: fingerprintKey, value: fingerprint);
     }
     if (requestId == null || requestId.isEmpty) {
       requestId = _newBookingRequestId();
