@@ -284,6 +284,7 @@ export class PartnerHub extends DurableObject {
       await this.scheduleNextAlarm();
       return Response.json({ ok: true, cancelled: true });
       });
+    }
     return new Response("Not found", { status: 404 });
   }
 
@@ -387,6 +388,7 @@ export class PartnerHub extends DurableObject {
 
     if (data.type === "ACCEPT" || data.type === "REJECT") {
       const bookingId = String(data.booking_id || "");
+      await this.withBookingLock(bookingId, async () => {
       const key = "pending:" + bookingId;
       const pending = await this.ctx.storage.get(key);
       if (!pending || pending.activeUserId !== state.userId) {
@@ -398,6 +400,7 @@ export class PartnerHub extends DurableObject {
       await this.ctx.storage.put(key, pending);
       ws.send(JSON.stringify({ type: "ACTION_ACK", action: data.type, booking_id: bookingId }));
       return;
+      });
     }
 
     if (data.type === "ACTION_RESULT") {
