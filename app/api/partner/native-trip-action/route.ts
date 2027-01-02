@@ -77,19 +77,17 @@ export async function POST(request: NextRequest) {
           subscriptionCharge = retry.data;
           subscriptionChargeError = retry.error;
           if (!subscriptionChargeError) {
-            const settledDetails = { ...d, subscription_billing_pending: false };
-            const { data: settled, error: settleError } = await admin.from("bookings")
-              .update({ booking_details: settledDetails })
-              .eq("id", booking_id).eq("assigned_driver_id", userId).eq("status", "completed")
-              .select("id").maybeSingle();
-            if (settleError || !settled) {
+            const { data: settled, error: settleError } = await admin.rpc("qorz_set_booking_subscription_billing_pending", {
+              p_booking_id: booking_id, p_hero_user_id: userId, p_pending: false
+            });
+            if (settleError || settled !== true) {
               subscriptionChargeError = settleError || new Error("Could not persist subscription billing reconciliation.");
               console.error("QORZ completed-trip subscription billing marker update failed", JSON.stringify({
                 bookingId: booking_id, message: subscriptionChargeError.message
               }));
             } else {
               subscriptionBillingPending = false;
-              booking.booking_details = settledDetails;
+              booking.booking_details = { ...d, subscription_billing_pending: false };
             }
           }
           if (subscriptionChargeError) {
@@ -209,18 +207,16 @@ export async function POST(request: NextRequest) {
           bookingId: booking_id, code: subscriptionChargeError.code, message: subscriptionChargeError.message
         }));
       } else {
-        const settledDetails = { ...details, subscription_billing_pending: false };
-        const { data: settled, error: settleError } = await admin.from("bookings")
-          .update({ booking_details: settledDetails })
-          .eq("id", booking_id).eq("assigned_driver_id", userId).eq("status", "completed")
-          .select("id").maybeSingle();
-        if (settleError || !settled) {
+        const { data: settled, error: settleError } = await admin.rpc("qorz_set_booking_subscription_billing_pending", {
+          p_booking_id: booking_id, p_hero_user_id: userId, p_pending: false
+        });
+        if (settleError || settled !== true) {
           subscriptionBillingPending = true;
           console.error("QORZ completed-trip subscription billing marker update failed", JSON.stringify({
             bookingId: booking_id, message: settleError?.message || "Could not persist subscription billing reconciliation."
           }));
         } else {
-          updated.booking_details = settledDetails;
+          updated.booking_details = { ...details, subscription_billing_pending: false };
         }
       }
       return NextResponse.json({ ok: true, booking: updated, subscriptionCharge: subscriptionChargeError ? null : subscriptionCharge, subscriptionBillingPending, bill: { actualKm, estimatedKm, baseFare, billableKm, rate, perKmRate: rate, kmFare, waitingMinutes, waitingCharge, totalFare, paymentMode: details.payment_mode, routeDeviated: details.route_deviated, travelDurationMinutes, pickupLocation: booking.pickup || d.pickup || d.pickup_address || "", dropLocation: booking.drop || d.drop || d.drop_address || "" } });
