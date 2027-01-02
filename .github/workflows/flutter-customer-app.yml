@@ -7,7 +7,7 @@ on:
       - customer-ux-batch2-5
       - customer-ux-completion
       - customer-ux-final-staging
-      - fix/customer-cancel-guard-seat-share-submit-20270101
+      - perf/customer-booking-preflight-20270101
   push:
     branches:
       - flutter-customer-app
