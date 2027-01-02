@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { shouldPersistPresence, queuePresenceWrite } from "./presence-throttle.js";
+import { classifyPendingDispatch, classifyBookingLookup, withKeyedLock } from "./dispatch-idempotency.js";
 
 const SUPABASE_URL = "https://wuoxlqhjguyvbehfhlot.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-";
@@ -179,6 +180,11 @@ export class PartnerHub extends DurableObject {
     this.ctx = ctx;
     this.env = env;
     this.presenceWrites = new Map();
+    this.bookingLocks = new Map();
+  }
+
+  async withBookingLock(bookingId, operation) {
+    return withKeyedLock(this.bookingLocks, bookingId, operation);
   }
 
   async fetch(request) {
@@ -215,8 +221,35 @@ export class PartnerHub extends DurableObject {
       if (!booking?.booking_id || !Number.isFinite(booking.pickup_lat) || !Number.isFinite(booking.pickup_lng)) {
         return Response.json({ error: "Invalid booking dispatch payload." }, { status: 400 });
       }
+      return this.withBookingLock(booking.booking_id, async () => {
       const key = "pending:" + booking.booking_id;
       const existing = await this.ctx.storage.get(key);
+      const dispatchState = classifyPendingDispatch(existing, Date.now());
+      if (dispatchState === "active") {
+        // A repeated Customer request must not close/restart an invitation that
+        // is already visible to a Hero or currently being accepted.
+        return Response.json({
+          ok: true,
+          queued: true,
+          dispatched: true,
+          alreadyQueued: true,
+          message: "This booking is already being offered to a Hero.",
+        });
+      }
+      if (dispatchState === "resume") {
+        // Preserve the attempted-Hero set and current expiry. Retry only advances
+        // the existing queue; it never sends a second invitation to an attempted Hero.
+        existing.booking = booking;
+        await this.ctx.storage.put(key, existing);
+        const delivered = await this.dispatchNext(booking.booking_id);
+        return Response.json({
+          ok: true,
+          queued: true,
+          dispatched: delivered,
+          alreadyQueued: true,
+          message: delivered ? "Booking offer resumed for the next available Hero." : "Booking remains queued for an ONLINE connected Hero within 5 km.",
+        });
+      }
       if (existing?.activeUserId) {
         this.sendToUser(existing.activeUserId, { type: "BOOKING_CLOSED", booking_id: booking.booking_id, status: "restarted" });
       }
@@ -237,19 +270,21 @@ export class PartnerHub extends DurableObject {
         dispatched: delivered,
         message: delivered ? "Booking sent to the nearest connected Hero." : "Waiting for an ONLINE connected Hero within 5 km.",
       });
+      });
     }
 
     if (url.pathname === "/cancel" && request.method === "POST") {
       const body = await request.json();
       const bookingId = String(body.booking_id || "");
+      return this.withBookingLock(bookingId, async () => {
       const key = "pending:" + bookingId;
       const pending = await this.ctx.storage.get(key);
       if (pending?.activeUserId) this.sendToUser(pending.activeUserId, { type: "BOOKING_CLOSED", booking_id: bookingId, status: "cancelled" });
       await this.ctx.storage.delete(key);
       await this.scheduleNextAlarm();
       return Response.json({ ok: true, cancelled: true });
+      });
     }
-
     return new Response("Not found", { status: 404 });
   }
 
@@ -353,6 +388,7 @@ export class PartnerHub extends DurableObject {
 
     if (data.type === "ACCEPT" || data.type === "REJECT") {
       const bookingId = String(data.booking_id || "");
+      await this.withBookingLock(bookingId, async () => {
       const key = "pending:" + bookingId;
       const pending = await this.ctx.storage.get(key);
       if (!pending || pending.activeUserId !== state.userId) {
@@ -364,10 +400,12 @@ export class PartnerHub extends DurableObject {
       await this.ctx.storage.put(key, pending);
       ws.send(JSON.stringify({ type: "ACTION_ACK", action: data.type, booking_id: bookingId }));
       return;
+      });
     }
 
     if (data.type === "ACTION_RESULT") {
       const bookingId = String(data.booking_id || "");
+      await this.withBookingLock(bookingId, async () => {
       const key = "pending:" + bookingId;
       const pending = await this.ctx.storage.get(key);
       if (!pending || pending.activeUserId !== state.userId || pending.actionUserId !== state.userId) return;
@@ -383,6 +421,7 @@ export class PartnerHub extends DurableObject {
       await this.ctx.storage.put(key, pending);
       await this.dispatchNext(bookingId);
       return;
+      });
     }
   }
 
@@ -394,13 +433,15 @@ export class PartnerHub extends DurableObject {
     }
     for (const [key, value] of await this.ctx.storage.list({ prefix: "pending:" })) {
       if (value.activeUserId === state.userId) {
-        // A transport disconnect is not a Hero rejection. Keep this Hero eligible
-        // so the same pending booking can be restored after its WebSocket reconnects.
-        value.activeUserId = null;
-        value.pendingAction = null;
-        value.actionUserId = null;
-        await this.ctx.storage.put(key, value);
-        await this.dispatchNext(key.slice("pending:".length));
+        await this.withBookingLock(key.slice("pending:".length), async () => {
+          const latest = await this.ctx.storage.get(key);
+          if (!latest || latest.activeUserId !== state.userId) return;
+          latest.activeUserId = null;
+          latest.pendingAction = null;
+          latest.actionUserId = null;
+          await this.ctx.storage.put(key, latest);
+          await this.dispatchNext(key.slice("pending:".length));
+        });
       }
     }
   }
@@ -436,36 +477,48 @@ export class PartnerHub extends DurableObject {
   }
 
   async bookingStillOpen(pending) {
+    const bookingId = String(pending?.booking?.booking_id || "");
     const token = pending?.booking?.customer_access_token;
-    if (!token) return true;
+    const hasCredentials = Boolean(bookingId && token);
+    if (!hasCredentials) return false;
     try {
       const response = await fetch(SUPABASE_URL + "/rest/v1/bookings?id=eq." +
-        encodeURIComponent(pending.booking.booking_id) + "&select=status,scheduled_at&limit=1", {
+        encodeURIComponent(bookingId) + "&select=status,scheduled_at&limit=1", {
           headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + token, "Accept": "application/json" },
         });
       if (!response.ok) {
         console.error("BOOKING: Could not revalidate active booking", response.status);
-        return true;
+        return classifyBookingLookup({ hasCredentials, responseOk: false, rows: null });
       }
       const rows = await response.json();
-      return rows.length > 0 && ["requested", "searching"].includes(String(rows[0].status || "").toLowerCase()) && !rows[0].scheduled_at;
+      return classifyBookingLookup({ hasCredentials, responseOk: true, rows });
     } catch (error) {
       console.error("BOOKING: Booking status revalidation failed", String(error));
-      return true;
+      return null;
     }
   }
 
   async dispatchPendingForConnectedHeroes() {
     const pendingRows = await this.ctx.storage.list({ prefix: "pending:" });
-    for (const [key, pending] of pendingRows) {
-      if (!(await this.bookingStillOpen(pending))) {
-        if (pending.activeUserId) this.sendToUser(pending.activeUserId, {
-          type: "BOOKING_CLOSED", booking_id: pending.booking.booking_id, status: "cancelled",
-        });
-        await this.ctx.storage.delete(key);
-        continue;
-      }
-      await this.dispatchNext(key.slice("pending:".length));
+    for (const [key] of pendingRows) {
+      const bookingId = key.slice("pending:".length);
+      await this.withBookingLock(bookingId, async () => {
+        const latest = await this.ctx.storage.get(key);
+        if (!latest) return;
+        const validity = await this.bookingStillOpen(latest);
+        if (validity === false) {
+          if (latest.activeUserId) this.sendToUser(latest.activeUserId, { type: "BOOKING_CLOSED", booking_id: latest.booking.booking_id, status: "cancelled" });
+          await this.ctx.storage.delete(key);
+          return;
+        }
+        if (validity === null) {
+          // Keep pending state for a later heartbeat/alarm retry, but never dispatch
+          // while the current booking status cannot be verified.
+          await this.scheduleNextAlarm();
+          return;
+        }
+        await this.dispatchNext(bookingId);
+      });
     }
     await this.scheduleNextAlarm();
   }
@@ -474,8 +527,14 @@ export class PartnerHub extends DurableObject {
     const key = "pending:" + bookingId;
     const pending = await this.ctx.storage.get(key);
     if (!pending || pending.expiresAt <= Date.now() || pending.activeUserId) return false;
-    if (!(await this.bookingStillOpen(pending))) {
+    const validity = await this.bookingStillOpen(pending);
+    if (validity === false) {
       await this.ctx.storage.delete(key);
+      await this.scheduleNextAlarm();
+      return false;
+    }
+    if (validity === null) {
+      // Unknown is not open: retain the booking and wait for a later validation retry.
       await this.scheduleNextAlarm();
       return false;
     }
@@ -533,21 +592,19 @@ export class PartnerHub extends DurableObject {
   async alarm() {
     const now = Date.now();
     const pendingRows = await this.ctx.storage.list({ prefix: "pending:" });
-    for (const [key, pending] of pendingRows) {
-      if (pending.expiresAt <= now) {
-        await this.ctx.storage.delete(key);
-        continue;
-      }
-      if (pending.deadline && pending.deadline <= now && pending.activeUserId) {
-        pending.attempted = [...new Set([...(pending.attempted || []), pending.activeUserId])];
-        pending.activeUserId = null;
-        pending.pendingAction = null;
-        pending.actionUserId = null;
-        await this.ctx.storage.put(key, pending);
-        await this.dispatchNext(key.slice("pending:".length));
-      } else if (!pending.activeUserId) {
-        await this.dispatchNext(key.slice("pending:".length));
-      }
+    for (const [key] of pendingRows) {
+      const bookingId = key.slice("pending:".length);
+      await this.withBookingLock(bookingId, async () => {
+        const pending = await this.ctx.storage.get(key);
+        if (!pending) return;
+        if (pending.expiresAt <= now) { await this.ctx.storage.delete(key); return; }
+        if (pending.deadline && pending.deadline <= now && pending.activeUserId) {
+          pending.attempted = [...new Set([...(pending.attempted || []), pending.activeUserId])];
+          pending.activeUserId = null; pending.pendingAction = null; pending.actionUserId = null;
+          await this.ctx.storage.put(key, pending);
+          await this.dispatchNext(bookingId);
+        } else if (!pending.activeUserId) await this.dispatchNext(bookingId);
+      });
     }
     await this.scheduleNextAlarm();
   }

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { shouldPersistPresence, PRESENCE_PERSIST_INTERVAL_MS, queuePresenceWrite } from "./presence-throttle.js";
+import { classifyPendingDispatch, classifyBookingLookup } from "./dispatch-idempotency.js";
 
 test("persists the first online location immediately", () => {
   assert.equal(shouldPersistPresence(0, 1000), true);
@@ -72,4 +73,53 @@ test("two offline transitions remain serialized", async () => {
   });
   await Promise.all([first, second]);
   assert.deepEqual(order, ["offline-1", "offline-2"]);
+});
+
+test("a booking already offered to a Hero is not restarted", () => {
+  assert.equal(classifyPendingDispatch({ activeUserId: "hero-1", expiresAt: 5000 }, 1000), "active");
+});
+
+test("a queued booking resumes without resetting its attempted-Hero set", () => {
+  assert.equal(classifyPendingDispatch({ activeUserId: null, attempted: ["hero-1"], expiresAt: 5000 }, 1000), "resume");
+});
+
+test("missing, invalid, and expired pending dispatches start a fresh round", () => {
+  assert.equal(classifyPendingDispatch(null, 1000), "new");
+  assert.equal(classifyPendingDispatch({ expiresAt: "invalid" }, 1000), "new");
+  assert.equal(classifyPendingDispatch({ expiresAt: 1000 }, 1000), "new");
+});
+
+
+test("serializes concurrent state transitions for the same booking", async () => {
+  const { withKeyedLock } = await import("./dispatch-idempotency.js");
+  const locks = new Map(); const order = []; let releaseFirst;
+  const first = withKeyedLock(locks, "booking-1", async () => { order.push("first-start"); await new Promise((resolve) => { releaseFirst = resolve; }); order.push("first-end"); return "first"; });
+  const second = withKeyedLock(locks, "booking-1", async () => { order.push("second"); return "second"; });
+  const unrelated = withKeyedLock(locks, "booking-2", async () => { order.push("unrelated"); });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(order, ["first-start", "unrelated"]);
+  releaseFirst();
+  assert.deepEqual(await Promise.all([first, second, unrelated]), ["first", "second", undefined]);
+  assert.deepEqual(order, ["first-start", "unrelated", "first-end", "second"]);
+  assert.equal(locks.size, 0);
+});
+
+
+test("missing booking ID or access token fails closed", () => {
+  assert.equal(classifyBookingLookup({ hasCredentials: false, responseOk: true, rows: [{ status: "requested" }] }), false);
+});
+
+test("Supabase lookup failures are unknown and must not authorize dispatch", () => {
+  assert.equal(classifyBookingLookup({ hasCredentials: true, responseOk: false, rows: null }), null);
+});
+
+test("missing or terminal bookings fail closed", () => {
+  assert.equal(classifyBookingLookup({ hasCredentials: true, responseOk: true, rows: [] }), false);
+  assert.equal(classifyBookingLookup({ hasCredentials: true, responseOk: true, rows: [{ status: "completed" }] }), false);
+  assert.equal(classifyBookingLookup({ hasCredentials: true, responseOk: true, rows: [{ status: "requested", scheduled_at: "2027-01-02T12:00:00Z" }] }), false);
+});
+
+test("only an authenticated immediate open booking is dispatchable", () => {
+  assert.equal(classifyBookingLookup({ hasCredentials: true, responseOk: true, rows: [{ status: "requested", scheduled_at: null }] }), true);
+  assert.equal(classifyBookingLookup({ hasCredentials: true, responseOk: true, rows: [{ status: "searching", scheduled_at: null }] }), true);
 });

@@ -3,6 +3,6 @@
   "type": "module",
   "scripts": {
     "test": "node --test presence-throttle.test.mjs",
-    "check": "node --check worker.js && node --check presence-throttle.js"
+    "check": "node --check worker.js && node --check presence-throttle.js && node --check dispatch-idempotency.js"
   }
 }

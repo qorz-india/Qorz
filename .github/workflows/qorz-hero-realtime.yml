@@ -8,6 +8,7 @@ on:
     branches:
       - backend-production-20261231
       - fix/hero-presence-write-serialization-20270102
+      - fix/hero-dispatch-retry-idempotency-20270102
     paths:
       - "cloudflare/qorz-hero-realtime/**"
       - ".github/workflows/qorz-hero-realtime.yml"
