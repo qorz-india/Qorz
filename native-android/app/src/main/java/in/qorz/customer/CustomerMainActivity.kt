@@ -11,6 +11,7 @@ import android.location.Geocoder
 import java.util.Locale
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.security.crypto.EncryptedSharedPreferences
@@ -159,6 +160,11 @@ class CustomerMainActivity : ComponentActivity() {
             isAppearanceLightNavigationBars = true
         }
         setContent { CustomerApp() }
+        // Restore the existing encrypted session into Supabase Realtime without changing OTP login.
+        lifecycleScope.launch {
+            runCatching { CustomerSupabase.applyCustomerAccessToken(customerAccessToken()) }
+                .onFailure { Log.e("QORZ_CUSTOMER_SUPABASE", "Realtime auth restore failed", it) }
+        }
     }
     private fun securePrefs() = EncryptedSharedPreferences.create(
         this, "qorz_customer_secure_session",
@@ -169,7 +175,12 @@ class CustomerMainActivity : ComponentActivity() {
     fun hasCustomerSession(): Boolean = try { securePrefs().getString("access_token", "").orEmpty().isNotBlank() }
         catch (e: Exception) { Log.e("QORZ_CUSTOMER_AUTH", "Unable to read secure session", e); false }
     fun saveCustomerSession(access: String, refresh: String, userId: String): Boolean = try {
-        securePrefs().edit().putString("access_token", access).putString("refresh_token", refresh).putString("user_id", userId).commit()
+        val saved = securePrefs().edit().putString("access_token", access).putString("refresh_token", refresh).putString("user_id", userId).commit()
+        if (saved) lifecycleScope.launch {
+            runCatching { CustomerSupabase.applyCustomerAccessToken(access) }
+                .onFailure { Log.e("QORZ_CUSTOMER_SUPABASE", "Realtime auth update failed", it) }
+        }
+        saved
     } catch (e: Exception) { Log.e("QORZ_CUSTOMER_AUTH", "Unable to save secure session", e); false }
     fun customerAccessToken(): String = try { securePrefs().getString("access_token", "").orEmpty() } catch (_: Exception) { "" }
     fun customerUserId(): String = try { securePrefs().getString("user_id", "").orEmpty() } catch (_: Exception) { "" }
