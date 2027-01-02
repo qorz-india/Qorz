@@ -1,18 +1,32 @@
 name: Shorebird authentication check
 
 on:
+  push:
+    branches:
+      - flutter-customer-app
+    paths:
+      - .github/workflows/shorebird-auth-check.yml
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: qorz-customer-shorebird-auth-check
+  cancel-in-progress: false
 
 jobs:
   shorebird-auth-check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: flutter-customer-app
       - uses: shorebirdtech/setup-shorebird@v1
-      - name: Check accessible Shorebird organizations
+      - name: Verify Shorebird token without exposing it
         env:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
-        run: shorebird orgs list
+        run: |
+          set -eu
+          test -n "$SHOREBIRD_TOKEN"
+          shorebird orgs list
