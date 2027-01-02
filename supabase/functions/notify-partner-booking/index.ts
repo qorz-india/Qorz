@@ -116,7 +116,8 @@ Deno.serve(async (req) => {
     return json({ message: "Booking is not an immediate open request", sent: 0 });
   }
 
-  // Immediate bookings use the live WebSocket path; scheduled dispatch is FCM-only.
+  // Immediate Cab bookings and Driver Booking marketplace requests use the live WebSocket path.
+  // Timed scheduled Cab dispatch remains on its separate scheduled workflow.
   let realtimeOk = false;
   let realtimeStatus = 0;
   let realtimeBody: any = {};
