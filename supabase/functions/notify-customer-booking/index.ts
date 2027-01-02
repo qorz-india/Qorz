@@ -76,9 +76,18 @@ Deno.serve(async (req) => {
   const bookingId = String(record.id || "");
   const status = String(record.status || "").toLowerCase();
   const previousStatus = String(oldRecord.status || "").toLowerCase();
-  if (payload?.table !== "bookings" || !bookingId || !status || status === previousStatus) {
-    return json({ ok: true, sent: 0, reason: "No booking status transition in payload" });
+  const statusChanged = status !== previousStatus;
+  const finalFareChanged = String(record.final_fare ?? "") !== String(oldRecord.final_fare ?? "");
+  const paymentAmountChanged = String(record.payment_amount ?? "") !== String(oldRecord.payment_amount ?? "");
+  const billAmount = Number(record.final_fare ?? record.payment_amount ?? 0);
+  const billReady = !statusChanged &&
+    ["completed", "paid"].includes(status) &&
+    (finalFareChanged || paymentAmountChanged) &&
+    Number.isFinite(billAmount) && billAmount > 0;
+  if (payload?.table !== "bookings" || !bookingId || !status || (!statusChanged && !billReady)) {
+    return json({ ok: true, sent: 0, reason: "No customer-visible booking event in payload" });
   }
+  const eventStatus = billReady ? "bill_ready" : status;
 
   const { data: booking, error: bookingError } = await admin.from("bookings")
     .select("id,user_id,booking_code,status")
@@ -95,16 +104,19 @@ Deno.serve(async (req) => {
   if (!account.project_id || !account.client_email || !account.private_key) return json({ error: "Firebase service account is incomplete" }, 500);
   try {
     const accessToken = await firebaseAccessToken(account);
-    const title = "QORZ Booking Update";
-    const body = statusText[status] || "Your QORZ booking has been updated.";
-    const eventKey = [bookingId, previousStatus || "created", status].join(":");
+    const title = billReady ? "Your QORZ bill is ready" : "QORZ Booking Update";
+    const body = billReady
+      ? "Your final trip bill is ready. Open QORZ to view the bill."
+      : statusText[status] || "Your QORZ booking has been updated.";
+    const eventKey = [bookingId, previousStatus || "created", eventStatus,
+      String(record.final_fare ?? ""), String(record.payment_amount ?? "")].join(":");
     const results = await Promise.all(tokens.map(async (token) => {
       const response = await fetch("https://fcm.googleapis.com/v1/projects/" + account.project_id + "/messages:send", {
         method: "POST", headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
         body: JSON.stringify({ message: {
           token, notification: { title, body },
-          data: { type: "booking_update", booking_id: bookingId, booking_code: String(booking.booking_code || ""), previous_status: previousStatus, status, event_key: eventKey, title, body },
-          android: { priority: "HIGH", ttl: "86400s", notification: { channel_id: "qorz_booking_updates", sound: "default" } },
+          data: { type: "booking_update", event_type: eventStatus, booking_id: bookingId, booking_code: String(booking.booking_code || ""), previous_status: previousStatus, status: eventStatus, booking_status: status, event_key: eventKey, title, body },
+          android: { priority: "HIGH", ttl: "86400s", notification: { channel_id: "qorz_customer_updates", sound: "default" } },
         } }),
       });
       const result = await response.json().catch(() => ({}));
