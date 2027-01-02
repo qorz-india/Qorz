@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/hero-trip-completion-idempotency-20270101
+      - fix/retry-pending-hero-subscription-charge-20270102
     paths:
       - app/api/partner/native-trip-action/route.ts
       - .github/workflows/backend-api-check.yml
