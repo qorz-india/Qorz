@@ -1239,6 +1239,17 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit, onStartupReady: () -> U
     var tripsError by remember { mutableStateOf("") }
     var tripsLastLoadedAt by remember { mutableLongStateOf(0L) }
     var selected by remember { mutableStateOf(PartnerTab.HOME) }
+    LaunchedEffect(partner?.optString("partnerType"), partner?.optBoolean("isOnline"), selected) {
+        val spareDriverOnline = partner?.optString("partnerType").equals("spare_driver", true) &&
+            partner?.optBoolean("isOnline") == true
+        if (spareDriverOnline && selected == PartnerTab.HOME) {
+            // Keep the voluntary marketplace list current without delaying dashboard startup.
+            while (true) {
+                refreshAvailableDriverBookings()
+                kotlinx.coroutines.delay(30_000)
+            }
+        }
+    }
     var pendingAcceptedBookingId by remember {
         mutableStateOf(activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).getString("active_booking_id", "").orEmpty())
     }
