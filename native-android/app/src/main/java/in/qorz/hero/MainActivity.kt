@@ -978,8 +978,11 @@ private fun QorzHeroApp() {
         }
     }
 
-    LaunchedEffect(showSplash) {
-        if (showSplash) {
+    LaunchedEffect(showSplash, showDashboard) {
+        // With an existing session, the splash stays visible until the dashboard,
+        // wallet and trip/reward snapshots have all completed their first load.
+        // A fresh install without a session keeps the short branded transition.
+        if (showSplash && !showDashboard) {
             kotlinx.coroutines.delay(2200)
             showSplash = false
         }
@@ -1058,11 +1061,14 @@ private fun QorzHeroApp() {
                 showDashboard -> Box(Modifier.fillMaxSize()) {
                     // Keep the authenticated dashboard and MapLibre view mounted beneath the splash.
                     // This prevents a second initialization when the splash overlay disappears.
-                    PartnerDashboardScreen(onLogout = { activity.logoutPartner { showDashboard = false } })
+                    PartnerDashboardScreen(
+                        onLogout = { activity.logoutPartner { showDashboard = false } },
+                        onStartupReady = { showSplash = false }
+                    )
                     if (showSplash) SplashScreen()
                 }
                 showSplash -> SplashScreen()
-                else -> PartnerLoginScreen(onLoginSuccess = { showDashboard = true })
+                else -> PartnerLoginScreen(onLoginSuccess = { showSplash = true; showDashboard = true })
             }
         }
     }
@@ -1175,7 +1181,7 @@ private fun PartnerNotificationsContent(onBack: () -> Unit) {
 }
 
 @Composable
-private fun PartnerDashboardScreen(onLogout: () -> Unit) {
+private fun PartnerDashboardScreen(onLogout: () -> Unit, onStartupReady: () -> Unit) {
     val activity = androidx.compose.ui.platform.LocalContext.current as MainActivity
     val scope = rememberCoroutineScope()
     val liveConfig = activity.heroLiveConfig
@@ -1184,6 +1190,16 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         activity.refreshHeroLiveConfig()
     }
     var loading by remember { mutableStateOf(true) }
+    var startupDashboardLoaded by remember { mutableStateOf(false) }
+    var startupWalletLoaded by remember { mutableStateOf(false) }
+    var startupTripsLoaded by remember { mutableStateOf(false) }
+    var startupReadyReported by remember { mutableStateOf(false) }
+    fun reportStartupReadyIfComplete() {
+        if (!startupReadyReported && startupDashboardLoaded && startupWalletLoaded && startupTripsLoaded) {
+            startupReadyReported = true
+            onStartupReady()
+        }
+    }
     var message by remember { mutableStateOf("") }
     var partner by remember { mutableStateOf<JSONObject?>(null) }
     var activeBooking by remember { mutableStateOf<JSONObject?>(null) }
@@ -1399,7 +1415,11 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         } catch (e: kotlinx.coroutines.CancellationException) { throw e
         } catch (e: Exception) {
             walletError = e.message ?: "Could not refresh wallet."
-        } finally { walletLoading = false }
+        } finally {
+            walletLoading = false
+            startupWalletLoaded = true
+            reportStartupReadyIfComplete()
+        }
     }
     suspend fun refreshTrips(force: Boolean = false) = tripsRefreshMutex.withLock {
         if (!force && tripsData != null) return@withLock
@@ -1422,6 +1442,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             tripsError = e.message ?: "Could not load completed trips."
         } finally {
             tripsLoading = false
+            startupTripsLoaded = true
+            reportStartupReadyIfComplete()
         }
     }
     var dashboardRefreshing by remember { mutableStateOf(false) }
@@ -1447,7 +1469,11 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         } catch (e: Exception) {
             message = e.message ?: "Could not load dashboard."
         } finally {
-            if (showLoader) loading = false
+            if (showLoader) {
+                loading = false
+                startupDashboardLoaded = true
+                reportStartupReadyIfComplete()
+            }
             dashboardRefreshing = false
         }
         succeeded
@@ -1458,6 +1484,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         if (activeBooking?.optString("id") == bookingId) {
             pendingAcceptedBookingId = ""
             loading = false
+            startupDashboardLoaded = true
+            reportStartupReadyIfComplete()
             activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit().remove("active_booking_id").apply()
             return
         }
@@ -1480,6 +1508,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 }
                 kotlinx.coroutines.delay(750)
             }
+            startupDashboardLoaded = true
+            reportStartupReadyIfComplete()
             if (confirmed || activeBooking?.optString("id") == bookingId) {
                 pendingAcceptedBookingId = ""
                 loading = false
@@ -1739,7 +1769,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                         label = "partnerTabSlide"
                     ) { animatedTab ->
                     when {
-                        loading || pendingAcceptedBookingId.isNotBlank() -> Box(
+                        (loading && p == null) || pendingAcceptedBookingId.isNotBlank() -> Box(
                             Modifier.fillMaxSize().padding(22.dp),
                             contentAlignment = Alignment.Center
                         ) {
