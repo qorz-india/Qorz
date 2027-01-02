@@ -65,12 +65,13 @@ jobs:
               active_start = source.find("  Future<String?> pendingBookingRequestId(")
               if active_start < 0:
                   active_start = source.find("  Future<bool> hasActiveBooking(")
-              active_end = source.find("\n  String _newBookingRequestId()", active_start)
-              if active_end < 0:
-                  active_end = source.find("\n  Future<CustomerBooking> createBooking(", active_start)
-              if active_start < 0 or active_end < 0:
-                  raise SystemExit("Active-booking guard method boundary is missing.")
-              source = source[:active_start] + source[active_end:]
+              if active_start >= 0:
+                  active_end = source.find("\n  String _newBookingRequestId()", active_start)
+                  if active_end < 0:
+                      active_end = source.find("\n  Future<CustomerBooking> createBooking(", active_start)
+                  if active_end < 0:
+                      raise SystemExit("Active-booking guard method boundary is missing.")
+                  source = source[:active_start] + source[active_end:]
               helper_start = source.find("  String _newBookingRequestId() {")
               create_start = source.find("  Future<CustomerBooking> createBooking({")
               next_method = source.find("\n  Future<Map<String, dynamic>?> loadAssignedDriverLocation", create_start)
