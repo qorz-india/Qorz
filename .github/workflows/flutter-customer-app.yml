@@ -8,6 +8,7 @@ on:
       - customer-ux-completion
       - customer-ux-final-staging
       - fix/customer-cancel-guard-seat-share-submit-20270101
+      - fix/customer-booking-idempotency-20270102
   push:
     branches:
       - flutter-customer-app
