@@ -74,11 +74,11 @@ if "com.google.gms.google-services" not in s:
 # native libraries too; Flutter's --target-platform alone can leave extra
 # ABIs from plugins (for example MapLibre) inside the APK.
 if "abiFilters.add(\"arm64-v8a\")" not in s:
-    default_config = re.search(r"(?m)^(\\s*)defaultConfig\\s*\\{\\s*$", s)
+    default_config = re.search(r"(?m)^(\s*)defaultConfig\s*\{\s*$", s)
     if not default_config:
         raise SystemExit("Cannot locate generated Android defaultConfig block")
     indent = default_config.group(1) + "    "
-    s = s[:default_config.end()] + "\\n" + indent + "ndk { abiFilters.add(\\\"arm64-v8a\\\") }" + s[default_config.end():]
+    s = s[:default_config.end()] + "\n" + indent + 'ndk { abiFilters.add("arm64-v8a") }' + s[default_config.end():]
 
 # Keep the app namespace stable and distinct from its application ID.
 s = re.sub(r'(?m)^(\s*)namespace\s*=\s*"[^"]+"\s*$', r'\1namespace = "in.qorz.customer"', s, count=1)
