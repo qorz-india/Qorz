@@ -1,3 +1,4 @@
+# CI validation: preserve the approved source logo's original pixel dimensions.
 name: QORZ Hero Native Android Build
 
 on:
