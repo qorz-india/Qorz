@@ -202,7 +202,7 @@ jobs:
               candidates.append(image)
           logo = max(candidates, key=lambda image: image.width / image.height)
           assert logo.width / logo.height > 1.2, f'No horizontal logo: {logo.size}'
-          logo.thumbnail((2200,1000), Image.Resampling.LANCZOS)
+          # Keep the original source resolution; only trim transparent padding above.
           logo.save(out/'qorz_tm_popup.png', optimize=True)
           logo.save(out/'qorz_uploaded_logo.png', optimize=True)
           print(f'Customer icon {icon.size}, logo {logo.size}')
