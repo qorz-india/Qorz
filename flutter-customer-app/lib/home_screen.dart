@@ -1860,6 +1860,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       try {
                         await data.restartCustomerSearch(booking);
                         final ok = await data.dispatchCustomerBooking(booking.id);
+                        if (ok) {
+                          final userId = await storage.read(key: 'customer_user_id');
+                          if (userId != null && userId.isNotEmpty) {
+                            final requestId = await data.pendingBookingRequestId(userId);
+                            if (requestId != null && requestId.isNotEmpty) {
+                              await data.clearPendingBookingRequest(userId, requestId);
+                            }
+                          }
+                        }
                         if (!ok && mounted) setDialogState(() { elapsed = 60; timedOut = true; dispatchFailed = true; });
                       } catch (_) {
                         if (mounted) setDialogState(() { elapsed = 60; timedOut = true; dispatchFailed = true; });
