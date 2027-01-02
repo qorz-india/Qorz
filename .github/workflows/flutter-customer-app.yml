@@ -36,9 +36,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify protected Customer business logic is unchanged
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.ref_name == 'fix/customer-booking-idempotency-20270102'
         env:
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_REF: ${{ github.event.pull_request.base.ref || 'fix/customer-cancel-guard-seat-share-submit-20270101' }}
         run: |
           git -C .. fetch --no-tags origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
           if ! git -C .. diff --quiet "origin/$BASE_REF" HEAD -- \
