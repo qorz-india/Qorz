@@ -60,7 +60,7 @@ class FloatingBubbleService : Service() {
         const val ACTION_PUSH_BOOKING = "in.qorz.hero.PUSH_BOOKING"
         private const val CHANNEL_ID = "qorz_booking_reminder"
         private const val NOTIFICATION_ID = 2401
-        private const val BOOKING_ALERT_CHANNEL_ID = "qorz_booking_invitation"
+        private const val BOOKING_ALERT_CHANNEL_ID = "qorz_booking_alert"
         private const val SOCKET_URL = "wss://hero.qorz.in/ws/partner"
         private const val TAG = "BOOKING"
         private const val BOOKING_RECOVERY_GRACE_MS = 10_000L
