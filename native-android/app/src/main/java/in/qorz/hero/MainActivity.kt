@@ -1564,6 +1564,27 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 if (action == "start" && (result.message.contains("OTP", ignoreCase = true) || result.message.contains("wrong", ignoreCase = true))) tripOtp = ""
                 throw IllegalStateException(result.message)
             }
+            if (action == "complete" && result.body.optBoolean("subscriptionBillingPending")) {
+                val completedBookingId = trip.optString("id")
+                // Do not hold the completion UI behind wallet/subscription reconciliation.
+                // The server RPC is idempotent by booking ID, so quiet retries are safe.
+                scope.launch {
+                    repeat(3) { attempt ->
+                        kotlinx.coroutines.delay(2_000L * (attempt + 1))
+                        try {
+                            val retry = activity.nativeTripAction(completedBookingId, "complete")
+                            if (retry.ok && !retry.body.optBoolean("subscriptionBillingPending")) {
+                                Log.i("QORZ_SUBSCRIPTION", "Pending per-ride billing reconciled for completed booking")
+                                refreshWallet()
+                                return@launch
+                            }
+                            Log.w("QORZ_SUBSCRIPTION", "Per-ride billing remains pending after retry ${attempt + 1}")
+                        } catch (error: Exception) {
+                            Log.w("QORZ_SUBSCRIPTION", "Background per-ride billing retry failed", error)
+                        }
+                    }
+                }
+            }
             if (action == "complete" || action == "cancel") {
                 if (action == "complete") {
                     lastCompletedBooking = result.body.optJSONObject("booking") ?: activeBooking
