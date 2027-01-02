@@ -113,6 +113,7 @@ internal class HeroInvitationOverlay(private val service: FloatingBubbleService)
                     downRawY = event.rawY
                     startY = params.y
                     dragged = false
+                    target.parent?.requestDisallowInterceptTouchEvent(true)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -128,7 +129,10 @@ internal class HeroInvitationOverlay(private val service: FloatingBubbleService)
                         true
                     } else true
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> dragged
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    target.parent?.requestDisallowInterceptTouchEvent(false)
+                    dragged
+                }
                 else -> false
             }
         }
