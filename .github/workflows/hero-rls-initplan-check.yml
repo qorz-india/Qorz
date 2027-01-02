@@ -62,16 +62,16 @@ jobs:
             END LOOP;
           END
           $$;
-          CREATE POLICY recharge_wallet_hero_read ON public.recharge_wallet TO authenticated FOR SELECT USING (hero_user_id = auth.uid());
-          CREATE POLICY withdrawal_wallet_hero_read ON public.withdrawal_wallet TO authenticated FOR SELECT USING (hero_user_id = auth.uid());
-          CREATE POLICY recharge_history_hero_read ON public.recharge_history TO authenticated FOR SELECT USING (hero_user_id = auth.uid());
-          CREATE POLICY withdrawal_history_hero_read ON public.withdrawal_history TO authenticated FOR SELECT USING (hero_user_id = auth.uid());
-          CREATE POLICY hero_payout_accounts_hero_read ON public.hero_payout_accounts TO authenticated FOR SELECT USING (hero_user_id = auth.uid());
-          CREATE POLICY deductions_hero_read ON public.deductions TO authenticated FOR SELECT USING (hero_user_id = auth.uid());
-          CREATE POLICY subscriptions_hero_read ON public.subscriptions TO authenticated FOR SELECT USING (hero_user_id = auth.uid());
-          CREATE POLICY cashfree_payment_orders_hero_read ON public.cashfree_payment_orders TO authenticated FOR SELECT USING (hero_user_id = auth.uid());
-          CREATE POLICY booking_ratings_participant_read ON public.booking_ratings TO authenticated FOR SELECT USING (auth.uid() = rater_user_id OR auth.uid() = ratee_user_id);
-          CREATE POLICY booking_ratings_participant_insert ON public.booking_ratings TO authenticated FOR INSERT WITH CHECK (
+          CREATE POLICY recharge_wallet_hero_read ON public.recharge_wallet FOR SELECT TO authenticated USING (hero_user_id = auth.uid());
+          CREATE POLICY withdrawal_wallet_hero_read ON public.withdrawal_wallet FOR SELECT TO authenticated USING (hero_user_id = auth.uid());
+          CREATE POLICY recharge_history_hero_read ON public.recharge_history FOR SELECT TO authenticated USING (hero_user_id = auth.uid());
+          CREATE POLICY withdrawal_history_hero_read ON public.withdrawal_history FOR SELECT TO authenticated USING (hero_user_id = auth.uid());
+          CREATE POLICY hero_payout_accounts_hero_read ON public.hero_payout_accounts FOR SELECT TO authenticated USING (hero_user_id = auth.uid());
+          CREATE POLICY deductions_hero_read ON public.deductions FOR SELECT TO authenticated USING (hero_user_id = auth.uid());
+          CREATE POLICY subscriptions_hero_read ON public.subscriptions FOR SELECT TO authenticated USING (hero_user_id = auth.uid());
+          CREATE POLICY cashfree_payment_orders_hero_read ON public.cashfree_payment_orders FOR SELECT TO authenticated USING (hero_user_id = auth.uid());
+          CREATE POLICY booking_ratings_participant_read ON public.booking_ratings FOR SELECT TO authenticated USING (auth.uid() = rater_user_id OR auth.uid() = ratee_user_id);
+          CREATE POLICY booking_ratings_participant_insert ON public.booking_ratings FOR INSERT TO authenticated WITH CHECK (
             auth.uid() = rater_user_id AND (
               (rater_role = 'customer' AND EXISTS (SELECT 1 FROM public.bookings b WHERE b.id = booking_ratings.booking_id AND b.user_id = auth.uid() AND b.assigned_driver_id = booking_ratings.ratee_user_id AND lower(coalesce(b.status,'')) = 'completed'))
               OR
