@@ -21,6 +21,15 @@ on:
       - 'public/Meta_AI_*.webp'
       - '.github/workflows/flutter-customer-app.yml'
   workflow_dispatch:
+    inputs:
+      build_engine:
+        description: 'Build Customer APK with Flutter or publish a Shorebird baseline release'
+        required: true
+        default: 'flutter'
+        type: choice
+        options:
+          - flutter
+          - shorebird
 
 permissions:
   contents: read
@@ -210,8 +219,25 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Run Flutter tests
         run: flutter test
-      - name: Build ARM64 release APK
+      - name: Set up Shorebird
+        if: github.event_name == 'workflow_dispatch' && inputs.build_engine == 'shorebird'
+        uses: shorebirdtech/setup-shorebird@v1
+      - name: Verify Shorebird release state
+        if: github.event_name == 'workflow_dispatch' && inputs.build_engine == 'shorebird'
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: |
+          set -eu
+          test -n "$SHOREBIRD_TOKEN"
+          shorebird releases list
+      - name: Build ARM64 release APK with Flutter
+        if: github.event_name != 'workflow_dispatch' || inputs.build_engine != 'shorebird'
         run: flutter build apk --release --target-platform android-arm64
+      - name: Publish ARM64 Shorebird baseline release
+        if: github.event_name == 'workflow_dispatch' && inputs.build_engine == 'shorebird'
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: shorebird release android --artifact apk --target-platform android-arm64
       - name: Report optimized APK size
         run: |
           apk=build/app/outputs/flutter-apk/app-release.apk
