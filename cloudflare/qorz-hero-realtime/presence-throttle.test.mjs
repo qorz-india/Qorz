@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { shouldPersistPresence, PRESENCE_PERSIST_INTERVAL_MS } from "./presence-throttle.js";
+import { shouldPersistPresence, PRESENCE_PERSIST_INTERVAL_MS, queuePresenceWrite } from "./presence-throttle.js";
 
 test("persists the first online location immediately", () => {
   assert.equal(shouldPersistPresence(0, 1000), true);
