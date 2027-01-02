@@ -628,7 +628,9 @@ class FloatingBubbleService : Service() {
             if (!stored) Log.e(TAG, "Could not durably persist pending booking invitation")
         }
         QorzBookingEvents.current.value = JSONObject(data.toString())
-        if (!appForeground) startBookingToneAndVibration()
+        // A new booking must alert the Hero in both foreground and background.
+        // The overlay is shared across app states; audio/vibration must be too.
+        startBookingToneAndVibration()
         // One invitation surface for both app states: the WindowManager overlay
         // stays on top of the Hero activity when open and remains the same card
         // when the activity is backgrounded or removed from Recents.
