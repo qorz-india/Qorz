@@ -1633,6 +1633,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
       if (!mounted) return;
       if (isDriver) {
+        // Driver Bookings are marketplace requests, not automatic cab dispatches.
+        // Notify eligible Heroes immediately while leaving acceptance voluntary.
+        data.dispatchCustomerBooking(item.id).then<void>((_) {}).catchError((_) {});
         await showDialog<void>(context: context, barrierDismissible: true, builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           title: const Text('Waiting for Hero assignment', style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
