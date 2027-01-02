@@ -248,15 +248,23 @@ class CustomerDataService {
     return CustomerProfile.fromJson(Map<String, dynamic>.from(rows.first as Map));
   }
 
-  Future<bool> hasActiveBooking() async {
-    final uid = await _storage.read(key: 'customer_user_id');
+  Future<String?> pendingBookingRequestId(String userId) async {
+    if (userId.isEmpty) return null;
+    return _storage.read(key: 'customer_pending_booking_request_id_$userId');
+  }
+
+  Future<bool> hasActiveBooking({String? userId, String? excludeRequestId}) async {
+    final uid = userId ?? await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
-    final uri = Uri.parse('$_url/rest/v1/bookings').replace(queryParameters: {
+    final filters = <String, String>{
       'select': 'id',
       'user_id': 'eq.$uid',
       'status': 'not.in.(cancelled,completed)',
       'limit': '1',
-    });
+      if (excludeRequestId != null && excludeRequestId.isNotEmpty)
+        'or': '(booking_request_id.is.null,booking_request_id.neq.$excludeRequestId)',
+    };
+    final uri = Uri.parse('$_url/rest/v1/bookings').replace(queryParameters: filters);
     final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 10));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     final rows = jsonDecode(response.body) as List<dynamic>;
