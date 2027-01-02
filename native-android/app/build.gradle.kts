@@ -121,6 +121,15 @@ tasks.named("preBuild").configure {
 }
 
 dependencies {
+    constraints {
+        // Supabase Auth currently brings browser 1.9.0, which requires AGP 8.9.1 / compileSdk 36.
+        // Keep this app on its verified AGP 8.7.3 / compileSdk 35 toolchain until a coordinated toolchain upgrade.
+        implementation("androidx.browser:browser") {
+            version { strictly("1.8.0") }
+            because("Maintain compatibility with Android Gradle Plugin 8.7.3 and compileSdk 35")
+        }
+    }
+
     // Supabase Kotlin SDK (stable 3.x) with Auth and WebSocket-capable Realtime.
     implementation(platform("io.github.jan-tennert.supabase:bom:3.5.0"))
     implementation("io.github.jan-tennert.supabase:auth-kt")
