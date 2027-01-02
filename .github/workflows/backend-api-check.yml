@@ -3,9 +3,9 @@ name: QORZ Backend API Type Check
 on:
   push:
     branches:
-      - fix/hero-trip-completion-idempotency-20270101
+      - fix/hero-trip-completion-idempotency-20270101\n      - feat/hero-district-announcements-20270102
     paths:
-      - app/api/partner/native-trip-action/route.ts
+      - app/api/partner/native-trip-action/route.ts\n      - app/api/admin/operations/route.ts\n      - app/admin/**
       - .github/workflows/backend-api-check.yml
       - package.json
       - package-lock.json
