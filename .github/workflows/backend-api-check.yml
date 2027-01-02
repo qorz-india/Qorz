@@ -7,6 +7,7 @@ on:
     paths:
       - app/api/partner/native-trip-action/route.ts
       - app/api/partner/native-dashboard/route.ts
+      - app/api/partner/available-driver-bookings/route.ts
       - cloudflare/partner-realtime/worker.js
       - supabase/migrations/20270102130000_driver_booking_voluntary_marketplace.sql
       - .github/workflows/backend-api-check.yml
@@ -19,6 +20,7 @@ on:
     paths:
       - app/api/partner/native-trip-action/route.ts
       - app/api/partner/native-dashboard/route.ts
+      - app/api/partner/available-driver-bookings/route.ts
       - cloudflare/partner-realtime/worker.js
       - supabase/migrations/20270102130000_driver_booking_voluntary_marketplace.sql
       - .github/workflows/backend-api-check.yml
