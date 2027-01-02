@@ -799,7 +799,7 @@ class FloatingBubbleService : Service() {
 
     private fun showBubble() {
         if (appForeground || !isHeroOnline() || bubbleView != null || !Settings.canDrawOverlays(this)) return
-        val size = (64 * resources.displayMetrics.density).toInt()
+        val size = (96 * resources.displayMetrics.density).toInt()
         val prefs = getSharedPreferences("qorz_bubble_position", MODE_PRIVATE)
         val metrics = resources.displayMetrics
         val maxX = (metrics.widthPixels - size).coerceAtLeast(0)
@@ -867,13 +867,8 @@ class FloatingBubbleService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (moved) {
-                        // Snap to the nearest screen edge so the bubble is less likely
-                        // to cover central booking controls, amounts or map content.
-                        params.x = if (params.x + size / 2 < metrics.widthPixels / 2) {
-                            edgeInset.coerceAtMost(maxX)
-                        } else {
-                            (maxX - edgeInset).coerceAtLeast(0)
-                        }
+                        // Keep the exact position selected by the Hero; do not force
+                        // the bubble to either screen edge.
                         try { windowManager?.updateViewLayout(view, params) } catch (_: Exception) {}
                         prefs.edit().putInt("x", params.x).putInt("y", params.y).apply()
                     } else {
