@@ -359,9 +359,14 @@ class CustomerDataService {
         // a fresh request UUID rather than colliding with the stale key.
         requestId = null;
       } else if (savedFingerprint != fingerprint) {
-        // If no row is visible yet, the earlier POST may still be in flight.
-        // Keep its UUID so the unique index arbitrates both attempts safely.
-        await _storage.write(key: fingerprintKey, value: fingerprint);
+        // The previous request has no visible server row and its outcome is
+        // still ambiguous. Never attach a different booking payload to the
+        // same idempotency UUID: that could silently return the wrong trip if
+        // the earlier POST commits after this check. Keep the original UUID
+        // and fingerprint so the original intent can be retried/reconciled.
+        throw Exception(
+          'A previous booking request is still being confirmed. Please retry that booking before starting a different one.',
+        );
       }
     }
     if (requestId == null || requestId.isEmpty) {
