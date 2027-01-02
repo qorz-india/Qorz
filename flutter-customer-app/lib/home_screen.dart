@@ -378,13 +378,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (automatic && !_autoPickupLocation) return;
       if (automatic && (selectedPickup != null && !_autoPickupLocation || pickup.text.trim().isNotEmpty && !_autoPickupLocation || _pickupFocus.hasFocus)) return;
       setState(() {
-        if (isPickup) { pickup.text = place['label']; selectedPickup = place; pickupSuggestions = []; }
+        if (isPickup) { pickup.text = place['label']; selectedPickup = place; pickupSuggestions = []; dropSuggestions = []; }
         else { destination.text = place['label']; selectedDrop = place; dropSuggestions = []; }
         routeKm = null; routeMinutes = null;
       });
       if (isPickup) {
         _autoPickupLocation = true;
         _startCurrentLocationRefresh();
+        if (selectedDrop == null && destination.text.trim().length >= 2) {
+          _searchPlaces(destination.text, false, force: true);
+        }
       }
       (isPickup ? _pickupFocus : _dropFocus).unfocus();
       await _calculateRoadRoute();
@@ -409,7 +412,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _chooseMapPin(bool isPickup) async {
     final current = isPickup ? selectedPickup : selectedDrop;
-    LatLng point = current == null ? const LatLng(12.9716, 77.5946) : LatLng((current['lat'] as num).toDouble(), (current['lon'] as num).toDouble());
+    late LatLng point;
+    if (current != null) {
+      point = LatLng((current['lat'] as num).toDouble(), (current['lon'] as num).toDouble());
+    } else {
+      Position? position = _cachedSearchPosition;
+      try {
+        position ??= await Geolocator.getLastKnownPosition();
+        position ??= await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 8),
+        ));
+      } catch (_) {
+        // Never fall back to a hard-coded city; the user can still type an address.
+      }
+      if (position == null) {
+        _notice('Current location is unavailable. Type the location or enable GPS to choose a map pin.', error: true);
+        return;
+      }
+      _cachedSearchPosition = position;
+      point = LatLng(position.latitude, position.longitude);
+    }
     var zoomDelta = 0.0;
     var recenterToken = 0;
     final chosen = await showModalBottomSheet<LatLng>(context: context, useRootNavigator: true, isScrollControlled: true, backgroundColor: Colors.white, builder: (ctx) => SizedBox(height: MediaQuery.of(ctx).size.height * .82, child: Column(children: [
@@ -441,10 +463,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final place = await _reverseGeocode(chosen.latitude, chosen.longitude);
       if (isPickup) _stopCurrentLocationRefresh();
       setState(() {
-        if (isPickup) { pickup.text = place['label']; selectedPickup = place; }
+        if (isPickup) { pickup.text = place['label']; selectedPickup = place; dropSuggestions = []; }
         else { destination.text = place['label']; selectedDrop = place; }
         routeKm = null; routeMinutes = null;
       });
+      if (isPickup && selectedDrop == null && destination.text.trim().length >= 2) {
+        _searchPlaces(destination.text, false, force: true);
+      }
       (isPickup ? _pickupFocus : _dropFocus).unfocus();
       await _calculateRoadRoute();
     } catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
@@ -1481,7 +1506,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _bookOrCalculate() async {
-    if (service != 'Seat Sharing' && routeKm == null) {
+    if (service != 'Seat Sharing') {
+      final resolved = await _resolveTypedLocations();
+      if (!resolved || !mounted) return;
       await _calculateRoadRoute();
       if (!mounted || routeKm == null || routeKm! <= 0) return;
     }
@@ -1489,6 +1516,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _requestRide() async {
+    if (selectedPickup == null || selectedDrop == null) {
+      final resolved = await _resolveTypedLocations();
+      if (!resolved || !mounted) return;
+      if (service != 'Seat Sharing' && (routeKm == null || routeKm! <= 0)) {
+        await _calculateRoadRoute();
+        if (!mounted || routeKm == null || routeKm! <= 0) return;
+      }
+    }
     final from = pickup.text.trim();
     final enteredDestination = destination.text.trim();
     final isDriver = service == 'Driver';
@@ -1623,10 +1658,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
       if (!mounted) return;
       if (isDriver) {
+        // Driver Bookings are marketplace requests, not automatic cab dispatches.
+        // Notify eligible Heroes immediately while leaving acceptance voluntary.
+        unawaited(data.dispatchCustomerBooking(item.id).then<void>((_) {}).catchError((_) {}));
         await showDialog<void>(context: context, barrierDismissible: true, builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: const Text('Waiting for Hero assignment', style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
-          content: const Text('Your driver booking has been submitted. Spare Driver Heroes can view it under Available Bookings and choose to accept it. QORZ will notify you when a Hero is assigned.'),
+          title: const Text('Driver Booking request submitted', style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
+          content: const Text('Your request is now available to nearby Spare Driver Heroes. They can review it and voluntarily accept it. QORZ will notify you when a Hero accepts.'),
           actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
         ));
       } else if (bookingMode == 'instant') {
@@ -4279,6 +4317,24 @@ const SizedBox(height: 10),
     }));
   }
 
+  String _locationSuggestionMeta(Map<String, dynamic> place, bool isPickup) {
+    final rawType = (place['landmark_type'] ?? '').toString().toLowerCase().replaceAll('_', ' ').trim();
+    final isApartment = ['apartment', 'apartments', 'residential', 'building', 'house', 'dormitory']
+        .any((value) => rawType.contains(value));
+    final isNamedLandmark = rawType.isNotEmpty &&
+        !['street', 'road', 'locality', 'suburb', 'neighbourhood', 'place'].contains(rawType);
+    final parts = <String>[
+      if (place['_same_city'] == true) 'Same city',
+      if (isApartment) 'Apartment / building'
+      else if (isNamedLandmark) 'Nearby landmark'
+      else 'Nearby address',
+      if ((place['suburb'] ?? '').toString().trim().isNotEmpty) place['suburb'].toString().trim(),
+      if (place['_km'] is num)
+        '${(place['_km'] as num).toStringAsFixed(1)} km from ${isPickup ? 'your location' : 'pickup'}',
+    ];
+    return parts.join(' · ');
+  }
+
   Widget _locationField(String label, IconData icon, TextEditingController controller, bool isPickup) {
     final suggestions = isPickup ? pickupSuggestions : dropSuggestions;
     final focusNode = isPickup ? _pickupFocus : _dropFocus;
@@ -4301,7 +4357,7 @@ const SizedBox(height: 10),
           if (isPickup) _stopCurrentLocationRefresh();
           setState(() {
             if (isPickup) {
-              selectedPickup = null; _pickupSearchTimer?.cancel();
+              selectedPickup = null; _pickupSearchTimer?.cancel(); dropSuggestions = [];
               if (value.trim().length < 2) { pickupSuggestions = []; pickupSearchBusy = false; _pickupSearchRequestId++; }
               else _pickupSearchTimer = Timer(const Duration(milliseconds: 180), () => _searchPlaces(value, true));
             } else {
@@ -4351,11 +4407,15 @@ const SizedBox(height: 10),
                   if (isPickup) _stopCurrentLocationRefresh();
                   final chosen = {...place, 'label': label}; controller.text = label;
                   setState(() {
-                    if (isPickup) { selectedPickup = chosen; pickupSuggestions = []; }
+                    if (isPickup) { selectedPickup = chosen; pickupSuggestions = []; dropSuggestions = []; }
                     else { selectedDrop = chosen; dropSuggestions = []; }
                     routeKm = null; routeMinutes = null; routePoints = [];
                   });
-                  focusNode.unfocus(); _calculateRoadRoute();
+                  focusNode.unfocus();
+                  if (isPickup && selectedDrop == null && destination.text.trim().length >= 2) {
+                    _searchPlaces(destination.text, false, force: true);
+                  }
+                  _calculateRoadRoute();
                 });
             }),
           ],
@@ -4380,17 +4440,23 @@ const SizedBox(height: 10),
             return ListTile(
               dense: true, leading: const Icon(Icons.location_on_outlined, color: qorzOrange, size: 19),
               title: Text(place['label'] as String, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-              subtitle: place['_km'] is num
-                  ? Text('${(place['_km'] as num).toStringAsFixed(1)} km from your location', style: const TextStyle(fontSize: 10, color: Color(0xFF786F66)))
-                  : null,
+              subtitle: Text(
+                _locationSuggestionMeta(place, isPickup),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 10, color: Color(0xFF786F66)),
+              ),
               onTap: () {
                 if (isPickup) _stopCurrentLocationRefresh();
                 controller.text = place['label'] as String;
                 setState(() {
-                  if (isPickup) { selectedPickup = place; pickupSuggestions = []; }
+                  if (isPickup) { selectedPickup = place; pickupSuggestions = []; dropSuggestions = []; }
                   else { selectedDrop = place; dropSuggestions = []; }
                 });
                 focusNode.unfocus();
+                if (isPickup && selectedDrop == null && destination.text.trim().length >= 2) {
+                  _searchPlaces(destination.text, false, force: true);
+                }
                 _calculateRoadRoute();
               },
             );
@@ -4401,19 +4467,111 @@ const SizedBox(height: 10),
     );
   }
 
-  Future<void> _searchPlaces(String query, bool isPickup) async {
+  String _normaliseLocationText(String value) => value.toLowerCase()
+      .replaceAll('&', ' and ')
+      .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  String _locationCityKey(String value) {
+    final city = _normaliseLocationText(value);
+    if (city.contains('bengaluru') || city.contains('bangalore')) return 'bengaluru';
+    if (city.contains('mysuru') || city.contains('mysore')) return 'mysuru';
+    if (city.contains('mangaluru') || city.contains('mangalore')) return 'mangaluru';
+    if (city.contains('thiruvananthapuram') || city.contains('trivandrum')) return 'thiruvananthapuram';
+    if (city.contains('kochi') || city.contains('cochin')) return 'kochi';
+    if (city.contains('gurugram') || city.contains('gurgaon')) return 'gurugram';
+    if (city.contains('prayagraj') || city.contains('allahabad')) return 'prayagraj';
+    if (city.contains('kolkata') || city.contains('calcutta')) return 'kolkata';
+    if (city.contains('mumbai') || city.contains('bombay')) return 'mumbai';
+    if (city.contains('chennai') || city.contains('madras')) return 'chennai';
+    if (city.contains('vadodara') || city.contains('baroda')) return 'vadodara';
+    if (city.contains('varanasi') || city.contains('banaras')) return 'varanasi';
+    return city;
+  }
+
+  int _locationEditDistance(String a, String b) {
+    if (a == b) return 0;
+    if (a.isEmpty) return b.length;
+    if (b.isEmpty) return a.length;
+    var previous = List<int>.generate(b.length + 1, (i) => i);
+    for (var i = 1; i <= a.length; i++) {
+      final current = List<int>.filled(b.length + 1, 0)..[0] = i;
+      for (var j = 1; j <= b.length; j++) {
+        final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+        current[j] = math.min(
+          math.min(current[j - 1] + 1, previous[j] + 1),
+          previous[j - 1] + cost,
+        ).toInt();
+      }
+      previous = current;
+    }
+    return previous[b.length];
+  }
+
+  int _locationTextScore(String query, Iterable<String> fields) {
+    final terms = _normaliseLocationText(query).split(' ').where((v) => v.isNotEmpty).toList();
+    final words = fields.expand((v) => _normaliseLocationText(v).split(' '))
+        .where((v) => v.length >= 2).toSet().toList();
+    if (terms.isEmpty || words.isEmpty) return 999;
+    var score = 0;
+    for (final term in terms) {
+      var best = 999;
+      for (final word in words) {
+        if (word == term) { best = 0; break; }
+        if (word.startsWith(term) || term.startsWith(word)) { best = math.min(best, 1).toInt(); continue; }
+        final allowed = term.length >= 7 ? 2 : 1;
+        if ((word.length - term.length).abs() <= allowed) {
+          best = math.min(best, _locationEditDistance(term, word)).toInt();
+        }
+      }
+      if (best > (term.length >= 7 ? 2 : 1)) return 999;
+      score += best;
+    }
+    return score;
+  }
+
+  Future<bool> _resolveTypedLocations() async {
+    Future<bool> resolve(bool isPickup) async {
+      final controller = isPickup ? pickup : destination;
+      if ((isPickup ? selectedPickup : selectedDrop) != null) return true;
+      final typed = controller.text.trim();
+      if (typed.isEmpty) return false;
+      await _searchPlaces(typed, isPickup, force: true);
+      if (!mounted) return false;
+      final options = isPickup ? pickupSuggestions : dropSuggestions;
+      if (options.isEmpty) {
+        _notice('Could not confidently match "$typed". Choose a nearby suggestion or adjust the spelling.', error: true);
+        return false;
+      }
+      final best = options.first;
+      controller.text = (best['label'] ?? typed).toString();
+      setState(() {
+        if (isPickup) { selectedPickup = best; pickupSuggestions = []; }
+        else { selectedDrop = best; dropSuggestions = []; }
+      });
+      return true;
+    }
+    // Resolve pickup first so drop suggestions can be ranked in the same city.
+    if (!await resolve(true)) return false;
+    if (!await resolve(false)) return false;
+    return true;
+  }
+
+  Future<void> _searchPlaces(String query, bool isPickup, {bool force = false}) async {
     final search = query.trim().toLowerCase();
     if (search.length < 2 || !mounted) return;
     final requestId = isPickup ? ++_pickupSearchRequestId : ++_dropSearchRequestId;
-    final cacheKey = '${isPickup ? 'pickup' : 'drop'}:$search';
+    final anchorKey = isPickup ? 'device' : '${selectedPickup?['lat']},${selectedPickup?['lon']}';
+    final cacheKey = '${isPickup ? 'pickup' : 'drop'}:$search:${isPickup ? 'device' : anchorKey}';
     final cached = _locationSearchCache[cacheKey];
     if (cached != null && cached.isNotEmpty) {
       setState(() {
-        if (isPickup && _pickupFocus.hasFocus && pickup.text.trim().toLowerCase() == search) {
+        if (isPickup && (force || _pickupFocus.hasFocus) && pickup.text.trim().toLowerCase() == search) {
           pickupSuggestions = cached;
           pickupSearchBusy = false;
         }
-        if (!isPickup && _dropFocus.hasFocus && destination.text.trim().toLowerCase() == search) {
+        if (!isPickup && (force || _dropFocus.hasFocus) && destination.text.trim().toLowerCase() == search) {
           dropSuggestions = cached;
           dropSearchBusy = false;
         }
@@ -4421,8 +4579,8 @@ const SizedBox(height: 10),
       return;
     }
     bool isCurrent() => mounted &&
-        (isPickup ? requestId == _pickupSearchRequestId && _pickupFocus.hasFocus && pickup.text.trim().toLowerCase() == search
-                   : requestId == _dropSearchRequestId && _dropFocus.hasFocus && destination.text.trim().toLowerCase() == search);
+        (isPickup ? requestId == _pickupSearchRequestId && (force || _pickupFocus.hasFocus) && pickup.text.trim().toLowerCase() == search
+                   : requestId == _dropSearchRequestId && (force || _dropFocus.hasFocus) && destination.text.trim().toLowerCase() == search);
     setState(() {
       if (isPickup) pickupSearchBusy = true;
       else dropSearchBusy = true;
@@ -4433,8 +4591,14 @@ const SizedBox(height: 10),
       if (!isCurrent()) return;
       final device = _cachedSearchPosition;
       final anchor = isPickup ? null : selectedPickup;
-      final lat = device?.latitude ?? (anchor?['lat'] as num?)?.toDouble();
-      final lon = device?.longitude ?? (anchor?['lon'] as num?)?.toDouble();
+      // Drop suggestions are centred on the selected pickup first, so nearby
+      // same-city apartments, layouts and landmarks outrank distant matches.
+      final lat = isPickup
+          ? device?.latitude
+          : (anchor?['lat'] as num?)?.toDouble() ?? device?.latitude;
+      final lon = isPickup
+          ? device?.longitude
+          : (anchor?['lon'] as num?)?.toDouble() ?? device?.longitude;
       // Never pretend the customer is in Bengaluru when GPS is unavailable.
       // Without a real origin, keep Photon relevance order and omit distance labels.
       final origin = lat != null && lon != null ? LatLng(lat, lon) : null;
@@ -4460,26 +4624,53 @@ const SizedBox(height: 10),
         if (code != 'in' && !(code.isEmpty && country == 'india')) continue;
         final coordinates = (feature['geometry'] as Map?)?['coordinates'] as List<dynamic>?;
         if (coordinates == null || coordinates.length < 2 || coordinates[0] is! num || coordinates[1] is! num) continue;
-        final name = (p['name'] ?? p['street'] ?? '').toString().trim();
+        final name = (p['name'] ?? p['street'] ?? p['locality'] ?? '').toString().trim();
+        final street = (p['street'] ?? '').toString().trim();
+        final suburb = (p['suburb'] ?? p['neighbourhood'] ?? p['quarter'] ?? '').toString().trim();
         final city = (p['city'] ?? p['district'] ?? p['county'] ?? '').toString().trim();
+        final district = (p['district'] ?? p['county'] ?? '').toString().trim();
         final state = (p['state'] ?? '').toString().trim();
-        final label = [name, city, state].where((v) => v.isNotEmpty).toSet().join(', ');
+        final landmark = (p['osm_value'] ?? p['type'] ?? '').toString().trim();
+        final label = [name, street == name ? '' : street, suburb, city, state]
+            .where((v) => v.isNotEmpty).toSet().join(', ');
         if (label.isEmpty) continue;
-        final words = [name, city, p['district'] ?? '', p['county'] ?? '', state].join(' ').toLowerCase().split(RegExp(r'[^a-z0-9]+'));
-        final terms = search.split(RegExp(r'\s+')).where((v) => v.isNotEmpty);
-        if (!terms.every((term) => words.any((word) => word.startsWith(term)))) continue;
+        final matchScore = _locationTextScore(search, [name, street, suburb, city, district, state, landmark]);
+        if (matchScore >= 999) continue;
         final point = LatLng((coordinates[1] as num).toDouble(), (coordinates[0] as num).toDouble());
         final km = origin == null ? null : distance.as(LengthUnit.Kilometer, origin, point);
         final key = '${label.toLowerCase()}:${point.latitude.toStringAsFixed(3)}:${point.longitude.toStringAsFixed(3)}';
         if (!seen.add(key)) continue;
+        final pickupCityRaw = (anchor?['city'] ?? '').toString().trim();
+        final resultCityRaw = city.trim().isNotEmpty ? city : district;
+        final pickupCity = _locationCityKey(
+          pickupCityRaw.isNotEmpty ? pickupCityRaw : (anchor?['district'] ?? '').toString(),
+        );
+        final resultCity = _locationCityKey(resultCityRaw);
+        final sameCity = !isPickup && pickupCity.isNotEmpty && resultCity.isNotEmpty &&
+            (pickupCity == resultCity || pickupCity.contains(resultCity) || resultCity.contains(pickupCity));
         places.add({
-          'label': label, 'lat': point.latitude, 'lon': point.longitude, 'city': city, 'state': state,
+          'label': label, 'name': name, 'lat': point.latitude, 'lon': point.longitude,
+          'city': city, 'district': district, 'suburb': suburb, 'state': state,
+          'landmark_type': landmark, '_match_score': matchScore, '_same_city': sameCity,
           if (km != null) '_km': km,
         });
       }
-      if (origin != null) {
-        places.sort((a, b) => (a['_km'] as double).compareTo(b['_km'] as double));
-      }
+      // City match is the first priority for a drop; then spelling relevance;
+      // then the nearest surrounding result. Pickup uses GPS proximity.
+      places.sort((a, b) {
+        if (!isPickup) {
+          final cityCompare = ((b['_same_city'] == true) ? 1 : 0)
+              .compareTo((a['_same_city'] == true) ? 1 : 0);
+          if (cityCompare != 0) return cityCompare;
+        }
+        // Once a candidate is a credible spelling match, proximity wins.
+        // This keeps same-city neighbourhoods and nearby landmarks at the top.
+        if (origin != null) {
+          final nearbyCompare = (a['_km'] as double).compareTo(b['_km'] as double);
+          if (nearbyCompare != 0) return nearbyCompare;
+        }
+        return (a['_match_score'] as int).compareTo(b['_match_score'] as int);
+      });
       if (!isCurrent()) return;
       _locationSearchCache[cacheKey] = places;
       if (_locationSearchCache.length > 80) _locationSearchCache.remove(_locationSearchCache.keys.first);
