@@ -104,8 +104,8 @@ internal class HeroInvitationOverlay(private val service: FloatingBubbleService)
         var startY = params.y
         var dragged = false
         val touchSlop = dp(8)
-        // A horizontal swipe dismisses the invitation. A vertical drag moves it
-        // freely without changing the booking's Accept/Ignore actions.
+        // A horizontal swipe in either direction dismisses the invitation.
+        // A vertical drag moves it freely without changing Accept/Ignore actions.
         root.setOnTouchListener { target, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
