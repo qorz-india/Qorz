@@ -143,6 +143,11 @@ begin
     and p.current_lat is not null
     and p.current_lng is not null
     and p.location_updated_at > now() - interval '5 minutes'
+    and not exists (
+      select 1 from public.driver_wallets w
+      where w.driver_user_id = p.user_id
+        and (w.is_online_blocked = true or w.balance < -200)
+    )
     and public.qorz_partner_distance_km(
       p.current_lat, p.current_lng, v_pickup_lat, v_pickup_lng
     ) <= 5
