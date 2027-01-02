@@ -1701,7 +1701,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit, onStartupReady: () -> U
                         label = "partnerTabSlide"
                     ) { animatedTab ->
                     when {
-                        loading -> Box(
+                        (loading && p == null) || pendingAcceptedBookingId.isNotBlank() -> Box(
                             Modifier.fillMaxSize().padding(22.dp),
                             contentAlignment = Alignment.Center
                         ) {
