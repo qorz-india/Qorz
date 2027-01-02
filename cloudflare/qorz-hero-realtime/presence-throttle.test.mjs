@@ -88,3 +88,18 @@ test("missing, invalid, and expired pending dispatches start a fresh round", () 
   assert.equal(classifyPendingDispatch({ expiresAt: "invalid" }, 1000), "new");
   assert.equal(classifyPendingDispatch({ expiresAt: 1000 }, 1000), "new");
 });
+
+
+test("serializes concurrent state transitions for the same booking", async () => {
+  const { withKeyedLock } = await import("./dispatch-idempotency.js");
+  const locks = new Map(); const order = []; let releaseFirst;
+  const first = withKeyedLock(locks, "booking-1", async () => { order.push("first-start"); await new Promise((resolve) => { releaseFirst = resolve; }); order.push("first-end"); return "first"; });
+  const second = withKeyedLock(locks, "booking-1", async () => { order.push("second"); return "second"; });
+  const unrelated = withKeyedLock(locks, "booking-2", async () => { order.push("unrelated"); });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(order, ["first-start", "unrelated"]);
+  releaseFirst();
+  assert.deepEqual(await Promise.all([first, second, unrelated]), ["first", "second", undefined]);
+  assert.deepEqual(order, ["first-start", "unrelated", "first-end", "second"]);
+  assert.equal(locks.size, 0);
+});
