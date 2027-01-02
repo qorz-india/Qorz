@@ -1633,7 +1633,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         distanceKm: routeKm ?? 0,
         scheduledAt: isDriver && driverStartDate != null && driverStartTime != null ? DateTime(driverStartDate!.year, driverStartDate!.month, driverStartDate!.day, driverStartTime!.hour, driverStartTime!.minute) : bookingMode == 'advance' ? scheduledAt : null,
       );
-      final pendingRequestId = await data.pendingBookingRequestId(uid);
+      final createdRequestId = await data.pendingBookingRequestId(uid);
       if (!mounted) return;
       if (item.isCancelled || item.isCompleted) {
         if (pendingRequestId != null && pendingRequestId.isNotEmpty) {
