@@ -1,0 +1,94 @@
+name: Atomic Hero subscription billing marker
+on:
+  push:
+    branches:
+      - fix/retry-pending-hero-subscription-charge-20270102
+    paths:
+      - 'supabase/migrations/20270102170000_atomic_hero_subscription_billing_marker.sql'
+      - '.github/workflows/subscription-billing-marker-check.yml'
+  pull_request:
+    branches:
+      - backend-production-20261231
+    paths:
+      - 'supabase/migrations/20270102170000_atomic_hero_subscription_billing_marker.sql'
+      - '.github/workflows/subscription-billing-marker-check.yml'
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: qorz_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d qorz_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Verify atomic marker update and service-role-only access
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d qorz_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon;
+          CREATE ROLE authenticated;
+          CREATE ROLE service_role;
+          CREATE TABLE public.bookings (
+            id uuid PRIMARY KEY,
+            assigned_driver_id uuid NOT NULL,
+            status text NOT NULL,
+            booking_details jsonb
+          );
+          INSERT INTO public.bookings VALUES (
+            '00000000-0000-0000-0000-000000000001',
+            '10000000-0000-0000-0000-000000000001',
+            'completed',
+            '{"subscription_billing_pending":true,"trip_metadata":"keep-me"}'::jsonb
+          );
+          SQL
+          psql -h localhost -U postgres -d qorz_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270102170000_atomic_hero_subscription_billing_marker.sql
+          psql -h localhost -U postgres -d qorz_test -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF has_function_privilege('anon','public.qorz_set_booking_subscription_billing_pending(uuid,uuid,boolean)','EXECUTE')
+              OR has_function_privilege('authenticated','public.qorz_set_booking_subscription_billing_pending(uuid,uuid,boolean)','EXECUTE')
+              OR NOT has_function_privilege('service_role','public.qorz_set_booking_subscription_billing_pending(uuid,uuid,boolean)','EXECUTE') THEN
+              RAISE EXCEPTION 'Unexpected billing-marker RPC privileges';
+            END IF;
+          END
+          $$;
+          -- Simulate another writer adding metadata after the initial read.
+          UPDATE public.bookings
+          SET booking_details = booking_details || '{"concurrent_chat_key":"survives"}'::jsonb
+          WHERE id='00000000-0000-0000-0000-000000000001';
+          SET ROLE service_role;
+          SELECT public.qorz_set_booking_subscription_billing_pending(
+            '00000000-0000-0000-0000-000000000001',
+            '10000000-0000-0000-0000-000000000001',
+            false
+          );
+          RESET ROLE;
+          DO $$
+          BEGIN
+            IF (SELECT booking_details->>'subscription_billing_pending' FROM public.bookings
+                WHERE id='00000000-0000-0000-0000-000000000001') <> 'false'
+              OR (SELECT booking_details->>'trip_metadata' FROM public.bookings
+                  WHERE id='00000000-0000-0000-0000-000000000001') <> 'keep-me'
+              OR (SELECT booking_details->>'concurrent_chat_key' FROM public.bookings
+                  WHERE id='00000000-0000-0000-0000-000000000001') <> 'survives' THEN
+              RAISE EXCEPTION 'Atomic marker update lost unrelated booking_details metadata';
+            END IF;
+          END
+          $$;
+          SELECT 'PASS: marker settled and unrelated booking metadata preserved' AS result;
+          SQL
