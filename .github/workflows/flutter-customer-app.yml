@@ -220,10 +220,10 @@ jobs:
       - name: Run Flutter tests
         run: flutter test
       - name: Set up Shorebird
-        if: github.event_name == 'workflow_dispatch' && inputs.build_engine == 'shorebird'
+        if: (github.event_name == 'workflow_dispatch' && inputs.build_engine == 'shorebird') || (github.event_name == 'push' && github.event.head_commit.message == 'Start Shorebird Customer baseline release')
         uses: shorebirdtech/setup-shorebird@v1
       - name: Verify Shorebird release state
-        if: github.event_name == 'workflow_dispatch' && inputs.build_engine == 'shorebird'
+        if: (github.event_name == 'workflow_dispatch' && inputs.build_engine == 'shorebird') || (github.event_name == 'push' && github.event.head_commit.message == 'Start Shorebird Customer baseline release')
         env:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
         run: |
@@ -234,7 +234,7 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.build_engine != 'shorebird'
         run: flutter build apk --release --target-platform android-arm64
       - name: Publish ARM64 Shorebird baseline release
-        if: github.event_name == 'workflow_dispatch' && inputs.build_engine == 'shorebird'
+        if: (github.event_name == 'workflow_dispatch' && inputs.build_engine == 'shorebird') || (github.event_name == 'push' && github.event.head_commit.message == 'Start Shorebird Customer baseline release')
         env:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
         run: shorebird release android --artifact apk --target-platform android-arm64
