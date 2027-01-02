@@ -1638,8 +1638,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         data.dispatchCustomerBooking(item.id).then<void>((_) {}).catchError((_) {});
         await showDialog<void>(context: context, barrierDismissible: true, builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: const Text('Waiting for Hero assignment', style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
-          content: const Text('Your driver booking has been submitted. Spare Driver Heroes can view it under Available Bookings and choose to accept it. QORZ will notify you when a Hero is assigned.'),
+          title: const Text('Driver Booking request submitted', style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
+          content: const Text('Your request is now available to nearby Spare Driver Heroes. They can review it and voluntarily accept it. QORZ will notify you when a Hero accepts.'),
           actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
         ));
       } else if (bookingMode == 'instant') {
