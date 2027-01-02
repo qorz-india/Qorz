@@ -60,7 +60,7 @@ class FloatingBubbleService : Service() {
         const val ACTION_PUSH_BOOKING = "in.qorz.hero.PUSH_BOOKING"
         private const val CHANNEL_ID = "qorz_booking_reminder"
         private const val NOTIFICATION_ID = 2401
-        private const val BOOKING_ALERT_CHANNEL_ID = "qorz_booking_invitation"
+        private const val BOOKING_ALERT_CHANNEL_ID = "qorz_booking_alert"
         private const val SOCKET_URL = "wss://hero.qorz.in/ws/partner"
         private const val TAG = "BOOKING"
         private const val BOOKING_RECOVERY_GRACE_MS = 10_000L
@@ -242,22 +242,24 @@ class FloatingBubbleService : Service() {
                 setAppForeground(false)
                 setBubbleShouldShow(true)
                 showBubble()
-                // A booking received while foregrounded must still become the
-                // 40% invitation overlay when the Hero app is backgrounded.
+                // Preserve the same invitation overlay as the Hero app moves to background.
                 QorzBookingEvents.current.value?.let { booking ->
                     if (booking.optString("booking_id") == activeBookingId) {
-                        if (Settings.canDrawOverlays(this)) invitationOverlay.show(booking)
-                        else showBookingNotification(booking)
+                        if (!invitationOverlay.show(booking)) showBookingNotification(booking)
                     }
                 }
             }
             ACTION_APP_FOREGROUND, ACTION_ENABLE -> {
                 setAppForeground(true)
-                // Hero foreground owns the booking UI: no floating shortcut or system
-                // invitation overlay may sit above the open app.
+                // Keep the same booking invitation overlay visible over the foreground
+                // app; only the floating shortcut is background-only.
                 setBubbleShouldShow(false)
-                invitationOverlay.hide()
                 removeBubble()
+                QorzBookingEvents.current.value?.let { booking ->
+                    if (booking.optString("booking_id") == activeBookingId) {
+                        if (!invitationOverlay.show(booking)) showBookingNotification(booking)
+                    }
+                }
             }
             ACTION_RECOVER, null -> {
                 // START_STICKY restarts the service with a null intent after process death.
@@ -626,15 +628,17 @@ class FloatingBubbleService : Service() {
             if (!stored) Log.e(TAG, "Could not durably persist pending booking invitation")
         }
         QorzBookingEvents.current.value = JSONObject(data.toString())
-        if (!appForeground) {
-            startBookingToneAndVibration()
-            handler.post {
-                if (activeBookingId != bookingId) return@post
-                if (Settings.canDrawOverlays(this)) invitationOverlay.show(data)
-                else showBookingNotification(data)
-            }
+        // A new booking must alert the Hero in both foreground and background.
+        // The overlay is shared across app states; audio/vibration must be too.
+        startBookingToneAndVibration()
+        // One invitation surface for both app states: the WindowManager overlay
+        // stays on top of the Hero activity when open and remains the same card
+        // when the activity is backgrounded or removed from Recents.
+        handler.post {
+            if (activeBookingId != bookingId) return@post
+            if (!invitationOverlay.show(data)) showBookingNotification(data)
         }
-        Log.i(TAG, if (appForeground) "Pending invitation restored to foreground app" else "Pending invitation delivered to background overlay or notification fallback")
+        Log.i(TAG, "Booking invitation delivered through the shared overlay")
     }
 
     private fun startBookingToneAndVibration() {
@@ -723,6 +727,8 @@ class FloatingBubbleService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(BOOKING_ALERT_CHANNEL_ID, "QORZ new booking invitations", NotificationManager.IMPORTANCE_HIGH)
             channel.description = "Alerts for new QORZ bookings when the floating invitation overlay is unavailable."
+            channel.enableVibration(true)
+            channel.vibrationPattern = longArrayOf(0, 900, 350, 900, 350)
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
     }

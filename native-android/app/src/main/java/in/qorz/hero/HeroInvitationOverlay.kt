@@ -11,8 +11,6 @@ import android.widget.*
 import org.json.JSONObject
 
 // One shared layout contract for the foreground invitation and background system overlay.
-internal const val HERO_INVITATION_HEIGHT_FRACTION = 0.40f
-
 internal object HeroAlertText {
     private val words = mapOf(
         "NEW BOOKING" to listOf("ಹೊಸ ಬುಕ್ಕಿಂಗ್","नई बुकिंग","புதிய முன்பதிவு","కొత్త బుకింగ్"),
@@ -68,10 +66,10 @@ internal class HeroInvitationOverlay(private val service: FloatingBubbleService)
     fun hide(){ view?.let{runCatching{wm.removeView(it)}};view=null }
     private fun dp(v:Int)=(v*service.resources.displayMetrics.density).toInt()
     private fun text(s:String,size:Float,bold:Boolean=false)=TextView(service).apply { text=s;textSize=size;setTextColor(Color.BLACK); if(bold)setTypeface(null,Typeface.BOLD) }
-    fun show(j:JSONObject){
+    fun show(j:JSONObject): Boolean {
         hide()
-        if(!Settings.canDrawOverlays(service))return
-        val id=j.optString("booking_id"); if(id.isBlank())return
+        if(!Settings.canDrawOverlays(service))return false
+        val id=j.optString("booking_id"); if(id.isBlank())return false
         val root=LinearLayout(service).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(18),dp(12),dp(18),dp(12));gravity=Gravity.CENTER_VERTICAL;background=android.graphics.drawable.GradientDrawable().apply{setColor(Color.rgb(255,239,220));cornerRadius=dp(22).toFloat();setStroke(dp(2),Color.rgb(245,110,22))}}
         val top=LinearLayout(service).apply{gravity=Gravity.CENTER_VERTICAL}
         top.addView(text(HeroAlertText.t(service,"NEW BOOKING"),17f,true),LinearLayout.LayoutParams(0,-2,1f))
@@ -97,9 +95,17 @@ internal class HeroInvitationOverlay(private val service: FloatingBubbleService)
         row.addView(ignore,LinearLayout.LayoutParams(0,dp(48),1f).apply{leftMargin=dp(6)})
         root.addView(row,LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8)})
         val m=service.resources.displayMetrics
-        val scroll=ScrollView(service).apply { isFillViewport=true; addView(root,android.widget.FrameLayout.LayoutParams(-1,android.widget.FrameLayout.LayoutParams.WRAP_CONTENT)) }
-        val params=WindowManager.LayoutParams(m.widthPixels-dp(24),(m.heightPixels * HERO_INVITATION_HEIGHT_FRACTION).toInt(),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.TOP or Gravity.CENTER_HORIZONTAL;y=dp(48)}
-        try{wm.addView(scroll,params);view=scroll}catch(_:Exception){view=null}
+        val scroll=ScrollView(service).apply { isFillViewport=false; addView(root,android.widget.FrameLayout.LayoutParams(-1,android.widget.FrameLayout.LayoutParams.WRAP_CONTENT)) }
+        val params=WindowManager.LayoutParams(m.widthPixels-dp(24),WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.TOP or Gravity.CENTER_HORIZONTAL;y=dp(48)}
+        return try {
+            wm.addView(scroll,params)
+            view=scroll
+            true
+        } catch (error: Exception) {
+            view=null
+            android.util.Log.w("QORZ_HERO_OVERLAY", "Could not attach booking overlay; using notification fallback", error)
+            false
+        }
     }
 }
 
