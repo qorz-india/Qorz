@@ -43,6 +43,7 @@ test("offline transition is queued behind an in-flight online write", async () =
   releaseOnline();
   await Promise.all([online, offline]);
   assert.deepEqual(order, ["online-start", "online-end", "offline"]);
+  assert.equal(writes.has("hero-1"), false);
 });
 
 test("offline write still runs if the preceding online write rejects", async () => {
@@ -59,6 +60,7 @@ test("offline write still runs if the preceding online write rejects", async () 
   await assert.rejects(online);
   assert.equal(await offline, "saved");
   assert.deepEqual(order, ["online", "offline"]);
+  assert.equal(writes.has("hero-2"), false);
 });
 
 test("two offline transitions remain serialized", async () => {
@@ -72,4 +74,35 @@ test("two offline transitions remain serialized", async () => {
   });
   await Promise.all([first, second]);
   assert.deepEqual(order, ["offline-1", "offline-2"]);
+  assert.equal(writes.has("hero-3"), false);
+});
+
+test("successful online write releases the lock for the next GPS update", async () => {
+  const writes = new Map();
+  const order = [];
+  const first = queuePresenceWrite(writes, "hero-4", true, async () => {
+    order.push("online-1");
+    return "saved-1";
+  });
+  assert.equal(await first, "saved-1");
+  assert.equal(writes.has("hero-4"), false);
+  const second = queuePresenceWrite(writes, "hero-4", true, async () => {
+    order.push("online-2");
+    return "saved-2";
+  });
+  assert.equal(await second, "saved-2");
+  assert.deepEqual(order, ["online-1", "online-2"]);
+  assert.equal(writes.has("hero-4"), false);
+});
+
+test("failed online write also releases the lock for a later retry", async () => {
+  const writes = new Map();
+  const failed = queuePresenceWrite(writes, "hero-5", true, async () => {
+    throw new Error("temporary failure");
+  });
+  await assert.rejects(failed);
+  assert.equal(writes.has("hero-5"), false);
+  const retry = queuePresenceWrite(writes, "hero-5", true, async () => "retried");
+  assert.equal(await retry, "retried");
+  assert.equal(writes.has("hero-5"), false);
 });
