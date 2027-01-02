@@ -4585,10 +4585,13 @@ const SizedBox(height: 10),
               .compareTo((a['_same_city'] == true) ? 1 : 0);
           if (cityCompare != 0) return cityCompare;
         }
-        final matchCompare = (a['_match_score'] as int).compareTo(b['_match_score'] as int);
-        if (matchCompare != 0) return matchCompare;
-        if (origin != null) return (a['_km'] as double).compareTo(b['_km'] as double);
-        return 0;
+        // Once a candidate is a credible spelling match, proximity wins.
+        // This keeps same-city neighbourhoods and nearby landmarks at the top.
+        if (origin != null) {
+          final nearbyCompare = (a['_km'] as double).compareTo(b['_km'] as double);
+          if (nearbyCompare != 0) return nearbyCompare;
+        }
+        return (a['_match_score'] as int).compareTo(b['_match_score'] as int);
       });
       if (!isCurrent()) return;
       _locationSearchCache[cacheKey] = places;
