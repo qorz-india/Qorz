@@ -149,7 +149,9 @@ jobs:
               fitted.thumbnail((round(size*fraction),round(size*fraction)), Image.Resampling.LANCZOS)
               canvas.alpha_composite(fitted, ((size-fitted.width)//2,(size-fitted.height)//2))
               return canvas
-          bubble = render_customer_bubble(512, .94)
+          # Keep the generated bubble canvas at the original Customer icon resolution.
+          bubble = render_customer_bubble(customer_side, .94)
+          assert bubble.size == customer_icon.size, f'Floating bubble resolution changed: {bubble.size}'
           bubble.save(folder/'qorz_hero_floating_bubble.png', optimize=True)
           for ext in ('png','webp'): (folder/f'qorz_main_logo_vertical_new.{ext}').unlink(missing_ok=True)
           logo.save(folder/'qorz_main_logo_vertical_new.webp',lossless=True,method=6)
