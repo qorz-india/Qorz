@@ -430,10 +430,10 @@ class CustomerDataService {
   Future<bool> dispatchCustomerBooking(String bookingId) async {
     final token = await _validAccessToken();
     try {
-      // New-booking requests pass through the authenticated Edge Function and live Hero WebSocket.
-      // Driver Booking remains a voluntary marketplace request; it is never auto-assigned.
-      // If no Hero accepts immediately, the request stays available in the Hero booking list.
-      // Do not bypass the Edge Function with /ws/dispatch.
+      // New-booking notifications must pass through Supabase so both live WebSocket and FCM delivery run.
+      // The authenticated Edge Function performs both live WebSocket dispatch
+      // and FCM delivery, so Heroes still receive new-booking pushes when the
+      // app is backgrounded or closed. Do not bypass it with /ws/dispatch.
       final response = await _qorzHttp.post(
         Uri.parse('$_url/functions/v1/notify-partner-booking'),
         headers: {
