@@ -245,8 +245,7 @@ class FloatingBubbleService : Service() {
                 // Preserve the same invitation overlay as the Hero app moves to background.
                 QorzBookingEvents.current.value?.let { booking ->
                     if (booking.optString("booking_id") == activeBookingId) {
-                        if (Settings.canDrawOverlays(this)) invitationOverlay.show(booking)
-                        else showBookingNotification(booking)
+                        if (!invitationOverlay.show(booking)) showBookingNotification(booking)
                     }
                 }
             }
@@ -258,8 +257,7 @@ class FloatingBubbleService : Service() {
                 removeBubble()
                 QorzBookingEvents.current.value?.let { booking ->
                     if (booking.optString("booking_id") == activeBookingId) {
-                        if (Settings.canDrawOverlays(this)) invitationOverlay.show(booking)
-                        else showBookingNotification(booking)
+                        if (!invitationOverlay.show(booking)) showBookingNotification(booking)
                     }
                 }
             }
@@ -636,8 +634,7 @@ class FloatingBubbleService : Service() {
         // when the activity is backgrounded or removed from Recents.
         handler.post {
             if (activeBookingId != bookingId) return@post
-            if (Settings.canDrawOverlays(this)) invitationOverlay.show(data)
-            else showBookingNotification(data)
+            if (!invitationOverlay.show(data)) showBookingNotification(data)
         }
         Log.i(TAG, "Booking invitation delivered through the shared overlay")
     }
