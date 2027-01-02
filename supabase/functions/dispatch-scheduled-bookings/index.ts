@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
     .not("scheduled_at", "is", null)
     // Driver Bookings enter the voluntary marketplace immediately at creation;
     // this timed cab-dispatch worker must not send a second invitation.
-    .not("service_type", "ilike", "driver_%")
+    .not("service_type", "ilike", "%driver%")
     .gte("scheduled_at", windowStart)
     .lte("scheduled_at", windowEnd)
     .order("scheduled_at", { ascending: true })
