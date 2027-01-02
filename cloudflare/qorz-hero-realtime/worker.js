@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { shouldPersistPresence } from "./presence-throttle.js";
+import { shouldPersistPresence, queuePresenceWrite } from "./presence-throttle.js";
 
 const SUPABASE_URL = "https://wuoxlqhjguyvbehfhlot.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-";
@@ -258,14 +258,8 @@ export class PartnerHub extends DurableObject {
     const lastPersistedAt = Number(state.lastPersistedAt || 0);
     if (online && !shouldPersistPresence(lastPersistedAt, now)) return null;
 
-    // Do not queue every GPS event behind a slow request. A later event will retry
-    // after the in-flight write finishes; offline transitions wait and persist immediately.
-    const inFlight = this.presenceWrites.get(state.userId);
-    if (inFlight) {
-      if (online) return null;
-      await inFlight.catch(() => null);
-    }
-
+    // Drop redundant online GPS writes, but serialize offline transitions
+    // behind any in-flight write without leaving an interleaving race window.
     const body = { action: "presence", online };
     if (online && Number.isFinite(state.lat) && Number.isFinite(state.lng)) {
       body.latitude = state.lat;
@@ -273,7 +267,7 @@ export class PartnerHub extends DurableObject {
       body.bearing = Number(state.bearing || 0);
       body.speed = Number(state.speed || 0);
     }
-    const write = (async () => {
+    const write = queuePresenceWrite(this.presenceWrites, state.userId, online, async () => {
       const response = await fetch("https://hero.qorz.in/api/partner/native-push", {
         method: "POST",
         headers: {
@@ -288,8 +282,8 @@ export class PartnerHub extends DurableObject {
         return null;
       }
       return Date.now();
-    })();
-    this.presenceWrites.set(state.userId, write);
+    });
+    if (!write) return null;
     try {
       return await write;
     } catch (error) {
