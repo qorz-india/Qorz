@@ -303,7 +303,7 @@ class CustomerDataService {
     return CustomerBooking.fromJson(Map<String, dynamic>.from(rows.first as Map));
   }
 
-  Future<void> _clearPendingBookingRequest(String userId, String requestId) async {
+  Future<void> clearPendingBookingRequest(String userId, String requestId) async {
     final requestKey = 'customer_pending_booking_request_id_$userId';
     final fingerprintKey = 'customer_pending_booking_payload_fingerprint_$userId';
     try {
@@ -351,7 +351,7 @@ class CustomerDataService {
       // otherwise a later legitimate repeat booking could return an old trip.
       final previousBooking = await _findBookingByRequestId(userId, requestId);
       if (previousBooking != null) {
-        await _clearPendingBookingRequest(userId, requestId);
+        await clearPendingBookingRequest(userId, requestId);
         if (!previousBooking.isCancelled && !previousBooking.isCompleted) {
           return previousBooking;
         }
@@ -381,20 +381,18 @@ class CustomerDataService {
         final rows = jsonDecode(response.body) as List<dynamic>;
         if (rows.isEmpty) throw Exception('Server did not return the new booking.');
         final booking = CustomerBooking.fromJson(Map<String, dynamic>.from(rows.first as Map));
-        await _clearPendingBookingRequest(userId, requestId);
         return booking;
       }
       // A duplicate key means an earlier attempt may already have committed.
       if (response.statusCode == 409 || response.statusCode >= 500) {
         final existing = await _findBookingByRequestId(userId, requestId);
         if (existing != null) {
-          await _clearPendingBookingRequest(userId, requestId);
           return existing;
         }
       }
       if (response.statusCode >= 400 && response.statusCode < 500 && response.statusCode != 409) {
         // A definite client rejection cannot have created the booking.
-        await _clearPendingBookingRequest(userId, requestId);
+        await clearPendingBookingRequest(userId, requestId);
       }
       throw Exception(_error(response));
     } catch (error) {
@@ -403,7 +401,7 @@ class CustomerDataService {
       try {
         final existing = await _findBookingByRequestId(userId, requestId);
         if (existing != null) {
-          await _clearPendingBookingRequest(userId, requestId);
+          await clearPendingBookingRequest(userId, requestId);
           return existing;
         }
       } catch (_) {
