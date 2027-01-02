@@ -66,6 +66,8 @@ jobs:
               if active_start < 0:
                   active_start = source.find("  Future<bool> hasActiveBooking(")
               active_end = source.find("\n  String _newBookingRequestId()", active_start)
+              if active_end < 0:
+                  active_end = source.find("\n  Future<CustomerBooking> createBooking(", active_start)
               if active_start < 0 or active_end < 0:
                   raise SystemExit("Active-booking guard method boundary is missing.")
               source = source[:active_start] + source[active_end:]
