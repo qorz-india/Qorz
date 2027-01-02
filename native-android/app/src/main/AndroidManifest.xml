@@ -19,7 +19,7 @@
         android:label="QORZ Hero"
         android:icon="@mipmap/qorz_hero_launcher"
         android:roundIcon="@mipmap/qorz_hero_launcher"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:theme="@style/QorzHeroTheme"
         android:usesCleartextTraffic="false">
         <service
             android:name=".QorzFirebaseMessagingService"

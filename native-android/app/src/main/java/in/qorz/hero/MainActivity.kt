@@ -69,7 +69,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
+import org.json.JSONArray
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -978,8 +980,10 @@ private fun QorzHeroApp() {
         }
     }
 
-    LaunchedEffect(showSplash) {
-        if (showSplash) {
+    LaunchedEffect(showSplash, showDashboard) {
+        // Keep the splash over an existing session until the first dashboard, wallet
+        // and trip snapshots have completed. Fresh login/permission flow stays brief.
+        if (showSplash && !showDashboard) {
             kotlinx.coroutines.delay(2200)
             showSplash = false
         }
@@ -1058,11 +1062,14 @@ private fun QorzHeroApp() {
                 showDashboard -> Box(Modifier.fillMaxSize()) {
                     // Keep the authenticated dashboard and MapLibre view mounted beneath the splash.
                     // This prevents a second initialization when the splash overlay disappears.
-                    PartnerDashboardScreen(onLogout = { activity.logoutPartner { showDashboard = false } })
+                    PartnerDashboardScreen(
+                        onLogout = { activity.logoutPartner { showDashboard = false } },
+                        onStartupReady = { showSplash = false }
+                    )
                     if (showSplash) SplashScreen()
                 }
                 showSplash -> SplashScreen()
-                else -> PartnerLoginScreen(onLoginSuccess = { showDashboard = true })
+                else -> PartnerLoginScreen(onLoginSuccess = { showSplash = true; showDashboard = true })
             }
         }
     }
@@ -1133,7 +1140,7 @@ private fun SplashScreen() {
     }
 }
 
-private enum class PartnerTab(val label: String) { HOME("Home"), EARNINGS("Earnings"), REWARDS("Rewards"), TRIPS("My Trips"), ACCOUNT("Account") }
+private enum class PartnerTab(val label: String) { HOME("Home"), EARNINGS("Earnings"), REWARDS("Rewards"), AVAILABLE_BOOKINGS("Available Bookings"), TRIPS("My Trips"), ACCOUNT("Account") }
 
 @Composable
 private fun PartnerBellIcon() {
@@ -1175,7 +1182,7 @@ private fun PartnerNotificationsContent(onBack: () -> Unit) {
 }
 
 @Composable
-private fun PartnerDashboardScreen(onLogout: () -> Unit) {
+private fun PartnerDashboardScreen(onLogout: () -> Unit, onStartupReady: () -> Unit) {
     val activity = androidx.compose.ui.platform.LocalContext.current as MainActivity
     val scope = rememberCoroutineScope()
     val liveConfig = activity.heroLiveConfig
@@ -1184,9 +1191,34 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         activity.refreshHeroLiveConfig()
     }
     var loading by remember { mutableStateOf(true) }
+    var startupDashboardLoaded by remember { mutableStateOf(false) }
+    var startupWalletLoaded by remember { mutableStateOf(false) }
+    var startupTripsLoaded by remember { mutableStateOf(false) }
+    var startupReadyReported by remember { mutableStateOf(false) }
+    fun reportStartupReadyIfComplete() {
+        if (!startupReadyReported && startupDashboardLoaded && startupWalletLoaded && startupTripsLoaded) {
+            startupReadyReported = true
+            onStartupReady()
+        }
+    }
     var message by remember { mutableStateOf("") }
     var partner by remember { mutableStateOf<JSONObject?>(null) }
     var activeBooking by remember { mutableStateOf<JSONObject?>(null) }
+    var availableBookings by remember { mutableStateOf(JSONArray()) }
+    suspend fun refreshAvailableDriverBookings() {
+        try {
+            val listResult = kotlinx.coroutines.withTimeout(8_000) {
+                activity.authenticatedGet("/api/partner/available-driver-bookings")
+            }
+            if (listResult.ok) {
+                availableBookings = listResult.body.optJSONArray("availableBookings") ?: JSONArray()
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Marketplace loading is secondary; never block dashboard or splash readiness.
+        }
+    }
     var tripOtp by remember { mutableStateOf("") }
     var tripActionBusy by remember { mutableStateOf(false) }
     var tripBill by remember { mutableStateOf<JSONObject?>(null) }
@@ -1210,11 +1242,27 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
     var pendingAcceptedBookingId by remember {
         mutableStateOf(activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).getString("active_booking_id", "").orEmpty())
     }
-    LaunchedEffect(liveConfig.rewardsVisible) { if (!liveConfig.rewardsVisible && selected == PartnerTab.REWARDS) selected = PartnerTab.HOME }
+    LaunchedEffect(liveConfig.rewardsVisible, partner?.optString("partnerType")) {
+        val spare = partner?.optString("partnerType").equals("spare_driver", true)
+        if (spare && selected == PartnerTab.REWARDS) selected = PartnerTab.AVAILABLE_BOOKINGS
+        if (!spare && selected == PartnerTab.AVAILABLE_BOOKINGS) selected = PartnerTab.HOME
+        if (!spare && !liveConfig.rewardsVisible && selected == PartnerTab.REWARDS) selected = PartnerTab.HOME
+    }
     var showNotifications by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
     var showBatteryOptimizationDialog by remember { mutableStateOf(false) }
     var online by remember { mutableStateOf(activity.isPartnerOnline()) }
+    LaunchedEffect(partner?.optString("partnerType"), online, selected) {
+        if (partner?.optString("partnerType").equals("spare_driver", true) &&
+            online && selected == PartnerTab.AVAILABLE_BOOKINGS) {
+            // Refresh immediately on Home/Online entry, then keep the voluntary list current.
+            refreshAvailableDriverBookings()
+            while (true) {
+                kotlinx.coroutines.delay(30_000)
+                refreshAvailableDriverBookings()
+            }
+        }
+    }
     val liveBooking by QorzBookingEvents.current.collectAsState()
     val openTripBookingId by QorzBookingEvents.openTripBookingId.collectAsState()
     val openChatBookingId by QorzBookingEvents.openChatBookingId.collectAsState()
@@ -1399,7 +1447,11 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         } catch (e: kotlinx.coroutines.CancellationException) { throw e
         } catch (e: Exception) {
             walletError = e.message ?: "Could not refresh wallet."
-        } finally { walletLoading = false }
+        } finally {
+            walletLoading = false
+            startupWalletLoaded = true
+            reportStartupReadyIfComplete()
+        }
     }
     suspend fun refreshTrips(force: Boolean = false) = tripsRefreshMutex.withLock {
         if (!force && tripsData != null) return@withLock
@@ -1422,6 +1474,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             tripsError = e.message ?: "Could not load completed trips."
         } finally {
             tripsLoading = false
+            startupTripsLoaded = true
+            reportStartupReadyIfComplete()
         }
     }
     var dashboardRefreshing by remember { mutableStateOf(false) }
@@ -1436,6 +1490,9 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                 partner = result.body.optJSONObject("partner") ?: partner
                 // The server response is authoritative for active-trip state.
                 activeBooking = result.body.optJSONObject("activeBooking")
+                if (!partner?.optString("partnerType").equals("spare_driver", true)) {
+                    availableBookings = JSONArray()
+                }
                 if (partner == null) message = "Dashboard data was empty." else message = ""
             } else {
                 message = result.message
@@ -1447,7 +1504,11 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         } catch (e: Exception) {
             message = e.message ?: "Could not load dashboard."
         } finally {
-            if (showLoader) loading = false
+            if (showLoader) {
+                loading = false
+                startupDashboardLoaded = true
+                reportStartupReadyIfComplete()
+            }
             dashboardRefreshing = false
         }
         succeeded
@@ -1458,39 +1519,49 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         if (activeBooking?.optString("id") == bookingId) {
             pendingAcceptedBookingId = ""
             loading = false
+            startupDashboardLoaded = true
+            reportStartupReadyIfComplete()
             activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).edit().remove("active_booking_id").apply()
             return
         }
         if (acceptedBookingRecoveryJob?.isActive == true && pendingAcceptedBookingId == bookingId) return
         acceptedBookingRecoveryJob?.cancel()
         pendingAcceptedBookingId = bookingId
-        loading = true
-        message = QorzI18n.t("Opening your accepted booking…")
+        // The acceptance action has already succeeded. Never keep the whole dashboard
+        // behind a spinner while refreshing the trip snapshot; show the screen immediately
+        // and reconcile the exact booking quietly in the background.
+        loading = false
+        message = QorzI18n.t("Booking accepted. Loading trip details…")
         activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE)
             .edit().putString("active_booking_id", bookingId).apply()
         acceptedBookingRecoveryJob = scope.launch {
-            var confirmed = false
-            // A successful dashboard HTTP response is NOT proof that this specific booking
-            // has been accepted. Keep the pending ID until the exact trip appears.
-            for (attempt in 0 until 12) {
-                refresh(showLoader = false)
-                if (activeBooking?.optString("id") == bookingId) {
-                    confirmed = true
-                    break
+            try {
+                // Background-only recovery: it must not block the Hero or show a full-screen
+                // loader. Stop as soon as the accepted booking appears.
+                for (attempt in 0 until 3) {
+                    kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                        refresh(showLoader = false)
+                    }
+                    if (activeBooking?.optString("id") == bookingId) {
+                        pendingAcceptedBookingId = ""
+                        message = ""
+                        activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE)
+                            .edit().remove("active_booking_id").putString("active_booking_id", bookingId).apply()
+                        break
+                    }
+                    if (attempt < 2) kotlinx.coroutines.delay(500)
                 }
-                kotlinx.coroutines.delay(750)
-            }
-            if (confirmed || activeBooking?.optString("id") == bookingId) {
-                pendingAcceptedBookingId = ""
+                startupDashboardLoaded = true
+                reportStartupReadyIfComplete()
+                if (pendingAcceptedBookingId == bookingId &&
+                    activeBooking?.optString("id") != bookingId) {
+                    // Keep the accepted ID for the next quiet retry/reconnect, but leave
+                    // the dashboard usable with a non-blocking status message.
+                    message = QorzI18n.t("Booking accepted. Trip details are still syncing.")
+                }
+            } finally {
+                // Defensive invariant: background recovery never owns the page spinner.
                 loading = false
-                message = ""
-                activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE)
-                    .edit().remove("active_booking_id").putString("active_booking_id", bookingId).apply()
-            } else {
-                // Keep the accepted ID persisted and show a retry state instead of silently
-                // exposing the normal dashboard with no booking card.
-                loading = false
-                message = QorzI18n.t("Booking accepted. Trip details are still syncing. Tap RETRY to reconnect.")
             }
         }
     }
@@ -1625,6 +1696,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
             // Offline is immediate in the UI and local service: remove the bubble and
             // close the live socket first, then synchronize the server presence.
             online = false
+            availableBookings = JSONArray()
             activity.setPartnerOnline(false)
             scope.launch {
                 val result = activity.syncPartnerPresence(false)
@@ -1636,79 +1708,6 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
         } else {
             // Online mode requires overlay access so the background-only floating bubble is guaranteed.
             beginOnlineActivation()
-        }
-    }
-
-    if (liveBooking != null) {
-        val booking = liveBooking!!
-        val bookingId = booking.optString("booking_id")
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            BoxWithConstraints(
-                Modifier.fillMaxSize().background(Color.Transparent).statusBarsPadding().padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                val invitationHeight = maxHeight * HERO_INVITATION_HEIGHT_FRACTION
-                Surface(
-                    modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp).height(invitationHeight),
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color(0xFFFFF3E0),
-                    shadowElevation = 18.dp,
-                    border = androidx.compose.foundation.BorderStroke(2.dp, Color(0xFFFF6B00))
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(QorzI18n.t("NEW BOOKING"), modifier = Modifier.weight(1f), color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                            Text("₹" + HeroAlertText.fare(booking), color = Color.Black, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
-                        }
-                        Text(QorzI18n.t("Review the pickup, destination and trip details before choosing an action."), color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
-                        Text(QorzI18n.t("VEHICLE") + ": " + HeroAlertText.value(booking, "vehicle_type", "vehicleType", "vehicle_category", "vehicle"), color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(8.dp))
-                        @Composable
-                        fun LocationBlock(label: String, address: String, distance: String, eta: String) {
-                            Column(Modifier.fillMaxWidth()) {
-                                Text(QorzI18n.t(label), color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                Text(address.ifBlank { "—" }, color = Color.Black, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                Text(listOf(distance, eta).filter { it.isNotBlank() && it != "—" }.joinToString(" · ").ifBlank { "—" }, color = Color.Black, fontSize = 14.sp)
-                            }
-                        }
-                        LocationBlock("PICKUP", HeroAlertText.value(booking, "pickup", "pickup_address"), HeroAlertText.distance(booking, "pickup_distance_km", "pickup_distance"), HeroAlertText.eta(booking, "pickup_eta", "pickup_eta_minutes"))
-                        Spacer(Modifier.height(8.dp))
-                        LocationBlock("DROP", HeroAlertText.value(booking, "drop", "dropoff", "drop_address"), HeroAlertText.distance(booking, "trip_distance_km", "distance_km", "distance", "km"), HeroAlertText.eta(booking, "trip_eta", "drop_eta", "trip_eta_minutes", "eta_minutes"))
-                        Spacer(Modifier.height(12.dp))
-                        var selectedAction by remember(bookingId) { mutableStateOf<String?>(null) }
-                        LaunchedEffect(selectedAction) {
-                            val action = selectedAction ?: return@LaunchedEffect
-                            kotlinx.coroutines.delay(300)
-                            activity.sendBroadcast(Intent(activity, BookingActionReceiver::class.java).apply {
-                                this.action = action
-                                putExtra("booking_id", bookingId)
-                            })
-                            if (action == BookingActionReceiver.ACTION_ACCEPT) {
-                                recoverAcceptedBooking(bookingId)
-                            }
-                            QorzBookingEvents.current.value = null
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Button(onClick = { selectedAction = BookingActionReceiver.ACTION_ACCEPT }, enabled = selectedAction == null,
-                                modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = if (selectedAction == BookingActionReceiver.ACTION_ACCEPT) Color(0xFF087F23) else Color(0xFFB9F6CA), disabledContainerColor = if (selectedAction == BookingActionReceiver.ACTION_ACCEPT) Color(0xFF087F23) else Color(0xFFB9F6CA), disabledContentColor = Color.Black)) {
-                                Text(QorzI18n.t("ACCEPT"), color = if (selectedAction == BookingActionReceiver.ACTION_ACCEPT) Color.White else Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Button(onClick = { selectedAction = BookingActionReceiver.ACTION_REJECT }, enabled = selectedAction == null,
-                                modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = if (selectedAction == BookingActionReceiver.ACTION_REJECT) Color(0xFFFFCDD2) else Color(0xFFFF5252), disabledContainerColor = if (selectedAction == BookingActionReceiver.ACTION_REJECT) Color(0xFFFFCDD2) else Color(0xFFFF5252), disabledContentColor = Color.Black)) {
-                                Text(QorzI18n.t("IGNORE"), color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 
@@ -1739,7 +1738,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                         label = "partnerTabSlide"
                     ) { animatedTab ->
                     when {
-                        loading || pendingAcceptedBookingId.isNotBlank() -> Box(
+                        (loading && p == null) || pendingAcceptedBookingId.isNotBlank() -> Box(
                             Modifier.fillMaxSize().padding(22.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1817,13 +1816,67 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                                 onAction = { action -> scope.launch { performTripAction(action) } }
                             )
                         } else when (animatedTab) {
-                            PartnerTab.HOME -> PartnerHomeContent(p, online, activity, ::toggleOnline, null, tripOtp, { tripOtp = it }, tripActionBusy, { action -> scope.launch { performTripAction(action) } })
+                            PartnerTab.HOME -> PartnerHomeContent(
+                                p, online, activity, ::toggleOnline, null, tripOtp, { tripOtp = it },
+                                tripActionBusy, { action -> scope.launch { performTripAction(action) } },
+                                availableBookings = availableBookings,
+                                onAcceptBooking = { bookingId ->
+                                    activity.sendBroadcast(Intent(activity, BookingActionReceiver::class.java).apply {
+                                        action = BookingActionReceiver.ACTION_ACCEPT
+                                        putExtra("booking_id", bookingId)
+                                        putExtra("qorz_activity_opened", true)
+                                    })
+                                    recoverAcceptedBooking(bookingId)
+                                },
+                                onRefreshAvailableBookings = { scope.launch { refreshAvailableDriverBookings() } }
+                            )
                             PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet(force = true) } })
                             PartnerTab.REWARDS -> PartnerRewardsContent(tripsData?.optInt("completedTrips", 0) ?: 0, tripsLoading, tripsError, { scope.launch { refreshTrips(force = true) } })
+                            PartnerTab.AVAILABLE_BOOKINGS -> AvailableDriverBookingsContent(availableBookings, online, { scope.launch { refreshAvailableDriverBookings() } }, { bookingId ->
+                                activity.sendBroadcast(Intent(activity, BookingActionReceiver::class.java).apply {
+                                    action = BookingActionReceiver.ACTION_ACCEPT
+                                    putExtra("booking_id", bookingId)
+                                    putExtra("qorz_activity_opened", true)
+                                })
+                                recoverAcceptedBooking(bookingId)
+                            })
                             PartnerTab.TRIPS -> PartnerTripsContent(tripsData, tripsLoading, tripsError, { scope.launch { refreshTrips(force = true) } })
                             PartnerTab.ACCOUNT -> PartnerAccountContent(p, onLogout, { name -> activity.updateHeroProfile(name) }, { scope.launch { refresh(showLoader = false) } })
                         }
                     }
+                    }
+                    if (pendingAcceptedBookingId.isNotBlank() && !loading &&
+                        activeBooking?.optString("id") != pendingAcceptedBookingId) {
+                        Surface(
+                            modifier = Modifier.align(Alignment.TopCenter)
+                                .fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFFFFF4E5),
+                            shadowElevation = 4.dp,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFD3A5))
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        QorzI18n.t("Booking accepted"),
+                                        color = Color(0xFF5C3410),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                    Text(
+                                        message.ifBlank { QorzI18n.t("Trip details are still syncing.") },
+                                        color = Color(0xFF6B4B2D),
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                TextButton(onClick = { recoverAcceptedBooking(pendingAcceptedBookingId) }) {
+                                    Text(QorzI18n.t("RETRY"), color = Orange, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1843,11 +1896,15 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
-                            PartnerTab.entries.filter { it != PartnerTab.REWARDS || liveConfig.rewardsVisible }.forEach { tab ->
+                            PartnerTab.entries.filter { tab ->
+                                if (partner?.optString("partnerType").equals("spare_driver", true)) tab != PartnerTab.REWARDS
+                                else tab != PartnerTab.AVAILABLE_BOOKINGS && (tab != PartnerTab.REWARDS || liveConfig.rewardsVisible)
+                            }.forEach { tab ->
                                 val icon = when (tab) {
                                     PartnerTab.HOME -> Icons.Filled.Home
                                     PartnerTab.EARNINGS -> Icons.Filled.AccountBalanceWallet
                                     PartnerTab.REWARDS -> Icons.Filled.Star
+                                    PartnerTab.AVAILABLE_BOOKINGS -> Icons.Filled.History
                                     PartnerTab.TRIPS -> Icons.Filled.History
                                     PartnerTab.ACCOUNT -> Icons.Filled.Person
                                 }
@@ -2301,25 +2358,38 @@ private fun ActiveTripScreen(
     val activeLocationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
     var heroLocation by remember { mutableStateOf<Location?>(null) }
     DisposableEffect(context) {
-        val engine = TextToSpeech(context) { result ->
+        lateinit var engine: TextToSpeech
+        engine = TextToSpeech(context) { result ->
             if (result == TextToSpeech.SUCCESS) {
-                voiceGuidance?.setLanguage(java.util.Locale.getDefault())
+                // Use the engine owned by this effect, not Compose state that may
+                // still be null while the asynchronous initialization callback runs.
+                runCatching { engine.setLanguage(java.util.Locale.getDefault()) }
+                    .onFailure { Log.w("QORZ_TRIP_NAV", "TTS language initialization failed", it) }
+            } else {
+                Log.w("QORZ_TRIP_NAV", "TTS initialization failed: $result")
             }
         }
         voiceGuidance = engine
-        engine.setSpeechRate(0.96f)
+        runCatching { engine.setSpeechRate(0.96f) }
+            .onFailure { Log.w("QORZ_TRIP_NAV", "TTS speech-rate setup failed", it) }
         onDispose {
-            engine.stop()
-            engine.shutdown()
-            voiceGuidance = null
+            // TTS can be torn down while a queued turn instruction is completing.
+            // Never let teardown exceptions crash the Hero activity.
+            runCatching { engine.stop() }
+            runCatching { engine.shutdown() }
+            if (voiceGuidance === engine) voiceGuidance = null
         }
     }
     LaunchedEffect(nextTurnInstruction, voiceGuidance) {
         val instruction = nextTurnInstruction.trim()
         val engine = voiceGuidance
         if (instruction.isNotBlank() && instruction != lastSpokenInstruction && engine != null) {
-            engine.speak(instruction, TextToSpeech.QUEUE_FLUSH, null, "qorz-turn-$chatBookingId")
-            lastSpokenInstruction = instruction
+            val spoken = runCatching {
+                engine.speak(instruction, TextToSpeech.QUEUE_FLUSH, null, "qorz-turn-$chatBookingId")
+            }.onFailure {
+                Log.e("QORZ_TRIP_NAV", "Could not speak navigation instruction", it)
+            }.isSuccess
+            if (spoken) lastSpokenInstruction = instruction
         }
     }
     DisposableEffect(isStarted) {
@@ -2916,7 +2986,111 @@ private fun qorzApplyNavigationRoute(
 }
 
 @Composable
-private fun PartnerHomeContent(p: JSONObject, online: Boolean, activity: MainActivity, onToggleOnline: () -> Unit, activeBooking: JSONObject?, tripOtp: String, onOtpChange: (String) -> Unit, tripActionBusy: Boolean, onTripAction: (String) -> Unit) {
+private fun AvailableDriverBookingsContent(
+    availableBookings: JSONArray,
+    online: Boolean,
+    onRefresh: () -> Unit,
+    onAcceptBooking: (String) -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().background(QorzSoftBackground)
+            .verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                HeroSectionHeader(
+                    title = "Available Bookings",
+                    subtitle = "Choose a Driver Booking you want to accept"
+                )
+            }
+            TextButton(onClick = onRefresh, modifier = Modifier.height(44.dp).physicalButtonFeedback()) {
+                Text(QorzI18n.t("REFRESH"), color = Orange, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (!online) {
+            HeroFeedbackPanel(
+                title = "You are Offline",
+                message = "Go ONLINE to see nearby Driver Booking requests and accept the ones you choose."
+            )
+        } else if (availableBookings.length() == 0) {
+            HeroFeedbackPanel(
+                title = "No Available Bookings",
+                message = "New Driver Booking requests will appear here. Ignoring an alert does not remove a request from this list."
+            )
+        } else {
+            Text(
+                "Requests are voluntary. Accept one to move it into your ongoing trip; ignored requests stay available.",
+                color = Muted, fontSize = 12.sp
+            )
+            for (index in 0 until availableBookings.length()) {
+                val booking = availableBookings.optJSONObject(index) ?: continue
+                val details = booking.optJSONObject("booking_details") ?: JSONObject()
+                val id = booking.optString("id").ifBlank { booking.optString("booking_id") }
+                val pickup = booking.optString("pickup").ifBlank { "Pickup unavailable" }
+                val drop = booking.optString("dropoff").ifBlank { "Drop unavailable" }
+                val scheduledRaw = booking.optString("scheduled_at")
+                val scheduled = if (scheduledRaw.isBlank()) "Immediate" else runCatching {
+                    Instant.parse(scheduledRaw).atZone(ZoneId.systemDefault())
+                        .format(DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault()))
+                }.getOrElse { scheduledRaw.replace("T", " ").removeSuffix("Z").take(16) }
+                val distance = booking.optDouble("distance_km", Double.NaN)
+                val vehicle = details.optString("driver_vehicle_category")
+                    .ifBlank { booking.optString("vehicle_type") }
+                val transmission = details.optString("transmission")
+                HeroSurfaceCard {
+                    Column(
+                        Modifier.fillMaxWidth().padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "#${index + 1}  ${booking.optString("booking_code", "Driver Booking")}",
+                                Modifier.weight(1f), color = Ink, fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                "₹" + String.format("%.0f", booking.optDouble("estimated_fare", 0.0)),
+                                color = Orange, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                        Text("PICKUP  $pickup", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("DROP  $drop", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            listOf(scheduled, if (distance.isFinite()) String.format("%.1f km away", distance) else null)
+                                .filterNotNull().joinToString(" · "),
+                            color = Muted, fontSize = 11.sp
+                        )
+                        if (vehicle.isNotBlank() || transmission.isNotBlank()) {
+                            Text(
+                                listOf(vehicle, transmission).filter { it.isNotBlank() }.joinToString(" · "),
+                                color = Muted, fontSize = 11.sp
+                            )
+                        }
+                        Button(
+                            onClick = { onAcceptBooking(id) },
+                            enabled = id.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF168A50))
+                        ) {
+                            Text("ACCEPT THIS BOOKING", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PartnerHomeContent(
+    p: JSONObject, online: Boolean, activity: MainActivity, onToggleOnline: () -> Unit,
+    activeBooking: JSONObject?, tripOtp: String, onOtpChange: (String) -> Unit,
+    tripActionBusy: Boolean, onTripAction: (String) -> Unit,
+    availableBookings: JSONArray = JSONArray(),
+    onAcceptBooking: (String) -> Unit = {},
+    onRefreshAvailableBookings: () -> Unit = {}
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     val locationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }

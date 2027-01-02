@@ -24,7 +24,12 @@ class BookingActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val bookingId = intent.getStringExtra("booking_id").orEmpty()
         if (intent.action == ACTION_DISMISS) {
-            if (bookingId.isNotBlank()) runCatching { context.startService(Intent(context, FloatingBubbleService::class.java).setAction(FloatingBubbleService.ACTION_DISMISS_ALERT).putExtra("booking_id", bookingId)) }
+            if (bookingId.isNotBlank()) runCatching {
+                context.startService(Intent(context, FloatingBubbleService::class.java)
+                    .setAction(FloatingBubbleService.ACTION_DISMISS_ALERT)
+                    .putExtra("booking_id", bookingId)
+                    .putExtra("is_driver_booking", intent.getBooleanExtra("is_driver_booking", false)))
+            }
             return
         }
         val action = when (intent.action) {

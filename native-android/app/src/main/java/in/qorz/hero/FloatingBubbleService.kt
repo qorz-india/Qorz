@@ -60,7 +60,7 @@ class FloatingBubbleService : Service() {
         const val ACTION_PUSH_BOOKING = "in.qorz.hero.PUSH_BOOKING"
         private const val CHANNEL_ID = "qorz_booking_reminder"
         private const val NOTIFICATION_ID = 2401
-        private const val BOOKING_ALERT_CHANNEL_ID = "qorz_booking_invitation"
+        private const val BOOKING_ALERT_CHANNEL_ID = "qorz_booking_alert"
         private const val SOCKET_URL = "wss://hero.qorz.in/ws/partner"
         private const val TAG = "BOOKING"
         private const val BOOKING_RECOVERY_GRACE_MS = 10_000L
@@ -96,6 +96,10 @@ class FloatingBubbleService : Service() {
     private val invitationOverlay by lazy { HeroInvitationOverlay(this) }
     internal fun handleInvitationAction(action: String, id: String) {
         invitationOverlay.hide()
+        if (action == BookingActionReceiver.ACTION_DISMISS && id.isNotBlank()) {
+            rememberDismissedDriverBooking(id)
+            stopAlertNow()
+        }
         var activityOpened = false
         if (action == BookingActionReceiver.ACTION_ACCEPT && id.isNotBlank()) {
             // The overlay tap is a direct user interaction. Open Hero immediately instead
@@ -116,6 +120,7 @@ class FloatingBubbleService : Service() {
         }
         sendBroadcast(Intent(this, BookingActionReceiver::class.java).setAction(action)
             .putExtra("booking_id", id)
+            .putExtra("is_driver_booking", action == BookingActionReceiver.ACTION_DISMISS)
             .putExtra("qorz_activity_opened", activityOpened))
     }
     private var locationManager: LocationManager? = null
@@ -152,6 +157,29 @@ class FloatingBubbleService : Service() {
         }
     }
     private val pendingBookingPrefs by lazy { getSharedPreferences("qorz_pending_booking", MODE_PRIVATE) }
+    private val dismissedDriverBookingsPrefs by lazy { getSharedPreferences("qorz_dismissed_driver_bookings", MODE_PRIVATE) }
+
+    private fun isDriverBooking(data: JSONObject): Boolean =
+        data.optBoolean("is_driver_booking") ||
+            data.optString("service_type").startsWith("driver_", true) ||
+            data.optJSONObject("booking_details")?.optString("service").equals("driver", true)
+
+    private fun isDriverBookingDismissed(bookingId: String): Boolean =
+        dismissedDriverBookingsPrefs.getStringSet("ids", emptySet())?.contains(bookingId) == true
+
+    private fun rememberDismissedDriverBooking(bookingId: String) {
+        if (bookingId.isBlank()) return
+        val ids = dismissedDriverBookingsPrefs.getStringSet("ids", emptySet())?.toMutableSet() ?: mutableSetOf()
+        ids.add(bookingId)
+        while (ids.size > 250) ids.remove(ids.first())
+        dismissedDriverBookingsPrefs.edit().putStringSet("ids", ids).apply()
+    }
+
+    private fun forgetDismissedDriverBooking(bookingId: String) {
+        if (bookingId.isBlank()) return
+        val ids = dismissedDriverBookingsPrefs.getStringSet("ids", emptySet())?.toMutableSet() ?: return
+        if (ids.remove(bookingId)) dismissedDriverBookingsPrefs.edit().putStringSet("ids", ids).apply()
+    }
 
     private val client by lazy {
         OkHttpClient.Builder()
@@ -202,7 +230,12 @@ class FloatingBubbleService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val online = isHeroOnline()
         if (intent?.action == ACTION_DISMISS_ALERT) {
-            // A dismissed OS notification is not a booking decision. Keep the active card visible.
+            // Driver Booking IGNORE hides only this alert; the database request remains open.
+            if (intent.getBooleanExtra("is_driver_booking", false)) {
+                val bookingId = intent.getStringExtra("booking_id").orEmpty()
+                rememberDismissedDriverBooking(bookingId)
+                if (bookingId.isBlank() || activeBookingId == bookingId) stopAlertNow()
+            }
             return START_STICKY
         }
         if (intent?.action == ACTION_STOP_ALERT) {
@@ -242,22 +275,24 @@ class FloatingBubbleService : Service() {
                 setAppForeground(false)
                 setBubbleShouldShow(true)
                 showBubble()
-                // A booking received while foregrounded must still become the
-                // 40% invitation overlay when the Hero app is backgrounded.
+                // Preserve the same invitation overlay as the Hero app moves to background.
                 QorzBookingEvents.current.value?.let { booking ->
                     if (booking.optString("booking_id") == activeBookingId) {
-                        if (Settings.canDrawOverlays(this)) invitationOverlay.show(booking)
-                        else showBookingNotification(booking)
+                        if (!invitationOverlay.show(booking)) showBookingNotification(booking)
                     }
                 }
             }
             ACTION_APP_FOREGROUND, ACTION_ENABLE -> {
                 setAppForeground(true)
-                // Hero foreground owns the booking UI: no floating shortcut or system
-                // invitation overlay may sit above the open app.
+                // Keep the same booking invitation overlay visible over the foreground
+                // app; only the floating shortcut is background-only.
                 setBubbleShouldShow(false)
-                invitationOverlay.hide()
                 removeBubble()
+                QorzBookingEvents.current.value?.let { booking ->
+                    if (booking.optString("booking_id") == activeBookingId) {
+                        if (!invitationOverlay.show(booking)) showBookingNotification(booking)
+                    }
+                }
             }
             ACTION_RECOVER, null -> {
                 // START_STICKY restarts the service with a null intent after process death.
@@ -534,6 +569,7 @@ class FloatingBubbleService : Service() {
             }
             "BOOKING_CLOSED" -> {
                 val bookingId = message.optString("booking_id")
+                forgetDismissedDriverBooking(bookingId)
                 if (bookingId == activeBookingId) stopAlertNow()
             }
             "ERROR" -> Log.e(TAG, "Server error: " + message.optString("message"))
@@ -599,7 +635,11 @@ class FloatingBubbleService : Service() {
                             consecutiveMissingRecoveryChecks = 0
                         }
                         if (activeBookingId.isNullOrBlank() && bookings.length() > 0) {
-                            val next = bookings.optJSONObject(0) ?: return@post
+                            val next = (0 until bookings.length()).mapNotNull { bookings.optJSONObject(it) }
+                                .firstOrNull { row ->
+                                    val id = row.optString("id").ifBlank { row.optString("booking_id") }
+                                    !(isDriverBooking(row) && isDriverBookingDismissed(id))
+                                } ?: return@post
                             val normalized = JSONObject(next.toString())
                             if (!normalized.has("booking_id")) normalized.put("booking_id", normalized.optString("id"))
                             showBookingAlert(normalized)
@@ -615,6 +655,7 @@ class FloatingBubbleService : Service() {
     private fun showBookingAlert(data: JSONObject, persist: Boolean = true) {
         val bookingId = data.optString("booking_id")
         if (bookingId.isBlank() || activeBookingId == bookingId) return
+        if (isDriverBooking(data) && isDriverBookingDismissed(bookingId)) return
         if (activeBookingId != null) stopAlertNow()
         activeBookingId = bookingId
         activeBookingShownAtMs = SystemClock.elapsedRealtime()
@@ -626,15 +667,17 @@ class FloatingBubbleService : Service() {
             if (!stored) Log.e(TAG, "Could not durably persist pending booking invitation")
         }
         QorzBookingEvents.current.value = JSONObject(data.toString())
-        if (!appForeground) {
-            startBookingToneAndVibration()
-            handler.post {
-                if (activeBookingId != bookingId) return@post
-                if (Settings.canDrawOverlays(this)) invitationOverlay.show(data)
-                else showBookingNotification(data)
-            }
+        // A new booking must alert the Hero in both foreground and background.
+        // The overlay is shared across app states; audio/vibration must be too.
+        startBookingToneAndVibration()
+        // One invitation surface for both app states: the WindowManager overlay
+        // stays on top of the Hero activity when open and remains the same card
+        // when the activity is backgrounded or removed from Recents.
+        handler.post {
+            if (activeBookingId != bookingId) return@post
+            if (!invitationOverlay.show(data)) showBookingNotification(data)
         }
-        Log.i(TAG, if (appForeground) "Pending invitation restored to foreground app" else "Pending invitation delivered to background overlay or notification fallback")
+        Log.i(TAG, "Booking invitation delivered through the shared overlay")
     }
 
     private fun startBookingToneAndVibration() {
@@ -723,6 +766,8 @@ class FloatingBubbleService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(BOOKING_ALERT_CHANNEL_ID, "QORZ new booking invitations", NotificationManager.IMPORTANCE_HIGH)
             channel.description = "Alerts for new QORZ bookings when the floating invitation overlay is unavailable."
+            channel.enableVibration(true)
+            channel.vibrationPattern = longArrayOf(0, 900, 350, 900, 350)
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
     }
@@ -739,23 +784,45 @@ class FloatingBubbleService : Service() {
             val intent = Intent(this, BookingActionReceiver::class.java).apply {
                 this.action = action
                 putExtra("booking_id", bookingId)
+                putExtra("is_driver_booking", data.optBoolean("is_driver_booking"))
             }
             return PendingIntent.getBroadcast(this, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        }
+        val isDriverBooking = data.optBoolean("is_driver_booking")
+        val startRaw = data.optString("scheduled_at")
+        val startTime = if (isDriverBooking && startRaw.isNotBlank()) runCatching {
+            java.time.Instant.parse(startRaw).atZone(java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault()))
+        }.getOrElse { startRaw.replace("T", " ").removeSuffix("Z").take(16) } else ""
+        val vehicle = data.optString("vehicle_type").let { value ->
+            if (value.isBlank()) "" else "Vehicle: " + value +
+                data.optString("transmission").takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+        }
+        val startLine = if (startTime.isNotBlank()) "Start: $startTime" else ""
+        val notificationDetails = listOf(
+            "Pickup: ${data.optString("pickup", "—")}",
+            "Drop: ${data.optString("drop", data.optString("dropoff", "—"))}",
+            vehicle,
+            startLine,
+            "Fare: ₹${data.optString("fare", data.optString("estimated_fare", "—"))}"
+        ).filter { it.isNotBlank() }.joinToString("\n")
+        val ignoreAction = if (isDriverBooking) {
+            BookingActionReceiver.ACTION_DISMISS
+        } else {
+            BookingActionReceiver.ACTION_REJECT
         }
         val notification = NotificationCompat.Builder(this, BOOKING_ALERT_CHANNEL_ID)
             .setSmallIcon(R.mipmap.qorz_hero_app_icon)
             .setContentTitle("New QORZ booking")
-            .setContentText(data.optString("pickup", "New nearby booking"))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(
-                "Pickup: ${data.optString("pickup", "—")}\nDrop: ${data.optString("drop", data.optString("dropoff", "—"))}\nFare: ₹${data.optString("fare", data.optString("estimated_fare", "—"))}"
-            ))
+            .setContentText(if (startLine.isNotBlank()) "Driver Booking · $startTime" else data.optString("pickup", "New nearby booking"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(notificationDetails))
             .setContentIntent(content)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setAutoCancel(false)
             .setOngoing(true)
             .addAction(0, "ACCEPT", actionIntent(BookingActionReceiver.ACTION_ACCEPT, bookingId.hashCode() xor 1))
-            .addAction(0, "IGNORE", actionIntent(BookingActionReceiver.ACTION_REJECT, bookingId.hashCode() xor 2))
+            .addAction(0, "IGNORE", actionIntent(ignoreAction, bookingId.hashCode() xor 2))
             .build()
         val notifications = NotificationManagerCompat.from(this)
         if (notifications.areNotificationsEnabled()) notifications.notify(bookingId.hashCode(), notification)
@@ -793,7 +860,7 @@ class FloatingBubbleService : Service() {
 
     private fun showBubble() {
         if (appForeground || !isHeroOnline() || bubbleView != null || !Settings.canDrawOverlays(this)) return
-        val size = (64 * resources.displayMetrics.density).toInt()
+        val size = (96 * resources.displayMetrics.density).toInt()
         val prefs = getSharedPreferences("qorz_bubble_position", MODE_PRIVATE)
         val metrics = resources.displayMetrics
         val maxX = (metrics.widthPixels - size).coerceAtLeast(0)
@@ -861,13 +928,8 @@ class FloatingBubbleService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (moved) {
-                        // Snap to the nearest screen edge so the bubble is less likely
-                        // to cover central booking controls, amounts or map content.
-                        params.x = if (params.x + size / 2 < metrics.widthPixels / 2) {
-                            edgeInset.coerceAtMost(maxX)
-                        } else {
-                            (maxX - edgeInset).coerceAtLeast(0)
-                        }
+                        // Keep the exact position selected by the Hero; do not force
+                        // the bubble to either screen edge.
                         try { windowManager?.updateViewLayout(view, params) } catch (_: Exception) {}
                         prefs.edit().putInt("x", params.x).putInt("y", params.y).apply()
                     } else {

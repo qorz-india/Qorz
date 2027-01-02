@@ -53,7 +53,7 @@ class QorzFirebaseMessagingService : FirebaseMessagingService() {
         }
 
         if (type == "booking_update" || type == "customer_booking_cancelled" ||
-            type == "booking_details_changed" || type == "vehicle_document_expiry_reminder") {
+            type == "booking_details_changed" || type == "vehicle_document_expiry_reminder" || type == "district_announcement") {
             showHeroUpdateNotification(data, message.notification?.title, message.notification?.body)
         }
     }
