@@ -310,5 +310,7 @@ $function$;
 
 -- Preserve authenticated access to the existing RPC entry points.
 GRANT EXECUTE ON FUNCTION public.qorz_partner_open_bookings() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.qorz_partner_can_receive_booking(uuid, uuid) TO authenticated;
+-- qorz_partner_can_receive_booking is an internal SECURITY DEFINER helper.
+-- Keep its direct EXECUTE privilege restricted; the guarded public RPCs call it internally.
+REVOKE ALL ON FUNCTION public.qorz_partner_can_receive_booking(uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.qorz_partner_accept_booking(uuid) TO authenticated;
