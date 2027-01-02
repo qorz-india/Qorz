@@ -55,6 +55,14 @@ android {
 // resize, or convert app artwork during the Android build.
 
 dependencies {
+    // Keep transitive AndroidX/Kermit versions compatible with this app's
+    // AGP 8.7.3 + compileSdk 35 baseline while using Supabase Kotlin 3.9.0.
+    constraints {
+        implementation("androidx.browser:browser:1.8.0")
+        implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+        implementation("co.touchlab:kermit-android:2.0.4")
+        implementation("co.touchlab:kermit-core-android:2.0.4")
+    }
     // Supabase Kotlin SDK 3.9.0 is the current stable 3.x line; keep all modules on its BOM.
     implementation(platform("io.github.jan-tennert.supabase:bom:3.9.0"))
     implementation("io.github.jan-tennert.supabase:auth-kt")
