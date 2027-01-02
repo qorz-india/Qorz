@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - native-android-partner
+      - build/hero-startup-overlay-district-20270102
   push:
     branches:
       - native-android-partner
@@ -18,6 +19,7 @@ on:
       - hero-launcher-icon-maplibre-nav
       - fix/hero-overlay-bubble-gestures-20270102
       - build/hero-startup-overlay-district-20270102
+      - feat/hero-driver-marketplace-combined-20270102
 
 concurrency:
   group: qorz-hero-native-${{ github.ref }}
