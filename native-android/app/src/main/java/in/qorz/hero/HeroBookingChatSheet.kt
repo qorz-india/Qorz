@@ -17,6 +17,7 @@ import com.google.mlkit.nl.translate.TranslatorOptions
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.common.model.DownloadConditions
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
@@ -102,6 +103,7 @@ private suspend fun translate(text:String,from:String,to:String):String {
   }
  }
  LaunchedEffect(id){while(true){refresh();delay(3000)}}
+ LaunchedEffect(id){ QorzChatEvents.version.collect { refresh() } }
  BackHandler(onBack=onClose)
  ModalBottomSheet(onDismissRequest=onClose){
   Column(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=12.dp)){
