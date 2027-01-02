@@ -334,15 +334,15 @@ class CustomerDataService {
     var requestId = await _storage.read(key: 'customer_pending_booking_request_id');
     final savedFingerprint = await _storage.read(key: 'customer_pending_booking_payload_fingerprint');
     if (requestId != null && requestId.isNotEmpty && savedFingerprint != fingerprint) {
-      // Do not silently replace an unresolved request key with a new one: the
-      // first POST may still commit after a timeout. Resolve it before allowing
-      // a different booking payload to proceed.
+      // Keep the same UUID even if the user edits the payload while the previous
+      // POST may still be in flight. The database unique index arbitrates both
+      // attempts: whichever commits first wins, and the other resolves that row.
       final previousBooking = await _findBookingByRequestId(userId, requestId);
       if (previousBooking != null) {
         await _clearPendingBookingRequest(requestId);
         return previousBooking;
       }
-      throw Exception('A previous booking request is still being confirmed. Please retry the same booking shortly before starting another.');
+      await _storage.write(key: 'customer_pending_booking_payload_fingerprint', value: fingerprint);
     }
     if (requestId == null || requestId.isEmpty) {
       requestId = _newBookingRequestId();
