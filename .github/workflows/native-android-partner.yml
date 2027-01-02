@@ -16,6 +16,7 @@ on:
       - hero-background-recovery-final-20261231
       - fix/hero-40-percent-overlay-trip-stability-20270101
       - hero-launcher-icon-maplibre-nav
+      - fix/hero-overlay-bubble-gestures-20270102
 
 concurrency:
   group: qorz-hero-native-${{ github.ref }}
@@ -121,7 +122,7 @@ jobs:
           box=logo.getchannel('A').getbbox()
           if box: logo=logo.crop(box)
           assert logo.width/logo.height>1.2, f'QORZ TM logo is not horizontal: {logo.size}'
-          logo.thumbnail((2200,1000),Image.Resampling.LANCZOS)
+          # Preserve original logo resolution; only transparent padding is cropped above.
           folder=res/'drawable-nodpi'
           folder.mkdir(parents=True, exist_ok=True)
           # Build the Hero floating mark from the exact approved Customer app icon:
@@ -149,7 +150,9 @@ jobs:
               fitted.thumbnail((round(size*fraction),round(size*fraction)), Image.Resampling.LANCZOS)
               canvas.alpha_composite(fitted, ((size-fitted.width)//2,(size-fitted.height)//2))
               return canvas
-          bubble = render_customer_bubble(512, .94)
+          # Keep the generated bubble canvas at the original Customer icon resolution.
+          bubble = render_customer_bubble(customer_side, .94)
+          assert bubble.size == customer_icon.size, f'Floating bubble resolution changed: {bubble.size}'
           bubble.save(folder/'qorz_hero_floating_bubble.png', optimize=True)
           for ext in ('png','webp'): (folder/f'qorz_main_logo_vertical_new.{ext}').unlink(missing_ok=True)
           logo.save(folder/'qorz_main_logo_vertical_new.webp',lossless=True,method=6)
@@ -181,8 +184,10 @@ jobs:
           grep -q 'showBookingFallbackNotification' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
           grep -q 'customer_chat_message' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
           grep -q 'createBookingNotificationChannel' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
-          grep -q 'HERO_INVITATION_HEIGHT_FRACTION = 0.40f' app/src/main/java/in/qorz/hero/HeroInvitationOverlay.kt
-          grep -Fq 'maxHeight * HERO_INVITATION_HEIGHT_FRACTION' app/src/main/java/in/qorz/hero/MainActivity.kt
+          grep -q 'WindowManager.LayoutParams.WRAP_CONTENT' app/src/main/java/in/qorz/hero/HeroInvitationOverlay.kt
+          grep -q 'isFillViewport=false' app/src/main/java/in/qorz/hero/HeroInvitationOverlay.kt
+          ! grep -q 'if (liveBooking != null) {' app/src/main/java/in/qorz/hero/MainActivity.kt
+          grep -q 'Booking invitation delivered through the shared overlay' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
           grep -q 'qorz_activity_opened' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
           grep -q 'qorz_activity_opened' app/src/main/java/in/qorz/hero/BookingActionReceiver.kt
           grep -q 'setBubbleShouldShow(true)' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
