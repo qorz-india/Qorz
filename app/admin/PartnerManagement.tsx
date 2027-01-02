@@ -149,6 +149,8 @@ export default function PartnerManagement() {
     if (gear_type === null) return;
     const license_number = window.prompt("Driving licence number", driver.license_number || "");
     if (license_number === null) return;
+    const district = window.prompt("Verified district for district-only Hero announcements (leave blank if not verified)", driver.district || "");
+    if (district === null) return;
     setSaving(driver.user_id);
     const patch = { full_name: full_name.trim() || null, phone: phone.trim() || null, vehicle_type: vehicle_type.trim() || null, vehicle_number: vehicle_number.trim() || null, gear_type: gear_type.trim() || null, license_number: license_number.trim() || null, district: district.trim() || null };
     const { error } = await supabase.from("driver_profiles").update(patch).eq("user_id", driver.user_id);
