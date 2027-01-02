@@ -90,7 +90,11 @@ internal class HeroInvitationOverlay(private val service: FloatingBubbleService)
             return b
         }
         val accept=button(HeroAlertText.t(service,"ACCEPT"),0xffb9efc8.toInt(),0xff138c45.toInt(),BookingActionReceiver.ACTION_ACCEPT)
-        val ignore=button(HeroAlertText.t(service,"IGNORE"),0xffdf3030.toInt(),0xffffb1b1.toInt(),BookingActionReceiver.ACTION_REJECT)
+        val isDriverBooking = j.optBoolean("is_driver_booking") ||
+            j.optString("service_type").startsWith("driver_", true) ||
+            j.optJSONObject("booking_details")?.optString("service").equals("driver", true)
+        val ignoreAction = if (isDriverBooking) BookingActionReceiver.ACTION_DISMISS else BookingActionReceiver.ACTION_REJECT
+        val ignore=button(HeroAlertText.t(service,"IGNORE"),0xffdf3030.toInt(),0xffffb1b1.toInt(),ignoreAction)
         row.addView(accept,LinearLayout.LayoutParams(0,dp(48),1f).apply{rightMargin=dp(6)})
         row.addView(ignore,LinearLayout.LayoutParams(0,dp(48),1f).apply{leftMargin=dp(6)})
         root.addView(row,LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8)})
