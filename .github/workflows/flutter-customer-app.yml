@@ -1,3 +1,4 @@
+# CI validation: retain original QORZ logo dimensions in packaged assets.
 name: QORZ Flutter Customer App
 
 on:
