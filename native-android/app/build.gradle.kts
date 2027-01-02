@@ -16,6 +16,10 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+        // Supabase publishable keys are intended for public clients; RLS and the
+        // Hero JWT enforce all data access. Never embed a service-role key here.
+        buildConfigField("String", "SUPABASE_URL", "\"https://wuoxlqhjguyvbehfhlot.supabase.co\"")
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-\"")
     }
 
     buildFeatures {
