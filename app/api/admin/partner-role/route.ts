@@ -57,15 +57,9 @@ export async function POST(request: NextRequest) {
     const roleChanged = profile.driver_type !== driverType;
     const vehicleChanged = driverType === "cab_driver" &&
       (profile.vehicle_type !== vehicleType || (profile.vehicle_number || "") !== (vehicleNumber || ""));
-    const reviewed = (profile.document_review as any)?.fields || {};
-    const cabDocsVerified = Boolean(
-      profile.profile_photo_path && reviewed.profilePhoto === "verified" &&
-      profile.license_front_path && reviewed.licenseFront === "verified" &&
-      profile.license_back_path && reviewed.licenseBack === "verified" &&
-      profile.rc_document_path && reviewed.rcDocument === "verified" &&
-      profile.bank_proof_path && reviewed.bankProof === "verified"
-    );
-    const requiresCabReapproval = driverType === "cab_driver" && (roleChanged || vehicleChanged) && !cabDocsVerified;
+    // Any role switch into Cab or vehicle identity/category change requires
+    // fresh Admin approval; the existing approval must not silently carry over.
+    const requiresCabReapproval = driverType === "cab_driver" && (roleChanged || vehicleChanged);
     const patch: Record<string, unknown> = {
       driver_type: driverType,
       full_name: body.full_name == null ? null : String(body.full_name).trim() || null,
