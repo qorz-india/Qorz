@@ -5,6 +5,7 @@ on:
     branches:
       - fix/qorz-chat-data-only-push-20270101
       - feat/hero-booking-and-document-push-20270101
+      - feat/hero-district-announcements-20270102
     paths:
       - supabase/functions/**
       - .github/workflows/supabase-functions-check.yml
@@ -32,11 +33,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in \
-            supabase/functions/notify-customer-booking/index.ts \
-            supabase/functions/notify-customer-chat/index.ts \
-            supabase/functions/notify-partner-updates/index.ts
-          do
+          for file in supabase/functions/notify-customer-booking/index.ts supabase/functions/notify-customer-chat/index.ts supabase/functions/notify-partner-updates/index.ts supabase/functions/notify-partner-announcement/index.ts; do
             if [[ -f "$file" ]]; then
               echo "Checking $file"
               deno check "$file"

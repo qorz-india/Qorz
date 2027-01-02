@@ -10,3 +10,6 @@ verify_jwt = false
 
 [functions.notify-partner-updates]
 verify_jwt = false
+
+[functions.notify-partner-announcement]
+verify_jwt = false
