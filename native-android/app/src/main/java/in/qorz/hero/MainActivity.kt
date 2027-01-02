@@ -1684,7 +1684,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit) {
                         LocationBlock("DROP", HeroAlertText.value(booking, "drop", "dropoff", "drop_address"), HeroAlertText.distance(booking, "trip_distance_km", "distance_km", "distance", "km"), HeroAlertText.eta(booking, "trip_eta", "drop_eta", "trip_eta_minutes", "eta_minutes"))
                         Spacer(Modifier.height(12.dp))
                         val bookingDetails = booking.optJSONObject("booking_details") ?: JSONObject()
-                        val isDriverBooking = booking.optString("service_type").startsWith("driver_", true) ||
+                        val isDriverBooking = booking.optBoolean("is_driver_booking") ||
+                            booking.optString("service_type").startsWith("driver_", true) ||
                             bookingDetails.optString("service").equals("driver", true)
                         var selectedAction by remember(bookingId) { mutableStateOf<String?>(null) }
                         LaunchedEffect(selectedAction) {
