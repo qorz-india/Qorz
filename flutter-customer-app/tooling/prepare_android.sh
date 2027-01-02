@@ -80,6 +80,25 @@ if "abiFilters.add(\"arm64-v8a\")" not in s:
     indent = default_config.group(1) + "    "
     s = s[:default_config.end()] + "\n" + indent + 'ndk { abiFilters.add("arm64-v8a") }' + s[default_config.end():]
 
+# Flutter's ARM64 target flag does not filter prebuilt JNI libraries
+# supplied by Android plugins. Exclude other ABI folders at APK packaging.
+if "lib/x86_64/**" not in s:
+    marker = "    buildTypes {"
+    if marker not in s:
+        raise SystemExit("Cannot locate generated Android buildTypes block")
+    packaging = """    packaging {
+        jniLibs {
+            excludes += setOf(
+                "lib/armeabi-v7a/**",
+                "lib/x86/**",
+                "lib/x86_64/**"
+            )
+        }
+    }
+
+"""
+    s = s.replace(marker, packaging + marker, 1)
+
 # Keep the app namespace stable and distinct from its application ID.
 s = re.sub(r'(?m)^(\s*)namespace\s*=\s*"[^"]+"\s*$', r'\1namespace = "in.qorz.customer"', s, count=1)
 
