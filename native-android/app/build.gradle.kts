@@ -19,6 +19,12 @@ android {
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-\"")
     }
 
+    // AndroidX Lifecycle lint detector is binary-incompatible with this Kotlin/UAST toolchain.
+    // Disable only the crashing detector; Kotlin compilation and remaining lint checks stay enabled.
+    lint {
+        disable += "NullSafeMutableLiveData"
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
