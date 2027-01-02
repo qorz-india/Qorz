@@ -69,12 +69,12 @@ jobs:
           INSERT INTO public.seat_share_bookings VALUES
             ('00000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','cancelled'),
             ('00000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','cancelled');
-          DO $
+          DO $$
           BEGIN
             IF (SELECT count(*) FROM public.seat_share_bookings WHERE status = 'cancelled') <> 2 THEN
               RAISE EXCEPTION 'Cancelled historical bookings were not preserved/allowed';
             END IF;
           END
-          $;
+          $$;
           SELECT 'PASS: duplicate confirmed blocked; cancelled history allowed' AS result;
           SQL
