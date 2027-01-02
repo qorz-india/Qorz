@@ -41,6 +41,8 @@ BEGIN
 END;
 $function$;
 
+REVOKE ALL ON FUNCTION public.qorz_notify_customer_account_event() FROM PUBLIC, anon, authenticated;
+
 DROP TRIGGER IF EXISTS qorz_customer_wallet_credit_push ON public.customer_wallet_transactions;
 CREATE TRIGGER qorz_customer_wallet_credit_push
 AFTER INSERT ON public.customer_wallet_transactions
