@@ -4,13 +4,13 @@ on:
     branches:
       - fix/booking-request-idempotency-schema-20270102
     paths:
-      - 'supabase/migrations/20270102140000_customer_booking_request_idempotency.sql'
+      - 'supabase/migrations/20270102053003_customer_booking_request_idempotency.sql'
       - '.github/workflows/booking-idempotency-migration-check.yml'
   pull_request:
     branches:
       - backend-production-20261231
     paths:
-      - 'supabase/migrations/20270102140000_customer_booking_request_idempotency.sql'
+      - 'supabase/migrations/20270102053003_customer_booking_request_idempotency.sql'
       - '.github/workflows/booking-idempotency-migration-check.yml'
 permissions:
   contents: read
@@ -48,7 +48,7 @@ jobs:
           INSERT INTO public.bookings (id,user_id) VALUES
             ('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
           SQL
-          psql -h localhost -U postgres -d qorz_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270102140000_customer_booking_request_idempotency.sql
+          psql -h localhost -U postgres -d qorz_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270102053003_customer_booking_request_idempotency.sql
       - name: Verify unique request IDs and legacy compatibility
         env:
           PGPASSWORD: postgres
