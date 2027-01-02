@@ -1,0 +1,73 @@
+name: Trigger function privilege hardening
+on:
+  push:
+    branches:
+      - security/revoke-public-trigger-rpc-execution-20270102
+    paths:
+      - 'supabase/migrations/20270102150000_revoke_public_trigger_function_execution.sql'
+      - '.github/workflows/trigger-function-privilege-check.yml'
+  pull_request:
+    branches:
+      - backend-production-20261231
+    paths:
+      - 'supabase/migrations/20270102150000_revoke_public_trigger_function_execution.sql'
+      - '.github/workflows/trigger-function-privilege-check.yml'
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: qorz_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d qorz_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Verify public execution is revoked and trigger delivery still works
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d qorz_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon;
+          CREATE ROLE authenticated;
+          CREATE TABLE public.trigger_test(id integer);
+          CREATE FUNCTION public.qorz_notify_customer_announcement() RETURNS trigger
+            LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+            AS $$ BEGIN RETURN NEW; END $$;
+          CREATE FUNCTION public.qorz_notify_partner_booking_updates() RETURNS trigger
+            LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+            AS $$ BEGIN RETURN NEW; END $$;
+          CREATE TRIGGER qorz_customer_announcement_push
+            AFTER INSERT ON public.trigger_test
+            FOR EACH ROW EXECUTE FUNCTION public.qorz_notify_customer_announcement();
+          CREATE TRIGGER qorz_partner_booking_update_push
+            AFTER UPDATE ON public.trigger_test
+            FOR EACH ROW EXECUTE FUNCTION public.qorz_notify_partner_booking_updates();
+          SQL
+          psql -h localhost -U postgres -d qorz_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270102150000_revoke_public_trigger_function_execution.sql
+          psql -h localhost -U postgres -d qorz_test -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF has_function_privilege('anon','public.qorz_notify_customer_announcement()','EXECUTE')
+              OR has_function_privilege('authenticated','public.qorz_notify_customer_announcement()','EXECUTE')
+              OR has_function_privilege('anon','public.qorz_notify_partner_booking_updates()','EXECUTE')
+              OR has_function_privilege('authenticated','public.qorz_notify_partner_booking_updates()','EXECUTE') THEN
+              RAISE EXCEPTION 'Client roles still have EXECUTE on trigger-only functions';
+            END IF;
+          END
+          $$;
+          INSERT INTO public.trigger_test VALUES (1);
+          UPDATE public.trigger_test SET id=2;
+          SQL
