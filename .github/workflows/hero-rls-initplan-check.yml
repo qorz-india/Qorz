@@ -1,0 +1,120 @@
+name: Hero RLS auth initplan validation
+on:
+  push:
+    branches:
+      - perf/rls-auth-initplan-optimization-20270102
+    paths:
+      - 'supabase/migrations/20270102160000_optimize_hero_rls_auth_initplans.sql'
+      - '.github/workflows/hero-rls-initplan-check.yml'
+  pull_request:
+    branches:
+      - backend-production-20261231
+    paths:
+      - 'supabase/migrations/20270102160000_optimize_hero_rls_auth_initplans.sql'
+      - '.github/workflows/hero-rls-initplan-check.yml'
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: qorz_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d qorz_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Create policy fixtures and apply migration
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d qorz_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE authenticated;
+          CREATE SCHEMA auth;
+          CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE
+            AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+          CREATE TABLE public.bookings(id uuid, user_id uuid, assigned_driver_id uuid, status text, payment_status text);
+          CREATE TABLE public.booking_ratings(booking_id uuid, rater_user_id uuid, ratee_user_id uuid, rater_role text);
+          CREATE TABLE public.recharge_wallet(hero_user_id uuid);
+          CREATE TABLE public.withdrawal_wallet(hero_user_id uuid);
+          CREATE TABLE public.recharge_history(hero_user_id uuid);
+          CREATE TABLE public.withdrawal_history(hero_user_id uuid);
+          CREATE TABLE public.hero_payout_accounts(hero_user_id uuid);
+          CREATE TABLE public.deductions(hero_user_id uuid);
+          CREATE TABLE public.subscriptions(hero_user_id uuid);
+          CREATE TABLE public.cashfree_payment_orders(hero_user_id uuid);
+          DO $$
+          DECLARE t text;
+          BEGIN
+            FOREACH t IN ARRAY ARRAY['recharge_wallet','withdrawal_wallet','recharge_history','withdrawal_history','hero_payout_accounts','deductions','subscriptions','cashfree_payment_orders','booking_ratings'] LOOP
+              EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+            END LOOP;
+          END
+          $$;
+          CREATE POLICY recharge_wallet_hero_read ON public.recharge_wallet FOR SELECT TO authenticated USING (hero_user_id = auth.uid());
+          CREATE POLICY withdrawal_wallet_hero_read ON public.withdrawal_wallet FOR SELECT TO authenticated USING (hero_user_id = auth.uid());
+          CREATE POLICY recharge_history_hero_read ON public.recharge_history FOR SELECT TO authenticated USING (hero_user_id = auth.uid());
+          CREATE POLICY withdrawal_history_hero_read ON public.withdrawal_history FOR SELECT TO authenticated USING (hero_user_id = auth.uid());
+          CREATE POLICY hero_payout_accounts_hero_read ON public.hero_payout_accounts FOR SELECT TO authenticated USING (hero_user_id = auth.uid());
+          CREATE POLICY deductions_hero_read ON public.deductions FOR SELECT TO authenticated USING (hero_user_id = auth.uid());
+          CREATE POLICY subscriptions_hero_read ON public.subscriptions FOR SELECT TO authenticated USING (hero_user_id = auth.uid());
+          CREATE POLICY cashfree_payment_orders_hero_read ON public.cashfree_payment_orders FOR SELECT TO authenticated USING (hero_user_id = auth.uid());
+          CREATE POLICY booking_ratings_participant_read ON public.booking_ratings FOR SELECT TO authenticated USING (auth.uid() = rater_user_id OR auth.uid() = ratee_user_id);
+          CREATE POLICY booking_ratings_participant_insert ON public.booking_ratings FOR INSERT TO authenticated WITH CHECK (
+            auth.uid() = rater_user_id AND (
+              (rater_role = 'customer' AND EXISTS (SELECT 1 FROM public.bookings b WHERE b.id = booking_ratings.booking_id AND b.user_id = auth.uid() AND b.assigned_driver_id = booking_ratings.ratee_user_id AND lower(coalesce(b.status,'')) = 'completed'))
+              OR
+              (rater_role = 'hero' AND EXISTS (SELECT 1 FROM public.bookings b WHERE b.id = booking_ratings.booking_id AND b.assigned_driver_id = auth.uid() AND b.user_id = booking_ratings.ratee_user_id AND lower(coalesce(b.status,'')) = 'completed' AND lower(coalesce(b.payment_status,'')) = 'paid'))
+            )
+          );
+          GRANT USAGE ON SCHEMA auth TO authenticated;
+          GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+          GRANT SELECT ON public.recharge_wallet TO authenticated;
+          INSERT INTO public.recharge_wallet VALUES
+            ('10000000-0000-0000-0000-000000000001'),
+            ('20000000-0000-0000-0000-000000000002');
+          SQL
+          psql -h localhost -U postgres -d qorz_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270102160000_optimize_hero_rls_auth_initplans.sql
+      - name: Verify policies and row ownership behavior
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d qorz_test -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND policyname IN (
+              'recharge_wallet_hero_read','withdrawal_wallet_hero_read','recharge_history_hero_read',
+              'withdrawal_history_hero_read','hero_payout_accounts_hero_read','deductions_hero_read',
+              'subscriptions_hero_read','cashfree_payment_orders_hero_read',
+              'booking_ratings_participant_read','booking_ratings_participant_insert'
+            )) <> 10 THEN
+              RAISE EXCEPTION 'Expected RLS policies missing after migration';
+            END IF;
+            IF EXISTS (
+              SELECT 1 FROM pg_policies
+              WHERE schemaname='public' AND policyname IN (
+                'recharge_wallet_hero_read','withdrawal_wallet_hero_read','recharge_history_hero_read',
+                'withdrawal_history_hero_read','hero_payout_accounts_hero_read','deductions_hero_read',
+                'subscriptions_hero_read','cashfree_payment_orders_hero_read',
+                'booking_ratings_participant_read','booking_ratings_participant_insert'
+              )
+              AND coalesce(qual,'') || coalesce(with_check,'') NOT LIKE '%SELECT auth.uid()%'
+            ) THEN
+              RAISE EXCEPTION 'A policy is missing statement-scoped auth.uid()';
+            END IF;
+          END
+          $$;
+          SQL
+          result=$(psql -h localhost -U postgres -d qorz_test -qAtc "SET request.jwt.claim.sub='10000000-0000-0000-0000-000000000001'; SET ROLE authenticated; SELECT count(*) FROM public.recharge_wallet;")
+          test "$result" = "1"
