@@ -35,14 +35,6 @@ begin
     if v_booking.scheduled_at is not null and v_booking.scheduled_at < now() - interval '30 minutes' then
       return false;
     end if;
-    if v_booking.scheduled_at is null then
-      v_search_started_at := case
-        when coalesce(v_booking.booking_details->>'search_started_at','') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T'
-          then (v_booking.booking_details->>'search_started_at')::timestamptz
-        else v_booking.created_at
-      end;
-      if v_search_started_at <= now() - interval '60 seconds' then return false; end if;
-    end if;
   else
     if v_booking.scheduled_at is null then
       v_search_started_at := case
@@ -128,10 +120,6 @@ begin
   if v_booking.scheduled_at is not null and v_booking.scheduled_at < now() - interval '30 minutes' then
     return;
   end if;
-  if v_booking.scheduled_at is null and v_booking.created_at <= now() - interval '60 seconds' then
-    return;
-  end if;
-
   v_pickup_lat := public.qorz_partner_safe_number(v_booking.booking_details->>'pickup_lat');
   v_pickup_lng := public.qorz_partner_safe_number(v_booking.booking_details->>'pickup_lng');
   if v_pickup_lat is null or v_pickup_lng is null then
