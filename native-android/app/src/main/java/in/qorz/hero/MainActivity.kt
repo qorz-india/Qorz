@@ -1245,8 +1245,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit, onStartupReady: () -> U
         if (spareDriverOnline && selected == PartnerTab.HOME) {
             // Keep the voluntary marketplace list current without delaying dashboard startup.
             while (true) {
-                refreshAvailableDriverBookings()
                 kotlinx.coroutines.delay(30_000)
+                refreshAvailableDriverBookings()
             }
         }
     }
