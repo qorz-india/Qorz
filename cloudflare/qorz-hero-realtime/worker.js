@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { shouldPersistPresence, queuePresenceWrite } from "./presence-throttle.js";
+import { classifyPendingDispatch } from "./dispatch-idempotency.js";
 
 const SUPABASE_URL = "https://wuoxlqhjguyvbehfhlot.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-";
@@ -217,6 +218,32 @@ export class PartnerHub extends DurableObject {
       }
       const key = "pending:" + booking.booking_id;
       const existing = await this.ctx.storage.get(key);
+      const dispatchState = classifyPendingDispatch(existing, Date.now());
+      if (dispatchState === "active") {
+        // A repeated Customer request must not close/restart an invitation that
+        // is already visible to a Hero or currently being accepted.
+        return Response.json({
+          ok: true,
+          queued: true,
+          dispatched: true,
+          alreadyQueued: true,
+          message: "This booking is already being offered to a Hero.",
+        });
+      }
+      if (dispatchState === "resume") {
+        // Preserve the attempted-Hero set and current expiry. Retry only advances
+        // the existing queue; it never sends a second invitation to an attempted Hero.
+        existing.booking = booking;
+        await this.ctx.storage.put(key, existing);
+        const delivered = await this.dispatchNext(booking.booking_id);
+        return Response.json({
+          ok: true,
+          queued: true,
+          dispatched: delivered,
+          alreadyQueued: true,
+          message: delivered ? "Booking offer resumed for the next available Hero." : "Booking remains queued for an ONLINE connected Hero within 5 km.",
+        });
+      }
       if (existing?.activeUserId) {
         this.sendToUser(existing.activeUserId, { type: "BOOKING_CLOSED", booking_id: booking.booking_id, status: "restarted" });
       }
