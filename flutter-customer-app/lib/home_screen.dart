@@ -378,13 +378,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (automatic && !_autoPickupLocation) return;
       if (automatic && (selectedPickup != null && !_autoPickupLocation || pickup.text.trim().isNotEmpty && !_autoPickupLocation || _pickupFocus.hasFocus)) return;
       setState(() {
-        if (isPickup) { pickup.text = place['label']; selectedPickup = place; pickupSuggestions = []; }
+        if (isPickup) { pickup.text = place['label']; selectedPickup = place; pickupSuggestions = []; dropSuggestions = []; }
         else { destination.text = place['label']; selectedDrop = place; dropSuggestions = []; }
         routeKm = null; routeMinutes = null;
       });
       if (isPickup) {
         _autoPickupLocation = true;
         _startCurrentLocationRefresh();
+        if (selectedDrop == null && destination.text.trim().length >= 2) {
+          _searchPlaces(destination.text, false, force: true);
+        }
       }
       (isPickup ? _pickupFocus : _dropFocus).unfocus();
       await _calculateRoadRoute();
@@ -441,10 +444,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final place = await _reverseGeocode(chosen.latitude, chosen.longitude);
       if (isPickup) _stopCurrentLocationRefresh();
       setState(() {
-        if (isPickup) { pickup.text = place['label']; selectedPickup = place; }
+        if (isPickup) { pickup.text = place['label']; selectedPickup = place; dropSuggestions = []; }
         else { destination.text = place['label']; selectedDrop = place; }
         routeKm = null; routeMinutes = null;
       });
+      if (isPickup && selectedDrop == null && destination.text.trim().length >= 2) {
+        _searchPlaces(destination.text, false, force: true);
+      }
       (isPickup ? _pickupFocus : _dropFocus).unfocus();
       await _calculateRoadRoute();
     } catch (e) { _notice(e.toString().replaceFirst('Exception: ', ''), error: true); }
@@ -4332,7 +4338,7 @@ const SizedBox(height: 10),
           if (isPickup) _stopCurrentLocationRefresh();
           setState(() {
             if (isPickup) {
-              selectedPickup = null; _pickupSearchTimer?.cancel();
+              selectedPickup = null; _pickupSearchTimer?.cancel(); dropSuggestions = [];
               if (value.trim().length < 2) { pickupSuggestions = []; pickupSearchBusy = false; _pickupSearchRequestId++; }
               else _pickupSearchTimer = Timer(const Duration(milliseconds: 180), () => _searchPlaces(value, true));
             } else {
@@ -4382,11 +4388,15 @@ const SizedBox(height: 10),
                   if (isPickup) _stopCurrentLocationRefresh();
                   final chosen = {...place, 'label': label}; controller.text = label;
                   setState(() {
-                    if (isPickup) { selectedPickup = chosen; pickupSuggestions = []; }
+                    if (isPickup) { selectedPickup = chosen; pickupSuggestions = []; dropSuggestions = []; }
                     else { selectedDrop = chosen; dropSuggestions = []; }
                     routeKm = null; routeMinutes = null; routePoints = [];
                   });
-                  focusNode.unfocus(); _calculateRoadRoute();
+                  focusNode.unfocus();
+                  if (isPickup && selectedDrop == null && destination.text.trim().length >= 2) {
+                    _searchPlaces(destination.text, false, force: true);
+                  }
+                  _calculateRoadRoute();
                 });
             }),
           ],
@@ -4421,10 +4431,13 @@ const SizedBox(height: 10),
                 if (isPickup) _stopCurrentLocationRefresh();
                 controller.text = place['label'] as String;
                 setState(() {
-                  if (isPickup) { selectedPickup = place; pickupSuggestions = []; }
+                  if (isPickup) { selectedPickup = place; pickupSuggestions = []; dropSuggestions = []; }
                   else { selectedDrop = place; dropSuggestions = []; }
                 });
                 focusNode.unfocus();
+                if (isPickup && selectedDrop == null && destination.text.trim().length >= 2) {
+                  _searchPlaces(destination.text, false, force: true);
+                }
                 _calculateRoadRoute();
               },
             );
@@ -4530,7 +4543,8 @@ const SizedBox(height: 10),
     final search = query.trim().toLowerCase();
     if (search.length < 2 || !mounted) return;
     final requestId = isPickup ? ++_pickupSearchRequestId : ++_dropSearchRequestId;
-    final cacheKey = '${isPickup ? 'pickup' : 'drop'}:$search';
+    final anchorKey = isPickup ? 'device' : '${selectedPickup?['lat']},${selectedPickup?['lon']}';
+    final cacheKey = '${isPickup ? 'pickup' : 'drop'}:$search:${isPickup ? 'device' : anchorKey}';
     final cached = _locationSearchCache[cacheKey];
     if (cached != null && cached.isNotEmpty) {
       setState(() {
