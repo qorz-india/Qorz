@@ -64,23 +64,46 @@ export async function POST(request: NextRequest) {
         const waitingCharge = numberOr(booking.waiting_charge, numberOr(d.waiting_charge));
         const totalFare = numberOr(booking.final_fare, numberOr(booking.payment_amount, numberOr(d.total_fare)));
         const paymentMode = String(d.payment_mode || booking.payment_method || "Cash");
-        // Subscription billing is keyed by booking ID in deductions and guarded
-        // by a per-Hero advisory lock, so retrying this RPC is idempotent. This
-        // repairs a transient failure from the original completion request.
-        const { data: subscriptionCharge, error: subscriptionChargeError } = await admin.rpc("qorz_charge_hero_per_ride", {
-          p_hero_user_id: userId, p_booking_id: booking_id
-        });
-        if (subscriptionChargeError) {
-          console.error("QORZ completed-trip subscription billing retry failed", JSON.stringify({
-            bookingId: booking_id, code: subscriptionChargeError.code, message: subscriptionChargeError.message
-          }));
+        // Only retry a charge explicitly marked pending by the original completion.
+        // The RPC is idempotent by booking ID; the persisted marker prevents a later
+        // plan change from causing an old, previously uncharged trip to be billed.
+        let subscriptionCharge: any = null;
+        let subscriptionChargeError: any = null;
+        let subscriptionBillingPending = d.subscription_billing_pending === true;
+        if (subscriptionBillingPending) {
+          const retry = await admin.rpc("qorz_charge_hero_per_ride", {
+            p_hero_user_id: userId, p_booking_id: booking_id
+          });
+          subscriptionCharge = retry.data;
+          subscriptionChargeError = retry.error;
+          if (!subscriptionChargeError) {
+            const settledDetails = { ...d, subscription_billing_pending: false };
+            const { data: settled, error: settleError } = await admin.from("bookings")
+              .update({ booking_details: settledDetails })
+              .eq("id", booking_id).eq("assigned_driver_id", userId).eq("status", "completed")
+              .select("id").maybeSingle();
+            if (settleError || !settled) {
+              subscriptionChargeError = settleError || new Error("Could not persist subscription billing reconciliation.");
+              console.error("QORZ completed-trip subscription billing marker update failed", JSON.stringify({
+                bookingId: booking_id, message: subscriptionChargeError.message
+              }));
+            } else {
+              subscriptionBillingPending = false;
+              booking.booking_details = settledDetails;
+            }
+          }
+          if (subscriptionChargeError) {
+            console.error("QORZ completed-trip subscription billing retry failed", JSON.stringify({
+              bookingId: booking_id, code: subscriptionChargeError.code, message: subscriptionChargeError.message
+            }));
+          }
         }
         return NextResponse.json({
           ok: true,
           alreadyCompleted: true,
           booking,
           subscriptionCharge: subscriptionChargeError ? null : subscriptionCharge,
-          subscriptionBillingPending: !!subscriptionChargeError,
+          subscriptionBillingPending: subscriptionBillingPending && !!subscriptionChargeError,
           bill: {
             actualKm, estimatedKm, baseFare, billableKm, rate, perKmRate: rate,
             kmFare, waitingMinutes, waitingCharge, totalFare, paymentMode,
@@ -172,7 +195,7 @@ export async function POST(request: NextRequest) {
       const finishedAt = new Date().toISOString();
       const tripStartedAt = Date.parse(String(d.trip_started_at || ""));
       const travelDurationMinutes = Number.isFinite(tripStartedAt) ? Math.max(0, Math.round((Date.parse(finishedAt) - tripStartedAt) / 60000)) : 0;
-      const details = { ...d, estimated_km_at_booking: estimatedKm, actual_travelled_km: actualKm, distance_source: distanceSource, billable_km: billableKm, base_fare: baseFare, per_km_rate: rate, km_fare: kmFare, waiting_minutes: waitingMinutes, waiting_charge: waitingCharge, total_fare: totalFare, payment_mode: d.payment_mode || "Cash", route_deviated: estimatedKm > 0 && actualKm > estimatedKm * 1.2, trip_finished_at: finishedAt, gps_points_count: gps.length, travel_duration_minutes: travelDurationMinutes };
+      const details = { ...d, estimated_km_at_booking: estimatedKm, actual_travelled_km: actualKm, distance_source: distanceSource, billable_km: billableKm, base_fare: baseFare, per_km_rate: rate, km_fare: kmFare, waiting_minutes: waitingMinutes, waiting_charge: waitingCharge, total_fare: totalFare, payment_mode: d.payment_mode || "Cash", route_deviated: estimatedKm > 0 && actualKm > estimatedKm * 1.2, trip_finished_at: finishedAt, gps_points_count: gps.length, travel_duration_minutes: travelDurationMinutes, subscription_billing_pending: true };
       const { data: updated, error: updateError } = await admin.from("bookings").update({ status: "completed", payment_amount: totalFare, final_fare: totalFare, distance_km: actualKm, waiting_charge: waitingCharge, completed_at: finishedAt, payment_method: details.payment_mode, payment_status: "pending", booking_details: details }).eq("id", booking_id).eq("assigned_driver_id", userId).eq("status", "in_progress").select("*").maybeSingle();
       if (updateError) throw updateError;
       if (!updated) return NextResponse.json({ error: "Trip status changed before completion. Refresh and try again." }, { status: 409 });
@@ -180,12 +203,27 @@ export async function POST(request: NextRequest) {
       const { data: subscriptionCharge, error: subscriptionChargeError } = await admin.rpc("qorz_charge_hero_per_ride", {
         p_hero_user_id: userId, p_booking_id: booking_id
       });
+      let subscriptionBillingPending = !!subscriptionChargeError;
       if (subscriptionChargeError) {
         console.error("QORZ completed-trip subscription billing failed", JSON.stringify({
           bookingId: booking_id, code: subscriptionChargeError.code, message: subscriptionChargeError.message
         }));
+      } else {
+        const settledDetails = { ...details, subscription_billing_pending: false };
+        const { data: settled, error: settleError } = await admin.from("bookings")
+          .update({ booking_details: settledDetails })
+          .eq("id", booking_id).eq("assigned_driver_id", userId).eq("status", "completed")
+          .select("id").maybeSingle();
+        if (settleError || !settled) {
+          subscriptionBillingPending = true;
+          console.error("QORZ completed-trip subscription billing marker update failed", JSON.stringify({
+            bookingId: booking_id, message: settleError?.message || "Could not persist subscription billing reconciliation."
+          }));
+        } else {
+          updated.booking_details = settledDetails;
+        }
       }
-      return NextResponse.json({ ok: true, booking: updated, subscriptionCharge: subscriptionChargeError ? null : subscriptionCharge, subscriptionBillingPending: !!subscriptionChargeError, bill: { actualKm, estimatedKm, baseFare, billableKm, rate, perKmRate: rate, kmFare, waitingMinutes, waitingCharge, totalFare, paymentMode: details.payment_mode, routeDeviated: details.route_deviated, travelDurationMinutes, pickupLocation: booking.pickup || d.pickup || d.pickup_address || "", dropLocation: booking.drop || d.drop || d.drop_address || "" } });
+      return NextResponse.json({ ok: true, booking: updated, subscriptionCharge: subscriptionChargeError ? null : subscriptionCharge, subscriptionBillingPending, bill: { actualKm, estimatedKm, baseFare, billableKm, rate, perKmRate: rate, kmFare, waitingMinutes, waitingCharge, totalFare, paymentMode: details.payment_mode, routeDeviated: details.route_deviated, travelDurationMinutes, pickupLocation: booking.pickup || d.pickup || d.pickup_address || "", dropLocation: booking.drop || d.drop || d.drop_address || "" } });
     }
     if (action === "cash_collected" || action === "upi_collected") {
       if (booking.status !== "completed") {
