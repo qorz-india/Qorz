@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -247,30 +248,177 @@ class CustomerDataService {
     return CustomerProfile.fromJson(Map<String, dynamic>.from(rows.first as Map));
   }
 
-  Future<bool> hasActiveBooking() async {
-    final uid = await _storage.read(key: 'customer_user_id');
+  Future<String?> pendingBookingRequestId(String userId) async {
+    if (userId.isEmpty) return null;
+    return _storage.read(key: 'customer_pending_booking_request_id_$userId');
+  }
+
+  Future<bool> hasActiveBooking({String? userId, String? excludeRequestId}) async {
+    final uid = userId ?? await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
-    final uri = Uri.parse('$_url/rest/v1/bookings').replace(queryParameters: {
+    final filters = <String, String>{
       'select': 'id',
       'user_id': 'eq.$uid',
       'status': 'not.in.(cancelled,completed)',
       'limit': '1',
-    });
+      if (excludeRequestId != null && excludeRequestId.isNotEmpty)
+        'or': '(booking_request_id.is.null,booking_request_id.neq.$excludeRequestId)',
+    };
+    final uri = Uri.parse('$_url/rest/v1/bookings').replace(queryParameters: filters);
     final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 10));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     final rows = jsonDecode(response.body) as List<dynamic>;
     return rows.isNotEmpty;
   }
 
-  Future<CustomerBooking> createBooking({required String userId, required String serviceType, required String pickup, required String dropoff, required double estimatedFare, required String vehicleType, required Map<String,dynamic> bookingDetails, DateTime? scheduledAt, double? pickupLat, double? pickupLng, double? dropLat, double? dropLng, double distanceKm = 0}) async {
-    final response = await _qorzHttp.post(Uri.parse('$_url/rest/v1/bookings?select=id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,assigned_driver_id,booking_details,final_fare,distance_km,pickup_lat,pickup_lng,drop_lat,drop_lng'),
-      headers: {...await _headers(), 'Prefer': 'return=representation'},
-      body: jsonEncode({'user_id': userId, 'service_type': serviceType, 'vehicle_type': vehicleType, 'pickup': pickup.trim(), 'dropoff': dropoff.trim(), 'scheduled_at': scheduledAt?.toUtc().toIso8601String(), 'estimated_fare': estimatedFare, 'status': 'requested', 'booking_details': bookingDetails, 'pickup_lat': pickupLat, 'pickup_lng': pickupLng, 'drop_lat': dropLat, 'drop_lng': dropLng, 'distance_km': distanceKm}),
-    ).timeout(const Duration(seconds: 25));
-    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+  String _newBookingRequestId() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+
+  // Fingerprint compares retry payloads only; the UUID is the unique server key.
+  String _bookingPayloadFingerprint(String payload) {
+    var hash = 0x811c9dc5;
+    for (final byte in utf8.encode(payload)) {
+      hash = ((hash ^ byte) * 0x01000193) & 0xffffffff;
+    }
+    return hash.toRadixString(16).padLeft(8, '0');
+  }
+
+  Future<CustomerBooking?> _findBookingByRequestId(String userId, String requestId) async {
+    final uri = Uri.parse('$_url/rest/v1/bookings').replace(queryParameters: {
+      'select': 'id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,assigned_driver_id,booking_details,final_fare,distance_km,pickup_lat,pickup_lng,drop_lat,drop_lng',
+      'user_id': 'eq.$userId',
+      'booking_request_id': 'eq.$requestId',
+      'limit': '1',
+    });
+    final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 10));
+    // Only a successful empty result means "not found". Treat auth, RLS,
+    // schema and transient server failures as lookup errors; otherwise a retry
+    // could mistake an unavailable reconciliation endpoint for absence.
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_error(response));
+    }
     final rows = jsonDecode(response.body) as List<dynamic>;
-    if (rows.isEmpty) throw Exception('Server did not return the new booking.');
+    if (rows.isEmpty) return null;
     return CustomerBooking.fromJson(Map<String, dynamic>.from(rows.first as Map));
+  }
+
+  Future<void> clearPendingBookingRequest(String userId, String requestId) async {
+    final requestKey = 'customer_pending_booking_request_id_$userId';
+    final fingerprintKey = 'customer_pending_booking_payload_fingerprint_$userId';
+    try {
+      final current = await _storage.read(key: requestKey);
+      if (current != requestId) return;
+      await _storage.delete(key: requestKey);
+      await _storage.delete(key: fingerprintKey);
+    } catch (_) {
+      // Cleanup is best-effort; a committed booking must still be returned.
+    }
+  }
+
+  Future<CustomerBooking> createBooking({required String userId, required String serviceType, required String pickup, required String dropoff, required double estimatedFare, required String vehicleType, required Map<String,dynamic> bookingDetails, DateTime? scheduledAt, double? pickupLat, double? pickupLng, double? dropLat, double? dropLng, double distanceKm = 0}) async {
+    final payload = <String, dynamic>{
+      'user_id': userId,
+      'service_type': serviceType,
+      'vehicle_type': vehicleType,
+      'pickup': pickup.trim(),
+      'dropoff': dropoff.trim(),
+      'scheduled_at': scheduledAt?.toUtc().toIso8601String(),
+      'estimated_fare': estimatedFare,
+      'status': 'requested',
+      'booking_details': bookingDetails,
+      'pickup_lat': pickupLat,
+      'pickup_lng': pickupLng,
+      'drop_lat': dropLat,
+      'drop_lng': dropLng,
+      'distance_km': distanceKm,
+    };
+    final fingerprintPayload = Map<String, dynamic>.from(payload);
+    final fingerprintDetails = Map<String, dynamic>.from(bookingDetails);
+    // These timestamps are regenerated by the UI when the same booking intent
+    // is retried after an ambiguous network timeout; they are not user choices.
+    fingerprintDetails.remove('search_started_at');
+    fingerprintDetails.remove('search_retry_count');
+    fingerprintPayload['booking_details'] = fingerprintDetails;
+    final fingerprint = _bookingPayloadFingerprint(jsonEncode(fingerprintPayload));
+    final requestKey = 'customer_pending_booking_request_id_$userId';
+    final fingerprintKey = 'customer_pending_booking_payload_fingerprint_$userId';
+    var requestId = await _storage.read(key: requestKey);
+    final savedFingerprint = await _storage.read(key: fingerprintKey);
+    if (requestId != null && requestId.isNotEmpty) {
+      // A process can stop after the server commits but before secure-storage
+      // cleanup. Reconcile any leftover key even when the payload is identical,
+      // otherwise a later legitimate repeat booking could return an old trip.
+      final previousBooking = await _findBookingByRequestId(userId, requestId);
+      if (previousBooking != null) {
+        await clearPendingBookingRequest(userId, requestId);
+        if (!previousBooking.isCancelled && !previousBooking.isCompleted) {
+          return previousBooking;
+        }
+        // Completed/cancelled rows are terminal; a new user booking intent gets
+        // a fresh request UUID rather than colliding with the stale key.
+        requestId = null;
+      } else if (savedFingerprint != fingerprint) {
+        // The previous request has no visible server row and its outcome is
+        // still ambiguous. Never attach a different booking payload to the
+        // same idempotency UUID: that could silently return the wrong trip if
+        // the earlier POST commits after this check. Keep the original UUID
+        // and fingerprint so the original intent can be retried/reconciled.
+        throw Exception(
+          'A previous booking request is still being confirmed. Please retry that booking before starting a different one.',
+        );
+      }
+    }
+    if (requestId == null || requestId.isEmpty) {
+      requestId = _newBookingRequestId();
+      await _storage.write(key: fingerprintKey, value: fingerprint);
+      await _storage.write(key: requestKey, value: requestId);
+    }
+
+    final requestPayload = <String, dynamic>{...payload, 'booking_request_id': requestId};
+    final uri = Uri.parse('$_url/rest/v1/bookings?select=id,booking_code,pickup,dropoff,status,created_at,scheduled_at,estimated_fare,payment_amount,payment_status,payment_method,assigned_driver_id,booking_details,final_fare,distance_km,pickup_lat,pickup_lng,drop_lat,drop_lng');
+    try {
+      final response = await _qorzHttp.post(uri,
+        headers: {...await _headers(), 'Prefer': 'return=representation'},
+        body: jsonEncode(requestPayload),
+      ).timeout(const Duration(seconds: 25));
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final rows = jsonDecode(response.body) as List<dynamic>;
+        if (rows.isEmpty) throw Exception('Server did not return the new booking.');
+        final booking = CustomerBooking.fromJson(Map<String, dynamic>.from(rows.first as Map));
+        return booking;
+      }
+      // A duplicate key means an earlier attempt may already have committed.
+      if (response.statusCode == 409 || response.statusCode >= 500) {
+        final existing = await _findBookingByRequestId(userId, requestId);
+        if (existing != null) {
+          return existing;
+        }
+      }
+      if (response.statusCode >= 400 && response.statusCode < 500 && response.statusCode != 409) {
+        // A definite client rejection cannot have created the booking.
+        await clearPendingBookingRequest(userId, requestId);
+      }
+      throw Exception(_error(response));
+    } catch (error) {
+      // A timeout/connection loss can happen after Postgres committed the row.
+      // Reconcile by the same server-enforced request UUID before surfacing error.
+      try {
+        final existing = await _findBookingByRequestId(userId, requestId);
+        if (existing != null) {
+          await clearPendingBookingRequest(userId, requestId);
+          return existing;
+        }
+      } catch (_) {
+        // Preserve the original request error; the stored UUID remains for retry.
+      }
+      rethrow;
+    }
   }
 
   Future<Map<String, dynamic>?> loadAssignedDriverLocation(String driverId) async {
@@ -428,7 +576,20 @@ class CustomerDataService {
       headers: await _headers(),
       body: jsonEncode({'p_trip_id': tripId, 'p_seats': seats, 'p_pickup_stop': pickupStop, 'p_dropoff_stop': dropoffStop}),
     ).timeout(const Duration(seconds: 30));
-    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      try {
+        final errorBody = jsonDecode(response.body);
+        if (errorBody is Map &&
+            errorBody['code']?.toString() == '23505' &&
+            (errorBody['message']?.toString().contains('seat_share_bookings_one_confirmed_per_customer_trip_uidx') == true ||
+            errorBody['message']?.toString().contains('seat_share_one_active_booking_per_customer_uidx') == true)) {
+          throw Exception('You already have a confirmed booking for this trip. Check My Trips.');
+        }
+      } catch (error) {
+        if (error.toString().contains('You already have a confirmed booking for this trip')) rethrow;
+      }
+      throw Exception(_error(response));
+    }
     final decoded = jsonDecode(response.body);
     if (decoded is List && decoded.isNotEmpty) return Map<String, dynamic>.from(decoded.first as Map);
     if (decoded is Map) return Map<String, dynamic>.from(decoded);
