@@ -144,9 +144,13 @@ begin
         )
       )
     )
-    and not exists (
-      select 1 from public.partner_booking_responses r
-      where r.booking_id = b.id and r.partner_user_id = auth.uid()
+    and (
+      lower(coalesce(b.service_type,'') || ' ' || coalesce(b.booking_details->>'service',''))
+        ~ 'spare[ _-]?driver|chauffeur|(^|[^a-z])driver([^a-z]|$)'
+      or not exists (
+        select 1 from public.partner_booking_responses r
+        where r.booking_id = b.id and r.partner_user_id = auth.uid()
+      )
     )
     and public.qorz_partner_can_receive_booking(b.id, auth.uid())
   order by
@@ -203,7 +207,7 @@ begin
     raise exception 'This booking is outside its scheduled pickup window.';
   end if;
 
-  if exists (
+  if not v_is_driver_booking and exists (
     select 1 from public.partner_booking_responses r
     where r.booking_id = p_booking_id and r.partner_user_id = auth.uid()
   ) then
