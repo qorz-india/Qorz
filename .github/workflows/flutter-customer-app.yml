@@ -115,6 +115,7 @@ jobs:
               "seat_share_bookings_one_confirmed_per_customer_trip_uidx",
               "errorBody['code']?.toString() == '23505'",
               "Future<String?> pendingBookingRequestId(String userId)",
+              "Future<void> clearPendingBookingRequest(String userId, String requestId)",
               "Future<bool> hasActiveBooking({String? userId, String? excludeRequestId})",
               "'status': 'not.in.(cancelled,completed)'",
               "'or': '(booking_request_id.is.null,booking_request_id.neq.$excludeRequestId)'",
