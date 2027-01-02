@@ -17,7 +17,29 @@ create table if not exists public.qorz_remote_app_config (
 
 alter table public.qorz_remote_app_config enable row level security;
 revoke all on public.qorz_remote_app_config from anon, authenticated;
+grant select on public.qorz_remote_app_config to authenticated;
 grant select, insert, update, delete on public.qorz_remote_app_config to service_role;
+
+-- The table contains only non-secret, allowlisted client configuration.
+drop policy if exists "Signed-in users can read remote app config" on public.qorz_remote_app_config;
+create policy "Signed-in users can read remote app config"
+on public.qorz_remote_app_config for select to authenticated
+using (true);
+
+-- Add only this table to the existing Realtime publication; never recreate it.
+do $
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname = 'supabase_realtime'
+         and schemaname = 'public'
+         and tablename = 'qorz_remote_app_config'
+     ) then
+    alter publication supabase_realtime add table public.qorz_remote_app_config;
+  end if;
+end;
+$;
 
 insert into public.qorz_remote_app_config(config_key, config_value)
 values
