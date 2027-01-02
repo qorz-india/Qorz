@@ -96,6 +96,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<Map<String, dynamic>> _autoTariffs = [];
   bool _autoTariffsLoading = true;
   bool bookingBusy = false, tripsBusy = false;
+  bool _bookingRequestStarting = false;
   List<CustomerBooking> bookings = [];
   Map<String, int> _chatUnreadCounts = {};
   bool _chatUnreadRefreshing = false;
@@ -1481,11 +1482,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _bookOrCalculate() async {
-    if (service != 'Seat Sharing' && routeKm == null) {
-      await _calculateRoadRoute();
-      if (!mounted || routeKm == null || routeKm! <= 0) return;
+    // Guard the entire entry path, including route calculation and dialogs,
+    // so rapid taps cannot launch overlapping booking/search requests.
+    if (bookingBusy || _bookingRequestStarting) return;
+    _bookingRequestStarting = true;
+    try {
+      if (service != 'Seat Sharing' && routeKm == null) {
+        await _calculateRoadRoute();
+        if (!mounted || routeKm == null || routeKm! <= 0) return;
+      }
+      if (mounted) await _requestRide();
+    } finally {
+      _bookingRequestStarting = false;
     }
-    await _requestRide();
   }
 
   Future<void> _requestRide() async {
@@ -1937,39 +1946,40 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _cancelBooking(CustomerBooking booking) async {
     if (!_cancellingBookings.add(booking.id)) return;
-    final cancelLanguage = (await storage.read(key: 'customer_language') ?? 'en').toLowerCase();
-    String cancelText(String key) {
-      const labels = <String, Map<String, String>>{
-        'kn': {'Cancel booking?':'ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಬೇಕೇ?','Are you sure you want to cancel this booking?':'ಈ ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಲು ಖಚಿತವೇ?','YES, CANCEL':'ಹೌದು, ರದ್ದುಮಾಡಿ','NO':'ಬೇಡ'},
-        'ta': {'Cancel booking?':'முன்பதிவை ரத்து செய்யவா?','Are you sure you want to cancel this booking?':'இந்த முன்பதிவை ரத்து செய்ய விரும்புகிறீர்களா?','YES, CANCEL':'ஆம், ரத்து செய்','NO':'வேண்டாம்'},
-        'te': {'Cancel booking?':'బుకింగ్ రద్దు చేయాలా?','Are you sure you want to cancel this booking?':'ఈ బుకింగ్‌ను రద్దు చేయాలనుకుంటున్నారా?','YES, CANCEL':'అవును, రద్దు చేయండి','NO':'వద్దు'},
-        'hi': {'Cancel booking?':'बुकिंग रद्द करें?','Are you sure you want to cancel this booking?':'क्या आप यह बुकिंग रद्द करना चाहते हैं?','YES, CANCEL':'हाँ, रद्द करें','NO':'नहीं'}
-      };
-      return labels[cancelLanguage]?[key] ?? key;
-    }
-    if (!_bookingCanCancel(booking)) {
-      _cancellingBookings.remove(booking.id);
-      _notice('This booking can no longer be cancelled in the app.', error: true);
-      return;
-    }
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text(cancelText('Cancel booking?')),
-        content: Text(cancelText('Are you sure you want to cancel this booking?')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(cancelText('NO'))),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: qorzRed),
-            child: Text(cancelText('YES, CANCEL')),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) { _cancellingBookings.remove(booking.id); return; }
     try {
+      // Keep the duplicate-action guard protected even if secure storage or
+      // the confirmation dialog fails before the cancellation request starts.
+      final cancelLanguage = (await storage.read(key: 'customer_language') ?? 'en').toLowerCase();
+      String cancelText(String key) {
+        const labels = <String, Map<String, String>>{
+          'kn': {'Cancel booking?':'ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಬೇಕೇ?','Are you sure you want to cancel this booking?':'ಈ ಬುಕಿಂಗ್ ರದ್ದುಮಾಡಲು ಖಚಿತವೇ?','YES, CANCEL':'ಹೌದು, ರದ್ದುಮಾಡಿ','NO':'ಬೇಡ'},
+          'ta': {'Cancel booking?':'முன்பதிவை ரத்து செய்யவா?','Are you sure you want to cancel this booking?':'இந்த முன்பதிவை ரத்து செய்ய விரும்புகிறீர்களா?','YES, CANCEL':'ஆம், ரத்து செய்','NO':'வேண்டாம்'},
+          'te': {'Cancel booking?':'బుకింగ్ రద్దు చేయాలా?','Are you sure you want to cancel this booking?':'ఈ బుకింగ్‌ను రద్దు చేయాలనుకుంటున్నారా?','YES, CANCEL':'అవును, రద్దు చేయండి','NO':'వద్దు'},
+          'hi': {'Cancel booking?':'बुकिंग रद्द करें?','Are you sure you want to cancel this booking?':'क्या आप यह बुकिंग रद्द करना चाहते हैं?','YES, CANCEL':'हाँ, रद्द करें','NO':'नहीं'}
+        };
+        return labels[cancelLanguage]?[key] ?? key;
+      }
+      if (!_bookingCanCancel(booking)) {
+        _notice('This booking can no longer be cancelled in the app.', error: true);
+        return;
+      }
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          title: Text(cancelText('Cancel booking?')),
+          content: Text(cancelText('Are you sure you want to cancel this booking?')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(cancelText('NO'))),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: FilledButton.styleFrom(backgroundColor: qorzRed),
+              child: Text(cancelText('YES, CANCEL')),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
       await data.cancelBooking(bookingId: booking.id, reason: '');
       await _loadBookings();
       if (mounted) {
