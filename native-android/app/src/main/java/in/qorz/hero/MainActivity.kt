@@ -563,6 +563,9 @@ private fun qorzDisplayAmount(value: Double): String {
 
 private fun qorzRoundedFare(value: Double): String = if (!value.isFinite()) "0" else kotlin.math.floor(value + 0.5).toLong().toString()
 
+object QorzChatEvents {
+    val version = MutableStateFlow(0)
+}
 object QorzBookingEvents {
     val current = MutableStateFlow<JSONObject?>(null)
     val openTripBookingId = MutableStateFlow<String?>(null)
