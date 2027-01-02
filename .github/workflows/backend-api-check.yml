@@ -6,6 +6,10 @@ on:
       - fix/hero-trip-completion-idempotency-20270101
     paths:
       - app/api/partner/native-trip-action/route.ts
+      - app/api/partner/native-dashboard/route.ts
+      - app/api/partner/available-driver-bookings/route.ts
+      - cloudflare/partner-realtime/worker.js
+      - supabase/migrations/20270102130000_driver_booking_voluntary_marketplace.sql
       - .github/workflows/backend-api-check.yml
       - package.json
       - package-lock.json
@@ -15,6 +19,10 @@ on:
       - backend-production-20261231
     paths:
       - app/api/partner/native-trip-action/route.ts
+      - app/api/partner/native-dashboard/route.ts
+      - app/api/partner/available-driver-bookings/route.ts
+      - cloudflare/partner-realtime/worker.js
+      - supabase/migrations/20270102130000_driver_booking_voluntary_marketplace.sql
       - .github/workflows/backend-api-check.yml
       - package.json
       - package-lock.json
@@ -37,3 +45,5 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Type-check API and app
         run: npx tsc --noEmit
+      - name: Syntax-check Cloudflare realtime Worker
+        run: node --check cloudflare/partner-realtime/worker.js

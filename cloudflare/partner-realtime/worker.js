@@ -52,6 +52,21 @@ async function readRows(table, query, accessToken) {
   return response.json();
 }
 
+async function callRpc(functionName, args, accessToken) {
+  const response = await fetch(SUPABASE_URL + "/rest/v1/rpc/" + functionName, {
+    method: "POST",
+    headers: {
+      "apikey": SUPABASE_ANON_KEY,
+      "Authorization": "Bearer " + accessToken,
+      "Content-Type": "application/json",
+      "Accept": "application/json",
+    },
+    body: JSON.stringify(args),
+  });
+  if (!response.ok) throw new Error("Supabase RPC " + functionName + " failed: " + response.status);
+  return response.json();
+}
+
 function distanceKm(aLat, aLng, bLat, bLng) {
   const rad = (value) => value * Math.PI / 180;
   const dLat = rad(bLat - aLat);
@@ -107,13 +122,19 @@ export default {
       if (!/^[0-9a-f-]{36}$/i.test(bookingId)) return json(request, { error: "Valid booking_id is required." }, 400);
 
       const rows = await readRows("bookings",
-        "select=id,user_id,booking_code,pickup,dropoff,estimated_fare,booking_details,status,scheduled_at&id=eq." + encodeURIComponent(bookingId) + "&limit=1", accessToken);
+        "select=id,user_id,booking_code,service_type,pickup,dropoff,estimated_fare,booking_details,status,scheduled_at&id=eq." + encodeURIComponent(bookingId) + "&limit=1", accessToken);
       const booking = rows[0];
       if (!booking || booking.user_id !== user.id) return json(request, { error: "Booking not found for this customer." }, 404);
-      if (!["requested", "searching"].includes(String(booking.status).toLowerCase()) || booking.scheduled_at) {
-        return json(request, { error: "This is not an active immediate booking." }, 409);
-      }
       const details = booking.booking_details || {};
+      const serviceLabel = String(booking.service_type || "") + " " + String(details.service || "");
+      const isDriverBooking = /spare[ _-]?driver|chauffeur|(^|[^a-z])driver([^a-z]|$)/i.test(serviceLabel);
+      if (!["requested", "searching"].includes(String(booking.status).toLowerCase()) || (booking.scheduled_at && !isDriverBooking)) {
+        return json(request, { error: "This is not an active immediate or Driver Booking request." }, 409);
+      }
+      const eligiblePartnerIds = isDriverBooking
+        ? (await callRpc("qorz_driver_booking_eligible_heroes", { p_booking_id: bookingId }, accessToken))
+          .map((row) => String(row.partner_user_id || "")).filter(Boolean)
+        : [];
       const pickupLat = Number(details.pickup_lat);
       const pickupLng = Number(details.pickup_lng);
       if (!Number.isFinite(pickupLat) || !Number.isFinite(pickupLng)) {
@@ -128,6 +149,12 @@ export default {
         booking: {
           booking_id: booking.id,
           booking_code: booking.booking_code || "",
+          service_type: booking.service_type || "",
+          vehicle_type: details.driver_vehicle_category || booking.vehicle_type || "",
+          transmission: details.transmission || "",
+          scheduled_at: booking.scheduled_at || "",
+          is_driver_booking: isDriverBooking,
+          eligible_partner_ids: eligiblePartnerIds,
           pickup: booking.pickup || "Pickup",
           drop: booking.dropoff || "Drop",
           fare: Number(booking.estimated_fare || 0),
@@ -230,7 +257,11 @@ export class PartnerHub extends DurableObject {
         ok: true,
         queued: true,
         dispatched: delivered,
-        message: delivered ? "Booking sent to the nearest connected Hero." : "Waiting for an ONLINE connected Hero within 5 km.",
+        message: delivered
+          ? (booking.is_driver_booking
+            ? "Driver Booking alert sent to eligible nearby Heroes; the request remains open for voluntary acceptance."
+            : "Booking sent to the nearest connected Hero.")
+          : "Waiting for an ONLINE connected Hero within 5 km.",
       });
     }
 
@@ -403,7 +434,7 @@ export class PartnerHub extends DurableObject {
     if (!token) return true;
     try {
       const response = await fetch(SUPABASE_URL + "/rest/v1/bookings?id=eq." +
-        encodeURIComponent(pending.booking.booking_id) + "&select=status,scheduled_at&limit=1", {
+        encodeURIComponent(pending.booking.booking_id) + "&select=status,scheduled_at,service_type,booking_details&limit=1", {
           headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + token, "Accept": "application/json" },
         });
       if (!response.ok) {
@@ -411,7 +442,12 @@ export class PartnerHub extends DurableObject {
         return true;
       }
       const rows = await response.json();
-      return rows.length > 0 && ["requested", "searching"].includes(String(rows[0].status || "").toLowerCase()) && !rows[0].scheduled_at;
+      if (rows.length === 0 || !["requested", "searching"].includes(String(rows[0].status || "").toLowerCase())) return false;
+      const details = rows[0].booking_details || {};
+      const serviceLabel = String(rows[0].service_type || "") + " " + String(details.service || "");
+      const isDriverBooking = /spare[ _-]?driver|chauffeur|(^|[^a-z])driver([^a-z]|$)/i.test(serviceLabel);
+      if (!isDriverBooking) return !rows[0].scheduled_at;
+      return !rows[0].scheduled_at || new Date(rows[0].scheduled_at).getTime() >= Date.now() - 30 * 60 * 1000;
     } catch (error) {
       console.error("BOOKING: Booking status revalidation failed", String(error));
       return true;
@@ -425,6 +461,13 @@ export class PartnerHub extends DurableObject {
         if (pending.activeUserId) this.sendToUser(pending.activeUserId, {
           type: "BOOKING_CLOSED", booking_id: pending.booking.booking_id, status: "cancelled",
         });
+        if (pending.booking.is_driver_booking === true) {
+          for (const userId of pending.attempted || []) {
+            this.sendToUser(userId, {
+              type: "BOOKING_CLOSED", booking_id: pending.booking.booking_id, status: "closed",
+            });
+          }
+        }
         await this.ctx.storage.delete(key);
         continue;
       }
@@ -438,6 +481,13 @@ export class PartnerHub extends DurableObject {
     const pending = await this.ctx.storage.get(key);
     if (!pending || pending.expiresAt <= Date.now() || pending.activeUserId) return false;
     if (!(await this.bookingStillOpen(pending))) {
+      if (pending.booking.is_driver_booking === true) {
+        for (const userId of pending.attempted || []) {
+          this.sendToUser(userId, {
+            type: "BOOKING_CLOSED", booking_id: pending.booking.booking_id, status: "closed",
+          });
+        }
+      }
       await this.ctx.storage.delete(key);
       await this.scheduleNextAlarm();
       return false;
@@ -447,15 +497,57 @@ export class PartnerHub extends DurableObject {
     const allPending = await this.ctx.storage.list({ prefix: "pending:" });
     const busyUsers = new Set([...allPending.values()].filter((item) => item.activeUserId && item.booking?.booking_id !== bookingId).map((item) => item.activeUserId));
     const candidates = [];
+    const eligibleDriverIds = pending.booking.is_driver_booking === true
+      ? new Set(pending.booking.eligible_partner_ids || [])
+      : null;
     for (const ws of this.ctx.getWebSockets()) {
       const state = ws.deserializeAttachment() || {};
       if (!state.userId || attempted.has(state.userId) || busyUsers.has(state.userId) || !state.isOnline) continue;
+      if (eligibleDriverIds && !eligibleDriverIds.has(state.userId)) continue;
       if (!Number.isFinite(state.lat) || !Number.isFinite(state.lng)) continue;
       if (Date.now() - Number(state.lastHeartbeat || 0) > 25000) continue;
       const distance = distanceKm(state.lat, state.lng, pending.booking.pickup_lat, pending.booking.pickup_lng);
       if (distance <= 5) candidates.push({ ws, state, distance });
     }
     candidates.sort((a, b) => a.distance - b.distance);
+
+    if (pending.booking.is_driver_booking === true) {
+      // Driver Booking is a voluntary marketplace request: alert every eligible
+      // nearby Hero once, without reserving the booking for the first recipient.
+      let sent = 0;
+      const notified = new Set(pending.attempted || []);
+      const notifiedThisPass = new Set();
+      for (const candidate of candidates) {
+        if (notifiedThisPass.has(candidate.state.userId)) continue;
+        try {
+          candidate.ws.send(JSON.stringify({
+            type: "NEW_BOOKING",
+            booking_id: pending.booking.booking_id,
+            booking_code: pending.booking.booking_code,
+            service_type: pending.booking.service_type || "",
+            vehicle_type: pending.booking.vehicle_type || "",
+            transmission: pending.booking.transmission || "",
+            scheduled_at: pending.booking.scheduled_at || "",
+            pickup: pending.booking.pickup,
+            drop: pending.booking.drop,
+            fare: String(pending.booking.fare),
+            distance: Number(pending.booking.distance || 0).toFixed(1),
+            customer_name: pending.booking.customer_name,
+            pickup_distance_km: candidate.distance.toFixed(1),
+            is_driver_booking: true,
+          }));
+          notified.add(candidate.state.userId);
+          notifiedThisPass.add(candidate.state.userId);
+          sent++;
+        } catch (error) {
+          console.warn("BOOKING: Driver Booking alert failed", pending.booking.booking_id, String(error));
+        }
+      }
+      pending.attempted = [...notified];
+      await this.ctx.storage.put(key, pending);
+      await this.scheduleNextAlarm();
+      return sent > 0;
+    }
 
     const next = candidates[0];
     if (!next) {
