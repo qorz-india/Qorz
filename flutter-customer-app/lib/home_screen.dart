@@ -412,7 +412,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _chooseMapPin(bool isPickup) async {
     final current = isPickup ? selectedPickup : selectedDrop;
-    LatLng point = current == null ? const LatLng(12.9716, 77.5946) : LatLng((current['lat'] as num).toDouble(), (current['lon'] as num).toDouble());
+    late LatLng point;
+    if (current != null) {
+      point = LatLng((current['lat'] as num).toDouble(), (current['lon'] as num).toDouble());
+    } else {
+      Position? position = _cachedSearchPosition;
+      try {
+        position ??= await Geolocator.getLastKnownPosition();
+        position ??= await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 8),
+        ));
+      } catch (_) {
+        // Never fall back to a hard-coded city; the user can still type an address.
+      }
+      if (position == null) {
+        _notice('Current location is unavailable. Type the location or enable GPS to choose a map pin.', error: true);
+        return;
+      }
+      _cachedSearchPosition = position;
+      point = LatLng(position.latitude, position.longitude);
+    }
     var zoomDelta = 0.0;
     var recenterToken = 0;
     final chosen = await showModalBottomSheet<LatLng>(context: context, useRootNavigator: true, isScrollControlled: true, backgroundColor: Colors.white, builder: (ctx) => SizedBox(height: MediaQuery.of(ctx).size.height * .82, child: Column(children: [
