@@ -129,7 +129,8 @@ Deno.serve(async (req) => {
   const oldStatus = String(old.status || "").toLowerCase();
   let type = "";
   const cancellationReason = String(record.booking_details?.cancellation_reason || "").trim();
-  if (status === "cancelled" && oldStatus !== "cancelled" && cancellationReason.length >= 5) {
+  if (status === "cancelled" && oldStatus !== "cancelled") {
+    // Cancellation delivery must not depend on an optional reason being present.
     type = "customer_booking_cancelled";
   } else {
     const changed = [
@@ -143,7 +144,8 @@ Deno.serve(async (req) => {
   if (!type || !heroId) return json({ ok: true, sent: 0, reason: "No assigned Hero or relevant booking change" });
   const title = type === "customer_booking_cancelled" ? "Booking cancelled by Customer" : "Booking details updated";
   const body = type === "customer_booking_cancelled"
-    ? "Customer cancelled booking " + String(record.booking_code || bookingId) + "."
+    ? "Customer cancelled booking " + String(record.booking_code || bookingId) + "." +
+      (cancellationReason ? " Reason: " + cancellationReason.slice(0, 180) : "")
     : "Booking " + String(record.booking_code || bookingId) + " details have changed. Please review the updated booking.";
   const uniqueEventId = String(payload?.event_id || await eventKey({
     bookingId, status, pickup: record.pickup, dropoff: record.dropoff,
