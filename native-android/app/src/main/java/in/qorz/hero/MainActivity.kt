@@ -1205,6 +1205,20 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit, onStartupReady: () -> U
     var partner by remember { mutableStateOf<JSONObject?>(null) }
     var activeBooking by remember { mutableStateOf<JSONObject?>(null) }
     var availableBookings by remember { mutableStateOf(JSONArray()) }
+    suspend fun refreshAvailableDriverBookings() {
+        try {
+            val listResult = kotlinx.coroutines.withTimeout(8_000) {
+                activity.authenticatedGet("/api/partner/available-driver-bookings")
+            }
+            if (listResult.ok) {
+                availableBookings = listResult.body.optJSONArray("availableBookings") ?: JSONArray()
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Marketplace loading is secondary; never block dashboard or splash readiness.
+        }
+    }
     var tripOtp by remember { mutableStateOf("") }
     var tripActionBusy by remember { mutableStateOf(false) }
     var tripBill by remember { mutableStateOf<JSONObject?>(null) }
@@ -1460,7 +1474,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit, onStartupReady: () -> U
                 partner = result.body.optJSONObject("partner") ?: partner
                 // The server response is authoritative for active-trip state.
                 activeBooking = result.body.optJSONObject("activeBooking")
-                availableBookings = result.body.optJSONArray("availableBookings") ?: JSONArray()
+                scope.launch { refreshAvailableDriverBookings() }
                 if (partner == null) message = "Dashboard data was empty." else message = ""
             } else {
                 message = result.message
@@ -1795,7 +1809,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit, onStartupReady: () -> U
                                     })
                                     recoverAcceptedBooking(bookingId)
                                 },
-                                onRefreshAvailableBookings = { scope.launch { refresh(showLoader = false) } }
+                                onRefreshAvailableBookings = { scope.launch { refreshAvailableDriverBookings() } }
                             )
                             PartnerTab.EARNINGS -> PartnerEarningsWalletContent(walletData, walletLoading, walletError, { scope.launch { refreshWallet(force = true) } })
                             PartnerTab.REWARDS -> PartnerRewardsContent(tripsData?.optInt("completedTrips", 0) ?: 0, tripsLoading, tripsError, { scope.launch { refreshTrips(force = true) } })
