@@ -96,6 +96,10 @@ class FloatingBubbleService : Service() {
     private val invitationOverlay by lazy { HeroInvitationOverlay(this) }
     internal fun handleInvitationAction(action: String, id: String) {
         invitationOverlay.hide()
+        if (action == BookingActionReceiver.ACTION_DISMISS && id.isNotBlank()) {
+            rememberDismissedDriverBooking(id)
+            stopAlertNow()
+        }
         var activityOpened = false
         if (action == BookingActionReceiver.ACTION_ACCEPT && id.isNotBlank()) {
             // The overlay tap is a direct user interaction. Open Hero immediately instead
@@ -116,6 +120,7 @@ class FloatingBubbleService : Service() {
         }
         sendBroadcast(Intent(this, BookingActionReceiver::class.java).setAction(action)
             .putExtra("booking_id", id)
+            .putExtra("is_driver_booking", action == BookingActionReceiver.ACTION_DISMISS)
             .putExtra("qorz_activity_opened", activityOpened))
     }
     private var locationManager: LocationManager? = null
@@ -152,6 +157,29 @@ class FloatingBubbleService : Service() {
         }
     }
     private val pendingBookingPrefs by lazy { getSharedPreferences("qorz_pending_booking", MODE_PRIVATE) }
+    private val dismissedDriverBookingsPrefs by lazy { getSharedPreferences("qorz_dismissed_driver_bookings", MODE_PRIVATE) }
+
+    private fun isDriverBooking(data: JSONObject): Boolean =
+        data.optBoolean("is_driver_booking") ||
+            data.optString("service_type").startsWith("driver_", true) ||
+            data.optJSONObject("booking_details")?.optString("service").equals("driver", true)
+
+    private fun isDriverBookingDismissed(bookingId: String): Boolean =
+        dismissedDriverBookingsPrefs.getStringSet("ids", emptySet())?.contains(bookingId) == true
+
+    private fun rememberDismissedDriverBooking(bookingId: String) {
+        if (bookingId.isBlank()) return
+        val ids = dismissedDriverBookingsPrefs.getStringSet("ids", emptySet())?.toMutableSet() ?: mutableSetOf()
+        ids.add(bookingId)
+        while (ids.size > 250) ids.remove(ids.first())
+        dismissedDriverBookingsPrefs.edit().putStringSet("ids", ids).apply()
+    }
+
+    private fun forgetDismissedDriverBooking(bookingId: String) {
+        if (bookingId.isBlank()) return
+        val ids = dismissedDriverBookingsPrefs.getStringSet("ids", emptySet())?.toMutableSet() ?: return
+        if (ids.remove(bookingId)) dismissedDriverBookingsPrefs.edit().putStringSet("ids", ids).apply()
+    }
 
     private val client by lazy {
         OkHttpClient.Builder()
@@ -202,7 +230,12 @@ class FloatingBubbleService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val online = isHeroOnline()
         if (intent?.action == ACTION_DISMISS_ALERT) {
-            // A dismissed OS notification is not a booking decision. Keep the active card visible.
+            // Driver Booking IGNORE hides only this alert; the database request remains open.
+            if (intent.getBooleanExtra("is_driver_booking", false)) {
+                val bookingId = intent.getStringExtra("booking_id").orEmpty()
+                rememberDismissedDriverBooking(bookingId)
+                if (bookingId.isBlank() || activeBookingId == bookingId) stopAlertNow()
+            }
             return START_STICKY
         }
         if (intent?.action == ACTION_STOP_ALERT) {
@@ -536,6 +569,7 @@ class FloatingBubbleService : Service() {
             }
             "BOOKING_CLOSED" -> {
                 val bookingId = message.optString("booking_id")
+                forgetDismissedDriverBooking(bookingId)
                 if (bookingId == activeBookingId) stopAlertNow()
             }
             "ERROR" -> Log.e(TAG, "Server error: " + message.optString("message"))
@@ -601,7 +635,11 @@ class FloatingBubbleService : Service() {
                             consecutiveMissingRecoveryChecks = 0
                         }
                         if (activeBookingId.isNullOrBlank() && bookings.length() > 0) {
-                            val next = bookings.optJSONObject(0) ?: return@post
+                            val next = (0 until bookings.length()).mapNotNull { bookings.optJSONObject(it) }
+                                .firstOrNull { row ->
+                                    val id = row.optString("id").ifBlank { row.optString("booking_id") }
+                                    !(isDriverBooking(row) && isDriverBookingDismissed(id))
+                                } ?: return@post
                             val normalized = JSONObject(next.toString())
                             if (!normalized.has("booking_id")) normalized.put("booking_id", normalized.optString("id"))
                             showBookingAlert(normalized)
@@ -617,6 +655,7 @@ class FloatingBubbleService : Service() {
     private fun showBookingAlert(data: JSONObject, persist: Boolean = true) {
         val bookingId = data.optString("booking_id")
         if (bookingId.isBlank() || activeBookingId == bookingId) return
+        if (isDriverBooking(data) && isDriverBookingDismissed(bookingId)) return
         if (activeBookingId != null) stopAlertNow()
         activeBookingId = bookingId
         activeBookingShownAtMs = SystemClock.elapsedRealtime()
@@ -745,6 +784,7 @@ class FloatingBubbleService : Service() {
             val intent = Intent(this, BookingActionReceiver::class.java).apply {
                 this.action = action
                 putExtra("booking_id", bookingId)
+                putExtra("is_driver_booking", data.optBoolean("is_driver_booking"))
             }
             return PendingIntent.getBroadcast(this, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
