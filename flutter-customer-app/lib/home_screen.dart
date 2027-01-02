@@ -4432,7 +4432,7 @@ const SizedBox(height: 10),
         current[j] = math.min(
           math.min(current[j - 1] + 1, previous[j] + 1),
           previous[j - 1] + cost,
-        );
+        ).toInt();
       }
       previous = current;
     }
@@ -4449,10 +4449,10 @@ const SizedBox(height: 10),
       var best = 999;
       for (final word in words) {
         if (word == term) { best = 0; break; }
-        if (word.startsWith(term) || term.startsWith(word)) { best = math.min(best, 1); continue; }
+        if (word.startsWith(term) || term.startsWith(word)) { best = math.min(best, 1).toInt(); continue; }
         final allowed = term.length >= 7 ? 2 : 1;
         if ((word.length - term.length).abs() <= allowed) {
-          best = math.min(best, _locationEditDistance(term, word));
+          best = math.min(best, _locationEditDistance(term, word)).toInt();
         }
       }
       if (best > (term.length >= 7 ? 2 : 1)) return 999;
