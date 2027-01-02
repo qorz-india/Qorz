@@ -1691,6 +1691,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit, onStartupReady: () -> U
             // Offline is immediate in the UI and local service: remove the bubble and
             // close the live socket first, then synchronize the server presence.
             online = false
+            availableBookings = JSONArray()
             activity.setPartnerOnline(false)
             scope.launch {
                 val result = activity.syncPartnerPresence(false)
