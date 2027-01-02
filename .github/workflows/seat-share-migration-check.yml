@@ -1,0 +1,74 @@
+name: Seat Sharing migration safety
+on:
+  push:
+    branches:
+      - fix/seat-share-duplicate-booking-guard-20270102
+    paths:
+      - 'supabase/migrations/20270102130000_seat_share_confirmed_booking_uniqueness.sql'
+      - '.github/workflows/seat-share-migration-check.yml'
+  pull_request:
+    branches:
+      - backend-production-20261231
+    paths:
+      - 'supabase/migrations/20270102130000_seat_share_confirmed_booking_uniqueness.sql'
+      - '.github/workflows/seat-share-migration-check.yml'
+permissions:
+  contents: read
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: qorz_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d qorz_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Apply migration to isolated schema fixture
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d qorz_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE public.seat_share_bookings (
+            id uuid PRIMARY KEY,
+            trip_id uuid NOT NULL,
+            customer_user_id uuid NOT NULL,
+            status text NOT NULL
+          );
+          SQL
+          psql -h localhost -U postgres -d qorz_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270102130000_seat_share_confirmed_booking_uniqueness.sql
+      - name: Verify confirmed uniqueness and cancelled-history compatibility
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d qorz_test -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO public.seat_share_bookings VALUES
+            ('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','confirmed');
+          DO $$
+          BEGIN
+            BEGIN
+              INSERT INTO public.seat_share_bookings VALUES
+                ('00000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','confirmed');
+              RAISE EXCEPTION 'Duplicate confirmed booking was unexpectedly accepted';
+            EXCEPTION WHEN unique_violation THEN
+              NULL;
+            END;
+          END
+          $$;
+          INSERT INTO public.seat_share_bookings VALUES
+            ('00000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','cancelled'),
+            ('00000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','cancelled');
+          SELECT CASE WHEN count(*) = 3 THEN 'PASS' ELSE 'FAIL' END AS cancelled_history_preserved
+          FROM public.seat_share_bookings WHERE status = 'cancelled';
+          SQL
