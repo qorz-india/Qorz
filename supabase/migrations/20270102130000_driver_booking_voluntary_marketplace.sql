@@ -76,7 +76,7 @@ begin
   ) then return false; end if;
 
   if v_is_driver_booking then
-    if v_partner.driver_type <> 'spare_driver' then return false; end if;
+    if coalesce(v_partner.driver_type, '') <> 'spare_driver' then return false; end if;
   else
     v_required_class := public.qorz_partner_vehicle_class(v_booking.vehicle_type);
     if v_required_class is null or v_partner.driver_type <> 'cab_driver' then return false; end if;
