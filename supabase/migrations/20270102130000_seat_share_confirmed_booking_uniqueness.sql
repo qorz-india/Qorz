@@ -20,6 +20,6 @@ END
 $$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS
-  seat_share_bookings_one_confirmed_per_customer_trip_uidx
+  seat_share_one_active_booking_per_customer_uidx
 ON public.seat_share_bookings (trip_id, customer_user_id)
 WHERE status = 'confirmed';
