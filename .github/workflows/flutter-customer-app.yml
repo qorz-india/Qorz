@@ -9,11 +9,12 @@ on:
       - customer-ux-final-staging
       - perf/customer-booking-preflight-20270101
       - fix/customer-cancel-guard-seat-share-submit-20270101
-      - fix/customer-booking-idempotency-20270102
+      - fix/customer-booking-idempotency-rebased-20270102
   push:
     branches:
       - flutter-customer-app
       - chat-fix-customer
+      - fix/customer-booking-idempotency-rebased-20270102
       - customer-ux-batch1
       - customer-ux-batch2-5
       - customer-ux-final-staging
@@ -37,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify protected Customer business logic is unchanged
-        if: github.event_name == 'pull_request' || github.ref_name == 'fix/customer-booking-idempotency-20270102'
+        if: github.event_name == 'pull_request' || github.ref_name == 'fix/customer-booking-idempotency-rebased-20270102'
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref || 'fix/customer-cancel-guard-seat-share-submit-20270101' }}
           PR_HEAD_REF: ${{ github.event.pull_request.head.ref || github.ref_name }}
@@ -90,7 +91,7 @@ jobs:
           if strip_idempotency_sections(before) != strip_idempotency_sections(after):
               raise SystemExit("Unexpected Customer data-service changes outside booking idempotency.")
 
-          if os.environ.get("PR_HEAD_REF") == "fix/customer-booking-idempotency-20270102":
+          if os.environ.get("PR_HEAD_REF") == "fix/customer-booking-idempotency-rebased-20270102":
             for required in (
                 "'booking_request_id': requestId",
                 "'user_id': userId",
@@ -117,6 +118,7 @@ jobs:
                 "'p_dropoff_stop': dropoffStop",
                 "const Duration(seconds: 30)",
                 "seat_share_bookings_one_confirmed_per_customer_trip_uidx",
+                "seat_share_one_active_booking_per_customer_uidx",
                 "errorBody['code']?.toString() == '23505'",
                 "Future<String?> pendingBookingRequestId(String userId)",
                 "Future<void> clearPendingBookingRequest(String userId, String requestId)",
@@ -200,7 +202,7 @@ jobs:
               candidates.append(image)
           logo = max(candidates, key=lambda image: image.width / image.height)
           assert logo.width / logo.height > 1.2, f'No horizontal logo: {logo.size}'
-          logo.thumbnail((2200,1000), Image.Resampling.LANCZOS)
+          # Keep the original source resolution; only trim transparent padding above.
           logo.save(out/'qorz_tm_popup.png', optimize=True)
           logo.save(out/'qorz_uploaded_logo.png', optimize=True)
           print(f'Customer icon {icon.size}, logo {logo.size}')
@@ -260,6 +262,14 @@ jobs:
         run: |
           apk=build/app/outputs/flutter-apk/app-release.apk
           test -s "$apk"
+          python3 - "$apk" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              abis = sorted({name.split('/')[1] for name in archive.namelist() if name.startswith('lib/') and name.count('/') >= 2})
+          if abis != ['arm64-v8a']:
+              raise SystemExit(f'Unexpected native ABIs in ARM64 APK: {abis}')
+          print(f'Verified ARM64-only native libraries: {abis}')
+          PY
           stat -c 'APK size: %s bytes' "$apk"
           du -h "$apk"
       - name: Upload APK
