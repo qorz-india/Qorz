@@ -262,6 +262,14 @@ jobs:
         run: |
           apk=build/app/outputs/flutter-apk/app-release.apk
           test -s "$apk"
+          python3 - "$apk" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              abis = sorted({name.split('/')[1] for name in archive.namelist() if name.startswith('lib/') and name.count('/') >= 2})
+          if abis != ['arm64-v8a']:
+              raise SystemExit(f'Unexpected native ABIs in ARM64 APK: {abis}')
+          print(f'Verified ARM64-only native libraries: {abis}')
+          PY
           stat -c 'APK size: %s bytes' "$apk"
           du -h "$apk"
       - name: Upload APK
