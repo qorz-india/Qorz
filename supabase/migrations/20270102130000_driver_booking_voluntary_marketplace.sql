@@ -95,6 +95,66 @@ begin
 end
 $function$;
 
+CREATE OR REPLACE FUNCTION public.qorz_driver_booking_eligible_heroes(p_booking_id uuid)
+RETURNS TABLE(partner_user_id uuid)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+declare
+  v_booking public.bookings%rowtype;
+  v_service text;
+  v_pickup_lat double precision;
+  v_pickup_lng double precision;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
+  select * into v_booking
+  from public.bookings
+  where id = p_booking_id
+    and user_id = auth.uid()
+    and assigned_driver_id is null
+    and status in ('requested','searching');
+  if not found then
+    raise exception 'Open booking not found for this customer';
+  end if;
+
+  v_service := lower(coalesce(v_booking.service_type,'') || ' ' || coalesce(v_booking.booking_details->>'service',''));
+  if v_service !~ 'spare[ _-]?driver|chauffeur|(^|[^a-z])driver([^a-z]|$)' then
+    raise exception 'This booking is not a Driver Booking marketplace request';
+  end if;
+
+  v_pickup_lat := public.qorz_partner_safe_number(v_booking.booking_details->>'pickup_lat');
+  v_pickup_lng := public.qorz_partner_safe_number(v_booking.booking_details->>'pickup_lng');
+  if v_pickup_lat is null or v_pickup_lng is null then
+    return;
+  end if;
+
+  return query
+  select p.user_id
+  from public.driver_profiles p
+  where coalesce(p.driver_type,'') = 'spare_driver'
+    and p.approval_status = 'approved'
+    and p.is_active = true
+    and p.is_online = true
+    and coalesce(p.is_blocked,false) = false
+    and p.current_lat is not null
+    and p.current_lng is not null
+    and p.location_updated_at > now() - interval '5 minutes'
+    and public.qorz_partner_distance_km(
+      p.current_lat, p.current_lng, v_pickup_lat, v_pickup_lng
+    ) <= 5
+  order by public.qorz_partner_distance_km(
+    p.current_lat, p.current_lng, v_pickup_lat, v_pickup_lng
+  ) asc, p.user_id
+  limit 500;
+end
+$function$;
+
+GRANT EXECUTE ON FUNCTION public.qorz_driver_booking_eligible_heroes(uuid) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.qorz_partner_open_bookings()
 RETURNS TABLE(
   id uuid, user_id uuid, booking_code text, service_type text, vehicle_type text,
