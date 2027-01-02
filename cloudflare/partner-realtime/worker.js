@@ -234,7 +234,11 @@ export class PartnerHub extends DurableObject {
         ok: true,
         queued: true,
         dispatched: delivered,
-        message: delivered ? "Booking sent to the nearest connected Hero." : "Waiting for an ONLINE connected Hero within 5 km.",
+        message: delivered
+          ? (booking.is_driver_booking
+            ? "Driver Booking alert sent to eligible nearby Heroes; the request remains open for voluntary acceptance."
+            : "Booking sent to the nearest connected Hero.")
+          : "Waiting for an ONLINE connected Hero within 5 km.",
       });
     }
 
