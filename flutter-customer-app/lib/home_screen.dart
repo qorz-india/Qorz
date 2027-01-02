@@ -1633,18 +1633,39 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         distanceKm: routeKm ?? 0,
         scheduledAt: isDriver && driverStartDate != null && driverStartTime != null ? DateTime(driverStartDate!.year, driverStartDate!.month, driverStartDate!.day, driverStartTime!.hour, driverStartTime!.minute) : bookingMode == 'advance' ? scheduledAt : null,
       );
+      final pendingRequestId = await data.pendingBookingRequestId(uid);
       if (!mounted) return;
-      if (isDriver) {
+      if (item.isCancelled || item.isCompleted) {
+        if (pendingRequestId != null && pendingRequestId.isNotEmpty) {
+          await data.clearPendingBookingRequest(uid, pendingRequestId);
+        }
+        _notice('Your previous booking is already ${item.status}. You can create a new booking.', error: true);
+        return;
+      }
+      final itemIsDriver = item.details['service']?.toString() == 'driver';
+      final itemBookingMode = item.details['booking_mode']?.toString() ?? 'instant';
+      if (itemIsDriver) {
+        if (pendingRequestId != null && pendingRequestId.isNotEmpty) {
+          await data.clearPendingBookingRequest(uid, pendingRequestId);
+        }
         await showDialog<void>(context: context, barrierDismissible: true, builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           title: const Text('Waiting for Hero assignment', style: TextStyle(fontWeight: FontWeight.w900, color: qorzInk)),
           content: const Text('Your driver booking has been submitted. Spare Driver Heroes can view it under Available Bookings and choose to accept it. QORZ will notify you when a Hero is assigned.'),
           actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
         ));
-      } else if (bookingMode == 'instant') {
-        final dispatch = data.dispatchCustomerBooking(item.id).catchError((_) => false);
+      } else if (itemBookingMode == 'instant') {
+        final dispatch = data.dispatchCustomerBooking(item.id).then((ok) async {
+          if (ok && pendingRequestId != null && pendingRequestId.isNotEmpty) {
+            await data.clearPendingBookingRequest(uid, pendingRequestId);
+          }
+          return ok;
+        }).catchError((_) => false);
         await _showInstantSearchDialog(item, dispatch: dispatch);
       } else {
+        if (pendingRequestId != null && pendingRequestId.isNotEmpty) {
+          await data.clearPendingBookingRequest(uid, pendingRequestId);
+        }
         await _showAdvanceAssignmentDialog(item);
       }
       if (!mounted) return;
