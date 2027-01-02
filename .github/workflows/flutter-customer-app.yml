@@ -9,11 +9,12 @@ on:
       - customer-ux-final-staging
       - perf/customer-booking-preflight-20270101
       - fix/customer-cancel-guard-seat-share-submit-20270101
-      - fix/customer-booking-idempotency-20270102
+      - fix/customer-booking-idempotency-rebased-20270102
   push:
     branches:
       - flutter-customer-app
       - chat-fix-customer
+      - fix/customer-booking-idempotency-rebased-20270102
       - customer-ux-batch1
       - customer-ux-batch2-5
       - customer-ux-final-staging
@@ -37,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify protected Customer business logic is unchanged
-        if: github.event_name == 'pull_request' || github.ref_name == 'fix/customer-booking-idempotency-20270102'
+        if: github.event_name == 'pull_request' || github.ref_name == 'fix/customer-booking-idempotency-rebased-20270102'
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref || 'fix/customer-cancel-guard-seat-share-submit-20270101' }}
           PR_HEAD_REF: ${{ github.event.pull_request.head.ref || github.ref_name }}
@@ -90,7 +91,7 @@ jobs:
           if strip_idempotency_sections(before) != strip_idempotency_sections(after):
               raise SystemExit("Unexpected Customer data-service changes outside booking idempotency.")
 
-          if os.environ.get("PR_HEAD_REF") == "fix/customer-booking-idempotency-20270102":
+          if os.environ.get("PR_HEAD_REF") == "fix/customer-booking-idempotency-rebased-20270102":
             for required in (
                 "'booking_request_id': requestId",
                 "'user_id': userId",
@@ -117,6 +118,7 @@ jobs:
                 "'p_dropoff_stop': dropoffStop",
                 "const Duration(seconds: 30)",
                 "seat_share_bookings_one_confirmed_per_customer_trip_uidx",
+                "seat_share_one_active_booking_per_customer_uidx",
                 "errorBody['code']?.toString() == '23505'",
                 "Future<String?> pendingBookingRequestId(String userId)",
                 "Future<void> clearPendingBookingRequest(String userId, String requestId)",
