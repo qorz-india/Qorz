@@ -2961,7 +2961,9 @@ private fun PartnerHomeContent(
                     Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (availableBookings.length() == 0) {
+                    if (!online) {
+                        Text("Go ONLINE to see nearby Driver Booking requests and accept the ones you choose.", color = Muted, fontSize = 13.sp)
+                    } else if (availableBookings.length() == 0) {
                         Text("No nearby Driver Bookings are available right now. New requests will appear here and in your booking alerts.", color = Muted, fontSize = 13.sp)
                     } else {
                         Text("Choose only the requests you want to accept. Ignoring an alert does not remove a request from this list.", color = Muted, fontSize = 11.sp)
