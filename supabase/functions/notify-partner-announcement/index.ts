@@ -91,10 +91,7 @@ Deno.serve(async (req) => {
     if (error) return json({ error: "Could not load Hero push tokens" }, 500);
     tokenRows.push(...(data || []));
   }
-  const uniqueTokens = Array.from(new Map(tokenRows
-    .map((row: any) => [String(row.token || "").trim(), String(row.user_id || "")] as const)
-    .filter(([token]) => Boolean(token))).entries())
-    .map(([token, userId]) => ({ token, userId }));
+  const uniqueTokens = Array.from(new Set(tokenRows.map((row: any) => String(row.token || "").trim()).filter(Boolean)));
   if (!uniqueTokens.length) {
     await admin.from("qorz_notifications").update({ delivery_status: "no_tokens" }).eq("id", notificationId);
     return json({ ok: true, sent: 0, failed: 0, reason: "No registered Hero devices in this district" });
@@ -109,7 +106,7 @@ Deno.serve(async (req) => {
     return json({ error: "Firebase authentication failed" }, 502);
   }
 
-  const results = await Promise.all(uniqueTokens.map(async ({ token, userId }) => {
+  const results = await Promise.all(uniqueTokens.map(async (token) => {
     const key = await eventKey({ type: "hero-district-announcement", notificationId, token });
     const { error: claimError } = await admin.from("qorz_push_notification_events").insert({ event_key: key });
     if (claimError?.code === "23505") return { token, ok: true, duplicate: true, result: {} };
