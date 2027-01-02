@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="QorzHeroTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/qorz_hero_splash_background</item>
+        <item name="android:statusBarColor">@color/qorz_hero_splash_background</item>
+        <item name="android:navigationBarColor">@color/qorz_hero_splash_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
