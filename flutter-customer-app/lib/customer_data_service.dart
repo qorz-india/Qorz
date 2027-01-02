@@ -346,8 +346,8 @@ class CustomerDataService {
     }
     if (requestId == null || requestId.isEmpty) {
       requestId = _newBookingRequestId();
-      await _storage.write(key: 'customer_pending_booking_request_id', value: requestId);
       await _storage.write(key: 'customer_pending_booking_payload_fingerprint', value: fingerprint);
+      await _storage.write(key: 'customer_pending_booking_request_id', value: requestId);
     }
 
     final requestPayload = <String, dynamic>{...payload, 'booking_request_id': requestId};
