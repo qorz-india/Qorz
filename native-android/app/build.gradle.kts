@@ -49,6 +49,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+
+    // AGP 8.7.3 bundled lifecycle lint detector is binary-incompatible with
+    // Kotlin 2.2.21 UAST (KaCallableMemberCall). Disable only that crashing
+    // detector; keep the remaining release lint analysis enabled.
+    lint {
+        disable += "NullSafeMutableLiveData"
+    }
 }
 
 // Keep source raster resources byte-for-byte unchanged. Do not recompress,
