@@ -119,7 +119,7 @@ Deno.serve(async (req) => {
           token,
           notification: { title, body },
           data: { type: "district_announcement", notification_id: notificationId, district, title, body, event_key: key },
-          android: { priority: "HIGH", ttl: "86400s", notification: { channel_id: "qorz_booking_updates", sound: "default" } },
+          android: { priority: "HIGH", ttl: "86400s" },
         } }),
       });
       const result = await response.json().catch(() => ({}));
