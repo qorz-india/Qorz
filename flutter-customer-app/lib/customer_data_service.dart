@@ -248,15 +248,23 @@ class CustomerDataService {
     return CustomerProfile.fromJson(Map<String, dynamic>.from(rows.first as Map));
   }
 
-  Future<bool> hasActiveBooking() async {
-    final uid = await _storage.read(key: 'customer_user_id');
+  Future<String?> pendingBookingRequestId(String userId) async {
+    if (userId.isEmpty) return null;
+    return _storage.read(key: 'customer_pending_booking_request_id_$userId');
+  }
+
+  Future<bool> hasActiveBooking({String? userId, String? excludeRequestId}) async {
+    final uid = userId ?? await _storage.read(key: 'customer_user_id');
     if (uid == null || uid.isEmpty) throw Exception('Customer account ID is missing. Please log in again.');
-    final uri = Uri.parse('$_url/rest/v1/bookings').replace(queryParameters: {
+    final filters = <String, String>{
       'select': 'id',
       'user_id': 'eq.$uid',
       'status': 'not.in.(cancelled,completed)',
       'limit': '1',
-    });
+      if (excludeRequestId != null && excludeRequestId.isNotEmpty)
+        'or': '(booking_request_id.is.null,booking_request_id.neq.$excludeRequestId)',
+    };
+    final uri = Uri.parse('$_url/rest/v1/bookings').replace(queryParameters: filters);
     final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 10));
     if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
     final rows = jsonDecode(response.body) as List<dynamic>;
@@ -295,12 +303,14 @@ class CustomerDataService {
     return CustomerBooking.fromJson(Map<String, dynamic>.from(rows.first as Map));
   }
 
-  Future<void> _clearPendingBookingRequest(String requestId) async {
+  Future<void> _clearPendingBookingRequest(String userId, String requestId) async {
+    final requestKey = 'customer_pending_booking_request_id_$userId';
+    final fingerprintKey = 'customer_pending_booking_payload_fingerprint_$userId';
     try {
-      final current = await _storage.read(key: 'customer_pending_booking_request_id');
+      final current = await _storage.read(key: requestKey);
       if (current != requestId) return;
-      await _storage.delete(key: 'customer_pending_booking_request_id');
-      await _storage.delete(key: 'customer_pending_booking_payload_fingerprint');
+      await _storage.delete(key: requestKey);
+      await _storage.delete(key: fingerprintKey);
     } catch (_) {
       // Cleanup is best-effort; a committed booking must still be returned.
     }
@@ -331,23 +341,33 @@ class CustomerDataService {
     fingerprintDetails.remove('search_retry_count');
     fingerprintPayload['booking_details'] = fingerprintDetails;
     final fingerprint = _bookingPayloadFingerprint(jsonEncode(fingerprintPayload));
-    var requestId = await _storage.read(key: 'customer_pending_booking_request_id');
-    final savedFingerprint = await _storage.read(key: 'customer_pending_booking_payload_fingerprint');
-    if (requestId != null && requestId.isNotEmpty && savedFingerprint != fingerprint) {
-      // Keep the same UUID even if the user edits the payload while the previous
-      // POST may still be in flight. The database unique index arbitrates both
-      // attempts: whichever commits first wins, and the other resolves that row.
+    final requestKey = 'customer_pending_booking_request_id_$userId';
+    final fingerprintKey = 'customer_pending_booking_payload_fingerprint_$userId';
+    var requestId = await _storage.read(key: requestKey);
+    final savedFingerprint = await _storage.read(key: fingerprintKey);
+    if (requestId != null && requestId.isNotEmpty) {
+      // A process can stop after the server commits but before secure-storage
+      // cleanup. Reconcile any leftover key even when the payload is identical,
+      // otherwise a later legitimate repeat booking could return an old trip.
       final previousBooking = await _findBookingByRequestId(userId, requestId);
       if (previousBooking != null) {
-        await _clearPendingBookingRequest(requestId);
-        return previousBooking;
+        await _clearPendingBookingRequest(userId, requestId);
+        if (!previousBooking.isCancelled && !previousBooking.isCompleted) {
+          return previousBooking;
+        }
+        // Completed/cancelled rows are terminal; a new user booking intent gets
+        // a fresh request UUID rather than colliding with the stale key.
+        requestId = null;
+      } else if (savedFingerprint != fingerprint) {
+        // If no row is visible yet, the earlier POST may still be in flight.
+        // Keep its UUID so the unique index arbitrates both attempts safely.
+        await _storage.write(key: fingerprintKey, value: fingerprint);
       }
-      await _storage.write(key: 'customer_pending_booking_payload_fingerprint', value: fingerprint);
     }
     if (requestId == null || requestId.isEmpty) {
       requestId = _newBookingRequestId();
-      await _storage.write(key: 'customer_pending_booking_payload_fingerprint', value: fingerprint);
-      await _storage.write(key: 'customer_pending_booking_request_id', value: requestId);
+      await _storage.write(key: fingerprintKey, value: fingerprint);
+      await _storage.write(key: requestKey, value: requestId);
     }
 
     final requestPayload = <String, dynamic>{...payload, 'booking_request_id': requestId};
@@ -361,20 +381,20 @@ class CustomerDataService {
         final rows = jsonDecode(response.body) as List<dynamic>;
         if (rows.isEmpty) throw Exception('Server did not return the new booking.');
         final booking = CustomerBooking.fromJson(Map<String, dynamic>.from(rows.first as Map));
-        await _clearPendingBookingRequest(requestId);
+        await _clearPendingBookingRequest(userId, requestId);
         return booking;
       }
       // A duplicate key means an earlier attempt may already have committed.
       if (response.statusCode == 409 || response.statusCode >= 500) {
         final existing = await _findBookingByRequestId(userId, requestId);
         if (existing != null) {
-          await _clearPendingBookingRequest(requestId);
+          await _clearPendingBookingRequest(userId, requestId);
           return existing;
         }
       }
       if (response.statusCode >= 400 && response.statusCode < 500 && response.statusCode != 409) {
         // A definite client rejection cannot have created the booking.
-        await _clearPendingBookingRequest(requestId);
+        await _clearPendingBookingRequest(userId, requestId);
       }
       throw Exception(_error(response));
     } catch (error) {
@@ -383,7 +403,7 @@ class CustomerDataService {
       try {
         final existing = await _findBookingByRequestId(userId, requestId);
         if (existing != null) {
-          await _clearPendingBookingRequest(requestId);
+          await _clearPendingBookingRequest(userId, requestId);
           return existing;
         }
       } catch (_) {
