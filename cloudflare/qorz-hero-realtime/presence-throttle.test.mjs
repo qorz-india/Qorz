@@ -35,7 +35,7 @@ test("offline transition is queued behind an in-flight online write", async () =
   const offline = queuePresenceWrite(writes, "hero-1", false, async () => {
     order.push("offline");
   });
-  await Promise.resolve();
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(writes.get("hero-1"), offline);
   assert.equal(queuePresenceWrite(writes, "hero-1", true, async () => {
     order.push("stale-online");
