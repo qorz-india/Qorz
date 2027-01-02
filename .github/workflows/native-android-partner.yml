@@ -17,6 +17,7 @@ on:
       - fix/hero-40-percent-overlay-trip-stability-20270101
       - hero-launcher-icon-maplibre-nav
       - fix/hero-overlay-bubble-gestures-20270102
+      - build/hero-startup-overlay-district-20270102
 
 concurrency:
   group: qorz-hero-native-${{ github.ref }}
