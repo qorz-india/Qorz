@@ -8,7 +8,7 @@ const CAB_VEHICLE_CATEGORIES = ["Auto", "Hatchback", "Sedan", "Ertiga", "Innova 
 
 export async function POST(request: NextRequest) {
   try {
-    const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+    const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
     if (!token) return NextResponse.json({ error: "Admin sign-in required." }, { status: 401 });
 
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
