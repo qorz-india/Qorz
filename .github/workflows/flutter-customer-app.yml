@@ -61,6 +61,7 @@ jobs:
           after = subprocess.check_output(["git", "-C", "..", "show", f"HEAD:{path}"], text=True)
 
           def strip_idempotency_sections(source):
+              source = source.replace("import 'dart:math';\n", "")
               helper_start = source.find("  String _newBookingRequestId() {")
               create_start = source.find("  Future<CustomerBooking> createBooking({")
               next_method = source.find("\n  Future<Map<String, dynamic>?> loadAssignedDriverLocation", create_start)
