@@ -1250,7 +1250,8 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit, onStartupReady: () -> U
     LaunchedEffect(partner?.optString("partnerType"), online, selected) {
         if (partner?.optString("partnerType").equals("spare_driver", true) &&
             online && selected == PartnerTab.HOME) {
-            // Keep the voluntary marketplace list current without delaying dashboard startup.
+            // Refresh immediately on Home/Online entry, then keep the voluntary list current.
+            refreshAvailableDriverBookings()
             while (true) {
                 kotlinx.coroutines.delay(30_000)
                 refreshAvailableDriverBookings()
@@ -1484,9 +1485,7 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit, onStartupReady: () -> U
                 partner = result.body.optJSONObject("partner") ?: partner
                 // The server response is authoritative for active-trip state.
                 activeBooking = result.body.optJSONObject("activeBooking")
-                if (partner?.optString("partnerType").equals("spare_driver", true)) {
-                    scope.launch { refreshAvailableDriverBookings() }
-                } else {
+                if (!partner?.optString("partnerType").equals("spare_driver", true)) {
                     availableBookings = JSONArray()
                 }
                 if (partner == null) message = "Dashboard data was empty." else message = ""
