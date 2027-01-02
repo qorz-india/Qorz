@@ -438,6 +438,13 @@ export class PartnerHub extends DurableObject {
         if (pending.activeUserId) this.sendToUser(pending.activeUserId, {
           type: "BOOKING_CLOSED", booking_id: pending.booking.booking_id, status: "cancelled",
         });
+        if (pending.booking.is_driver_booking === true) {
+          for (const userId of pending.attempted || []) {
+            this.sendToUser(userId, {
+              type: "BOOKING_CLOSED", booking_id: pending.booking.booking_id, status: "closed",
+            });
+          }
+        }
         await this.ctx.storage.delete(key);
         continue;
       }
@@ -451,6 +458,13 @@ export class PartnerHub extends DurableObject {
     const pending = await this.ctx.storage.get(key);
     if (!pending || pending.expiresAt <= Date.now() || pending.activeUserId) return false;
     if (!(await this.bookingStillOpen(pending))) {
+      if (pending.booking.is_driver_booking === true) {
+        for (const userId of pending.attempted || []) {
+          this.sendToUser(userId, {
+            type: "BOOKING_CLOSED", booking_id: pending.booking.booking_id, status: "closed",
+          });
+        }
+      }
       await this.ctx.storage.delete(key);
       await this.scheduleNextAlarm();
       return false;
