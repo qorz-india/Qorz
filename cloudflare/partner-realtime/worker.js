@@ -107,13 +107,15 @@ export default {
       if (!/^[0-9a-f-]{36}$/i.test(bookingId)) return json(request, { error: "Valid booking_id is required." }, 400);
 
       const rows = await readRows("bookings",
-        "select=id,user_id,booking_code,pickup,dropoff,estimated_fare,booking_details,status,scheduled_at&id=eq." + encodeURIComponent(bookingId) + "&limit=1", accessToken);
+        "select=id,user_id,booking_code,service_type,pickup,dropoff,estimated_fare,booking_details,status,scheduled_at&id=eq." + encodeURIComponent(bookingId) + "&limit=1", accessToken);
       const booking = rows[0];
       if (!booking || booking.user_id !== user.id) return json(request, { error: "Booking not found for this customer." }, 404);
-      if (!["requested", "searching"].includes(String(booking.status).toLowerCase()) || booking.scheduled_at) {
-        return json(request, { error: "This is not an active immediate booking." }, 409);
-      }
       const details = booking.booking_details || {};
+      const serviceLabel = String(booking.service_type || "") + " " + String(details.service || "");
+      const isDriverBooking = /spare[ _-]?driver|chauffeur|(^|[^a-z])driver([^a-z]|$)/i.test(serviceLabel);
+      if (!["requested", "searching"].includes(String(booking.status).toLowerCase()) || (booking.scheduled_at && !isDriverBooking)) {
+        return json(request, { error: "This is not an active immediate or Driver Booking request." }, 409);
+      }
       const pickupLat = Number(details.pickup_lat);
       const pickupLng = Number(details.pickup_lng);
       if (!Number.isFinite(pickupLat) || !Number.isFinite(pickupLng)) {
@@ -128,6 +130,8 @@ export default {
         booking: {
           booking_id: booking.id,
           booking_code: booking.booking_code || "",
+          service_type: booking.service_type || "",
+          is_driver_booking: isDriverBooking,
           pickup: booking.pickup || "Pickup",
           drop: booking.dropoff || "Drop",
           fare: Number(booking.estimated_fare || 0),
@@ -403,7 +407,7 @@ export class PartnerHub extends DurableObject {
     if (!token) return true;
     try {
       const response = await fetch(SUPABASE_URL + "/rest/v1/bookings?id=eq." +
-        encodeURIComponent(pending.booking.booking_id) + "&select=status,scheduled_at&limit=1", {
+        encodeURIComponent(pending.booking.booking_id) + "&select=status,scheduled_at,service_type,booking_details&limit=1", {
           headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + token, "Accept": "application/json" },
         });
       if (!response.ok) {
@@ -411,7 +415,12 @@ export class PartnerHub extends DurableObject {
         return true;
       }
       const rows = await response.json();
-      return rows.length > 0 && ["requested", "searching"].includes(String(rows[0].status || "").toLowerCase()) && !rows[0].scheduled_at;
+      if (rows.length === 0 || !["requested", "searching"].includes(String(rows[0].status || "").toLowerCase())) return false;
+      const details = rows[0].booking_details || {};
+      const serviceLabel = String(rows[0].service_type || "") + " " + String(details.service || "");
+      const isDriverBooking = /spare[ _-]?driver|chauffeur|(^|[^a-z])driver([^a-z]|$)/i.test(serviceLabel);
+      if (!isDriverBooking) return !rows[0].scheduled_at;
+      return !rows[0].scheduled_at || new Date(rows[0].scheduled_at).getTime() >= Date.now() - 30 * 60 * 1000;
     } catch (error) {
       console.error("BOOKING: Booking status revalidation failed", String(error));
       return true;
@@ -456,6 +465,37 @@ export class PartnerHub extends DurableObject {
       if (distance <= 5) candidates.push({ ws, state, distance });
     }
     candidates.sort((a, b) => a.distance - b.distance);
+
+    if (pending.booking.is_driver_booking === true) {
+      // Driver Booking is a voluntary marketplace request: alert every eligible
+      // nearby Hero once, without reserving the booking for the first recipient.
+      let sent = 0;
+      const notified = new Set(pending.attempted || []);
+      for (const candidate of candidates) {
+        try {
+          candidate.ws.send(JSON.stringify({
+            type: "NEW_BOOKING",
+            booking_id: pending.booking.booking_id,
+            booking_code: pending.booking.booking_code,
+            pickup: pending.booking.pickup,
+            drop: pending.booking.drop,
+            fare: String(pending.booking.fare),
+            distance: Number(pending.booking.distance || 0).toFixed(1),
+            customer_name: pending.booking.customer_name,
+            pickup_distance_km: candidate.distance.toFixed(1),
+            is_driver_booking: true,
+          }));
+          notified.add(candidate.state.userId);
+          sent++;
+        } catch (error) {
+          console.warn("BOOKING: Driver Booking alert failed", pending.booking.booking_id, String(error));
+        }
+      }
+      pending.attempted = [...notified];
+      await this.ctx.storage.put(key, pending);
+      await this.scheduleNextAlarm();
+      return sent > 0;
+    }
 
     const next = candidates[0];
     if (!next) {
