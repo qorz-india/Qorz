@@ -22,3 +22,53 @@ test("persists when the previous timestamp is absent or invalid", () => {
 test("exports the configured interval", () => {
   assert.equal(PRESENCE_PERSIST_INTERVAL_MS, 5000);
 });
+
+test("offline transition is queued behind an in-flight online write", async () => {
+  const writes = new Map();
+  let releaseOnline;
+  const order = [];
+  const online = queuePresenceWrite(writes, "hero-1", true, async () => {
+    order.push("online-start");
+    await new Promise((resolve) => { releaseOnline = resolve; });
+    order.push("online-end");
+  });
+  const offline = queuePresenceWrite(writes, "hero-1", false, async () => {
+    order.push("offline");
+  });
+  assert.equal(writes.get("hero-1"), offline);
+  assert.equal(queuePresenceWrite(writes, "hero-1", true, async () => {
+    order.push("stale-online");
+  }), null);
+  releaseOnline();
+  await Promise.all([online, offline]);
+  assert.deepEqual(order, ["online-start", "online-end", "offline"]);
+});
+
+test("offline write still runs if the preceding online write rejects", async () => {
+  const writes = new Map();
+  const order = [];
+  const online = queuePresenceWrite(writes, "hero-2", true, async () => {
+    order.push("online");
+    throw new Error("temporary failure");
+  });
+  const offline = queuePresenceWrite(writes, "hero-2", false, async () => {
+    order.push("offline");
+    return "saved";
+  });
+  await assert.rejects(online);
+  assert.equal(await offline, "saved");
+  assert.deepEqual(order, ["online", "offline"]);
+});
+
+test("two offline transitions remain serialized", async () => {
+  const writes = new Map();
+  const order = [];
+  const first = queuePresenceWrite(writes, "hero-3", false, async () => {
+    order.push("offline-1");
+  });
+  const second = queuePresenceWrite(writes, "hero-3", false, async () => {
+    order.push("offline-2");
+  });
+  await Promise.all([first, second]);
+  assert.deepEqual(order, ["offline-1", "offline-2"]);
+});
