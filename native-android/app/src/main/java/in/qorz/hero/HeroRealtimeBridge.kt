@@ -12,17 +12,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
 
 /**
  * Authenticated Supabase Postgres Changes bridge for Hero.
  *
- * The public anon key is fetched from the QORZ backend; all database visibility
+ * The public publishable key is embedded as a mobile-client credential; all database visibility
  * remains constrained by the Hero's Supabase JWT and the existing RLS policies.
  * This client deliberately does not install the Auth plugin because it supplies
  * a backend-managed accessToken callback and refresh-token rotation is centralized.
@@ -34,42 +29,14 @@ internal class HeroRealtimeBridge(
 ) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .callTimeout(15, TimeUnit.SECONDS)
-        .build()
-
     @Volatile private var connected = false
 
     suspend fun connect() {
         if (connected) return
-        val config = withContext(Dispatchers.IO) {
-            val request = Request.Builder()
-                .url("https://hero.qorz.in/api/hero/realtime-config")
-                .header("Accept", "application/json")
-                .header("Cache-Control", "no-store")
-                .build()
-            http.newCall(request).execute().use { response ->
-                val raw = response.body?.string().orEmpty()
-                if (!response.isSuccessful) {
-                    throw IllegalStateException("Realtime config endpoint returned HTTP ${response.code}")
-                }
-                val json = JSONObject(raw)
-                val url = json.optString("url")
-                val key = json.optString("anon_key")
-                require(url.startsWith("https://") && url.endsWith(".supabase.co")) {
-                    "Realtime config contains an invalid Supabase URL"
-                }
-                require(key.isNotBlank()) { "Realtime publishable key is missing" }
-                url to key
-            }
-        }
-
         val userId = HeroSessionRefreshCoordinator.userId(appContext)
         require(userId.isNotBlank()) { "Hero session user ID is missing" }
 
-        val supabase = createSupabaseClient(config.first, config.second) {
+        val supabase = createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY) {
             accessToken = {
                 HeroSessionRefreshCoordinator.validAccessToken(appContext)
             }
