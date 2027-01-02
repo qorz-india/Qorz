@@ -742,6 +742,11 @@ class FloatingBubbleService : Service() {
             }
             return PendingIntent.getBroadcast(this, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
+        val ignoreAction = if (data.optBoolean("is_driver_booking")) {
+            BookingActionReceiver.ACTION_DISMISS
+        } else {
+            BookingActionReceiver.ACTION_REJECT
+        }
         val notification = NotificationCompat.Builder(this, BOOKING_ALERT_CHANNEL_ID)
             .setSmallIcon(R.mipmap.qorz_hero_app_icon)
             .setContentTitle("New QORZ booking")
@@ -755,7 +760,7 @@ class FloatingBubbleService : Service() {
             .setAutoCancel(false)
             .setOngoing(true)
             .addAction(0, "ACCEPT", actionIntent(BookingActionReceiver.ACTION_ACCEPT, bookingId.hashCode() xor 1))
-            .addAction(0, "IGNORE", actionIntent(BookingActionReceiver.ACTION_REJECT, bookingId.hashCode() xor 2))
+            .addAction(0, "IGNORE", actionIntent(ignoreAction, bookingId.hashCode() xor 2))
             .build()
         val notifications = NotificationManagerCompat.from(this)
         if (notifications.areNotificationsEnabled()) notifications.notify(bookingId.hashCode(), notification)
