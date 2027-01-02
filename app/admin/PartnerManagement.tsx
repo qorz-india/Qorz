@@ -15,7 +15,7 @@ type Driver = {
   vehicle_number: string | null; gear_type: string | null; license_number: string | null;
   is_blocked: boolean; is_online: boolean; is_active: boolean;
   date_of_birth?: string | null; license_name?: string | null; license_classes?: string[] | null;
-  present_address?: string | null; address_pincode?: string | null; family_contacts?: any;
+  present_address?: string | null; address_pincode?: string | null; district?: string | null; family_contacts?: any;
   profile_photo_path?: string | null; license_front_path?: string | null; license_back_path?: string | null;
   rc_document_path?: string | null; bank_proof_path?: string | null; document_review?: Record<string, any> | null;
 };
@@ -33,7 +33,7 @@ export default function PartnerManagement() {
     setLoading(true);
     const [a, d] = await Promise.all([
       supabase.from("partner_applications").select("user_id,full_name,phone,email,partner_type,application_status,approval_status,profile_details,rejection_reason,created_at").order("created_at", { ascending: false }).limit(500),
-      supabase.from("driver_profiles").select("user_id,driver_type,approval_status,created_at,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active,date_of_birth,license_name,license_classes,present_address,address_pincode,family_contacts,profile_photo_path,license_front_path,license_back_path,rc_document_path,bank_proof_path,document_review").order("created_at", { ascending: false }).limit(500)
+      supabase.from("driver_profiles").select("user_id,driver_type,approval_status,created_at,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active,date_of_birth,license_name,license_classes,present_address,address_pincode,district,family_contacts,profile_photo_path,license_front_path,license_back_path,rc_document_path,bank_proof_path,document_review").order("created_at", { ascending: false }).limit(500)
     ]);
     if (a.error || d.error) setMessage(a.error?.message || d.error?.message || "Could not load partner records.");
     setApplications((a.data || []) as Application[]);
@@ -150,7 +150,7 @@ export default function PartnerManagement() {
     const license_number = window.prompt("Driving licence number", driver.license_number || "");
     if (license_number === null) return;
     setSaving(driver.user_id);
-    const patch = { full_name: full_name.trim() || null, phone: phone.trim() || null, vehicle_type: vehicle_type.trim() || null, vehicle_number: vehicle_number.trim() || null, gear_type: gear_type.trim() || null, license_number: license_number.trim() || null };
+    const patch = { full_name: full_name.trim() || null, phone: phone.trim() || null, vehicle_type: vehicle_type.trim() || null, vehicle_number: vehicle_number.trim() || null, gear_type: gear_type.trim() || null, license_number: license_number.trim() || null, district: district.trim() || null };
     const { error } = await supabase.from("driver_profiles").update(patch).eq("user_id", driver.user_id);
     if (error) setMessage(error.message);
     else { setMessage("Driver profile saved to Supabase."); await refresh(); }
