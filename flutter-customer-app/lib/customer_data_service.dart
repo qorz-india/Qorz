@@ -548,7 +548,19 @@ class CustomerDataService {
       headers: await _headers(),
       body: jsonEncode({'p_trip_id': tripId, 'p_seats': seats, 'p_pickup_stop': pickupStop, 'p_dropoff_stop': dropoffStop}),
     ).timeout(const Duration(seconds: 30));
-    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_error(response));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      try {
+        final errorBody = jsonDecode(response.body);
+        if (errorBody is Map &&
+            errorBody['code']?.toString() == '23505' &&
+            errorBody['message']?.toString().contains('seat_share_bookings_one_confirmed_per_customer_trip_uidx') == true) {
+          throw Exception('You already have a confirmed booking for this trip. Check My Trips.');
+        }
+      } catch (error) {
+        if (error.toString().contains('You already have a confirmed booking for this trip')) rethrow;
+      }
+      throw Exception(_error(response));
+    }
     final decoded = jsonDecode(response.body);
     if (decoded is List && decoded.isNotEmpty) return Map<String, dynamic>.from(decoded.first as Map);
     if (decoded is Map) return Map<String, dynamic>.from(decoded);
