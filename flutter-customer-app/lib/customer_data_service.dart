@@ -581,7 +581,8 @@ class CustomerDataService {
         final errorBody = jsonDecode(response.body);
         if (errorBody is Map &&
             errorBody['code']?.toString() == '23505' &&
-            errorBody['message']?.toString().contains('seat_share_bookings_one_confirmed_per_customer_trip_uidx') == true) {
+            (errorBody['message']?.toString().contains('seat_share_bookings_one_confirmed_per_customer_trip_uidx') == true ||
+            errorBody['message']?.toString().contains('seat_share_one_active_booking_per_customer_uidx') == true)) {
           throw Exception('You already have a confirmed booking for this trip. Check My Trips.');
         }
       } catch (error) {
