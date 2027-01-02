@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { shouldPersistPresence, queuePresenceWrite } from "./presence-throttle.js";
-import { classifyPendingDispatch, withKeyedLock } from "./dispatch-idempotency.js";
+import { classifyPendingDispatch, classifyBookingLookup, withKeyedLock } from "./dispatch-idempotency.js";
 
 const SUPABASE_URL = "https://wuoxlqhjguyvbehfhlot.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_Is-BYJsAwfGxafN_tt4vLQ_MjNRX7d-";
@@ -477,22 +477,24 @@ export class PartnerHub extends DurableObject {
   }
 
   async bookingStillOpen(pending) {
+    const bookingId = String(pending?.booking?.booking_id || "");
     const token = pending?.booking?.customer_access_token;
-    if (!token) return true;
+    const hasCredentials = Boolean(bookingId && token);
+    if (!hasCredentials) return false;
     try {
       const response = await fetch(SUPABASE_URL + "/rest/v1/bookings?id=eq." +
-        encodeURIComponent(pending.booking.booking_id) + "&select=status,scheduled_at&limit=1", {
+        encodeURIComponent(bookingId) + "&select=status,scheduled_at&limit=1", {
           headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + token, "Accept": "application/json" },
         });
       if (!response.ok) {
         console.error("BOOKING: Could not revalidate active booking", response.status);
-        return true;
+        return classifyBookingLookup({ hasCredentials, responseOk: false, rows: null });
       }
       const rows = await response.json();
-      return rows.length > 0 && ["requested", "searching"].includes(String(rows[0].status || "").toLowerCase()) && !rows[0].scheduled_at;
+      return classifyBookingLookup({ hasCredentials, responseOk: true, rows });
     } catch (error) {
       console.error("BOOKING: Booking status revalidation failed", String(error));
-      return true;
+      return null;
     }
   }
 
@@ -503,9 +505,16 @@ export class PartnerHub extends DurableObject {
       await this.withBookingLock(bookingId, async () => {
         const latest = await this.ctx.storage.get(key);
         if (!latest) return;
-        if (!(await this.bookingStillOpen(latest))) {
+        const validity = await this.bookingStillOpen(latest);
+        if (validity === false) {
           if (latest.activeUserId) this.sendToUser(latest.activeUserId, { type: "BOOKING_CLOSED", booking_id: latest.booking.booking_id, status: "cancelled" });
           await this.ctx.storage.delete(key);
+          return;
+        }
+        if (validity === null) {
+          // Keep pending state for a later heartbeat/alarm retry, but never dispatch
+          // while the current booking status cannot be verified.
+          await this.scheduleNextAlarm();
           return;
         }
         await this.dispatchNext(bookingId);
@@ -518,8 +527,14 @@ export class PartnerHub extends DurableObject {
     const key = "pending:" + bookingId;
     const pending = await this.ctx.storage.get(key);
     if (!pending || pending.expiresAt <= Date.now() || pending.activeUserId) return false;
-    if (!(await this.bookingStillOpen(pending))) {
+    const validity = await this.bookingStillOpen(pending);
+    if (validity === false) {
       await this.ctx.storage.delete(key);
+      await this.scheduleNextAlarm();
+      return false;
+    }
+    if (validity === null) {
+      // Unknown is not open: retain the booking and wait for a later validation retry.
       await this.scheduleNextAlarm();
       return false;
     }
