@@ -81,3 +81,11 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
+
+// Supabase Auth currently resolves androidx.browser 1.9.0 transitively,
+// which requires AGP 8.9.1 / compileSdk 36. Keep the existing stable
+// AGP 8.7.3 + compileSdk 35 toolchain compatible without changing targetSdk.
+configurations.configureEach {
+    resolutionStrategy.force("androidx.browser:browser:1.8.0")
+}
