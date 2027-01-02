@@ -78,6 +78,8 @@ jobs:
               (rater_role = 'hero' AND EXISTS (SELECT 1 FROM public.bookings b WHERE b.id = booking_ratings.booking_id AND b.assigned_driver_id = auth.uid() AND b.user_id = booking_ratings.ratee_user_id AND lower(coalesce(b.status,'')) = 'completed' AND lower(coalesce(b.payment_status,'')) = 'paid'))
             )
           );
+          GRANT USAGE ON SCHEMA auth TO authenticated;
+          GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
           GRANT SELECT ON public.recharge_wallet TO authenticated;
           INSERT INTO public.recharge_wallet VALUES
             ('10000000-0000-0000-0000-000000000001'),
