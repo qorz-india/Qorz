@@ -92,13 +92,18 @@ Deno.serve(async (req) => {
   if (!tokens.length) return json({ ok: true, sent: 0, reason: "No registered Customer devices" });
 
   const eventId = String(row.id || row.updated_at || new Date().toISOString());
+  let access: string;
+  try { access = await firebaseAccessToken(account); }
+  catch (error) {
+    console.error("QORZ Customer account push Firebase authentication failed", error instanceof Error ? error.message : "Unknown error");
+    return json({ error: "Firebase authentication failed" }, 502);
+  }
   const results = await Promise.all(tokens.map(async (token) => {
     const key = await makeEventKey({ table, eventId, userId, token, type });
     const { error: claimError } = await admin.from("qorz_push_notification_events").insert({ event_key: key });
     if (claimError?.code === "23505") return { token, ok: true, duplicate: true, result: {} };
     if (claimError) return { token, ok: false, duplicate: false, result: { error: { message: "Could not claim push delivery" } } };
     try {
-      const access = await firebaseAccessToken(account);
       const response = await fetch("https://fcm.googleapis.com/v1/projects/" + account.project_id + "/messages:send", {
         method: "POST", headers: { Authorization: "Bearer " + access, "Content-Type": "application/json" },
         body: JSON.stringify({ message: {
