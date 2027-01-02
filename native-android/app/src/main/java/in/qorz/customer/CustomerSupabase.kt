@@ -3,6 +3,7 @@ package `in`.qorz.customer
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.realtime.realtime
 
 /**
  * Shared Supabase Kotlin SDK client for the legacy native Customer Android app.
