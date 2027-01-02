@@ -4590,8 +4590,12 @@ const SizedBox(height: 10),
         final km = origin == null ? null : distance.as(LengthUnit.Kilometer, origin, point);
         final key = '${label.toLowerCase()}:${point.latitude.toStringAsFixed(3)}:${point.longitude.toStringAsFixed(3)}';
         if (!seen.add(key)) continue;
-        final pickupCity = _normaliseLocationText((anchor?['city'] ?? anchor?['district'] ?? '').toString());
-        final resultCity = _normaliseLocationText(city.isNotEmpty ? city : district);
+        final pickupCityRaw = (anchor?['city'] ?? '').toString().trim();
+        final resultCityRaw = city.trim().isNotEmpty ? city : district;
+        final pickupCity = _normaliseLocationText(
+          pickupCityRaw.isNotEmpty ? pickupCityRaw : (anchor?['district'] ?? '').toString(),
+        );
+        final resultCity = _normaliseLocationText(resultCityRaw);
         final sameCity = !isPickup && pickupCity.isNotEmpty && resultCity.isNotEmpty &&
             (pickupCity == resultCity || pickupCity.contains(resultCity) || resultCity.contains(pickupCity));
         places.add({
