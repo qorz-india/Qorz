@@ -101,13 +101,18 @@ Deno.serve(async (req) => {
   if (bookingError || !booking) return json({ error: "Booking not found or not accessible" }, 404);
   const openStatus = ["requested", "searching"].includes(String(booking.status).toLowerCase());
   if (booking.assigned_driver_id || !openStatus) return json({ message: "Booking is not an open request", sent: 0 });
+  const bookingDetails = booking.booking_details && typeof booking.booking_details === "object"
+    ? booking.booking_details as Record<string, unknown>
+    : {};
+  const serviceLabel = String(booking.service_type || "") + " " + String(bookingDetails.service || "");
+  const isDriverBooking = /spare[ _-]?driver|chauffeur|(^|[^a-z])driver([^a-z]|$)/i.test(serviceLabel);
   if (internalScheduledDispatch) {
     const scheduledAt = booking.scheduled_at ? new Date(booking.scheduled_at).getTime() : NaN;
     const now = Date.now();
     if (!Number.isFinite(scheduledAt) || scheduledAt < now - 30 * 60 * 1000 || scheduledAt > now + 10 * 60 * 1000) {
       return json({ message: "Scheduled booking is outside the approved dispatch window", sent: 0 }, 409);
     }
-  } else if (booking.scheduled_at) {
+  } else if (booking.scheduled_at && !isDriverBooking) {
     return json({ message: "Booking is not an immediate open request", sent: 0 });
   }
 
