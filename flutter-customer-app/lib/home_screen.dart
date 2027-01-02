@@ -1481,7 +1481,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _bookOrCalculate() async {
-    if (service != 'Seat Sharing' && routeKm == null) {
+    if (service != 'Seat Sharing') {
+      final resolved = await _resolveTypedLocations();
+      if (!resolved || !mounted) return;
       await _calculateRoadRoute();
       if (!mounted || routeKm == null || routeKm! <= 0) return;
     }
@@ -1489,6 +1491,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _requestRide() async {
+    if (selectedPickup == null || selectedDrop == null) {
+      final resolved = await _resolveTypedLocations();
+      if (!resolved || !mounted) return;
+      if (service != 'Seat Sharing' && (routeKm == null || routeKm! <= 0)) {
+        await _calculateRoadRoute();
+        if (!mounted || routeKm == null || routeKm! <= 0) return;
+      }
+    }
     final from = pickup.text.trim();
     final enteredDestination = destination.text.trim();
     final isDriver = service == 'Driver';
@@ -4401,7 +4411,81 @@ const SizedBox(height: 10),
     );
   }
 
-  Future<void> _searchPlaces(String query, bool isPickup) async {
+  String _normaliseLocationText(String value) => value.toLowerCase()
+      .replaceAll('&', ' and ')
+      .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  int _locationEditDistance(String a, String b) {
+    if (a == b) return 0;
+    if (a.isEmpty) return b.length;
+    if (b.isEmpty) return a.length;
+    var previous = List<int>.generate(b.length + 1, (i) => i);
+    for (var i = 1; i <= a.length; i++) {
+      final current = List<int>.filled(b.length + 1, 0)..[0] = i;
+      for (var j = 1; j <= b.length; j++) {
+        final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+        current[j] = math.min(
+          math.min(current[j - 1] + 1, previous[j] + 1),
+          previous[j - 1] + cost,
+        );
+      }
+      previous = current;
+    }
+    return previous[b.length];
+  }
+
+  int _locationTextScore(String query, Iterable<String> fields) {
+    final terms = _normaliseLocationText(query).split(' ').where((v) => v.isNotEmpty).toList();
+    final words = fields.expand((v) => _normaliseLocationText(v).split(' '))
+        .where((v) => v.length >= 2).toSet().toList();
+    if (terms.isEmpty || words.isEmpty) return 999;
+    var score = 0;
+    for (final term in terms) {
+      var best = 999;
+      for (final word in words) {
+        if (word == term) { best = 0; break; }
+        if (word.startsWith(term) || term.startsWith(word)) { best = math.min(best, 1); continue; }
+        final allowed = term.length >= 7 ? 2 : 1;
+        if ((word.length - term.length).abs() <= allowed) {
+          best = math.min(best, _locationEditDistance(term, word));
+        }
+      }
+      if (best > (term.length >= 7 ? 2 : 1)) return 999;
+      score += best;
+    }
+    return score;
+  }
+
+  Future<bool> _resolveTypedLocations() async {
+    Future<bool> resolve(bool isPickup) async {
+      final controller = isPickup ? pickup : destination;
+      if ((isPickup ? selectedPickup : selectedDrop) != null) return true;
+      final typed = controller.text.trim();
+      if (typed.isEmpty) return false;
+      await _searchPlaces(typed, isPickup, force: true);
+      if (!mounted) return false;
+      final options = isPickup ? pickupSuggestions : dropSuggestions;
+      if (options.isEmpty) {
+        _notice('Could not confidently match "$typed". Choose a nearby suggestion or adjust the spelling.', error: true);
+        return false;
+      }
+      final best = options.first;
+      controller.text = (best['label'] ?? typed).toString();
+      setState(() {
+        if (isPickup) { selectedPickup = best; pickupSuggestions = []; }
+        else { selectedDrop = best; dropSuggestions = []; }
+      });
+      return true;
+    }
+    // Resolve pickup first so drop suggestions can be ranked in the same city.
+    if (!await resolve(true)) return false;
+    if (!await resolve(false)) return false;
+    return true;
+  }
+
+  Future<void> _searchPlaces(String query, bool isPickup, {bool force = false}) async {
     final search = query.trim().toLowerCase();
     if (search.length < 2 || !mounted) return;
     final requestId = isPickup ? ++_pickupSearchRequestId : ++_dropSearchRequestId;
@@ -4409,11 +4493,11 @@ const SizedBox(height: 10),
     final cached = _locationSearchCache[cacheKey];
     if (cached != null && cached.isNotEmpty) {
       setState(() {
-        if (isPickup && _pickupFocus.hasFocus && pickup.text.trim().toLowerCase() == search) {
+        if (isPickup && (force || _pickupFocus.hasFocus) && pickup.text.trim().toLowerCase() == search) {
           pickupSuggestions = cached;
           pickupSearchBusy = false;
         }
-        if (!isPickup && _dropFocus.hasFocus && destination.text.trim().toLowerCase() == search) {
+        if (!isPickup && (force || _dropFocus.hasFocus) && destination.text.trim().toLowerCase() == search) {
           dropSuggestions = cached;
           dropSearchBusy = false;
         }
@@ -4421,8 +4505,8 @@ const SizedBox(height: 10),
       return;
     }
     bool isCurrent() => mounted &&
-        (isPickup ? requestId == _pickupSearchRequestId && _pickupFocus.hasFocus && pickup.text.trim().toLowerCase() == search
-                   : requestId == _dropSearchRequestId && _dropFocus.hasFocus && destination.text.trim().toLowerCase() == search);
+        (isPickup ? requestId == _pickupSearchRequestId && (force || _pickupFocus.hasFocus) && pickup.text.trim().toLowerCase() == search
+                   : requestId == _dropSearchRequestId && (force || _dropFocus.hasFocus) && destination.text.trim().toLowerCase() == search);
     setState(() {
       if (isPickup) pickupSearchBusy = true;
       else dropSearchBusy = true;
@@ -4433,8 +4517,14 @@ const SizedBox(height: 10),
       if (!isCurrent()) return;
       final device = _cachedSearchPosition;
       final anchor = isPickup ? null : selectedPickup;
-      final lat = device?.latitude ?? (anchor?['lat'] as num?)?.toDouble();
-      final lon = device?.longitude ?? (anchor?['lon'] as num?)?.toDouble();
+      // Drop suggestions are centred on the selected pickup first, so nearby
+      // same-city apartments, layouts and landmarks outrank distant matches.
+      final lat = isPickup
+          ? device?.latitude
+          : (anchor?['lat'] as num?)?.toDouble() ?? device?.latitude;
+      final lon = isPickup
+          ? device?.longitude
+          : (anchor?['lon'] as num?)?.toDouble() ?? device?.longitude;
       // Never pretend the customer is in Bengaluru when GPS is unavailable.
       // Without a real origin, keep Photon relevance order and omit distance labels.
       final origin = lat != null && lon != null ? LatLng(lat, lon) : null;
@@ -4460,26 +4550,46 @@ const SizedBox(height: 10),
         if (code != 'in' && !(code.isEmpty && country == 'india')) continue;
         final coordinates = (feature['geometry'] as Map?)?['coordinates'] as List<dynamic>?;
         if (coordinates == null || coordinates.length < 2 || coordinates[0] is! num || coordinates[1] is! num) continue;
-        final name = (p['name'] ?? p['street'] ?? '').toString().trim();
+        final name = (p['name'] ?? p['street'] ?? p['locality'] ?? '').toString().trim();
+        final street = (p['street'] ?? '').toString().trim();
+        final suburb = (p['suburb'] ?? p['neighbourhood'] ?? p['quarter'] ?? '').toString().trim();
         final city = (p['city'] ?? p['district'] ?? p['county'] ?? '').toString().trim();
+        final district = (p['district'] ?? p['county'] ?? '').toString().trim();
         final state = (p['state'] ?? '').toString().trim();
-        final label = [name, city, state].where((v) => v.isNotEmpty).toSet().join(', ');
+        final landmark = (p['osm_value'] ?? p['type'] ?? '').toString().trim();
+        final label = [name, street == name ? '' : street, suburb, city, state]
+            .where((v) => v.isNotEmpty).toSet().join(', ');
         if (label.isEmpty) continue;
-        final words = [name, city, p['district'] ?? '', p['county'] ?? '', state].join(' ').toLowerCase().split(RegExp(r'[^a-z0-9]+'));
-        final terms = search.split(RegExp(r'\s+')).where((v) => v.isNotEmpty);
-        if (!terms.every((term) => words.any((word) => word.startsWith(term)))) continue;
+        final matchScore = _locationTextScore(search, [name, street, suburb, city, district, state, landmark]);
+        if (matchScore >= 999) continue;
         final point = LatLng((coordinates[1] as num).toDouble(), (coordinates[0] as num).toDouble());
         final km = origin == null ? null : distance.as(LengthUnit.Kilometer, origin, point);
         final key = '${label.toLowerCase()}:${point.latitude.toStringAsFixed(3)}:${point.longitude.toStringAsFixed(3)}';
         if (!seen.add(key)) continue;
+        final pickupCity = _normaliseLocationText((anchor?['city'] ?? anchor?['district'] ?? '').toString());
+        final resultCity = _normaliseLocationText(city.isNotEmpty ? city : district);
+        final sameCity = !isPickup && pickupCity.isNotEmpty && resultCity.isNotEmpty &&
+            (pickupCity == resultCity || pickupCity.contains(resultCity) || resultCity.contains(pickupCity));
         places.add({
-          'label': label, 'lat': point.latitude, 'lon': point.longitude, 'city': city, 'state': state,
+          'label': label, 'name': name, 'lat': point.latitude, 'lon': point.longitude,
+          'city': city, 'district': district, 'suburb': suburb, 'state': state,
+          'landmark_type': landmark, '_match_score': matchScore, '_same_city': sameCity,
           if (km != null) '_km': km,
         });
       }
-      if (origin != null) {
-        places.sort((a, b) => (a['_km'] as double).compareTo(b['_km'] as double));
-      }
+      // City match is the first priority for a drop; then spelling relevance;
+      // then the nearest surrounding result. Pickup uses GPS proximity.
+      places.sort((a, b) {
+        if (!isPickup) {
+          final cityCompare = ((b['_same_city'] == true) ? 1 : 0)
+              .compareTo((a['_same_city'] == true) ? 1 : 0);
+          if (cityCompare != 0) return cityCompare;
+        }
+        final matchCompare = (a['_match_score'] as int).compareTo(b['_match_score'] as int);
+        if (matchCompare != 0) return matchCompare;
+        if (origin != null) return (a['_km'] as double).compareTo(b['_km'] as double);
+        return 0;
+      });
       if (!isCurrent()) return;
       _locationSearchCache[cacheKey] = places;
       if (_locationSearchCache.length > 80) _locationSearchCache.remove(_locationSearchCache.keys.first);
