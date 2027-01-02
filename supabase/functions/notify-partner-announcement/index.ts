@@ -71,23 +71,31 @@ Deno.serve(async (req) => {
   try { account = JSON.parse(firebaseRaw); } catch { return json({ error: "Firebase service-account JSON is invalid" }, 500); }
   if (!account.project_id || !account.client_email || !account.private_key) return json({ error: "Firebase service account is incomplete" }, 500);
 
-  const { data: profiles, error: profileError } = await admin.from("driver_profiles")
-    .select("user_id")
-    .eq("district", district)
-    .eq("approval_status", "approved")
-    .eq("is_active", true)
-    .eq("is_blocked", false);
-  if (profileError) return json({ error: "Could not load Heroes for the selected district" }, 500);
-  const userIds = Array.from(new Set((profiles || []).map((profile: any) => String(profile.user_id || "")).filter(Boolean)));
-  if (!userIds.length) {
+  const userIds: string[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data: profiles, error: profileError } = await admin.from("driver_profiles")
+      .select("user_id")
+      .eq("district", district)
+      .eq("approval_status", "approved")
+      .eq("is_active", true)
+      .eq("is_blocked", false)
+      .order("user_id")
+      .range(offset, offset + 999);
+    if (profileError) return json({ error: "Could not load Heroes for the selected district" }, 500);
+    const page = (profiles || []).map((profile: any) => String(profile.user_id || "")).filter(Boolean);
+    userIds.push(...page);
+    if (page.length < 1000) break;
+  }
+  const uniqueUserIds = Array.from(new Set(userIds));
+  if (!uniqueUserIds.length) {
     await admin.from("qorz_notifications").update({ delivery_status: "no_recipients" }).eq("id", notificationId);
     return json({ ok: true, sent: 0, failed: 0, reason: "No approved active Heroes have this verified district" });
   }
 
   const tokenRows: any[] = [];
-  for (let offset = 0; offset < userIds.length; offset += 200) {
+  for (let offset = 0; offset < uniqueUserIds.length; offset += 200) {
     const { data, error } = await admin.from("partner_push_tokens")
-      .select("user_id,token").in("user_id", userIds.slice(offset, offset + 200));
+      .select("user_id,token").in("user_id", uniqueUserIds.slice(offset, offset + 200));
     if (error) return json({ error: "Could not load Hero push tokens" }, 500);
     tokenRows.push(...(data || []));
   }
@@ -106,7 +114,9 @@ Deno.serve(async (req) => {
     return json({ error: "Firebase authentication failed" }, 502);
   }
 
-  const results = await Promise.all(uniqueTokens.map(async (token) => {
+  const results: Array<{ token: string; ok: boolean; duplicate: boolean; result: any }> = [];
+  for (let offset = 0; offset < uniqueTokens.length; offset += 100) {
+    const batch = await Promise.all(uniqueTokens.slice(offset, offset + 100).map(async (token) => {
     const key = await eventKey({ type: "hero-district-announcement", notificationId, token });
     const { error: claimError } = await admin.from("qorz_push_notification_events").insert({ event_key: key });
     if (claimError?.code === "23505") return { token, ok: true, duplicate: true, result: {} };
@@ -131,7 +141,9 @@ Deno.serve(async (req) => {
       await admin.from("qorz_push_notification_events").delete().eq("event_key", key);
       return { token, ok: false, duplicate: false, result: { error: { message: error instanceof Error ? error.message : "FCM request failed" } } };
     }
-  }));
+    }));
+    results.push(...batch);
+  }
 
   const sent = results.filter((item) => item.ok && !item.duplicate).length;
   const duplicates = results.filter((item) => item.duplicate).length;
@@ -139,6 +151,6 @@ Deno.serve(async (req) => {
   const deliveryStatus = uniqueTokens.length === 0 ? "no_tokens" : failed ? (sent + duplicates ? "partial" : "failed") : "sent";
   const { error: statusError } = await admin.from("qorz_notifications").update({ delivery_status: deliveryStatus }).eq("id", notificationId);
   if (statusError) console.error("QORZ Hero district announcement status update failed", statusError.message);
-  console.log("QORZ Hero district announcement", { notification_id: notificationId, district, hero_count: userIds.length, token_count: uniqueTokens.length, sent, duplicates, failed });
+  console.log("QORZ Hero district announcement", { notification_id: notificationId, district, hero_count: uniqueUserIds.length, token_count: uniqueTokens.length, sent, duplicates, failed });
   return json({ ok: sent + duplicates > 0, sent, duplicates, failed, delivery_status: deliveryStatus }, failed && !sent && !duplicates ? 502 : 200);
 });
