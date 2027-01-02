@@ -727,8 +727,6 @@ class FloatingBubbleService : Service() {
             channel.description = "Alerts for new QORZ bookings when the floating invitation overlay is unavailable."
             channel.enableVibration(true)
             channel.vibrationPattern = longArrayOf(0, 900, 350, 900, 350)
-            // DND bypass is effective only after the user grants Android notification-policy access.
-            channel.setBypassDnd(true)
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
     }
