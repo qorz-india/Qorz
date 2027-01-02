@@ -1558,13 +1558,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     setState(() => bookingBusy = true);
     try {
-      // Use a targeted existence check instead of loading up to 50 booking rows.
-      // This preserves the existing active-status rule while avoiding a slow full-history
-      // fetch on the critical booking-create path.
-      final hasActiveBooking = await data.hasActiveBooking();
-      if (hasActiveBooking) throw Exception('You already have an active booking. Check My Bookings before creating another.');
+      // Exclude only this device's unresolved idempotent request from the active
+      // booking guard, so a retry can recover the already-created booking instead
+      // of being blocked by its own successful-but-timed-out insert.
       final uid = await storage.read(key: 'customer_user_id');
       if (uid == null || uid.isEmpty) throw Exception('Customer session is missing. Please log in again.');
+      final pendingRequestId = await data.pendingBookingRequestId(uid);
+      final hasActiveBooking = await data.hasActiveBooking(userId: uid, excludeRequestId: pendingRequestId);
+      if (hasActiveBooking) throw Exception('You already have an active booking. Check My Bookings before creating another.');
       final cityTrip = isDriver ? driverTripArea == 'city' : _isCityTrip(origin, enteredTarget);
       final area = cityTrip ? 'city' : 'outstation';
       final serviceKey = service == 'Driver' ? 'driver' : rentalPackage && selectedVehicle != 'Auto' ? 'rental' : 'cab';
