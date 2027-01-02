@@ -1636,8 +1636,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final createdRequestId = await data.pendingBookingRequestId(uid);
       if (!mounted) return;
       if (item.isCancelled || item.isCompleted) {
-        if (pendingRequestId != null && pendingRequestId.isNotEmpty) {
-          await data.clearPendingBookingRequest(uid, pendingRequestId);
+        if (createdRequestId != null && createdRequestId.isNotEmpty) {
+          await data.clearPendingBookingRequest(uid, createdRequestId);
         }
         _notice('Your previous booking is already ${item.status}. You can create a new booking.', error: true);
         return;
@@ -1645,8 +1645,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final itemIsDriver = item.details['service']?.toString() == 'driver';
       final itemBookingMode = item.details['booking_mode']?.toString() ?? 'instant';
       if (itemIsDriver) {
-        if (pendingRequestId != null && pendingRequestId.isNotEmpty) {
-          await data.clearPendingBookingRequest(uid, pendingRequestId);
+        if (createdRequestId != null && createdRequestId.isNotEmpty) {
+          await data.clearPendingBookingRequest(uid, createdRequestId);
         }
         await showDialog<void>(context: context, barrierDismissible: true, builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -1656,15 +1656,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ));
       } else if (itemBookingMode == 'instant') {
         final dispatch = data.dispatchCustomerBooking(item.id).then((ok) async {
-          if (ok && pendingRequestId != null && pendingRequestId.isNotEmpty) {
-            await data.clearPendingBookingRequest(uid, pendingRequestId);
+          if (ok && createdRequestId != null && createdRequestId.isNotEmpty) {
+            await data.clearPendingBookingRequest(uid, createdRequestId);
           }
           return ok;
         }).catchError((_) => false);
         await _showInstantSearchDialog(item, dispatch: dispatch);
       } else {
-        if (pendingRequestId != null && pendingRequestId.isNotEmpty) {
-          await data.clearPendingBookingRequest(uid, pendingRequestId);
+        if (createdRequestId != null && createdRequestId.isNotEmpty) {
+          await data.clearPendingBookingRequest(uid, createdRequestId);
         }
         await _showAdvanceAssignmentDialog(item);
       }
