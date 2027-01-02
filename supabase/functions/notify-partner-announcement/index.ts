@@ -117,7 +117,6 @@ Deno.serve(async (req) => {
         headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
         body: JSON.stringify({ message: {
           token,
-          notification: { title, body },
           data: { type: "district_announcement", notification_id: notificationId, district, title, body, event_key: key },
           android: { priority: "HIGH", ttl: "86400s" },
         } }),
