@@ -4319,7 +4319,7 @@ const SizedBox(height: 10),
 
   String _locationSuggestionMeta(Map<String, dynamic> place, bool isPickup) {
     final rawType = (place['landmark_type'] ?? '').toString().toLowerCase().replaceAll('_', ' ').trim();
-    final isApartment = ['apartments', 'residential', 'building', 'house', 'dormitory']
+    final isApartment = ['apartment', 'apartments', 'residential', 'building', 'house', 'dormitory']
         .any((value) => rawType.contains(value));
     final isNamedLandmark = rawType.isNotEmpty &&
         !['street', 'road', 'locality', 'suburb', 'neighbourhood', 'place'].contains(rawType);
