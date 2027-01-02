@@ -25,3 +25,207 @@ concurrency:
 
 permissions:
   contents: read
+
+jobs:
+  release-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: native-android
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Checkout approved branding from main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: brand-source
+          sparse-checkout: |
+            public/qorz_tm_only_logo.webp
+            public/qorz_technologies_tm_logo.png
+          sparse-checkout-cone-mode: false
+      - name: Checkout approved transparent QORZ TM logo
+        uses: actions/checkout@v4
+        with:
+          ref: flutter-customer-app
+          path: approved-logo
+          sparse-checkout: |
+            flutter-customer-app/assets/qorz_tm_only_logo.png
+            flutter-customer-app/assets/qorz_customer_icon_v3.png
+          sparse-checkout-cone-mode: false
+      - name: Generate Hero icon and sharp brand logo from GitHub originals
+        working-directory: .
+        run: |
+          python3 -m pip install --user Pillow numpy
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          source = Path('brand-source/public')
+          res = Path('native-android/app/src/main/res')
+          icon = Image.open('public/qorz_hero_icon_v5.png').convert('RGBA')
+          assert icon.width == icon.height and icon.width >= 1024, f'Invalid Hero icon: {icon.size}'
+          # Extract original Q + HERO artwork from the central tile, preserving
+          # its original colors and typography while removing baked white padding.
+          import numpy as np
+          arr=np.asarray(icon)
+          side=icon.width
+          rgb=arr[:,:,:3].astype(int)
+          saturated=(rgb.max(2)-rgb.min(2))>35
+          dark=rgb.max(2)<100
+          mask=(saturated|dark)&(arr[:,:,3]>128)
+          center=np.zeros(mask.shape,dtype=bool)
+          lo,hi=round(side*.23),round(side*.77)
+          center[lo:hi,lo:hi]=True
+          mask &= center
+          yy,xx=np.where(mask)
+          assert len(xx)>1000, 'Original Hero artwork not detected'
+          box=(int(xx.min()),int(yy.min()),int(xx.max()+1),int(yy.max()+1))
+          art=icon.crop(box)
+          pixels=np.array(art)
+          pixels[pixels[:,:,:3].min(2)>245]=(0,0,0,0)
+          art=Image.fromarray(pixels)
+          assert art.width/side>.30 and art.height/side>.30, f'Unexpected Hero art bounds {box}'
+          def render(size,fraction,background):
+              canvas=Image.new('RGBA',(size,size),background)
+              fitted=art.copy()
+              fitted.thumbnail((round(size*fraction),round(size*fraction)),Image.Resampling.LANCZOS)
+              canvas.alpha_composite(fitted,((size-fitted.width)//2,(size-fitted.height)//2))
+              return canvas
+          for density, size in {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}.items():
+              folder = res/f'mipmap-{density}'
+              folder.mkdir(parents=True, exist_ok=True)
+              for name in ('qorz_hero_app_icon','qorz_hero_launcher'):
+                  for ext in ('png','webp'): (folder/f'{name}.{ext}').unlink(missing_ok=True)
+              legacy=render(size,.60,(255,255,255,255))
+              legacy.save(folder/'qorz_hero_launcher.webp',lossless=True,method=6)
+              canvas_size=round(size*2.25)
+              # Restore Hero launcher artwork scale; keep the approved original source.
+              foreground=render(canvas_size,.60,(0,0,0,0))
+              foreground.save(folder/'qorz_hero_app_icon.webp',lossless=True,method=6)
+          print(f'Hero adaptive artwork {box}; foreground fraction .60')
+          candidates=[]
+          for name in ('qorz_tm_only_logo.webp','qorz_technologies_tm_logo.png'):
+              image=Image.open(source/name).convert('RGBA')
+              box=image.getchannel('A').getbbox()
+              if box: image=image.crop(box)
+              candidates.append(image)
+          logo=Image.open('approved-logo/flutter-customer-app/assets/qorz_tm_only_logo.png').convert('RGBA')
+          box=logo.getchannel('A').getbbox()
+          if box: logo=logo.crop(box)
+          assert logo.width/logo.height>1.2, f'QORZ TM logo is not horizontal: {logo.size}'
+          logo.thumbnail((2200,1000),Image.Resampling.LANCZOS)
+          folder=res/'drawable-nodpi'
+          folder.mkdir(parents=True, exist_ok=True)
+          # Build the Hero floating mark from the exact approved Customer app icon:
+          # retain only its original coloured Q artwork and enlarge it to fill the bubble.
+          customer_icon = Image.open('approved-logo/flutter-customer-app/assets/qorz_customer_icon_v3.png').convert('RGBA')
+          assert customer_icon.width == customer_icon.height and customer_icon.width >= 1024, f'Invalid Customer icon: {customer_icon.size}'
+          customer_arr = np.asarray(customer_icon)
+          customer_side = customer_icon.width
+          customer_rgb = customer_arr[:,:,:3].astype(int)
+          customer_mask = ((customer_rgb.max(2) - customer_rgb.min(2)) > 35) & (customer_arr[:,:,3] > 128)
+          customer_center = np.zeros(customer_mask.shape, dtype=bool)
+          customer_lo, customer_hi = round(customer_side*.12), round(customer_side*.88)
+          customer_center[customer_lo:customer_hi,customer_lo:customer_hi] = True
+          customer_mask &= customer_center
+          customer_yy, customer_xx = np.where(customer_mask)
+          assert len(customer_xx) > 1000, 'Customer Q artwork not detected'
+          customer_box = (int(customer_xx.min()), int(customer_yy.min()), int(customer_xx.max()+1), int(customer_yy.max()+1))
+          customer_art = customer_icon.crop(customer_box)
+          customer_pixels = np.array(customer_art)
+          customer_pixels[customer_pixels[:,:,:3].min(2) > 245] = (0,0,0,0)
+          customer_art = Image.fromarray(customer_pixels)
+          def render_customer_bubble(size, fraction):
+              canvas = Image.new('RGBA', (size,size), (0,0,0,0))
+              fitted = customer_art.copy()
+              fitted.thumbnail((round(size*fraction),round(size*fraction)), Image.Resampling.LANCZOS)
+              canvas.alpha_composite(fitted, ((size-fitted.width)//2,(size-fitted.height)//2))
+              return canvas
+          bubble = render_customer_bubble(512, .94)
+          bubble.save(folder/'qorz_hero_floating_bubble.png', optimize=True)
+          for ext in ('png','webp'): (folder/f'qorz_main_logo_vertical_new.{ext}').unlink(missing_ok=True)
+          logo.save(folder/'qorz_main_logo_vertical_new.webp',lossless=True,method=6)
+          print(f'Hero launcher icon {icon.size}, Customer-Q floating bubble {bubble.size}, logo {logo.size}')
+          PY
+      - name: Install WebP encoder
+        run: |
+          # The hosted runner's Microsoft package feed can intermittently return HTTP 403.
+          # It is not needed for the WebP encoder; disable only that feed for this ephemeral job.
+          for source in /etc/apt/sources.list.d/*; do
+            if [ -f "$source" ] && sudo grep -q "packages.microsoft.com" "$source"; then
+              sudo mv "$source" "$source.disabled"
+            fi
+          done
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get install -y webp
+      - name: Validate Android manifest XML
+        run: python3 -c "import xml.etree.ElementTree as ET; ET.parse('app/src/main/AndroidManifest.xml')"
+      - name: Audit DND and full-screen notification removal
+        run: |
+          if grep -R -n -E 'ACCESS_NOTIFICATION_POLICY|ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS|isNotificationPolicyAccessGranted|USAGE_ALARM|STREAM_ALARM|DEFAULT_ALARM_ALERT_URI|setFullScreenIntent|USE_FULL_SCREEN_INTENT|VISIBILITY_PUBLIC|qorz_booking_alerts_v3' app/src/main; then
+            echo "Unexpected DND override, alarm audio, public lock-screen content or full-screen intent reference found."
+            exit 1
+          fi
+          grep -q 'USAGE_NOTIFICATION' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'Settings.canDrawOverlays' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'invitationOverlay.show(data)' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'ACTION_PUSH_BOOKING' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
+          grep -q 'showBookingFallbackNotification' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
+          grep -q 'customer_chat_message' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
+          grep -q 'createBookingNotificationChannel' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'HERO_INVITATION_HEIGHT_FRACTION = 0.40f' app/src/main/java/in/qorz/hero/HeroInvitationOverlay.kt
+          grep -Fq 'maxHeight * HERO_INVITATION_HEIGHT_FRACTION' app/src/main/java/in/qorz/hero/MainActivity.kt
+          grep -q 'qorz_activity_opened' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'qorz_activity_opened' app/src/main/java/in/qorz/hero/BookingActionReceiver.kt
+          grep -q 'setBubbleShouldShow(true)' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'setBubbleShouldShow(false)' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'setAppForeground(true)' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'KEY_APP_FOREGROUND' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'appForeground || !isHeroOnline()' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q '94% of the bubble canvas' app/src/main/java/in/qorz/hero/FloatingBubbleService.kt
+          grep -q 'logoutPartner' app/src/main/java/in/qorz/hero/MainActivity.kt
+          grep -q 'tokenForOfflineSync' app/src/main/java/in/qorz/hero/MainActivity.kt
+          grep -q 'online = false' app/src/main/java/in/qorz/hero/MainActivity.kt
+          grep -q 'canDrawOverlays(activity)' app/src/main/java/in/qorz/hero/MainActivity.kt
+          ! grep -q 'setFullScreenIntent' app/src/main/java/in/qorz/hero/QorzFirebaseMessagingService.kt
+      - name: Run Hero unit tests
+        run: gradle --no-daemon testDebugUnitTest
+      - name: Build minimized ARM64 Hero release APK
+        run: gradle --no-daemon clean assembleRelease
+      - name: Report APK file size
+        run: |
+          for apk in app/build/outputs/apk/release/*.apk; do
+            [ -f "$apk" ] && printf '%s %s bytes\n' "$(basename "$apk")" "$(stat -c%s "$apk")"
+          done
+      - name: Upload Hero release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: qorz-hero-native-release
+          path: native-android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  web-typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install web dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Type-check QORZ web and API routes
+        run: npx tsc --noEmit
