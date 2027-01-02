@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
         .order("created_at", { ascending: false })
         .limit(500),
       admin.from("bookings")
-        .select("id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,payment_amount,status,created_at,booking_details")
+        .select("id,user_id,booking_code,service_type,vehicle_type,pickup,dropoff,scheduled_at,estimated_fare,payment_amount,status,created_at,booking_details")
         .eq("assigned_driver_id", user.id)
         .in("status", ["accepted", "driver_arrived", "in_progress"])
         .order("created_at", { ascending: false })
@@ -58,6 +58,24 @@ export async function GET(request: NextRequest) {
     const data = completedResult.data || [];
     const activeTrips = activeResult.data || [];
     const walletTransactions = walletTransactionsResult.data ?? [];
+
+    // Only the authenticated Hero's own active assigned trips receive the
+    // customer's contact number, for an explicit system-dialer action.
+    const customerIds = [...new Set(activeTrips.map((booking) => booking.user_id).filter(Boolean))];
+    const customerPhones = customerIds.length
+      ? await admin.from("customers").select("id,phone").in("id", customerIds)
+      : { data: [], error: null };
+    if (customerPhones.error) throw customerPhones.error;
+    const phoneByCustomerId = new Map<string, string>(
+      (customerPhones.data || []).map((customer): [string, string] => [
+        String(customer.id),
+        String(customer.phone || ""),
+      ])
+    );
+    const activeTripsWithCustomerPhone = activeTrips.map((booking) => ({
+      ...booking,
+      customer_phone: phoneByCustomerId.get(String(booking.user_id)) || "",
+    }));
     const trips = data.map((booking) => {
       const details = booking.booking_details && typeof booking.booking_details === "object"
         ? booking.booking_details as Record<string, unknown>
@@ -82,7 +100,7 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    return NextResponse.json({ trips, activeTrips, completedTrips: trips.length });
+    return NextResponse.json({ trips, activeTrips: activeTripsWithCustomerPhone, completedTrips: trips.length });
   } catch (error) {
     console.error("QORZ native Partner trips error", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Could not load completed trips. Please try again." }, { status: 500 });
