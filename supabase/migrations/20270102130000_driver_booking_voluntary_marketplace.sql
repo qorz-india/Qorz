@@ -158,6 +158,7 @@ begin
 end
 $function$;
 
+REVOKE ALL ON FUNCTION public.qorz_driver_booking_eligible_heroes(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.qorz_driver_booking_eligible_heroes(uuid) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.qorz_partner_open_bookings()
