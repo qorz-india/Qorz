@@ -1239,17 +1239,6 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit, onStartupReady: () -> U
     var tripsError by remember { mutableStateOf("") }
     var tripsLastLoadedAt by remember { mutableLongStateOf(0L) }
     var selected by remember { mutableStateOf(PartnerTab.HOME) }
-    LaunchedEffect(partner?.optString("partnerType"), partner?.optBoolean("isOnline"), selected) {
-        val spareDriverOnline = partner?.optString("partnerType").equals("spare_driver", true) &&
-            partner?.optBoolean("isOnline") == true
-        if (spareDriverOnline && selected == PartnerTab.HOME) {
-            // Keep the voluntary marketplace list current without delaying dashboard startup.
-            while (true) {
-                kotlinx.coroutines.delay(30_000)
-                refreshAvailableDriverBookings()
-            }
-        }
-    }
     var pendingAcceptedBookingId by remember {
         mutableStateOf(activity.getSharedPreferences("qorz_partner_trip_state", Context.MODE_PRIVATE).getString("active_booking_id", "").orEmpty())
     }
@@ -1258,6 +1247,16 @@ private fun PartnerDashboardScreen(onLogout: () -> Unit, onStartupReady: () -> U
     var showExitDialog by remember { mutableStateOf(false) }
     var showBatteryOptimizationDialog by remember { mutableStateOf(false) }
     var online by remember { mutableStateOf(activity.isPartnerOnline()) }
+    LaunchedEffect(partner?.optString("partnerType"), online, selected) {
+        if (partner?.optString("partnerType").equals("spare_driver", true) &&
+            online && selected == PartnerTab.HOME) {
+            // Keep the voluntary marketplace list current without delaying dashboard startup.
+            while (true) {
+                kotlinx.coroutines.delay(30_000)
+                refreshAvailableDriverBookings()
+            }
+        }
+    }
     val liveBooking by QorzBookingEvents.current.collectAsState()
     val openTripBookingId by QorzBookingEvents.openTripBookingId.collectAsState()
     val openChatBookingId by QorzBookingEvents.openChatBookingId.collectAsState()
