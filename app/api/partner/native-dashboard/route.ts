@@ -28,11 +28,7 @@ export async function GET(request: NextRequest) {
     }
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: dashboardFetch } });
-    const userClient = createClient(url, anonKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-      global: { headers: { Authorization: `Bearer ${token}` }, fetch: dashboardFetch }
-    });
-    const [profileResult, applicationResult, walletResult, legacyWalletResult, activeBookingResult, completedResult, availableBookingsResult] = await Promise.all([
+    const [profileResult, applicationResult, walletResult, legacyWalletResult, activeBookingResult, completedResult] = await Promise.all([
       admin.from("driver_profiles")
         .select("user_id,driver_type,approval_status,full_name,phone,vehicle_type,vehicle_number,gear_type,license_number,is_blocked,is_online,is_active,profile_photo_path,profile_details,document_review,license_front_path,license_back_path,rc_document_path,bank_account_holder,bank_account_last4,bank_ifsc,kyc_status,identity_verification_status,identity_name_match_status,identity_face_match_status,identity_face_match_score,vehicle_documents_status,duty_eligibility_status,first_activation_deposit_status,first_activation_deposit_refund_due_at,rc_expiry_date,aadhaar_masked_last4,pan_masked,insurance_expiry_date,fitness_expiry_date,road_tax_expiry_date,permit_expiry_date")
         .eq("user_id", user.id).maybeSingle(),
@@ -55,8 +51,7 @@ export async function GET(request: NextRequest) {
         .eq("assigned_driver_id", user.id)
         .eq("status", "completed")
         .order("created_at", { ascending: false })
-        .limit(1000),
-      userClient.rpc("qorz_partner_open_bookings")
+        .limit(1000)
     ]);
 
     if (profileResult.error) throw profileResult.error;
@@ -65,7 +60,6 @@ export async function GET(request: NextRequest) {
     if (legacyWalletResult.error) throw legacyWalletResult.error;
     if (activeBookingResult.error) throw activeBookingResult.error;
     if (completedResult.error) throw completedResult.error;
-    if (availableBookingsResult.error) throw availableBookingsResult.error;
 
     const indiaDateKey = (value: string | Date) => {
       const parts = new Intl.DateTimeFormat("en-CA", {
@@ -94,13 +88,6 @@ export async function GET(request: NextRequest) {
 
     const profile = profileResult.data;
     const application = applicationResult.data;
-    const availableBookings = (availableBookingsResult.data || []).filter((booking: Record<string, unknown>) => {
-      const details = booking.booking_details && typeof booking.booking_details === "object"
-        ? booking.booking_details as Record<string, unknown>
-        : {};
-      const service = String(booking.service_type || "") + " " + String(details.service || "");
-      return /spare[ _-]?driver|chauffeur|(^|[^a-z])driver([^a-z]|$)/i.test(service);
-    });
     if (!profile && !application) {
       return NextResponse.json({ error: "Partner profile was not found. Please contact QORZ support." }, { status: 404 });
     }
@@ -191,8 +178,7 @@ export async function GET(request: NextRequest) {
         todayTrips: todayBookings.length,
         todayEarnings
       },
-      activeBooking: activeBookingResult.data || null,
-      availableBookings
+      activeBooking: activeBookingResult.data || null
     });
   } catch (error) {
     console.error("QORZ native Partner dashboard error", error instanceof Error ? error.message : "Unknown error");
