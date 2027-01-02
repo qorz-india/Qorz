@@ -2495,11 +2495,9 @@ const SizedBox(height: 10),
           }());
         }
         if (refreshBooking) {
-          final rows = await data.loadMyBookings();
-          CustomerBooking? latest;
-          for (final row in rows) {
-            if (row.id == booking.id) { latest = row; break; }
-          }
+          // Tracking belongs to one booking. Fetch only that row instead of
+          // downloading the customer's full booking history every 3 seconds.
+          final latest = await data.loadBookingById(booking.id);
           if (latest == null) return;
           current = latest;
           trackingOffline = false;
