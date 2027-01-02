@@ -121,7 +121,7 @@ jobs:
           box=logo.getchannel('A').getbbox()
           if box: logo=logo.crop(box)
           assert logo.width/logo.height>1.2, f'QORZ TM logo is not horizontal: {logo.size}'
-          logo.thumbnail((2200,1000),Image.Resampling.LANCZOS)
+          # Preserve original logo resolution; only transparent padding is cropped above.
           folder=res/'drawable-nodpi'
           folder.mkdir(parents=True, exist_ok=True)
           # Build the Hero floating mark from the exact approved Customer app icon:
