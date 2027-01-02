@@ -88,4 +88,39 @@ object HeroSessionRefreshCoordinator {
             }
         }
     }
+    fun userId(context: Context): String = try {
+        sessionPrefs(context).getString("user_id", "").orEmpty()
+    } catch (error: Exception) {
+        Log.e("QORZ_AUTH", "Could not read encrypted Hero user ID", error)
+        ""
+    }
+
+    /**
+     * Realtime may ask for a JWT on initial subscribe and after reconnect.
+     * Reuse a still-valid token; rotate only when it is near expiry.
+     */
+    suspend fun validAccessToken(context: Context): String? {
+        val prefs = try { sessionPrefs(context) } catch (error: Exception) {
+            Log.e("QORZ_AUTH", "Could not read encrypted Hero session", error)
+            return null
+        }
+        val access = prefs.getString("access_token", "").orEmpty()
+        val refresh = prefs.getString("refresh_token", "").orEmpty()
+        val expiresAt = prefs.getLong("expires_at", 0L)
+        val nowSeconds = System.currentTimeMillis() / 1000L
+        if (access.isNotBlank() && expiresAt > nowSeconds + 90L) return access
+        if (refresh.isBlank()) return access.takeIf { it.isNotBlank() }
+        return refresh(context) ?: access.takeIf { it.isNotBlank() }
+    }
+
+    private fun sessionPrefs(context: Context) = EncryptedSharedPreferences.create(
+        context.applicationContext,
+        "qorz_partner_secure_session",
+        MasterKey.Builder(context.applicationContext)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build(),
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+    )
+
 }
