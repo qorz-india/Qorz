@@ -147,6 +147,8 @@ class FloatingBubbleService : Service() {
     @Volatile private var socketConnected = false
     @Volatile private var tokenRefreshInProgress = false
     private val recoveryRequestInFlight = AtomicBoolean(false)
+    private val realtimeStartInFlight = AtomicBoolean(false)
+    @Volatile private var realtimeBridge: HeroRealtimeBridge? = null
     private val pendingRecoveryRunnable = object : Runnable {
         override fun run() {
             recoverPendingBookings()
@@ -238,6 +240,7 @@ class FloatingBubbleService : Service() {
         handler.postDelayed(pendingRecoveryRunnable, 500L)
         if (intent?.action == ACTION_PUSH_BOOKING) intent.getStringExtra("payload")?.let { raw -> runCatching { showBookingAlert(JSONObject(raw)) } }
         ensureConnected()
+        ensureRealtimeConnected()
         startLocationUpdates()
         when (intent?.action) {
             ACTION_APP_BACKGROUND -> {
@@ -306,6 +309,34 @@ class FloatingBubbleService : Service() {
         if (!isHeroOnline()) return
         if (socket == null) connectWebSocket()
     }
+
+    private fun ensureRealtimeConnected() {
+        if (!isHeroOnline() || realtimeBridge != null || !realtimeStartInFlight.compareAndSet(false, true)) return
+        sessionScope.launch {
+            var candidate: HeroRealtimeBridge? = null
+            try {
+                candidate = HeroRealtimeBridge(
+                    this@FloatingBubbleService,
+                    onBookingChanged = {
+                        handler.post { recoverPendingBookings() }
+                    },
+                    onChatChanged = {
+                        QorzChatEvents.version.value = QorzChatEvents.version.value + 1
+                    }
+                )
+                candidate.connect()
+                realtimeBridge = candidate
+                Log.i(TAG, "Supabase Realtime bridge connected")
+            } catch (error: Exception) {
+                candidate?.close()
+                Log.e("QORZ_REALTIME", "Supabase Realtime connection failed; retry scheduled", error)
+                handler.postDelayed({ ensureRealtimeConnected() }, 10_000L)
+            } finally {
+                realtimeStartInFlight.set(false)
+            }
+        }
+    }
+
 
     private fun connectWebSocket() {
         if (!isHeroOnline() || socket != null || tokenRefreshInProgress) return
@@ -850,6 +881,7 @@ class FloatingBubbleService : Service() {
         setBubbleShouldShow(true)
         if (bubbleView == null) showBubble()
         ensureConnected()
+        ensureRealtimeConnected()
         if (!heartbeatStarted && socketConnected) startHeartbeat()
         startLocationUpdates()
         Log.i(TAG, "Hero task removed from Recents; foreground booking service retained.")
@@ -864,6 +896,9 @@ class FloatingBubbleService : Service() {
         invitationOverlay.hide()
         stopToneAndVibration()
         // Keep the persisted pending invitation across service/process teardown.
+        realtimeBridge?.close()
+        realtimeBridge = null
+        sessionScope.cancel()
         try { socket?.cancel() } catch (_: Exception) {}
         socket = null
         activeSocket = null
