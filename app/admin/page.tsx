@@ -15,7 +15,9 @@ import AdminOperations from "./Operations";
 const displayVehicleName = (value?: string | null) => {
   if (!value) return value;
   const normalized = value.trim().toLowerCase();
-  return normalized === "innova" || normalized === "innova crysta" ? "Crysta (SUV)" : value;
+  if (normalized === "innova crysta" || normalized === "crysta") return "Innova Crysta";
+  if (normalized === "innova") return "Innova";
+  return value;
 };
 
 type Booking = {
