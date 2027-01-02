@@ -16,3 +16,14 @@ export async function withKeyedLock(locks, key, operation) {
   try { return await operation(); }
   finally { release(); if (locks.get(lockKey) === current) locks.delete(lockKey); }
 }
+
+
+/** A failed lookup is unknown, never evidence that a booking is still open. */
+export function classifyBookingLookup({ hasCredentials, responseOk, rows }) {
+  if (!hasCredentials) return false;
+  if (!responseOk) return null;
+  if (!Array.isArray(rows) || rows.length === 0) return false;
+  const booking = rows[0];
+  return ["requested", "searching"].includes(String(booking.status || "").toLowerCase()) &&
+    !booking.scheduled_at;
+}
