@@ -10,3 +10,5 @@ verify_jwt = false
 
 [functions.notify-partner-updates]
 verify_jwt = false
+[functions.notify-customer-account]
+verify_jwt = false
