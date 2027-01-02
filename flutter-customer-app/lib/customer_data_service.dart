@@ -297,7 +297,12 @@ class CustomerDataService {
       'limit': '1',
     });
     final response = await _qorzHttp.get(uri, headers: await _headers()).timeout(const Duration(seconds: 10));
-    if (response.statusCode < 200 || response.statusCode >= 300) return null;
+    // Only a successful empty result means "not found". Treat auth, RLS,
+    // schema and transient server failures as lookup errors; otherwise a retry
+    // could mistake an unavailable reconciliation endpoint for absence.
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_error(response));
+    }
     final rows = jsonDecode(response.body) as List<dynamic>;
     if (rows.isEmpty) return null;
     return CustomerBooking.fromJson(Map<String, dynamic>.from(rows.first as Map));
