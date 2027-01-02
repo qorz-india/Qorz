@@ -68,6 +68,9 @@ jobs:
             END IF;
           END
           $$;
+          GRANT INSERT, UPDATE ON public.trigger_test TO authenticated;
+          SET ROLE authenticated;
           INSERT INTO public.trigger_test VALUES (1);
           UPDATE public.trigger_test SET id=2;
+          RESET ROLE;
           SQL
