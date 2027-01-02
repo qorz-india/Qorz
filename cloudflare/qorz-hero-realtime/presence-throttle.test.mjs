@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { shouldPersistPresence, PRESENCE_PERSIST_INTERVAL_MS, queuePresenceWrite } from "./presence-throttle.js";
+import { classifyPendingDispatch } from "./dispatch-idempotency.js";
 
 test("persists the first online location immediately", () => {
   assert.equal(shouldPersistPresence(0, 1000), true);
@@ -72,4 +73,18 @@ test("two offline transitions remain serialized", async () => {
   });
   await Promise.all([first, second]);
   assert.deepEqual(order, ["offline-1", "offline-2"]);
+});
+
+test("a booking already offered to a Hero is not restarted", () => {
+  assert.equal(classifyPendingDispatch({ activeUserId: "hero-1", expiresAt: 5000 }, 1000), "active");
+});
+
+test("a queued booking resumes without resetting its attempted-Hero set", () => {
+  assert.equal(classifyPendingDispatch({ activeUserId: null, attempted: ["hero-1"], expiresAt: 5000 }, 1000), "resume");
+});
+
+test("missing, invalid, and expired pending dispatches start a fresh round", () => {
+  assert.equal(classifyPendingDispatch(null, 1000), "new");
+  assert.equal(classifyPendingDispatch({ expiresAt: "invalid" }, 1000), "new");
+  assert.equal(classifyPendingDispatch({ expiresAt: 1000 }, 1000), "new");
 });
