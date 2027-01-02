@@ -16,6 +16,7 @@ on:
       - customer-ux-batch2-5
       - customer-ux-final-staging
       - fix/customer-booking-idempotency-20270102
+      - fix/customer-startup-cache-independent-loads-20270102
     paths:
       - 'flutter-customer-app/**'
       - 'app/api/auth/whatsapp-otp/**'
